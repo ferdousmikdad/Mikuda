@@ -864,17 +864,45 @@ fn local_models_need_a_real_press_and_say_what_is_wrong() {
 }
 
 #[test]
-fn photoshop_is_connected_tested_and_forgotten_only_after_a_real_press() {
+fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
     let (desk, _, window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_path_buf());
     let at = |what: &str| format!("/{}/{what}", window.secret);
-    for what in ["photoshop-connect", "photoshop-test", "photoshop-forget"] {
-        assert_eq!(window.answer(&post(&at(what), "")).status, 403, "{what}");
+    let mut picture = vec![0xff, 0xd8, 0xff];
+    // Bigger than any other request may be.
+    picture.resize(60 * 1024, 7);
+    let body = json!({"name": "../My logo!.JPG", "data": BASE64_STANDARD.encode(&picture)});
+    let body = body.to_string();
+    for (what, body) in [
+        ("photoshop-test", ""),
+        ("photoshop-file", body.as_str()),
+        ("photoshop-file-remove", "My-logo.jpg"),
+        ("photoshop-folder", ""),
+    ] {
+        assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
+    }
+    desk.now_happens(user(Hand::Key));
+    // No skill, so no test.
+    assert_eq!(window.answer(&post(&at("photoshop-test"), "")).status, 409);
+    let added = window.answer(&post(&at("photoshop-file"), &body));
+    assert_eq!((added.status, added.body), (200, b"My-logo.jpg".to_vec()));
+    let again = window.answer(&post(&at("photoshop-file"), &body));
+    assert_eq!(again.body, b"My-logo-2.jpg".to_vec());
+    let wrong = json!({"name": "a.png", "data": BASE64_STANDARD.encode(b"#!/bin/sh")});
+    let wrong = window.answer(&post(&at("photoshop-file"), &wrong.to_string()));
+    assert_eq!(wrong.status, 409);
+    for (path, status) in [
+        (at("taste-save"), 413),
+        ("/wrong/photoshop-file".into(), 413),
+    ] {
+        assert_eq!(window.answer(&post(&path, &body)).status, status, "{path}");
     }
     let got: Value = serde_json::from_slice(&window.answer(&get(&at("photoshop"))).body).unwrap();
-    assert_eq!(
-        (&got["connected"], &got["code"]),
-        (&json!(false), &Value::Null)
-    );
-    desk.now_happens(user(Hand::Key));
-    assert_eq!(window.answer(&post(&at("photoshop-test"), "")).status, 409);
+    assert_eq!(got["files"], json!(["My-logo-2.jpg", "My-logo.jpg"]));
+    assert_eq!(got["on"], false);
+    for (name, status) in [("../../settings.toml", 409), ("My-logo.jpg", 200)] {
+        let gone = window.answer(&post(&at("photoshop-file-remove"), name));
+        assert_eq!(gone.status, status, "{name}");
+    }
 }

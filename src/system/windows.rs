@@ -145,6 +145,10 @@ impl System for Windows {
         open::open(launch)
     }
 
+    fn open_photoshop(&self, script: &Path) -> Result<(), String> {
+        open::open_photoshop(script)
+    }
+
     fn stage(&self, hidden: bool) -> Result<Box<dyn Stage>, String> {
         stage::make(hidden)
     }

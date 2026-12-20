@@ -214,9 +214,6 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     if mode.works() || mode == Mode::Try(trial::BACKGROUND.into()) {
         web::setup::refresh(&*system);
         _door = Some(door::open(&service, system.data_folder())?);
-        if mode.works() {
-            service.photoshop().open_if_known();
-        }
     }
     let mut ringer = None;
     if mode.works() {

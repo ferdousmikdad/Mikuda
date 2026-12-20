@@ -26,6 +26,10 @@ const GUIDE: &str = "guide.md";
 const TASTE: &str = "taste.md";
 const SOURCES: &str = "sources.md";
 const RECIPES: &str = "recipes";
+/// What an expert skill opens in its app. Only one that was added by the
+/// user, and only Photoshop: see `photoshop`.
+const SCRIPT: &str = "script.js";
+const SCRIPT_AT_MOST: u64 = 1024 * 1024;
 const RECIPES_AT_MOST: usize = 80;
 /// The ready-made skills already put down once. One the user deleted is not
 /// put down again.
@@ -283,15 +287,23 @@ impl Skills {
             .collect()
     }
 
+    /// The skill that is on and can design in Photoshop, and its script.
+    pub fn designer(&self) -> Option<(Skill, String)> {
+        let skill = self.for_app("photoshop")?;
+        let place = self.folder.as_ref()?.join(&skill.id);
+        Some((skill, script_in(&place)?))
+    }
+
     /// Add a skill from a folder, such as one of the `mikuda-skills`
-    /// repository. Only its texts are taken, and it is off until the user
-    /// turns it on.
-    pub fn add_from(&self, from: &Path) -> Result<String, String> {
+    /// repository. Only its texts and its one script are taken, and it is off
+    /// until the user turns it on. Its name, and the script.
+    pub fn add_from(&self, from: &Path) -> Result<(String, Option<String>), String> {
         let folder = self.folder.as_ref().ok_or(NO_FOLDER)?;
         let mut skill = read_named(from, String::new())
             .filter(|skill| !skill.name.is_empty())
             .ok_or("There is no skill in that folder: it needs a skill.json with a name.")?;
         let recipes = recipes_in(from);
+        let script = script_in(from);
         for text in [&skill.guide, &skill.taste]
             .into_iter()
             .chain(recipes.iter().map(|(_, text)| text))
@@ -320,13 +332,16 @@ impl Skills {
                 };
                 settings::write_safely(&file, text)?;
             }
+            if let Some(script) = &script {
+                settings::write_safely(&place.join(SCRIPT), script)?;
+            }
             Ok(())
         };
         put().map_err(|_| {
             let _ = fs::remove_dir_all(&place);
             SAVE_FAILED.to_string()
         })?;
-        Ok(skill.name)
+        Ok((skill.name, script))
     }
 
     /// The shared design taste.
@@ -540,6 +555,12 @@ fn read_named(place: &Path, id: String) -> Option<Skill> {
         taste: text(TASTE),
         id,
     })
+}
+
+fn script_in(place: &Path) -> Option<String> {
+    let file = place.join(SCRIPT);
+    let small = fs::metadata(&file).ok()?.len() <= SCRIPT_AT_MOST;
+    small.then(|| fs::read_to_string(file).ok()).flatten()
 }
 
 fn recipes_in(place: &Path) -> Vec<(String, String)> {

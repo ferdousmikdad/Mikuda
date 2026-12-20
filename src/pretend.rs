@@ -52,6 +52,8 @@ pub struct World {
     /// Every input, in order.
     pub sent: Vec<(Duration, Input)>,
     pub opened: Vec<Launch>,
+    /// The scripts opened in Photoshop.
+    pub scripts: Vec<PathBuf>,
     pub copied: Vec<String>,
     pub window_acts: Vec<(WindowAction, String)>,
     pub names: Vec<(Rect, String)>,
@@ -197,6 +199,7 @@ pub struct Pretend(Arc<Mutex<World>>);
 impl Pretend {
     pub fn new() -> Self {
         Self(Arc::new(Mutex::new(World {
+            scripts: Vec::new(),
             clock: ms(10_000),
             monitors: vec![monitor("one", 0, 0, 1280, 720, 96)],
             shade: 100,
@@ -538,6 +541,11 @@ impl System for Pretend {
 
     fn open(&self, launch: &Launch) -> Result<(), String> {
         self.world().opened.push(launch.clone());
+        Ok(())
+    }
+
+    fn open_photoshop(&self, script: &Path) -> Result<(), String> {
+        self.world().scripts.push(script.into());
         Ok(())
     }
 

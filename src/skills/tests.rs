@@ -247,11 +247,13 @@ fn an_expert_skill_is_added_from_a_folder_off_and_goes_before_the_small_one() {
     put("recipes/label-box.md", "A filled box.");
     put("recipes/run.sh", "echo no");
     put("plugin/main.js", "no");
+    put("script.js", "ours");
     put("sources.md", "Free photos.");
     assert_eq!(
-        skills.add_from(from.path()).as_deref(),
-        Ok("Photoshop Expert")
+        skills.add_from(from.path()),
+        Ok(("Photoshop Expert".into(), Some("ours".into())))
     );
+    assert!(skills.designer().is_none(), "off at first");
     assert!(skills.add_from(from.path()).is_err(), "never replaced");
     assert!(skills.for_app("photoshop").is_none(), "off at first");
     let there = home.path().join("skills/photoshop-expert");
@@ -262,6 +264,7 @@ fn an_expert_skill_is_added_from_a_folder_off_and_goes_before_the_small_one() {
     assert_eq!(skills.for_front(&front).unwrap().id, "photoshop");
     skills.turn("photoshop-expert", true).unwrap();
     assert_eq!(skills.for_front(&front).unwrap().id, "photoshop-expert");
+    assert_eq!(skills.designer().unwrap().1, "ours");
     let names: Vec<String> = skills
         .recipes("photoshop-expert")
         .into_iter()

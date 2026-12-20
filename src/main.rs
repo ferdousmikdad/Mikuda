@@ -51,6 +51,17 @@ const HELP: &str = "Use: mikuda [--help | --version | app [--toggle] | start | d
                     times [--since YYYY-MM-DD] | skill add <folder> | mcp [--print-config] | \
                     try notepad|long|drag|ask|background|brain|voice|instant|app|screen-text|sizes]";
 
+/// Add a skill from a folder. Doing this is how the user trusts its script.
+fn add_skill(folder: &str) -> Result<(), String> {
+    let system = system::current();
+    let (name, script) = skills::Skills::new(system).add_from(std::path::Path::new(folder))?;
+    if let Some(script) = script {
+        photoshop::trust(system, &script)?;
+    }
+    println!("Added {name}. Turn it on in Settings, Skills.");
+    Ok(())
+}
+
 fn main() -> ExitCode {
     system::current().find_programs();
     let words: Vec<String> = std::env::args_os()
@@ -71,9 +82,7 @@ fn main() -> ExitCode {
         ["brain", ref rest @ ..] => {
             brain::choose(system::current(), rest).map(|text| println!("{text}"))
         }
-        ["skill", "add", folder] => skills::Skills::new(system::current())
-            .add_from(std::path::Path::new(folder))
-            .map(|name| println!("Added {name}. Turn it on in Settings, Skills.")),
+        ["skill", "add", folder] => add_skill(folder),
         ["doctor"] => doctor::run(&system::shared(), false),
         ["doctor", "--json"] => doctor::run(&system::shared(), true),
         ["voice", ref rest @ ..] => {

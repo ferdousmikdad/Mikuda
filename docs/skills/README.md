@@ -10,14 +10,15 @@ The user shows a banner and says "make one like this". Mikuda studies it, plans 
 |---|---|---|
 | **Brain** | Sees the banner, plans, checks the result | The AI the user connected (Claude, Codex, ...) |
 | **Expert skill** | Knows how designs are made: the art director | New repo `mikuda-skills`, text files |
-| **Plugin** | The hands: does each step in Photoshop exactly | New repo `mikuda-skills` |
+| **Script** | The hands: does each step in Photoshop exactly. Mikuda opens it by itself | New repo `mikuda-skills` |
 | **Mikuda** | Gets, connects and tests the skill, keeps it safe | This repo |
 
 ## 2. Files
 
 | File | Read it for |
 |---|---|
-| [plugin.md](plugin.md) | The plugin: commands, connection, safety |
+| [script.md](script.md) | **How Mikuda works in Photoshop now:** the flow, the folder, what Photoshop does |
+| [plugin.md](plugin.md) | The commands, and the plugin, which is now a spare |
 | [expert-skill.md](expert-skill.md) | How to study a banner, the recipes, and both test banners |
 | [quality.md](quality.md) | The goal, the score, all 7 test banners in order, and natural-looking photos |
 | [install.md](install.md) | The new repo, the Skills tab, downloads and the Test button |
@@ -27,7 +28,7 @@ Also read `docs/describe/safety.md` (12f and 12i), `docs/describe/skills.md`, an
 ## 3. Decided by the user
 
 1. **No trained AI model.** It must be small and run on any PC. "Training" means adding better recipes.
-2. **Our own plugin**, powerful, and ours to change at any time.
+2. **Our own tool in Photoshop**, powerful, and ours to change at any time. First a plugin; since 2026-12-20 a **script that Mikuda opens by itself**, so that the user installs nothing. First the script, then the mouse like a human for what is left, one check, and then "the design is ready".
 3. **A separate repo, `mikuda-skills`.** The main Mikuda is for everyone; who needs a skill gets it from there.
 4. **In the Skills tab:** a Photoshop Expert button gets the skill; below it, a guide with a button for the plugin, step by step; at the end a Test button.
 5. The goal is to do what an expert Photoshop user can do, to be early, and to be the best there is, as **instructor and tool** ([quality.md](quality.md)).
@@ -50,7 +51,7 @@ Do one step, show the user how to try it, update this table, stop.
 |---|---|---|---|
 | P1 | Plugin with the first commands and its own test page | Every command works on a blank document in real Photoshop | 🟦 every command works in real Photoshop 2027; the panel itself was not loaded yet |
 | P2 | Expert guide and the recipes for banner 1 | The plan for banner 1 reads right to the user | 🟦 written and made in real Photoshop with drawn stand-ins for the photos; waiting for the user's look |
-| P3 | Connection to Mikuda, and Test | Test shows a tick for every part; Stop works in the middle | 🟦 built and unit-tested on both sides; not yet tried with the real panel in Photoshop (live tests 252 to 256) |
+| P3 | Mikuda works in Photoshop by script, and Test | Test shows every command; Stop works in the middle | 🟦 built, and tried in real Photoshop without Mikuda's own window; live tests 252 to 258 are open |
 | P4 | Make banner 1, timed | The user says it is good; times are in section 7 | ⬜ |
 | P5 | The other test banners, in the order of `quality.md`, then 3D, gold, neon and glass text | The first three pass the score | ⬜ |
 | P6 | Get, Update and Remove in the Skills tab; the public repo | A fresh Mikuda gets it all with no terminal | ⬜ |
@@ -90,3 +91,4 @@ Say "faster" or "better" only after this is filled.
 | 2026-12-20 | P2: `guide.md` (short enough to be sent whole), 7 recipes, `sources.md`, and `examples/hiring.json`, the whole plan for banner 1. Made in real Photoshop 2027 on the Mac: 82 steps in one plan, about 18 to 22 seconds, with no photo search or AI time in it. `layer.move` can now place a thing by its middle and its feet, as the width of a cutout is not known before. A brain has **not** used the guide yet: the plan was written by hand in a chat. **Not tested:** real photos, better fonts (only Arial and Arial Black were used), other sizes. How the brain gets a recipe's file belongs to P3 |
 | 2026-12-20 | P3: the seven rules are in `safety.md` 12i, approved by the user. **Mikuda:** a WebSocket on `127.0.0.1:47613` (`src/photoshop/`), the code and the secret, a `photoshop` tool for the brain (`src/hands/photoshop.rs`) that reads recipes and sends plans, the pause when the user works in Photoshop (`src/guard.rs`), and a Connect Photoshop card with Test and Disconnect in Settings, Skills. `mikuda skill add <folder>` adds the expert skill until Get is built (P6). **Plugin 0.2.0:** `line.js`, a code box, and it tells Mikuda its own commands, so a new command needs no new Mikuda. A file is never replaced now. **No new library.** Checked: unit tests on both sides, and the plugin's real code against Mikuda's real line with a pretend Photoshop (`cargo test the_real_plugin_code -- --ignored`): Test, then the 82 steps of the example. **Not tested:** the panel in real Photoshop, so also not whether Photoshop allows this address, what origin it sends, and `secureStorage`; a brain using the tool; Windows |
 | 2026-12-20 | **The script way, asked for by the user,** so that nobody must install a plugin or Adobe's developer tool: Mikuda opens our own script (`.psjs`) in Photoshop. Tried in real Photoshop 2027 on the Mac; **nothing is built in Mikuda yet**. **Works:** all 25 commands; the 82 steps of banner 1 in about 20 s with another app in front; a stop file is heard at once, one more step was done, ended in 0.7 s; one script that stays open and takes plans from a folder, three plans of 10 or 11 steps answered in 0.24 to 0.4 s; the user's open document was left alone. **Does not work:** a script may not use the network ("not permitted to access the network apis"), so the line of P3 cannot be used, a folder must do it. **Must be built around:** opening a script brings Photoshop in front, also with `open -g`; if the user changes app before it starts, it can be lost (6 of 6 ran with Photoshop in front, 4 of 6 when it was behind, one of them late), so Mikuda must wait for a sign that it started; while a script is open Photoshop is modal and ran no other script, so it must end when the work ends. **Not tested:** Windows, Photoshop before 2027, the first-time question on a fresh computer, Stop in the middle of a background removal |
+| 2026-12-20 | **P3 is now the script way, approved by the user.** Built: `src/photoshop/` (a private folder in place of the WebSocket and the code), `finish` (the script ends, 3 seconds of notice, then the mouse), pictures of the user's own (Add pictures in Settings, Skills), `brand-colours` as a new recipe, one check in place of two rounds, and safety 12i written anew. **Found and fixed while building:** the filter for private numbers would have dropped lines from the list of commands; a pause made Mikuda forget its document. **In real Photoshop 2027 on the Mac:** hello after 4 to 8 s, Test with all 25 commands in 12 s, banner 1 in 18 s (82 steps, no AI time), a second script that knew the document again and changed it, and the end by itself 15 s after Mikuda was gone. That try used a small stand-in for Mikuda; Mikuda's own side was tested with a pretend Photoshop. **Not tested:** see `script.md`, section 5 |

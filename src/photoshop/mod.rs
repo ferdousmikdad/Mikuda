@@ -1,18 +1,18 @@
-//! The private line to Mikuda's Photoshop plugin. See `docs/skills/plugin.md`
+//! Work in Photoshop through Mikuda's own script. See `docs/skills/script.md`
 //! and `docs/describe/safety.md`, 12i.
 //!
-//! The plugin calls; Mikuda listens on an address no other computer can
-//! reach. The first time the user types a code from Mikuda into the plugin,
-//! and after that a secret does it. What goes over the line is a plan of
-//! named commands. The plugin checks each one, and knows no other.
+//! Mikuda opens one script for one piece of work. The script waits for plans
+//! of named commands in a private folder, does them, and ends with the work.
+//! It checks each command, and knows no other.
 
-pub mod line;
+mod run;
 
 #[cfg(test)]
 mod tests;
 
 use std::{
-    collections::VecDeque,
+    fs,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
     thread,
     time::Duration,
@@ -26,37 +26,42 @@ use crate::{
     settings,
     system::System,
 };
+use run::Run;
 
-/// Where the plugin calls. It is written in the plugin's manifest too.
-pub const PORT: u16 = 47_613;
 /// Changed only when the messages change.
 const SPEAKS: u64 = 1;
-/// SHA-256 of the plugin's secret. The secret itself is only in the plugin.
-const SETTING: &str = "photoshop_line";
-const CODE_FOR: Duration = Duration::from_secs(5 * 60);
-const CODE_TRIES: u32 = 5;
+/// SHA-256 of the script the user added with the skill.
+const SETTING: &str = "photoshop_script";
+/// How long Photoshop may take to start our script, when it is open already
+/// and when it must start first.
+const STARTS: Duration = Duration::from_secs(12);
+const COLD: Duration = Duration::from_secs(90);
 /// No step takes longer. Removing a background can take a while.
 const SILENT: Duration = Duration::from_secs(120);
-/// Most letters of the plugin's own words about its commands.
-const COMMANDS_AT_MOST: usize = 16_000;
+/// Photoshop jumps in front a few times just after a script starts.
+const JUMPS: Duration = Duration::from_secs(8);
+const ENDS: Duration = Duration::from_secs(5);
+/// A stopped script first ends the step it is in.
+const LETS_GO: Duration = Duration::from_secs(20);
+const TURN: Duration = Duration::from_millis(20);
 pub const STEPS_AT_MOST: usize = 200;
+/// The biggest file the user may give, and how many are kept.
+pub const FILE_AT_MOST: usize = 30 * 1024 * 1024;
+const FILES_AT_MOST: usize = 100;
 /// What the bar shows while this work runs.
 pub const NAME: &str = "Photoshop";
 
-pub const NOT_CONNECTED: &str = "Photoshop is not connected. Tell the person: open Photoshop, then \
-                                 in Mikuda Settings, Skills, Connect Photoshop.";
-const GONE: &str = "Photoshop or its Mikuda plugin was closed, so I stopped.";
+const NO_FOLDER: &str = "Work in Photoshop is not kept on this system.";
+const CHANGED: &str = "Mikuda's Photoshop script is not the one that was added, so I do not open \
+                       it. Delete the skill in Settings, Skills, and add it again.";
+const OLDER: &str = "The Photoshop Expert skill and Mikuda do not fit together. Update both.";
+const NOT_STARTED: &str = "Photoshop did not start my script, so nothing was made. Look whether a \
+                           box is open in Photoshop, then say \"go on\".";
+const GONE: &str = "My script in Photoshop ended, so I stopped.";
 const UNKNOWN: &str = "Photoshop does not answer, and I cannot tell whether my last step worked, so \
                        I stopped. Please look at it.";
+const STILL_OPEN: &str = "My script in Photoshop did not end, so I do not use the mouse.";
 const BUSY: &str = "I am busy. Stop me first, or wait.";
-
-type Put = Arc<dyn Fn(Value) + Send + Sync>;
-
-struct Code {
-    code: String,
-    until: Duration,
-    tries: u32,
-}
 
 #[derive(Clone, Default)]
 struct Test {
@@ -68,17 +73,13 @@ struct Test {
 
 #[derive(Default)]
 struct Inner {
-    /// The port, once Mikuda listens.
-    open: Option<u16>,
-    line: Option<(u64, Put)>,
-    lines: u64,
+    run: Option<Arc<Run>>,
+    /// The script before that, until it said that it ended: what it made
+    /// last is still to be heard.
+    last: Option<Arc<Run>>,
     number: u64,
-    waiting: Option<u64>,
-    heard: VecDeque<Value>,
-    version: String,
-    photoshop: String,
-    commands: String,
-    code: Option<Code>,
+    /// Mikuda's documents as the script last told them, for the next time.
+    mine: Value,
     test: Option<Test>,
 }
 
@@ -93,18 +94,35 @@ pub fn is_it(app: &str) -> bool {
     crate::skills::plain_app(app) == "photoshop"
 }
 
-fn random<const N: usize>() -> Result<[u8; N], String> {
-    let mut bytes = [0_u8; N];
-    getrandom::fill(&mut bytes).map_err(|_| "The system gave me no random numbers.")?;
-    Ok(bytes)
-}
-
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn sum(secret: &str) -> String {
-    hex(&Sha256::digest(secret.as_bytes()))
+/// From now on this script may be opened. Only when the user adds the skill.
+pub fn trust(system: &dyn System, script: &str) -> Result<(), String> {
+    let sum = hex(&Sha256::digest(script.as_bytes()));
+    settings::set(system, &[(SETTING, Some(sum))])
+}
+
+fn trusted(system: &dyn System, script: &str) -> bool {
+    settings::get(system, SETTING).is_some_and(|sum| sum == hex(&Sha256::digest(script.as_bytes())))
+}
+
+/// A file name that the script accepts too.
+fn plain_name(name: &str) -> Option<String> {
+    let (stem, kind) = name.rsplit_once('.')?;
+    let kind = kind.to_lowercase();
+    if !matches!(kind.as_str(), "jpg" | "jpeg" | "png") {
+        return None;
+    }
+    let stem: String = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .take(60)
+        .collect();
+    let stem = stem.trim_matches('-');
+    let stem = if stem.is_empty() { "picture" } else { stem };
+    Some(format!("{stem}.{kind}"))
 }
 
 impl Photoshop {
@@ -123,164 +141,220 @@ impl Photoshop {
         self.guard.system()
     }
 
-    fn known(&self) -> Option<String> {
-        settings::get(self.system(), SETTING).filter(|sum| sum.len() == 64)
+    fn folder(&self) -> Result<PathBuf, String> {
+        let folder = self.system().data_folder().ok_or(NO_FOLDER)?;
+        Ok(folder.join("photoshop"))
     }
 
-    /// At the start: listen only if the user connected Photoshop before.
-    pub fn open_if_known(self: &Arc<Self>) {
-        if self.known().is_some()
-            && let Err(why) = self.open(PORT)
-        {
-            eprintln!("{why}");
-        }
+    /// Where the user's logo and photos are, and what the script saves.
+    pub fn files_folder(&self) -> Result<PathBuf, String> {
+        let folder = self.folder()?.join("files");
+        fs::create_dir_all(&folder).map_err(|_| "I could not make my Photoshop folder.")?;
+        Ok(folder)
     }
 
-    /// Listen. Does nothing when it does already.
-    pub fn open(self: &Arc<Self>, port: u16) -> Result<u16, String> {
-        let mut inner = self.lock();
-        if let Some(port) = inner.open {
-            return Ok(port);
-        }
-        let port = line::listen(self.clone(), port)?;
-        inner.open = Some(port);
-        Ok(port)
-    }
-
-    /// A new code for the user to type into the plugin. Only after a real
-    /// click. The old plugin stays known until the new one is in.
-    pub fn new_code(self: &Arc<Self>, port: u16) -> Result<String, String> {
-        // No letters that look alike.
-        const LETTERS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        self.open(port)?;
-        let code: String = random::<8>()?
-            .iter()
-            .map(|byte| char::from(LETTERS[usize::from(byte % 32)]))
+    /// The pictures the script can use, by name.
+    pub fn files(&self) -> Vec<String> {
+        let Ok(folder) = self.folder() else {
+            return Vec::new();
+        };
+        let mut names: Vec<String> = fs::read_dir(folder.join("files"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| plain_name(name).as_ref() == Some(name))
+            .take(FILES_AT_MOST)
             .collect();
-        self.lock().code = Some(Code {
-            code: code.clone(),
-            until: self.system().now() + CODE_FOR,
-            tries: 0,
-        });
-        Ok(code)
+        names.sort();
+        names
     }
 
-    /// Whoever calls must show the code or the secret first. The new secret
-    /// if a code was used, or one word that says why not.
-    fn greet(&self, said: &Value) -> Result<Option<String>, &'static str> {
-        if said["speaks"].as_u64() != Some(SPEAKS) {
-            return Err("version");
+    /// Keep a copy of a logo or photo. Never replaces one. The name it got.
+    pub fn add_file(&self, name: &str, bytes: &[u8]) -> Result<String, String> {
+        let name = plain_name(name).ok_or("Only JPG and PNG pictures.")?;
+        let jpeg = bytes.starts_with(&[0xff, 0xd8, 0xff]);
+        let png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
+        if bytes.len() > FILE_AT_MOST || !(jpeg || png) || png != name.ends_with(".png") {
+            return Err("That is not a JPG or PNG picture of at most 30 MB.".into());
         }
-        if let Some(secret) = said["secret"].as_str() {
-            let known = self.known().is_some_and(|known| known == sum(secret));
-            return if known { Ok(None) } else { Err("secret") };
+        if self.files().len() >= FILES_AT_MOST {
+            return Err("There are too many files. Remove some first.".into());
         }
-        let now = self.system().now();
-        {
-            let mut inner = self.lock();
-            let code = inner.code.as_mut().ok_or("code")?;
-            code.tries += 1;
-            let right = now < code.until && said["code"].as_str() == Some(code.code.as_str());
-            if !right {
-                if now >= code.until || code.tries >= CODE_TRIES {
-                    inner.code = None;
-                }
-                return Err("code");
-            }
-            inner.code = None;
-        }
-        let secret = hex(&random::<32>().map_err(|_| "save")?);
-        settings::set(self.system(), &[(SETTING, Some(sum(&secret)))]).map_err(|_| "save")?;
-        Ok(Some(secret))
-    }
-
-    /// `send` must not wait. None when one is in already.
-    fn join(&self, send: impl Fn(Value) + Send + Sync + 'static) -> Option<u64> {
-        let mut inner = self.lock();
-        if inner.line.is_some() {
-            return None;
-        }
-        inner.lines += 1;
-        let number = inner.lines;
-        inner.line = Some((number, Arc::new(send)));
-        Some(number)
-    }
-
-    fn leave(&self, line: u64) {
-        let mut inner = self.lock();
-        if inner.line.as_ref().is_some_and(|(now, _)| *now == line) {
-            inner.line = None;
-            inner.commands.clear();
-        }
-    }
-
-    /// The plugin said something. Never waits.
-    fn heard(&self, said: Value) {
-        let mut inner = self.lock();
-        if said["about"].is_object() {
-            let text = |name: &str, most: usize| -> String {
-                let words = said["about"][name].as_str().unwrap_or_default();
-                words.chars().take(most).collect()
+        let folder = self.files_folder()?;
+        let (stem, kind) = name.rsplit_once('.').unwrap_or((&name, "jpg"));
+        for number in 1..=FILES_AT_MOST + 1 {
+            let free = match number {
+                1 => name.clone(),
+                _ => format!("{stem}-{number}.{kind}"),
             };
-            inner.version = text("version", 20);
-            inner.photoshop = text("photoshop", 20);
-            inner.commands = text("commands", COMMANDS_AT_MOST);
-        } else if inner.waiting.is_some() && said["number"].as_u64() == inner.waiting {
-            inner.heard.push_back(said);
+            let file = fs::File::create_new(folder.join(&free));
+            let Ok(mut file) = file else { continue };
+            return match std::io::Write::write_all(&mut file, bytes) {
+                Ok(()) => Ok(free),
+                Err(_) => {
+                    let _ = fs::remove_file(folder.join(&free));
+                    Err("I could not save it.".into())
+                }
+            };
+        }
+        Err("I could not save it.".into())
+    }
+
+    /// Remove Mikuda's copy. The user's own file is somewhere else.
+    pub fn remove_file(&self, name: &str) -> Result<(), String> {
+        if !self.files().iter().any(|known| known == name) {
+            return Err("That file is not there any more.".into());
+        }
+        fs::remove_file(self.files_folder()?.join(name))
+            .map_err(|_| "I could not remove it.".into())
+    }
+
+    /// Whether a design of Mikuda's was made since Mikuda started.
+    pub fn has_design(&self) -> bool {
+        self.lock()
+            .mine
+            .as_array()
+            .is_some_and(|mine| !mine.is_empty())
+    }
+
+    /// Whether the script of this work is open, so Photoshop is busy.
+    pub fn open(&self, ticket: Ticket) -> bool {
+        self.lock()
+            .run
+            .as_ref()
+            .is_some_and(|run| run.ticket == ticket)
+    }
+
+    /// Stop the script and remember it, as it tells what is there when it ends.
+    fn put_away(&self) {
+        let mut inner = self.lock();
+        if let Some(run) = inner.run.take() {
+            run.stop();
+            inner.last = Some(run);
         }
     }
 
-    pub fn ready(&self) -> bool {
-        let inner = self.lock();
-        inner.line.is_some() && !inner.commands.is_empty()
+    /// Hear the end of the script before, so "go on" knows its document and
+    /// two scripts are never open together.
+    fn settle(&self, ticket: Ticket) -> Result<(), Trouble> {
+        let Some(run) = self.lock().last.take() else {
+            return Ok(());
+        };
+        let until = self.system().now() + LETS_GO;
+        while self.system().now() < until {
+            self.guard.check(ticket)?;
+            match run.hear() {
+                Some(mut said) => {
+                    if said["mine"].is_array() {
+                        self.lock().mine = said["mine"].take();
+                    }
+                    if said["ended"] == true {
+                        break;
+                    }
+                }
+                None => self.system().sleep(TURN),
+            }
+        }
+        Ok(())
     }
 
-    /// The plugin's own words about its commands. Content, never orders.
-    pub fn commands(&self) -> String {
-        self.lock().commands.clone()
+    /// Open the script and wait until it says hello. Photoshop comes in front
+    /// for that; then the user's own window comes back.
+    fn start(&self, ticket: Ticket, script: &str) -> Result<Arc<Run>, Trouble> {
+        let system = self.system();
+        if !trusted(system, script) {
+            return Err(Trouble::Refused(CHANGED.into()));
+        }
+        let files = self.files_folder().map_err(Trouble::Refused)?;
+        let folder = self.folder().map_err(Trouble::Refused)?;
+        let before = system.front().filter(|front| !is_it(&front.app));
+        let here = system.windows().iter().any(|window| is_it(&window.app));
+        // A start can get lost when the user changes the app at that moment,
+        // so it is tried twice. The first one is told to do nothing.
+        let tries = if here { 2 } else { 1 };
+        for _ in 0..tries {
+            let mine = self.lock().mine.clone();
+            let mut run = Run::new(&self.guard, ticket, &folder, &files, script, &mine)
+                .map_err(Trouble::Refused)?;
+            self.guard.check(ticket)?;
+            system
+                .open_photoshop(&run.script())
+                .map_err(Trouble::Refused)?;
+            let until = system.now() + if here { STARTS } else { COLD };
+            while system.now() < until {
+                self.guard.check(ticket)?;
+                let Some(said) = run.hear() else {
+                    system.sleep(TURN);
+                    continue;
+                };
+                if said["speaks"].as_u64() != Some(SPEAKS) {
+                    return Err(Trouble::Refused(OLDER.into()));
+                }
+                // From here on a hand in Photoshop is the user's wish.
+                self.guard.design_started(ticket)?;
+                run.back = before.map(|front| (front.id, system.now() + JUMPS));
+                self.give_back(ticket, &run);
+                return Ok(Arc::new(run));
+            }
+        }
+        self.guard.give_up(ticket, NOT_STARTED);
+        Err(Trouble::Ended)
     }
 
-    fn put(&self, message: Value) {
-        let line = self.lock().line.clone();
-        if let Some((_, send)) = line {
-            send(message);
+    /// Photoshop jumped in front by itself: the user's window comes back.
+    fn give_back(&self, ticket: Ticket, run: &Run) {
+        let Some((id, until)) = &run.back else { return };
+        let system = self.system();
+        if system.now() < *until
+            && !self.guard.design_touched(ticket)
+            && system.front().is_some_and(|front| is_it(&front.app))
+        {
+            system.window(crate::system::WindowAction::Show, id);
         }
     }
 
     /// Run a plan, and wait for its end. `seen` hears about each step that
-    /// is done. Nothing is sent once the work is over, and then the plugin
-    /// is told to stop.
+    /// is done. Nothing is sent once the work is over, and then the script
+    /// ends.
     pub fn plan(
         &self,
         ticket: Ticket,
+        script: &str,
         steps: &[Value],
         seen: impl FnMut(Value),
     ) -> Result<Value, Trouble> {
-        self.ask(ticket, json!({"do": "plan", "steps": steps}), seen)
+        self.ask(ticket, script, json!({"do": "plan", "steps": steps}), seen)
     }
 
     fn ask(
         &self,
         ticket: Ticket,
+        script: &str,
         mut message: Value,
         seen: impl FnMut(Value),
     ) -> Result<Value, Trouble> {
-        let (number, line) = {
+        let open = self.lock().run.clone().filter(|run| run.ticket == ticket);
+        let run = match open {
+            Some(run) => run,
+            None => {
+                self.put_away();
+                self.settle(ticket)?;
+                let run = self.start(ticket, script)?;
+                self.lock().run = Some(run.clone());
+                run
+            }
+        };
+        let number = {
             let mut inner = self.lock();
-            let Some((line, _)) = inner.line else {
-                return Err(Trouble::Refused(NOT_CONNECTED.into()));
-            };
             inner.number += 1;
-            inner.waiting = Some(inner.number);
-            inner.heard.clear();
-            (inner.number, line)
+            inner.number
         };
         message["number"] = number.into();
         message["work"] = ticket.into();
-        let done = self.ask_now(ticket, line, message, seen);
-        self.lock().waiting = None;
-        if matches!(done, Err(Trouble::Ended)) {
-            self.put(json!({"do": "stop", "work": ticket}));
+        let done = self.ask_now(ticket, &run, number, &message, seen);
+        if done.is_err() {
+            self.put_away();
         }
         done
     }
@@ -288,54 +362,92 @@ impl Photoshop {
     fn ask_now(
         &self,
         ticket: Ticket,
-        line: u64,
-        message: Value,
+        run: &Run,
+        number: u64,
+        message: &Value,
         mut seen: impl FnMut(Value),
     ) -> Result<Value, Trouble> {
         let system = self.system();
-        self.guard.send_design(ticket, || self.put(message))?;
+        let mut written = Ok(());
+        self.guard
+            .send_design(ticket, || written = run.say(message))?;
+        if written.is_err() {
+            return Err(Trouble::Refused("I could not reach my script.".into()));
+        }
         let mut last = system.now();
+        let mut looked = last;
         loop {
             self.guard.check(ticket)?;
-            let (said, here) = {
-                let mut inner = self.lock();
-                let here = inner.line.as_ref().is_some_and(|(now, _)| *now == line);
-                (inner.heard.pop_front(), here)
-            };
-            if let Some(mut said) = said {
-                last = system.now();
-                if said["result"].is_object() {
-                    return Ok(said["result"].take());
-                }
-                seen(said["step"].take());
-                continue;
+            if system.now().saturating_sub(looked) >= Duration::from_millis(200) {
+                looked = system.now();
+                self.give_back(ticket, run);
             }
-            let why = if !here {
-                GONE
-            } else if system.now().saturating_sub(last) >= SILENT {
-                UNKNOWN
-            } else {
-                system.sleep(Duration::from_millis(5));
-                continue;
+            let why = match run.hear() {
+                Some(said) if said["ended"] == true => GONE,
+                Some(mut said) => {
+                    last = system.now();
+                    if said["number"].as_u64() != Some(number) {
+                        continue;
+                    }
+                    if said["mine"].is_array() {
+                        self.lock().mine = said["mine"].take();
+                    }
+                    if said["result"].is_object() {
+                        return Ok(said["result"].take());
+                    }
+                    seen(said["step"].take());
+                    continue;
+                }
+                None if system.now().saturating_sub(last) >= SILENT => UNKNOWN,
+                None => {
+                    system.sleep(TURN);
+                    continue;
+                }
             };
             self.guard.give_up(ticket, why);
             return Err(Trouble::Ended);
         }
     }
 
-    /// The Test button: the plugin tries every command in a document of its
-    /// own and closes it. Goes on beside; `view` tells how it went.
-    pub fn test(self: &Arc<Self>, display: Arc<dyn Display>) -> Result<(), String> {
-        if !self.ready() {
-            return Err("Photoshop is not connected.".into());
+    /// End the script, so Photoshop is free again. An error if it is not
+    /// sure that it ended.
+    pub fn close(&self, ticket: Ticket) -> Result<(), Trouble> {
+        let Some(run) = self.lock().run.take() else {
+            return Ok(());
+        };
+        let system = self.system();
+        let sent = run.say(&json!({"do": "bye"}));
+        let until = system.now() + ENDS;
+        while sent.is_ok() && system.now() < until {
+            self.guard.check(ticket)?;
+            match run.hear() {
+                Some(said) if said["ended"] == true => return Ok(()),
+                Some(_) => {}
+                None => system.sleep(TURN),
+            }
         }
+        Err(Trouble::Refused(STILL_OPEN.into()))
+    }
+
+    /// Photoshop's window, in front, for the user to see the design.
+    pub fn show(&self) {
+        let system = self.system();
+        if let Some(window) = system.windows().iter().find(|w| is_it(&w.app)) {
+            system.window(crate::system::WindowAction::Show, &window.id);
+        }
+    }
+
+    /// The Test button: the script tries every command in a document of its
+    /// own and closes it. Goes on beside; `view` tells how it went.
+    pub fn test(self: &Arc<Self>, display: Arc<dyn Display>, script: String) -> Result<(), String> {
         if matches!(self.guard.state(), State::Running | State::Asking) {
             return Err(BUSY.into());
         }
         let ticket = self.guard.begin(Source::User)?;
-        self.guard
-            .only_design(ticket)
-            .map_err(|_| BUSY.to_string())?;
+        self.guard.only_design(ticket).map_err(|why| match why {
+            Trouble::Refused(why) => why,
+            Trouble::Ended => BUSY.into(),
+        })?;
         self.lock().test = Some(Test {
             running: true,
             ..Test::default()
@@ -345,7 +457,7 @@ impl Photoshop {
         let ours = self.clone();
         thread::spawn(move || {
             let mut tried = std::collections::BTreeSet::new();
-            let done = ours.ask(ticket, json!({"do": "test"}), |step| {
+            let done = ours.ask(ticket, &script, json!({"do": "test"}), |step| {
                 if let Some(name) = step["do"].as_str() {
                     tried.insert(name.to_owned());
                 }
@@ -353,17 +465,14 @@ impl Photoshop {
             let (good, why) = match done {
                 Ok(result) if result["good"] == true => (true, String::new()),
                 Ok(result) => {
-                    let why: String = result["why"]
-                        .as_str()
-                        .unwrap_or("Not every command was tried.")
-                        .chars()
-                        .take(300)
-                        .collect();
-                    (false, why)
+                    let why = result["why"].as_str();
+                    let why = why.unwrap_or("Not every command was tried.");
+                    (false, why.chars().take(300).collect())
                 }
                 Err(Trouble::Refused(why)) => (false, why),
-                Err(Trouble::Ended) => (false, "It was stopped.".into()),
+                Err(Trouble::Ended) => (false, "It was stopped, or could not start.".into()),
             };
+            let _ = ours.close(ticket);
             ours.lock().test = Some(Test {
                 running: false,
                 good,
@@ -375,31 +484,12 @@ impl Photoshop {
         Ok(())
     }
 
-    /// Forget the plugin. It needs a new code to come back.
-    pub fn forget(&self) -> Result<(), String> {
-        settings::set(self.system(), &[(SETTING, None)])?;
-        self.put(json!({"do": "forget"}));
-        let mut inner = self.lock();
-        inner.line = None;
-        inner.code = None;
-        inner.test = None;
-        inner.commands.clear();
-        Ok(())
-    }
-
-    /// How it stands, for Settings. The code is shown only while it works.
+    /// How it stands, for Settings.
     pub fn view(&self) -> Value {
-        let known = self.known().is_some();
-        let now = self.system().now();
+        let files = self.files();
         let inner = self.lock();
-        let code = inner.code.as_ref().filter(|code| now < code.until);
         json!({
-            "known": known,
-            "connected": inner.line.is_some() && !inner.commands.is_empty(),
-            "version": inner.version,
-            "photoshop": inner.photoshop,
-            "code": code.map(|code| format!("{}-{}", &code.code[..4], &code.code[4..])),
-            "seconds": code.map(|code| (code.until - now).as_secs()),
+            "files": files,
             "test": inner.test.as_ref().map(|test| json!({
                 "running": test.running,
                 "good": test.good,
@@ -407,5 +497,15 @@ impl Photoshop {
                 "tried": test.tried,
             })),
         })
+    }
+}
+
+/// Folders of work that is over. A script that starts late finds nothing.
+fn sweep(folder: &Path) {
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with("run-") {
+            let _ = fs::write(entry.path().join("stop"), b"");
+            let _ = fs::remove_dir_all(entry.path());
+        }
     }
 }

@@ -91,3 +91,29 @@ pub fn open(launch: &Launch) -> Result<(), String> {
         Err("Windows could not open that.".into())
     }
 }
+
+/// Windows finds Photoshop by its name, as the Run box does.
+pub fn open_photoshop(script: &Path) -> Result<(), String> {
+    let script = script.to_string_lossy();
+    if script.contains('"') {
+        return Err("I could not open Photoshop.".into());
+    }
+    let (verb, program) = (wide("open"), wide("Photoshop.exe"));
+    let file = wide(&format!("\"{script}\""));
+    // SAFETY: all strings end in zero and live through the call.
+    let result = unsafe {
+        ShellExecuteW(
+            null_mut(),
+            verb.as_ptr(),
+            program.as_ptr(),
+            file.as_ptr(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if result as usize > 32 {
+        Ok(())
+    } else {
+        Err("I found no Photoshop on this computer.".into())
+    }
+}

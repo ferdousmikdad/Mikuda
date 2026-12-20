@@ -333,6 +333,10 @@ pub trait System: Send + Sync {
     /// False if it could not be done.
     fn window(&self, action: WindowAction, id: &str) -> bool;
     fn open(&self, launch: &Launch) -> Result<(), String>;
+    /// Open Mikuda's own script in Photoshop. Never another file.
+    fn open_photoshop(&self, _script: &Path) -> Result<(), String> {
+        Err("Work in Photoshop is not built on this system yet.".into())
+    }
 
     /// Make Mikuda's windows. Screen recorders see them; with `hidden`,
     /// Mikuda's own pictures do not.

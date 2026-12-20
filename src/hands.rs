@@ -140,7 +140,7 @@ pub enum Call {
         task: String,
         folder: Option<String>,
     },
-    /// A plan for the Photoshop plugin, or recipes to read.
+    /// A plan for Mikuda's script in Photoshop, or recipes to read.
     Photoshop(photoshop::Wanted),
 }
 
@@ -329,11 +329,12 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
         ),
         (
             "photoshop",
-            "Make or change a design in Photoshop, through Mikuda's own plugin. Works only when \
-             the request says Photoshop is connected. First use read once, with every recipe you \
+            "Make or change a design in Photoshop, through Mikuda's own script. Works only when \
+             the request says Photoshop Expert is on. First use read once, with every recipe you \
              need. Then send the whole design as steps in one call, back to front, ending with \
-             document.picture to see it. After the first steps the screen can no longer be seen \
-             in this work, so look at what you need before. Give read or steps, not both.",
+             document.picture to see it. While the script is open the screen cannot be seen and \
+             the mouse cannot be used. If something is left that no command can do, use finish: \
+             then look and act work again. Give read, steps or finish, only one.",
             object(
                 json!({
                     "read": {
@@ -345,6 +346,10 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
                         "type": "array",
                         "description": "Up to 200 steps, done in order. Example: [{\"do\": \"shape.box\", \"as\": \"label\", \"x\": 100, \"y\": 80, \"w\": 400, \"h\": 60, \"fill\": \"#463A96\"}]",
                         "items": {"type": "object"},
+                    },
+                    "finish": {
+                        "type": "boolean",
+                        "description": "true ends the script, so the mouse can be used for the rest.",
                     },
                 }),
                 json!([]),
@@ -1109,9 +1114,9 @@ pub struct Hands {
     pointing: Option<Pointing>,
     /// Background: everything happens in Mikuda's own Chrome window.
     behind: Option<behind::Behind>,
-    /// The Photoshop plugin, when it is connected.
+    /// Work in Photoshop by script, when its skill is on.
     photoshop: Option<Design>,
-    /// A plan was sent: only the photoshop tool works from then on.
+    /// The script is open: only the photoshop tool works until it has ended.
     designing: AtomicBool,
     /// A job the brain offered: its task and folder. The user is asked
     /// once the brain is done.
@@ -1366,8 +1371,8 @@ impl Hands {
             && !matches!(call, Call::Photoshop(_) | Call::Job { .. })
         {
             return Ok(Answer::failed(
-                "Not done. This work is in Photoshop now: use only the photoshop tool. \
-                 document.picture shows the design.",
+                "Not done. The script is open in Photoshop: use only the photoshop tool. \
+                 document.picture shows the design, and finish ends the script.",
             ));
         }
         match call {

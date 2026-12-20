@@ -1,81 +1,54 @@
-//! The line to the plugin, with a pretend plugin on this computer. No
-//! Photoshop, and never the real port.
+//! Work in Photoshop with a pretend script at the other end of the folder.
+//! No Photoshop.
 
-use std::{net::TcpStream, time::Instant};
-
-use tungstenite::{Message, WebSocket, client::IntoClientRequest, http::HeaderValue};
+use std::time::Instant;
 
 use super::*;
 use crate::{
     guard::{Hand, Press, Whose},
     hands::{self, Design, Hands},
-    pretend::{self, Pretend, Screen, front, ms},
+    pretend::{self, Pretend, Screen, change, front, ms},
+    system::{OpenWindow, WindowAction},
 };
+
+const SCRIPT: &str = "// ours";
 
 struct Rig {
     desk: Arc<Pretend>,
     screen: Arc<Screen>,
     guard: Arc<Guard>,
     photoshop: Arc<Photoshop>,
-    port: u16,
     _folder: tempfile::TempDir,
+}
+
+fn window(id: &str, app: &str) -> OpenWindow {
+    OpenWindow {
+        id: id.into(),
+        title: "x".into(),
+        app: app.into(),
+        minimized: false,
+        front: false,
+    }
 }
 
 fn rig() -> Rig {
     let (desk, screen, guard) = pretend::rig();
     let folder = tempfile::tempdir().unwrap();
-    desk.world().folder = Some(folder.path().to_path_buf());
-    let photoshop = Photoshop::new(guard.clone());
-    let port = photoshop.open(0).unwrap();
+    {
+        let mut world = desk.world();
+        world.folder = Some(folder.path().to_path_buf());
+        world.front = Some(front("1", "Safari"));
+        world.open = vec![window("2", "Adobe Photoshop 2027")];
+        // The pretend clock stands still; only tests move it.
+        world.frozen = true;
+    }
+    trust(&*desk, SCRIPT).unwrap();
     Rig {
+        photoshop: Photoshop::new(guard.clone()),
         desk,
         screen,
         guard,
-        photoshop,
-        port,
         _folder: folder,
-    }
-}
-
-struct Plugin(WebSocket<TcpStream>);
-
-impl Plugin {
-    fn call(port: u16, origin: Option<&str>) -> Result<Self, String> {
-        let stream = TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        let mut asked = format!("ws://127.0.0.1:{port}")
-            .into_client_request()
-            .unwrap();
-        if let Some(origin) = origin {
-            let origin = HeaderValue::from_str(origin).unwrap();
-            asked.headers_mut().insert("origin", origin);
-        }
-        tungstenite::client(asked, stream)
-            .map(|(socket, _)| Self(socket))
-            .map_err(|e| e.to_string())
-    }
-
-    fn say(&mut self, what: &Value) {
-        self.0.send(Message::text(what.to_string())).unwrap();
-    }
-
-    fn hear(&mut self) -> Option<Value> {
-        loop {
-            match self.0.read() {
-                Ok(Message::Text(text)) => return serde_json::from_str(&text).ok(),
-                Ok(Message::Close(_)) | Err(_) => return None,
-                Ok(_) => {}
-            }
-        }
-    }
-
-    fn hello(port: u16, proof: &str, value: &str) -> (Self, Value) {
-        let mut plugin = Self::call(port, None).unwrap();
-        plugin.say(&json!({"hello": "0.2.0", "speaks": SPEAKS, proof: value}));
-        let answer = plugin.hear().unwrap();
-        (plugin, answer)
     }
 }
 
@@ -88,87 +61,76 @@ fn until(what: impl Fn() -> bool) {
     }
 }
 
-/// A plugin that is in, and its secret.
-fn connected(rig: &Rig) -> (Plugin, String) {
-    let code = rig.photoshop.new_code(0).unwrap();
-    let (mut plugin, answer) = Plugin::hello(rig.port, "code", &code);
-    assert_eq!(answer["welcome"], true);
-    let about =
-        json!({"version": "0.2.0", "photoshop": "28.0.1", "commands": "shape.box {}: a box."});
-    plugin.say(&json!({"about": about}));
-    until(|| rig.photoshop.ready());
-    (plugin, answer["secret"].as_str().unwrap().into())
+/// The script's side.
+struct Pretended {
+    folder: PathBuf,
+    said: usize,
+    heard: usize,
 }
 
-#[test]
-fn a_code_works_once_and_then_the_secret_does() {
-    let rig = rig();
-    assert_eq!(Plugin::hello(rig.port, "code", "ABCDEFGH").1["no"], "code");
-    let code = rig.photoshop.new_code(0).unwrap();
-    assert_eq!(code.len(), 8);
-    let (plugin, answer) = Plugin::hello(rig.port, "code", &code);
-    let secret = answer["secret"].as_str().unwrap().to_owned();
-    // Only its sum is kept.
-    let file = rig
-        .desk
-        .world()
-        .folder
-        .clone()
-        .unwrap()
-        .join("settings.toml");
-    assert!(!std::fs::read_to_string(file).unwrap().contains(&secret));
-    // One Photoshop at a time, and the code is used up.
-    assert_eq!(Plugin::hello(rig.port, "secret", &secret).1["no"], "taken");
-    assert_eq!(Plugin::hello(rig.port, "code", &code).1["no"], "code");
-    drop(plugin);
-    until(|| rig.photoshop.lock().line.is_none());
-    let (_plugin, answer) = Plugin::hello(rig.port, "secret", &secret);
-    assert_eq!(answer, json!({"welcome": true}));
-    assert_eq!(Plugin::hello(rig.port, "secret", "guess").1["no"], "secret");
-}
-
-#[test]
-fn a_code_ends_after_five_minutes_or_five_guesses() {
-    let rig = rig();
-    let code = rig.photoshop.new_code(0).unwrap();
-    assert_eq!(rig.photoshop.view()["seconds"], 300);
-    rig.desk.sleep(CODE_FOR);
-    assert_eq!(rig.photoshop.view()["code"], Value::Null);
-    assert_eq!(Plugin::hello(rig.port, "code", &code).1["no"], "code");
-    let code = rig.photoshop.new_code(0).unwrap();
-    for _ in 0..CODE_TRIES {
-        assert_eq!(Plugin::hello(rig.port, "code", "WRONGONE").1["no"], "code");
+impl Pretended {
+    /// The next script that Mikuda opens.
+    fn opened(desk: &Pretend, count: usize) -> Self {
+        until(|| desk.world().scripts.len() >= count);
+        let script = desk.world().scripts[count - 1].clone();
+        assert!(script.ends_with("mikuda.psjs"));
+        Self {
+            folder: script.parent().unwrap().into(),
+            said: 0,
+            heard: 0,
+        }
     }
-    assert_eq!(Plugin::hello(rig.port, "code", &code).1["no"], "code");
-}
 
-#[test]
-fn a_web_page_and_a_plugin_of_another_time_are_refused() {
-    let rig = rig();
-    for origin in ["https://example.com", "http://127.0.0.1:47613"] {
-        assert!(Plugin::call(rig.port, Some(origin)).is_err(), "{origin}");
+    fn start(&self) -> Value {
+        let text = fs::read_to_string(self.folder.join("mikuda.psjs")).unwrap();
+        let line = text.lines().next().unwrap();
+        let line = line.strip_prefix("const MIKUDA = ").unwrap();
+        serde_json::from_str(line.strip_suffix(';').unwrap()).unwrap()
     }
-    assert!(Plugin::call(rig.port, Some("file://")).is_ok());
-    let mut plugin = Plugin::call(rig.port, None).unwrap();
-    let code = rig.photoshop.new_code(0).unwrap();
-    plugin.say(&json!({"hello": "9", "speaks": SPEAKS + 1, "code": code}));
-    assert_eq!(plugin.hear().unwrap()["no"], "version");
+
+    fn say(&mut self, what: &Value) {
+        self.said += 1;
+        let file = self.folder.join(format!("heard-{}.json", self.said));
+        settings::write_safely(&file, &what.to_string()).unwrap();
+    }
+
+    fn hello(&mut self) {
+        self.say(&json!({"hello": true, "speaks": SPEAKS}));
+    }
+
+    fn hear(&mut self) -> Value {
+        self.heard += 1;
+        let file = self.folder.join(format!("say-{}.json", self.heard));
+        until(|| file.exists());
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
+    }
+
+    fn stopped(&self) -> bool {
+        self.folder.join("stop").exists()
+    }
+
+    /// Do a plan as asked.
+    fn plan(&mut self, mine: &Value) -> Value {
+        let plan = self.hear();
+        let number = &plan["number"];
+        for step in plan["steps"].as_array().unwrap() {
+            let mut step = step.clone();
+            step["id"] = 4.into();
+            step["jpeg"] = JPEG.into();
+            self.say(&json!({"number": number, "step": step}));
+        }
+        self.say(&json!({"number": number, "result": {"how": "finished"}, "mine": mine}));
+        plan
+    }
 }
 
-#[test]
-fn forget_ends_the_line_and_the_secret() {
-    let rig = rig();
-    let (mut plugin, secret) = connected(&rig);
-    rig.photoshop.forget().unwrap();
-    assert_eq!(plugin.hear().unwrap()["do"], "forget");
-    assert!(plugin.hear().is_none());
-    assert_eq!(Plugin::hello(rig.port, "secret", &secret).1["no"], "secret");
-    assert_eq!(rig.photoshop.view()["known"], false);
-}
+/// The smallest start of a JPEG.
+const JPEG: &str = "/9j/4AAQ";
 
 fn hands(rig: &Rig) -> Hands {
     Hands::new(rig.guard.clone(), rig.screen.clone(), None).with_photoshop(Design {
         line: rig.photoshop.clone(),
+        script: SCRIPT.into(),
         recipes: vec![("label-box".into(), "A filled box.".into())],
     })
 }
@@ -181,70 +143,92 @@ fn steps(names: &[&str]) -> Value {
     json!({"steps": steps})
 }
 
+fn touch(rig: &Rig, what: Hand) {
+    rig.desk.now_happens(pretend::user(what));
+    rig.guard.tick();
+    rig.desk.world().clock += ms(200);
+    rig.guard.tick();
+}
+
+const PRESS: Hand = Hand::Press {
+    on_mikuda: false,
+    at: (5, 5),
+};
+
 #[test]
-fn a_plan_runs_with_its_steps_and_picture_and_then_the_screen_is_refused() {
+fn the_script_builds_then_ends_and_only_then_the_mouse_is_free() {
     let rig = rig();
-    let (mut plugin, _) = connected(&rig);
     let ticket = rig.guard.begin_talking().unwrap();
     let hands = hands(&rig);
     let run = |tool: &str, input: &Value| hands.run(ticket, hands::read(tool, input)).unwrap();
-
-    let read = run(
-        "photoshop",
-        &json!({"read": ["commands", "label-box", "none"]}),
+    let read = run("photoshop", &json!({"read": ["label-box", "none"]}));
+    assert!(read.text.contains("A filled box.") && read.text.contains("Not there"));
+    assert!(
+        run("photoshop", &json!({"finish": true})).failed,
+        "nothing is open"
     );
-    assert!(read.text.contains("a box.") && read.text.contains("A filled box."));
-    assert!(read.text.contains("Not there") && !read.failed);
+    let mine = json!([{"doc": 7, "names": {"title": 4}, "layers": [[4, "Title"]]}]);
 
-    // The pretend clock stands still while the plugin answers.
-    rig.desk.world().frozen = true;
-    let other = thread::spawn(move || {
-        let plan = plugin.hear().unwrap();
-        let number = plan["number"].clone();
-        for step in plan["steps"].as_array().unwrap() {
-            let mut step = step.clone();
-            step["id"] = 4.into();
-            step["jpeg"] = BASE64.into();
-            plugin.say(&json!({"number": number, "step": step}));
+    thread::scope(|scope| {
+        let (desk, kept) = (&rig.desk, &mine);
+        let script = scope.spawn(move || {
+            let mut script = Pretended::opened(desk, 1);
+            assert_eq!(script.start()["mine"], Value::Null);
+            // Photoshop came in front to start it.
+            desk.world().front = Some(front("2", "Adobe Photoshop 2027"));
+            script.hello();
+            let first = script.plan(kept);
+            let second = script.plan(kept);
+            assert_eq!(script.hear()["do"], "bye");
+            script.say(&json!({"ended": true}));
+            // So the three seconds of notice pass.
+            desk.world().frozen = false;
+            (first, second)
+        });
+        let answer = run("photoshop", &steps(&["title", "label"]));
+        assert!(!answer.failed && answer.text.starts_with("All 2 steps done"));
+        assert!(answer.text.contains("\"id\":4") && !answer.text.contains("jpeg"));
+        assert_eq!(answer.pictures.len(), 2);
+        // The user's own window came back.
+        let shown = (WindowAction::Show, "1".to_string());
+        assert!(rig.desk.world().window_acts.contains(&shown));
+        for (tool, input) in [
+            ("look", json!({})),
+            ("act", json!({"action": "keys", "keys": "Ctrl+S"})),
+        ] {
+            assert!(run(tool, &input).text.contains("only the photoshop tool"));
         }
-        plugin.say(&json!({"number": 99, "result": {"how": "failed"}}));
-        plugin.say(&json!({"number": number, "result": {"how": "finished"}}));
-        (plugin, plan)
+        assert!(matches!(
+            rig.guard.hands_off(ticket),
+            Err(Trouble::Refused(_))
+        ));
+        assert!(!run("photoshop", &steps(&["spot"])).failed);
+        let asked_at = rig.desk.now();
+        assert!(!run("photoshop", &json!({"finish": true})).failed);
+        assert!(rig.desk.now() - asked_at >= Duration::from_secs(3));
+        let (first, second) = script.join().unwrap();
+        assert_eq!(first["work"], json!(ticket));
+        assert_ne!(first["number"], second["number"]);
     });
-    let answer = run("photoshop", &steps(&["title", "label"]));
-    let (_plugin, plan) = other.join().unwrap();
-    assert_eq!(
-        (&plan["do"], &plan["work"]),
-        (&json!("plan"), &json!(ticket))
+    assert_eq!(rig.desk.world().scripts.len(), 1, "one script for one work");
+    let told = rig.screen.steps.lock().unwrap().join("|");
+    assert!(
+        told.contains("Design ready. I'll use the mouse now"),
+        "{told}"
     );
-    assert!(!answer.failed && answer.text.starts_with("All 2 steps done"));
-    assert!(answer.text.contains("\"id\":4") && !answer.text.contains("jpeg"));
-    assert_eq!(answer.pictures.len(), 2);
-    assert_eq!(rig.screen.sites.lock().unwrap().as_slice(), [NAME]);
-    assert!(hands.done()[0].contains("title, label"));
+    rig.guard.hands_off(ticket).unwrap();
+    assert!(rig.desk.world().sent.is_empty());
     assert!(hands.recorded().is_none());
-
-    let pictures = rig.desk.world().sent.len();
-    for (tool, input) in [
-        ("look", json!({})),
-        ("act", json!({"action": "keys", "keys": "Ctrl+S"})),
-    ] {
-        assert!(run(tool, &input).text.contains("only the photoshop tool"));
-    }
-    assert!(matches!(
-        rig.guard.hands_off(ticket),
-        Err(Trouble::Refused(_))
-    ));
-    assert_eq!(rig.desk.world().sent.len(), pictures);
+    assert!(hands.done()[0].contains("title, label"));
+    // Now a hand anywhere takes over, as in any work.
+    touch(&rig, PRESS);
+    assert_eq!(rig.guard.state(), State::Paused);
+    assert!(rig.photoshop.has_design());
 }
-
-/// The smallest start of a JPEG.
-const BASE64: &str = "/9j/4AAQ";
 
 #[test]
 fn a_step_that_failed_says_what_is_done_and_wrong_calls_are_refused() {
     let rig = rig();
-    let (mut plugin, _) = connected(&rig);
     let ticket = rig.guard.begin_talking().unwrap();
     let hands = hands(&rig);
     for bad in [
@@ -254,78 +238,125 @@ fn a_step_that_failed_says_what_is_done_and_wrong_calls_are_refused() {
         json!({"steps": [{"as": "x"}]}),
         json!({"steps": ["shape.box"]}),
         json!({"steps": [{"do": "x"}], "code": "1"}),
+        json!({"finish": false}),
+        json!({"finish": true, "steps": [{"do": "x"}]}),
     ] {
         assert!(hands::read("photoshop", &bad).is_err(), "{bad}");
     }
-    rig.desk.world().frozen = true;
-    let other = thread::spawn(move || {
-        let number = plugin.hear().unwrap()["number"].clone();
-        plugin.say(&json!({"number": number, "step": {"do": "shape.box", "as": "a"}}));
-        plugin.say(
-            &json!({"number": number, "result": {"how": "failed", "why": "text.add: no font"}}),
-        );
-        plugin
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut script = Pretended::opened(&rig.desk, 1);
+            script.hello();
+            let number = script.hear()["number"].clone();
+            // An answer to something else counts for nothing.
+            script.say(&json!({"number": 99, "result": {"how": "finished"}}));
+            script.say(&json!({"number": number, "step": {"do": "shape.box", "as": "a"}}));
+            script.say(&json!({"number": number, "result": {"how": "failed", "why": "no font"}}));
+        });
+        let answer = hands
+            .run(ticket, hands::read("photoshop", &steps(&["a", "b"])))
+            .unwrap();
+        assert!(answer.failed && answer.text.contains("Step 2 was not done: no font"));
+        assert!(answer.text.contains("never repeat"));
     });
-    let answer = hands
-        .run(ticket, hands::read("photoshop", &steps(&["a", "b"])))
-        .unwrap();
-    let _plugin = other.join().unwrap();
-    assert!(
-        answer.failed
-            && answer
-                .text
-                .contains("Step 2 was not done: text.add: no font")
-    );
-    assert!(answer.text.contains("never repeat"));
 }
 
-/// Start a plan that the plugin never answers, and hear how it ends.
-fn cut_off(rig: &Rig, end: impl FnOnce(&Rig, &mut Option<Plugin>)) -> Option<Value> {
-    let (plugin, _) = connected(rig);
-    let mut plugin = Some(plugin);
+/// Start a plan that the script never answers, end it somehow, and look that
+/// the script was told to stop.
+fn cut_off(rig: &Rig, end: impl FnOnce(&Rig, &mut Pretended)) -> Pretended {
     let ticket = rig.guard.begin_talking().unwrap();
-    rig.desk.world().frozen = true;
     let hands = hands(rig);
+    let count = rig.desk.world().scripts.len() + 1;
     thread::scope(|scope| {
         let work = scope.spawn(|| hands.run(ticket, hands::read("photoshop", &steps(&["a"]))));
-        let plan = plugin.as_mut().unwrap().hear().unwrap();
-        assert_eq!(plan["do"], "plan");
-        end(rig, &mut plugin);
+        let mut script = Pretended::opened(&rig.desk, count);
+        script.hello();
+        assert_eq!(script.hear()["do"], "plan");
+        end(rig, &mut script);
         assert!(matches!(work.join().unwrap(), Err(Trouble::Ended)));
-    });
-    let last = plugin.as_mut().and_then(Plugin::hear);
-    if let Some(last) = &last {
-        assert_eq!(
-            (&last["do"], &last["work"]),
-            (&json!("stop"), &json!(ticket))
-        );
-    }
-    last
+        until(|| script.stopped());
+        script
+    })
 }
 
 #[test]
-fn stop_reaches_the_plugin() {
+fn stop_reaches_the_script_and_so_does_the_end_of_the_work() {
     let rig = rig();
-    assert!(cut_off(&rig, |rig, _| rig.guard.press(Whose::User, Press::Stop)).is_some());
+    cut_off(&rig, |rig, _| rig.guard.press(Whose::User, Press::Stop));
     assert_eq!(rig.guard.state(), State::Stopped);
+
+    // The work ends while nothing runs: the watcher tells the script.
+    let files = rig.photoshop.files_folder().unwrap();
+    let folder = rig.photoshop.folder().unwrap();
+    let ticket = rig.guard.begin_talking().unwrap();
+    let run = Run::new(&rig.guard, ticket, &folder, &files, SCRIPT, &Value::Null).unwrap();
+    let place = run.script().parent().unwrap().to_path_buf();
+    let alive = || fs::read_to_string(place.join("alive")).unwrap();
+    until(|| alive() != "0");
+    assert!(!place.join("stop").exists());
+    rig.guard.finish(ticket);
+    until(|| place.join("stop").exists());
 }
 
 #[test]
-fn a_plugin_that_goes_away_or_stays_silent_ends_the_work() {
+fn a_script_that_ends_or_stays_silent_ends_the_work() {
     let gone = rig();
-    cut_off(&gone, |_, plugin| drop(plugin.take()));
+    cut_off(&gone, |_, script| script.say(&json!({"ended": true})));
     assert_eq!(gone.screen.problems.lock().unwrap().as_slice(), [GONE]);
     let silent = rig();
-    let end = |rig: &Rig, _: &mut Option<Plugin>| rig.desk.world().clock += SILENT;
-    assert!(cut_off(&silent, end).is_some());
+    cut_off(&silent, |rig, _| rig.desk.world().clock += SILENT);
     assert_eq!(silent.screen.problems.lock().unwrap().as_slice(), [UNKNOWN]);
 }
 
-fn touch(rig: &Rig, what: Hand) {
-    rig.desk.now_happens(pretend::user(what));
-    rig.guard.tick();
-    rig.desk.sleep(ms(200));
-    rig.guard.tick();
+#[test]
+fn after_a_pause_the_next_script_knows_the_document() {
+    let rig = rig();
+    let mine = json!([{"doc": 7, "names": {}, "layers": [[4, "Title"]]}]);
+    let mut script = cut_off(&rig, |rig, _| {
+        rig.desk.world().front = Some(front("2", "Photoshop"));
+        touch(rig, PRESS);
+    });
+    assert_eq!(rig.guard.state(), State::Paused);
+    // It ends its step, and says what is there.
+    script.say(&json!({"number": 1, "result": {"how": "stopped"}, "mine": mine}));
+    script.say(&json!({"ended": true}));
+    rig.guard.resume();
+    let ticket = rig.guard.begin_talking().unwrap();
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut script = Pretended::opened(&rig.desk, 2);
+            assert_eq!(script.start()["mine"], mine);
+            script.hello();
+            script.plan(&mine);
+        });
+        let done = hands(&rig).run(ticket, hands::read("photoshop", &steps(&["a"])));
+        assert!(!done.unwrap().failed);
+    });
+}
+
+#[test]
+fn a_start_that_got_lost_is_tried_once_more_and_then_it_says_so() {
+    let rig = rig();
+    rig.desk.world().frozen = false;
+    let ticket = rig.guard.begin_talking().unwrap();
+    let done = hands(&rig).run(ticket, hands::read("photoshop", &steps(&["a"])));
+    assert!(matches!(done, Err(Trouble::Ended)));
+    assert_eq!(rig.desk.world().scripts.len(), 2);
+    let problems = rig.screen.problems.lock().unwrap().clone();
+    assert_eq!(problems, [NOT_STARTED]);
+    // The first one finds its folder gone if it starts late.
+    assert!(!rig.desk.world().scripts[0].exists());
+}
+
+#[test]
+fn a_script_that_was_changed_is_never_opened() {
+    let rig = rig();
+    let ticket = rig.guard.begin_talking().unwrap();
+    let done = rig
+        .photoshop
+        .plan(ticket, "// other", &[json!({"do": "x"})], |_| {});
+    assert!(matches!(done, Err(Trouble::Refused(_))));
+    assert!(rig.desk.world().scripts.is_empty());
 }
 
 #[test]
@@ -333,13 +364,13 @@ fn hands_are_free_everywhere_but_in_photoshop() {
     let rig = rig();
     let ticket = rig.guard.begin_talking().unwrap();
     rig.guard.only_design(ticket).unwrap();
-    rig.guard.only_design(ticket).unwrap();
-    let press = Hand::Press {
-        on_mikuda: false,
-        at: (5, 5),
-    };
+    rig.desk.world().front = Some(front("2", "Adobe Photoshop 2027"));
+    // Photoshop came in front by itself: this key was meant for another app.
+    touch(&rig, Hand::Key);
+    assert_eq!(rig.guard.state(), State::Running);
+    rig.guard.design_started(ticket).unwrap();
     rig.desk.world().front = Some(front("1", "Safari"));
-    for what in [Hand::Key, press, Hand::Scroll, Hand::Move { dx: 90, dy: 0 }] {
+    for what in [Hand::Key, PRESS, Hand::Scroll, Hand::Move { dx: 90, dy: 0 }] {
         touch(&rig, what);
         assert_eq!(rig.guard.state(), State::Running, "{what:?}");
     }
@@ -357,7 +388,7 @@ fn hands_are_free_everywhere_but_in_photoshop() {
         State::Running,
         "only moving, or on Mikuda"
     );
-    touch(&rig, press);
+    touch(&rig, PRESS);
     assert_eq!(rig.guard.state(), State::Paused);
     assert_eq!(
         rig.guard.send_design(ticket, || panic!("sent")),
@@ -370,11 +401,12 @@ fn going_on_and_on_in_photoshop_still_pauses() {
     let rig = rig();
     let ticket = rig.guard.begin_talking().unwrap();
     rig.guard.only_design(ticket).unwrap();
+    rig.guard.design_started(ticket).unwrap();
     rig.desk.world().front = Some(front("2", "Adobe Photoshop 2027"));
     for _ in 0..12 {
         rig.desk.now_happens(pretend::user(Hand::Scroll));
         rig.guard.tick();
-        rig.desk.sleep(ms(10));
+        rig.desk.world().clock += ms(10);
     }
     assert_eq!(rig.guard.state(), State::Paused);
 }
@@ -384,16 +416,18 @@ fn a_second_touch_that_brings_photoshop_up_pauses_too() {
     let rig = rig();
     let ticket = rig.guard.begin_talking().unwrap();
     rig.guard.only_design(ticket).unwrap();
-    rig.desk.world().front = Some(front("1", "Safari"));
+    rig.guard.design_started(ticket).unwrap();
     for _ in 0..2 {
         rig.desk.now_happens(pretend::user(Hand::Key));
         rig.guard.tick();
-        rig.desk.sleep(ms(70));
+        rig.desk.world().clock += ms(70);
     }
     rig.guard.tick();
     assert_eq!(rig.guard.state(), State::Running);
-    rig.desk.world().front = Some(front("2", "Photoshop"));
-    rig.desk.sleep(ms(80));
+    rig.desk.now_happens(change(|world| {
+        world.front = Some(front("2", "Photoshop"));
+        world.clock += ms(80);
+    }));
     rig.guard.tick();
     assert_eq!(rig.guard.state(), State::Paused);
 }
@@ -421,6 +455,9 @@ fn only_work_in_photoshop_may_send_and_background_never_turns_into_it() {
         rig.guard.only_design(ticket),
         Err(Trouble::Refused(_))
     ));
+    // Nor does the end of a design free the hands of Background.
+    rig.guard.design_over(ticket).unwrap();
+    assert!(rig.guard.hands_off(ticket).is_err());
     let other = rig.guard.begin_talking().unwrap();
     rig.guard.only_design(other).unwrap();
     let sent = rig.guard.send_behind(other, || panic!("sent"));
@@ -430,20 +467,25 @@ fn only_work_in_photoshop_may_send_and_background_never_turns_into_it() {
 #[test]
 fn the_test_button_tells_how_it_went() {
     let rig = rig();
-    assert!(rig.photoshop.test(rig.screen.clone()).is_err());
-    let (mut plugin, _) = connected(&rig);
-    rig.desk.world().frozen = true;
-    rig.photoshop.test(rig.screen.clone()).unwrap();
+    rig.photoshop
+        .test(rig.screen.clone(), SCRIPT.into())
+        .unwrap();
     assert!(
-        rig.photoshop.test(rig.screen.clone()).is_err(),
+        rig.photoshop
+            .test(rig.screen.clone(), SCRIPT.into())
+            .is_err(),
         "one at a time"
     );
-    let asked = plugin.hear().unwrap();
+    let mut script = Pretended::opened(&rig.desk, 1);
+    script.hello();
+    let asked = script.hear();
     assert_eq!(asked["do"], "test");
     for name in ["shape.box", "shape.box", "text.add"] {
-        plugin.say(&json!({"number": asked["number"], "step": {"do": name}}));
+        script.say(&json!({"number": asked["number"], "step": {"do": name}}));
     }
-    plugin.say(&json!({"number": asked["number"], "result": {"good": true}}));
+    script.say(&json!({"number": asked["number"], "result": {"good": true}}));
+    assert_eq!(script.hear()["do"], "bye");
+    script.say(&json!({"ended": true}));
     until(|| rig.photoshop.view()["test"]["running"] == false);
     let test = rig.photoshop.view()["test"].clone();
     assert_eq!((&test["good"], &test["tried"]), (&json!(true), &json!(2)));
@@ -471,50 +513,66 @@ fn photoshop_is_known_by_its_name_on_every_system() {
     }
 }
 
-/// The plugin's own code against our own line, with a pretend Photoshop.
-/// Needs Node and the `mikuda-skills` folder beside this one.
+/// The real script of the `mikuda-skills` folder beside this one, in Node,
+/// with a pretend Photoshop and real files.
 #[test]
 #[ignore = "needs Node and the mikuda-skills repository"]
-fn the_real_plugin_code_connects_tests_and_makes_the_example() {
-    let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../mikuda-skills");
-    let example = std::fs::read_to_string(repository.join("photoshop-expert/examples/hiring.json"));
-    let example: Value = serde_json::from_str(&example.unwrap()).unwrap();
-    let plan = example["steps"]
-        .as_array()
-        .unwrap_or_else(|| example.as_array().unwrap());
+fn the_real_script_tests_itself_makes_the_example_and_knows_it_again() {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mikuda-skills");
+    let script = fs::read_to_string(repository.join("photoshop-expert/script.js")).unwrap();
+    let example = fs::read_to_string(repository.join("photoshop-expert/examples/hiring.json"));
+    let plan: Vec<Value> = serde_json::from_str(&example.unwrap()).unwrap();
     let rig = rig();
-    let code = rig.photoshop.new_code(0).unwrap();
-    let mut node = std::process::Command::new("node")
-        .arg(repository.join("tools/pretend-panel.js"))
-        .args([rig.port.to_string(), code])
-        .spawn()
-        .unwrap();
-    until(|| rig.photoshop.ready());
-    assert!(rig.photoshop.commands().contains("layer.adjust"));
-    rig.desk.world().frozen = true;
-    rig.photoshop.test(rig.screen.clone()).unwrap();
-    until(|| rig.photoshop.view()["test"]["running"] == false);
-    let test = rig.photoshop.view()["test"].clone();
+    // A place with a space, as on a Mac.
+    let home = rig._folder.path().join("Application Support");
+    rig.desk.world().folder = Some(home);
+    trust(&*rig.desk, &script).unwrap();
+    let files = rig.photoshop.files_folder().unwrap();
+    for name in ["person.jpg", "camera.jpg", "ring-light.jpg"] {
+        fs::write(files.join(name), b"x").unwrap();
+    }
+    let node = |count: usize| {
+        let place = Pretended::opened(&rig.desk, count).folder;
+        std::process::Command::new("node")
+            .arg(repository.join("tools/pretend-photoshop.js"))
+            .arg(place.join("mikuda.psjs"))
+            .spawn()
+            .unwrap()
+    };
+    let tested = thread::scope(|scope| {
+        rig.photoshop
+            .test(rig.screen.clone(), script.clone())
+            .unwrap();
+        let first = scope.spawn(|| node(1).wait().unwrap());
+        until(|| rig.photoshop.view()["test"]["running"] == false);
+        assert!(first.join().unwrap().success());
+        rig.photoshop.view()["test"].clone()
+    });
+    assert_eq!(
+        (&tested["good"], &tested["tried"]),
+        (&json!(true), &json!(25)),
+        "{tested}"
+    );
     until(|| rig.guard.state() == State::Ready);
     let ticket = rig.guard.begin_talking().unwrap();
-    let answer = hands(&rig).run(ticket, hands::read("photoshop", &json!({"steps": plan})));
-    rig.photoshop.forget().unwrap();
-    let ended = node.wait().unwrap();
-    assert_eq!(
-        (&test["good"], &test["tried"]),
-        (&json!(true), &json!(25)),
-        "{test}"
-    );
-    let answer = answer.unwrap();
-    assert!(
-        !answer.failed,
-        "{}",
-        &answer.text[..answer.text.len().min(400)]
-    );
-    assert!(
-        answer
-            .text
-            .starts_with(&format!("All {} steps done", plan.len()))
-    );
-    assert!(ended.success(), "it ended when it was forgotten");
+    thread::scope(|scope| {
+        let second = scope.spawn(|| node(2).wait().unwrap());
+        rig.guard.only_design(ticket).unwrap();
+        let mut count = 0;
+        let made = rig
+            .photoshop
+            .plan(ticket, &script, &plan, |_| count += 1)
+            .unwrap();
+        assert_eq!(
+            (&made["how"], count),
+            (&json!("finished"), plan.len()),
+            "{made}"
+        );
+        let look = [json!({"do": "document.read"})];
+        let read = rig.photoshop.plan(ticket, &script, &look, |_| {}).unwrap();
+        assert_eq!(read["how"], "finished");
+        rig.photoshop.close(ticket).unwrap();
+        assert!(second.join().unwrap().success());
+    });
+    assert!(rig.photoshop.has_design());
 }

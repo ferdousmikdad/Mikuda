@@ -268,6 +268,10 @@ impl System for Mac {
         apps::open(launch)
     }
 
+    fn open_photoshop(&self, script: &std::path::Path) -> Result<(), String> {
+        apps::open_photoshop(script)
+    }
+
     fn apps(&self) -> Vec<(String, Launch)> {
         apps::list()
     }

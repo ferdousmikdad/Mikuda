@@ -1,6 +1,6 @@
 # The Photoshop plugin
 
-**Status:** the commands work in Photoshop 2027 on a Mac (2026-12-20). The connection is built and unit-tested, but not yet tried in real Photoshop. Lines marked **[check]** are beliefs to test in real Photoshop first.
+**Status:** the commands work in Photoshop 2027 on a Mac (2026-12-20). **The plugin is a spare since 2026-12-20:** Mikuda uses a script instead, see [script.md](script.md), and has no WebSocket any more (it was in commit c8b3d16). The commands in section 2 are the same for both. Lines marked **[check]** are beliefs to test in real Photoshop first.
 
 ## 1. What it is
 

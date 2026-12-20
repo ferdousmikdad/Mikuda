@@ -2639,46 +2639,66 @@ function recipeRow(routine) {
   row.append(forget);
   return row;
 }
-/* The Photoshop plugin: a code once, then Test. */
+/* Photoshop Expert: the Test, and the pictures it may use. */
 let photoshopTimer = 0;
+const asText = (file) => new Promise((then) => {
+  const reader = new FileReader();
+  reader.onload = () => then(String(reader.result).split(",")[1] || "");
+  reader.onerror = () => then("");
+  reader.readAsDataURL(file);
+});
+async function addPictures(files) {
+  for (const file of files) {
+    if (file.size > 30 * 1024 * 1024) { note(file.name + " is bigger than 30 MB."); continue; }
+    await change("photoshop-file", JSON.stringify({ name: file.name, data: await asText(file) }));
+  }
+  loadPhotoshop();
+}
 async function loadPhotoshop() {
   clearTimeout(photoshopTimer);
   const card = $("photoshopcard");
   const got = await get("photoshop");
-  if (!got) { card.hidden = true; return; }
-  card.hidden = false;
+  card.hidden = !got || !got.on;
+  if (card.hidden) { return; }
+  const testing = !!(got.test && got.test.running);
   const line = el("div", "switch");
-  const words = el("span", null, "Connect Photoshop");
+  const words = el("span", null, "Photoshop Expert");
   words.style.flex = "1";
-  const state = got.connected ? "Connected to Photoshop " + got.photoshop + "."
-    : got.known ? "Waiting for Photoshop. Open it, then Plugins > Mikuda."
-    : "Mikuda designs with its own plugin, and your mouse stays free.";
-  words.append(el("br"), el("span", "quiet small", state));
-  const buttons = el("span", "row");
-  const button = (label, look, what) => {
-    const one = el("button", look, label);
-    one.type = "button";
-    one.addEventListener("click", async () => { await change(what); loadPhotoshop(); });
-    buttons.append(one);
-    return one;
-  };
-  const testing = got.test && got.test.running;
-  if (got.connected) { button(testing ? "Testing…" : "Test", "main small", "photoshop-test").disabled = !!testing; }
-  else { button(got.code ? "New code" : "Connect", got.known ? "plain small" : "main small", "photoshop-connect"); }
-  if (got.known) { buttons.append(sureButton("Disconnect", async () => { await change("photoshop-forget"); loadPhotoshop(); })); }
-  line.append(words, buttons);
+  words.append(el("br"), el("span", "quiet small", "Show a picture you like and say: make one like this. Photoshop comes in front for a few seconds at the start, and is busy until the design is ready."));
+  const test = el("button", "main small", testing ? "Testing…" : "Test");
+  test.type = "button";
+  test.disabled = testing;
+  test.addEventListener("click", async () => { await change("photoshop-test"); loadPhotoshop(); });
+  line.append(words, test);
   card.replaceChildren(line);
-  if (got.code && !got.connected) {
-    const steps = el("ol");
-    for (const step of ["Open Photoshop.", "Add Mikuda's plugin, once. Its folder is photoshop-expert/plugin in mikuda-skills.", "In Photoshop: Plugins > Mikuda.", "Type this code there and press Connect:"]) { steps.append(el("li", null, step)); }
-    const code = el("p", null, got.code);
-    code.style.cssText = "font: 600 22px ui-monospace, Consolas, monospace; letter-spacing: 2px; user-select: text";
-    card.append(steps, code, el("p", "quiet small", "Works once, for " + Math.max(1, Math.ceil(got.seconds / 60)) + " more min."));
-  }
   if (got.test && !testing) {
     card.append(el("p", null, got.test.good ? "✓ Everything works: " + got.test.tried + " commands." : "Not everything works. " + got.test.why));
   }
-  if ((got.code || got.known || testing) && card.offsetParent) { photoshopTimer = setTimeout(loadPhotoshop, 1500); }
+  const pick = el("input");
+  pick.type = "file";
+  pick.accept = "image/png,image/jpeg";
+  pick.multiple = true;
+  pick.hidden = true;
+  pick.addEventListener("change", () => addPictures([...pick.files]));
+  const tools = el("div", "tools");
+  const add = el("button", null, "Add pictures");
+  add.type = "button";
+  add.addEventListener("click", () => pick.click());
+  const show = el("button", "plain", "Show folder");
+  show.type = "button";
+  show.addEventListener("click", () => change("photoshop-folder"));
+  tools.append(add, show, pick);
+  card.append(el("p", "quiet small", "Your logo and photos, JPG or PNG. Drop them here too. Give them clear names, such as logo or me-with-laptop. Your brand colours and font go in Your design taste below."));
+  for (const name of got.files) {
+    const row = el("div", "recipe");
+    row.append(el("span", null, name), sureButton("Remove", async () => { await change("photoshop-file-remove", name); loadPhotoshop(); }));
+    row.firstChild.style.flex = "1";
+    card.append(row);
+  }
+  card.append(tools);
+  card.ondragover = (event) => event.preventDefault();
+  card.ondrop = (event) => { event.preventDefault(); addPictures([...event.dataTransfer.files]); };
+  if (testing && card.offsetParent) { photoshopTimer = setTimeout(loadPhotoshop, 1500); }
 }
 async function loadSkills() {
   const list = $("skilllist");

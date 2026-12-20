@@ -338,10 +338,10 @@ struct Question {
 const WORDS_ONLY: &str = "This work may only answer, not use the computer.";
 const ONLY_POINTS: &str = "Show only and Guide never use the mouse or keyboard.";
 const ONLY_BEHIND: &str = "Background never uses your mouse, keyboard or screen.";
-const ONLY_DESIGNS: &str = "This work is in Photoshop, through Mikuda's plugin. It never uses the \
-                            mouse, keyboard or screen: use only the photoshop tool.";
+const ONLY_DESIGNS: &str = "Mikuda's script works in Photoshop now, so the mouse, keyboard and \
+                            screen are not used. To use them, end it with {\"finish\": true}.";
 const NO_BAR: &str = "Mikuda's bar cannot be shown, so nothing runs in Photoshop.";
-const NOT_DESIGN: &str = "Only work in Photoshop may use its plugin.";
+const NOT_DESIGN: &str = "Only work in Photoshop may use its script.";
 /// After a touch, how long until the window it brought up is in front.
 const TOUCH_SETTLES: Duration = Duration::from_millis(80);
 const NOT_BEHIND: &str = "Only Background works in Mikuda's own Chrome window.";
@@ -415,12 +415,15 @@ struct Inner {
     /// Background: this work happens in Mikuda's own Chrome window. Nothing
     /// is ever sent to the computer, and the user's hands are free.
     behind: bool,
-    /// The same, but in Photoshop through Mikuda's plugin. `behind` is true
+    /// The same, but in Photoshop through Mikuda's script. `behind` is true
     /// too. Only a touch in Photoshop pauses it.
     designing: bool,
     /// The first and the last time the user pressed or scrolled somewhere
     /// since the front app was last looked at, while designing.
     touched: Option<(Duration, Duration)>,
+    /// The script runs. Before that Photoshop came in front by itself, so a
+    /// hand there was not meant for it.
+    design_runs: bool,
     /// What the user's hands did while this work points, for Guide. Kinds
     /// only: never which key.
     seen: VecDeque<(Duration, Hand)>,
@@ -487,6 +490,7 @@ impl Guard {
                 behind: false,
                 designing: false,
                 touched: None,
+                design_runs: false,
                 seen: VecDeque::new(),
                 stops: 0,
             }),
@@ -774,7 +778,7 @@ impl Guard {
             // The user works elsewhere: only Esc answers a question.
             if what == Hand::EscDown && inner.state == State::Asking {
                 self.end(inner, tell, State::Paused);
-            } else if inner.designing && !matches!(what, Hand::Move { .. }) {
+            } else if inner.design_runs && !matches!(what, Hand::Move { .. }) {
                 let first = inner.touched.map_or(at, |(first, _)| first);
                 inner.touched = Some((first, at));
             }
@@ -803,6 +807,7 @@ impl Guard {
         inner.pointing = false;
         inner.behind = false;
         inner.designing = false;
+        inner.design_runs = false;
         inner.touched = None;
         inner.seen.clear();
         inner.state = next;
@@ -895,6 +900,7 @@ impl Guard {
             inner.pointing = false;
             inner.behind = false;
             inner.designing = false;
+            inner.design_runs = false;
             inner.touched = None;
             inner.seen.clear();
             // What the last work said or drew.
@@ -1039,7 +1045,7 @@ impl Guard {
         })
     }
 
-    /// From now on this work is in Photoshop, through Mikuda's plugin. The
+    /// From now on this work is in Photoshop, through Mikuda's script. The
     /// mouse, the keyboard and the screen are refused, as in Background. The
     /// user's hands pause it only when they use Photoshop.
     pub fn only_design(&self, ticket: Ticket) -> Result<(), Trouble> {
@@ -1061,7 +1067,38 @@ impl Guard {
         })
     }
 
-    /// Send a plan to the plugin, only while this work may go on. `send`
+    /// The script runs: from now on a hand in Photoshop pauses the work.
+    pub fn design_started(&self, ticket: Ticket) -> Result<(), Trouble> {
+        self.with(|inner, _| {
+            Self::alive(inner, ticket)?;
+            inner.design_runs = inner.designing;
+            inner.touched = None;
+            Ok(())
+        })
+    }
+
+    /// The user just did something, and it is not known yet where.
+    pub fn design_touched(&self, ticket: Ticket) -> bool {
+        self.with(|inner, _| inner.run == ticket && inner.touched.is_some())
+    }
+
+    /// The script has ended, so this work may use the mouse and keyboard,
+    /// as any other.
+    pub fn design_over(&self, ticket: Ticket) -> Result<(), Trouble> {
+        self.with(|inner, _| {
+            Self::alive(inner, ticket)?;
+            if inner.designing {
+                inner.behind = false;
+                inner.designing = false;
+                inner.design_runs = false;
+                inner.touched = None;
+                inner.care = Care::Between;
+            }
+            Ok(())
+        })
+    }
+
+    /// Send a plan to the script, only while this work may go on. `send`
     /// runs under the lock, so nothing can be sent after a stop. It must not
     /// wait.
     pub fn send_design(&self, ticket: Ticket, send: impl FnOnce()) -> Result<(), Trouble> {

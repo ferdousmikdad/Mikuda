@@ -21,6 +21,7 @@ use std::{
     time::Duration,
 };
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
 use tiny_skia::{Color, Pixmap};
 
@@ -53,6 +54,8 @@ use story::{Story, Who};
 
 /// A request bigger than this is refused.
 const BIGGEST: usize = 16 * 1024;
+/// Only for a picture the user adds for Photoshop, with the right secret.
+const BIGGEST_PICTURE: usize = crate::photoshop::FILE_AT_MOST / 3 * 4 + BIGGEST;
 /// How long one connection may take to send its request.
 const SLOW: Duration = Duration::from_secs(5);
 /// Connections handled at the same time, at most.
@@ -127,7 +130,7 @@ impl Asked {
 }
 
 /// Read one request. None when it is broken or too big.
-pub fn read(raw: &[u8]) -> Option<Asked> {
+pub fn read(raw: &[u8], most: usize) -> Option<Asked> {
     let end = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..end]).ok()?;
     let mut lines = head.split("\r\n");
@@ -151,7 +154,7 @@ pub fn read(raw: &[u8]) -> Option<Asked> {
         Some(length) => length.parse().ok()?,
         None => 0,
     };
-    if asked.header("transfer-encoding").is_some() || end + 4 + length > BIGGEST {
+    if asked.header("transfer-encoding").is_some() || end + 4 + length > most {
         return None;
     }
     let body = raw.get(end + 4..end + 4 + length)?;
@@ -261,7 +264,7 @@ pub struct Parts {
     pub jobs: Option<Arc<crate::job::Jobs>>,
     /// The line to the Chrome add-on.
     pub web: Arc<Web>,
-    /// The line to the Photoshop plugin.
+    /// Work in Photoshop, through Mikuda's script.
     pub photoshop: Arc<crate::photoshop::Photoshop>,
     /// The last tasks, kept on this PC.
     pub history: Arc<History>,
@@ -388,6 +391,16 @@ impl Window {
         }
     }
 
+    /// How big this request may be.
+    fn most(&self, raw: &[u8]) -> usize {
+        let picture = format!("POST /{}/photoshop-file HTTP/", self.secret);
+        if !self.secret.is_empty() && raw.starts_with(picture.as_bytes()) {
+            BIGGEST_PICTURE
+        } else {
+            BIGGEST
+        }
+    }
+
     fn serve(&self, mut stream: TcpStream) {
         let _ = stream.set_read_timeout(Some(SLOW));
         let _ = stream.set_write_timeout(Some(SLOW));
@@ -401,7 +414,7 @@ impl Window {
                 Ok(0) | Err(_) => break,
                 Ok(n) => raw.extend_from_slice(&piece[..n]),
             }
-            if raw.len() > BIGGEST {
+            if raw.len() > self.most(&raw) {
                 break;
             }
         }
@@ -445,10 +458,11 @@ impl Window {
     /// The answer to one raw request. Everything that is not exactly what
     /// our page sends is refused.
     pub fn answer(&self, raw: &[u8]) -> Answer {
-        if raw.len() > BIGGEST {
+        let most = self.most(raw);
+        if raw.len() > most {
             return Answer::text(413, "Too big.");
         }
-        let Some(asked) = read(raw) else {
+        let Some(asked) = read(raw, most) else {
             return Answer::text(400, "Broken request.");
         };
         let ours = format!("127.0.0.1:{}", self.port);
@@ -487,7 +501,11 @@ impl Window {
             ("GET", "history") => self.history(),
             ("GET", "routines") => self.routines(),
             ("GET", "skills") => self.skills(),
-            ("GET", "photoshop") => Answer::json(&self.parts.photoshop.view()),
+            ("GET", "photoshop") => {
+                let mut view = self.parts.photoshop.view();
+                view["on"] = self.parts.skills.designer().is_some().into();
+                Answer::json(&view)
+            }
             ("GET", "memory") => self.memory(),
             ("GET", "watch") => self.watch(),
             ("GET", "video") => self.video_tool(),
@@ -1233,18 +1251,38 @@ impl Window {
                     },
                 }
             }
-            ("photoshop-connect", _) => {
-                match self.parts.photoshop.new_code(crate::photoshop::PORT) {
-                    Ok(_) => Answer::text(200, ""),
-                    Err(why) => Answer::text(409, &why),
+            ("photoshop-test", _) => match self.parts.skills.designer() {
+                Some((_, script)) => answered(
+                    self.parts
+                        .photoshop
+                        .test(Arc::new(self.parts.panel.clone()), script),
+                ),
+                None => Answer::text(409, "Turn on the Photoshop Expert skill first."),
+            },
+            ("photoshop-file", asked) => {
+                let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+                let name = asked["name"].as_str().unwrap_or_default();
+                let bytes = asked["data"]
+                    .as_str()
+                    .and_then(|data| BASE64_STANDARD.decode(data).ok());
+                match bytes {
+                    Some(bytes) => match self.parts.photoshop.add_file(name, &bytes) {
+                        Ok(name) => Answer::text(200, &name),
+                        Err(why) => Answer::text(409, &why),
+                    },
+                    None => Answer::text(400, "Broken request."),
                 }
             }
-            ("photoshop-test", _) => answered(
-                self.parts
-                    .photoshop
-                    .test(Arc::new(self.parts.panel.clone())),
-            ),
-            ("photoshop-forget", _) => answered(self.parts.photoshop.forget()),
+            ("photoshop-file-remove", name) => answered(self.parts.photoshop.remove_file(name)),
+            ("photoshop-folder", _) => {
+                let shown = self.parts.photoshop.files_folder().and_then(|folder| {
+                    let files = system
+                        .files()
+                        .ok_or("Showing files is not built here yet.")?;
+                    files.show(&folder)
+                });
+                answered(shown)
+            }
             ("taste-save", text) => answered(self.parts.skills.write_taste(text)),
             ("skill-delete", id) => answered(self.parts.skills.delete(id)),
             ("skill-show", id) => {

@@ -45,8 +45,8 @@ pub const NAMES: [&str; 25] = [
     "setup",
     // "true" once the user asked for the Chrome add-on.
     "add_on",
-    // What proves the Photoshop plugin is ours: see `photoshop`.
-    "photoshop_line",
+    // Which Photoshop script the user added: see `photoshop`.
+    "photoshop_script",
     // "true" once the user saw that their hand stops Mikuda on this Mac.
     "control_checked",
     // "yes" once the user was told where the words of the PC's sound go.

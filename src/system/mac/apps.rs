@@ -6,7 +6,7 @@ use std::{
     process::Command,
 };
 
-use objc2_app_kit::NSWorkspace;
+use objc2_app_kit::{NSRunningApplication, NSWorkspace};
 use objc2_foundation::{NSString, NSURL};
 
 use super::app_window;
@@ -102,9 +102,64 @@ pub fn open(launch: &Launch) -> Result<(), String> {
     }
 }
 
+/// The Photoshop that runs, else the newest one: there may be several.
+fn photoshop() -> Option<PathBuf> {
+    let id = NSString::from_str("com.adobe.Photoshop");
+    let running = NSRunningApplication::runningApplicationsWithBundleIdentifier(&id);
+    if let Some(app) = running.iter().next()
+        && let Some(place) = app.bundleURL().and_then(|url| url.path())
+    {
+        return Some(PathBuf::from(place.to_string()));
+    }
+    newest_photoshop(
+        std::fs::read_dir("/Applications")
+            .ok()?
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok()),
+    )
+    .map(|name| {
+        Path::new("/Applications")
+            .join(&name)
+            .join(format!("{name}.app"))
+    })
+    .filter(|app| app.exists())
+}
+
+/// "Adobe Photoshop 2027" from the names of folders.
+fn newest_photoshop(names: impl Iterator<Item = String>) -> Option<String> {
+    names
+        .filter(|name| {
+            name.strip_prefix("Adobe Photoshop ")
+                .is_some_and(|year| year.len() == 4 && year.parse::<u16>().is_ok())
+        })
+        .max()
+}
+
+pub fn open_photoshop(script: &Path) -> Result<(), String> {
+    let app = photoshop().ok_or("I found no Photoshop on this computer.")?;
+    let opened = Command::new("/usr/bin/open")
+        .arg("-a")
+        .args([&app, script])
+        .status();
+    match opened {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err("I could not open Photoshop.".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_newest_photoshop_is_taken() {
+        let names = |all: &[&str]| newest_photoshop(all.iter().map(|n| (*n).to_string()));
+        assert_eq!(
+            names(&["Adobe Photoshop 2025", "Adobe Photoshop 2027", "Safari.app"]).as_deref(),
+            Some("Adobe Photoshop 2027")
+        );
+        assert_eq!(names(&["Adobe Photoshop Elements", "Photos.app"]), None);
+    }
 
     #[test]
     fn the_users_own_browser_opens_not_mikudas_window() {

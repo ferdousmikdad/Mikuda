@@ -123,7 +123,7 @@ impl Service {
         &self.web
     }
 
-    /// The line to the Photoshop plugin.
+    /// Work in Photoshop, through Mikuda's script.
     pub fn photoshop(&self) -> &Arc<Photoshop> {
         &self.photoshop
     }

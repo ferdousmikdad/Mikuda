@@ -1,6 +1,6 @@
 # Getting the skill: the repo, the tab and the Test
 
-**Status:** the Connect card, the code and Test are built (P3). The Get button comes last (P6). Until then: `mikuda skill add <folder of photoshop-expert>`, then turn it on in Settings, Skills; and the plugin is loaded with Adobe's UXP Developer Tool.
+**Status:** the Test and Add pictures are built (P3). **There is no plugin to install and no code any more:** section 2, step 2 is gone, as Mikuda opens its script by itself ([script.md](script.md)). Get comes last (P6). Until then: `mikuda skill add <folder of photoshop-expert>`, then turn it on in Settings, Skills.
 
 ## 1. The repo `mikuda-skills`
 
