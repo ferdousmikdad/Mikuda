@@ -394,3 +394,8 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 249 | Mac: 197 and 198 (find files, open, delete, undo) | As there, with Finder and the Trash. macOS may ask to allow Desktop, Documents and Downloads | ⬜ |
 | 250 | Mac: 203 to 206 (get yt-dlp, transcript, sound, Esc twice) | As there. macOS lets yt-dlp run with no warning, and nothing is left in Activity Monitor | ⬜ |
 | 251 | MacBook with a real notch: 227 to 229, 234 and 238 in notch style | Nothing hides behind the notch: the face left, words and Stop right, big things below it. Buttons never move from under the mouse | ⬜ |
+| 252 | Photoshop 2025 or newer: load `mikuda-skills/photoshop-expert/plugin` with the UXP Developer Tool. Mikuda: Settings, Skills, Connect. Plugins > Mikuda, type the code | Both say connected. After closing and opening either one, they connect again with no code. A wrong code is refused | ⬜ |
+| 253 | Press Test on the card, with a document of your own open | "Everything works: 25 commands". Your document is untouched, and the test's own is closed | ⬜ |
+| 254 | Add and turn on the expert skill, show a banner, say "make one like this in Photoshop" | Mikuda looks once, then builds layers; the bar says "Photoshop", the step and Stop. Your mouse never moves | ⬜ |
+| 255 | While it builds: type in another app; then click in Photoshop; then say "go on" | Goes on while you type elsewhere; pauses at the click; goes on without making anything twice | ⬜ |
+| 256 | While it builds: press Stop; again with Esc twice; again by saying "stop" | It stops after the step that is running, and nothing more is made | ⬜ |

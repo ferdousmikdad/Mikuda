@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 24] = [
+pub const NAMES: [&str; 25] = [
     "brain",
     // Models the user connected, one a line: see `brain::link`.
     "links",
@@ -45,6 +45,8 @@ pub const NAMES: [&str; 24] = [
     "setup",
     // "true" once the user asked for the Chrome add-on.
     "add_on",
+    // What proves the Photoshop plugin is ours: see `photoshop`.
+    "photoshop_line",
     // "true" once the user saw that their hand stops Mikuda on this Mac.
     "control_checked",
     // "yes" once the user was told where the words of the PC's sound go.

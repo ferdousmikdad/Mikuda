@@ -2337,3 +2337,23 @@ fn command_code_gets_its_own_form_for_claude_and_a_session() {
     assert_eq!(other.talks, Talks::Chat);
     assert!(other.url.ends_with("/provider/v1/chat/completions"));
 }
+
+#[test]
+fn a_banner_to_copy_is_known_as_work_for_photoshop() {
+    for said in [
+        "make one like this",
+        "Create a banner like this for my shop",
+        "design a poster",
+        "what is open in Photoshop?",
+    ] {
+        assert!(super::wants_a_design(said), "{said}");
+    }
+    for said in [
+        "what is this banner about",
+        "make a banner in Figma",
+        "open my last project",
+        "make it louder",
+    ] {
+        assert!(!super::wants_a_design(said), "{said}");
+    }
+}

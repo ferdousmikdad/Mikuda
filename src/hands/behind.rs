@@ -455,6 +455,9 @@ impl Hands {
         match call {
             Call::Measure { .. } => refused("Measuring does not work in Background."),
             Call::Design { .. } => refused("design does not work in Background."),
+            Call::Photoshop(_) => refused(
+                "Photoshop does not work in Background. Tell the person to choose \"Do it\".",
+            ),
             Call::Look { size: wanted, .. } => {
                 if let Some(wanted) = wanted {
                     self.size

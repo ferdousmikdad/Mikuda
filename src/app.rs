@@ -214,6 +214,9 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     if mode.works() || mode == Mode::Try(trial::BACKGROUND.into()) {
         web::setup::refresh(&*system);
         _door = Some(door::open(&service, system.data_folder())?);
+        if mode.works() {
+            service.photoshop().open_if_known();
+        }
     }
     let mut ringer = None;
     if mode.works() {
@@ -308,6 +311,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             brains: true,
             jobs: mode.works().then(|| jobs.clone()),
             web: service.web().clone(),
+            photoshop: service.photoshop().clone(),
             history: history.clone(),
             trail: trail.clone(),
             routines: routines.clone(),

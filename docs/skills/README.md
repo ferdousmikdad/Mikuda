@@ -22,7 +22,7 @@ The user shows a banner and says "make one like this". Mikuda studies it, plans 
 | [quality.md](quality.md) | The goal, the score, all 7 test banners in order, and natural-looking photos |
 | [install.md](install.md) | The new repo, the Skills tab, downloads and the Test button |
 
-Also read `docs/describe/safety.md` (12f), `docs/describe/skills.md`, and phase 12 in `docs/describe/plans/roadmap.md`. This is S6 there, made bigger.
+Also read `docs/describe/safety.md` (12f and 12i), `docs/describe/skills.md`, and phase 12 in `docs/describe/plans/roadmap.md`. This is S6 there, made bigger.
 
 ## 3. Decided by the user
 
@@ -50,7 +50,7 @@ Do one step, show the user how to try it, update this table, stop.
 |---|---|---|---|
 | P1 | Plugin with the first commands and its own test page | Every command works on a blank document in real Photoshop | 🟦 every command works in real Photoshop 2027; the panel itself was not loaded yet |
 | P2 | Expert guide and the recipes for banner 1 | The plan for banner 1 reads right to the user | 🟦 written and made in real Photoshop with drawn stand-ins for the photos; waiting for the user's look |
-| P3 | Connection to Mikuda, and Test | Test shows a tick for every part; Stop works in the middle | ⬜ |
+| P3 | Connection to Mikuda, and Test | Test shows a tick for every part; Stop works in the middle | 🟦 built and unit-tested on both sides; not yet tried with the real panel in Photoshop (live tests 252 to 256) |
 | P4 | Make banner 1, timed | The user says it is good; times are in section 7 | ⬜ |
 | P5 | The other test banners, in the order of `quality.md`, then 3D, gold, neon and glass text | The first three pass the score | ⬜ |
 | P6 | Get, Update and Remove in the Skills tab; the public repo | A fresh Mikuda gets it all with no terminal | ⬜ |
@@ -88,3 +88,4 @@ Say "faster" or "better" only after this is filled.
 | 2026-12-20 | P1: the plugin's 25 commands, plans with Stop, and the Test page are written. 12 unit tests pass with a pretend Photoshop. **Not tried in real Photoshop:** the script version (`node tools/live.js`) opened Photoshop 26.5, which showed a box and was closed before the test ran. The panel was not loaded either: the UXP Developer Tool is not on this Mac |
 | 2026-12-20 | P1 tried in **real Photoshop 2027 (28.0.1) on the Mac**, with `tools/try.sh`: all 25 commands work, the picture was looked at, and one undo takes back a plan (making the document is apart). **Found and fixed:** Photoshop puts the background in place of the empty first layer; it lets clipped layers go when the layer below is copied, so they are now put back after a copy, move, group or blur. **Not tested:** the panel with its Test and Stop buttons (needs the UXP Developer Tool), Stop in the real app, Photoshop older than 2027, Windows, a cutout of a real photo with hair, and writing such as Malayalam |
 | 2026-12-20 | P2: `guide.md` (short enough to be sent whole), 7 recipes, `sources.md`, and `examples/hiring.json`, the whole plan for banner 1. Made in real Photoshop 2027 on the Mac: 82 steps in one plan, about 18 to 22 seconds, with no photo search or AI time in it. `layer.move` can now place a thing by its middle and its feet, as the width of a cutout is not known before. A brain has **not** used the guide yet: the plan was written by hand in a chat. **Not tested:** real photos, better fonts (only Arial and Arial Black were used), other sizes. How the brain gets a recipe's file belongs to P3 |
+| 2026-12-20 | P3: the seven rules are in `safety.md` 12i, approved by the user. **Mikuda:** a WebSocket on `127.0.0.1:47613` (`src/photoshop/`), the code and the secret, a `photoshop` tool for the brain (`src/hands/photoshop.rs`) that reads recipes and sends plans, the pause when the user works in Photoshop (`src/guard.rs`), and a Connect Photoshop card with Test and Disconnect in Settings, Skills. `mikuda skill add <folder>` adds the expert skill until Get is built (P6). **Plugin 0.2.0:** `line.js`, a code box, and it tells Mikuda its own commands, so a new command needs no new Mikuda. A file is never replaced now. **No new library.** Checked: unit tests on both sides, and the plugin's real code against Mikuda's real line with a pretend Photoshop (`cargo test the_real_plugin_code -- --ignored`): Test, then the 82 steps of the example. **Not tested:** the panel in real Photoshop, so also not whether Photoshop allows this address, what origin it sends, and `secureStorage`; a brain using the tool; Windows |

@@ -712,6 +712,7 @@ body.quick .ways button svg { display: none; }
         </div>
         <div class="card" id="skillwait" hidden></div>
         <h3>Apps</h3>
+        <div class="card" id="photoshopcard"></div>
         <div id="skilllist"></div>
         <h3>Your design taste</h3>
         <div class="card skill">
@@ -1635,7 +1636,7 @@ function part(name) {
     button.setAttribute("aria-current", button.dataset.part === name ? "true" : "false");
   }
   for (const section of document.querySelectorAll(".part")) { section.classList.toggle("shown", section.id === "part-" + name); }
-  if (name === "skills") { loadSkills(); }
+  if (name === "skills") { loadSkills(); loadPhotoshop(); }
 }
 function openSettings(name) {
   before = document.activeElement;
@@ -2637,6 +2638,47 @@ function recipeRow(routine) {
   });
   row.append(forget);
   return row;
+}
+/* The Photoshop plugin: a code once, then Test. */
+let photoshopTimer = 0;
+async function loadPhotoshop() {
+  clearTimeout(photoshopTimer);
+  const card = $("photoshopcard");
+  const got = await get("photoshop");
+  if (!got) { card.hidden = true; return; }
+  card.hidden = false;
+  const line = el("div", "switch");
+  const words = el("span", null, "Connect Photoshop");
+  words.style.flex = "1";
+  const state = got.connected ? "Connected to Photoshop " + got.photoshop + "."
+    : got.known ? "Waiting for Photoshop. Open it, then Plugins > Mikuda."
+    : "Mikuda designs with its own plugin, and your mouse stays free.";
+  words.append(el("br"), el("span", "quiet small", state));
+  const buttons = el("span", "row");
+  const button = (label, look, what) => {
+    const one = el("button", look, label);
+    one.type = "button";
+    one.addEventListener("click", async () => { await change(what); loadPhotoshop(); });
+    buttons.append(one);
+    return one;
+  };
+  const testing = got.test && got.test.running;
+  if (got.connected) { button(testing ? "Testing…" : "Test", "main small", "photoshop-test").disabled = !!testing; }
+  else { button(got.code ? "New code" : "Connect", got.known ? "plain small" : "main small", "photoshop-connect"); }
+  if (got.known) { buttons.append(sureButton("Disconnect", async () => { await change("photoshop-forget"); loadPhotoshop(); })); }
+  line.append(words, buttons);
+  card.replaceChildren(line);
+  if (got.code && !got.connected) {
+    const steps = el("ol");
+    for (const step of ["Open Photoshop.", "Add Mikuda's plugin, once. Its folder is photoshop-expert/plugin in mikuda-skills.", "In Photoshop: Plugins > Mikuda.", "Type this code there and press Connect:"]) { steps.append(el("li", null, step)); }
+    const code = el("p", null, got.code);
+    code.style.cssText = "font: 600 22px ui-monospace, Consolas, monospace; letter-spacing: 2px; user-select: text";
+    card.append(steps, code, el("p", "quiet small", "Works once, for " + Math.max(1, Math.ceil(got.seconds / 60)) + " more min."));
+  }
+  if (got.test && !testing) {
+    card.append(el("p", null, got.test.good ? "✓ Everything works: " + got.test.tried + " commands." : "Not everything works. " + got.test.why));
+  }
+  if ((got.code || got.known || testing) && card.offsetParent) { photoshopTimer = setTimeout(loadPhotoshop, 1500); }
 }
 async function loadSkills() {
   const list = $("skilllist");

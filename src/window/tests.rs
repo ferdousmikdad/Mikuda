@@ -23,6 +23,7 @@ fn window() -> (Arc<Pretend>, Arc<Guard>, Window, Receiver<String>) {
         controls: None,
         jobs: None,
         web: crate::web::Web::new(guard.clone()),
+        photoshop: crate::photoshop::Photoshop::new(guard.clone()),
         brains: false,
         history: Arc::new(History::none()),
         trail: Arc::new(crate::trail::Trail::none()),
@@ -254,6 +255,7 @@ fn a_real_server_answers_only_on_this_pc() {
         controls: None,
         jobs: None,
         web: crate::web::Web::new(guard.clone()),
+        photoshop: crate::photoshop::Photoshop::new(guard.clone()),
         brains: false,
         history: Arc::new(History::none()),
         trail: Arc::new(crate::trail::Trail::none()),
@@ -349,6 +351,7 @@ fn pictures_of_the_page() {
             controls: None,
             jobs: Some(jobs.clone()),
             web: crate::web::Web::new(guard.clone()),
+            photoshop: crate::photoshop::Photoshop::new(guard.clone()),
             brains: true,
             history,
             trail: Arc::new(crate::trail::Trail::none()),
@@ -741,6 +744,7 @@ fn voice_id_is_changed_only_after_a_real_press() {
         controls: Some(controls.clone()),
         jobs: None,
         web: crate::web::Web::new(guard.clone()),
+        photoshop: crate::photoshop::Photoshop::new(guard.clone()),
         brains: false,
         history: Arc::new(History::none()),
         trail: Arc::new(crate::trail::Trail::none()),
@@ -857,4 +861,20 @@ fn local_models_need_a_real_press_and_say_what_is_wrong() {
         window.answer(&post(&at("local-stop"), "unknown")).status,
         200
     );
+}
+
+#[test]
+fn photoshop_is_connected_tested_and_forgotten_only_after_a_real_press() {
+    let (desk, _, window, _) = window();
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    for what in ["photoshop-connect", "photoshop-test", "photoshop-forget"] {
+        assert_eq!(window.answer(&post(&at(what), "")).status, 403, "{what}");
+    }
+    let got: Value = serde_json::from_slice(&window.answer(&get(&at("photoshop"))).body).unwrap();
+    assert_eq!(
+        (&got["connected"], &got["code"]),
+        (&json!(false), &Value::Null)
+    );
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(window.answer(&post(&at("photoshop-test"), "")).status, 409);
 }

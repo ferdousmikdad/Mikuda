@@ -223,3 +223,50 @@ fn copying_a_reference_gets_the_way_to_do_it_and_the_tools_always_go() {
     assert!(clock.contains("O ellipse"), "{clock}");
     assert!(clock.contains("SVG"), "{clock}");
 }
+
+#[test]
+fn an_expert_skill_is_added_from_a_folder_off_and_goes_before_the_small_one() {
+    let desk = crate::pretend::Pretend::new();
+    let home = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(home.path().to_path_buf());
+    let skills = Skills::new(&desk);
+    let from = tempfile::tempdir().unwrap();
+    let put = |name: &str, text: &str| {
+        let file = from.path().join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    };
+    assert!(skills.add_from(from.path()).is_err(), "no skill.json");
+    put(
+        "skill.json",
+        r#"{"name":"Photoshop Expert","apps":["photoshop"],"design":true,"on":true}"#,
+    );
+    put("guide.md", "Study first.");
+    put("recipes/label-box.md", "my password is x");
+    assert!(skills.add_from(from.path()).is_err(), "private");
+    put("recipes/label-box.md", "A filled box.");
+    put("recipes/run.sh", "echo no");
+    put("plugin/main.js", "no");
+    put("sources.md", "Free photos.");
+    assert_eq!(
+        skills.add_from(from.path()).as_deref(),
+        Ok("Photoshop Expert")
+    );
+    assert!(skills.add_from(from.path()).is_err(), "never replaced");
+    assert!(skills.for_app("photoshop").is_none(), "off at first");
+    let there = home.path().join("skills/photoshop-expert");
+    assert!(!there.join("plugin").exists() && !there.join("recipes/run.sh").exists());
+
+    skills.turn("photoshop", true).unwrap();
+    let front = crate::pretend::front("1", "Adobe Photoshop 2027");
+    assert_eq!(skills.for_front(&front).unwrap().id, "photoshop");
+    skills.turn("photoshop-expert", true).unwrap();
+    assert_eq!(skills.for_front(&front).unwrap().id, "photoshop-expert");
+    let names: Vec<String> = skills
+        .recipes("photoshop-expert")
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(names, ["label-box", "sources"]);
+    assert!(skills.recipes("../photoshop-expert").is_empty());
+}

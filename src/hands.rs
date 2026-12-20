@@ -28,8 +28,10 @@ use crate::{
 
 mod behind;
 mod design;
+mod photoshop;
 mod point;
 
+pub use photoshop::Design;
 pub use point::Pointing;
 
 /// What an action brings to the front by itself.
@@ -138,6 +140,8 @@ pub enum Call {
         task: String,
         folder: Option<String>,
     },
+    /// A plan for the Photoshop plugin, or recipes to read.
+    Photoshop(photoshop::Wanted),
 }
 
 /// One planned step: what to do, why, and what must be true after it.
@@ -323,6 +327,29 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
                 json!(["task"]),
             ),
         ),
+        (
+            "photoshop",
+            "Make or change a design in Photoshop, through Mikuda's own plugin. Works only when \
+             the request says Photoshop is connected. First use read once, with every recipe you \
+             need. Then send the whole design as steps in one call, back to front, ending with \
+             document.picture to see it. After the first steps the screen can no longer be seen \
+             in this work, so look at what you need before. Give read or steps, not both.",
+            object(
+                json!({
+                    "read": {
+                        "type": "array",
+                        "description": "Names of recipes, or \"commands\" for every command.",
+                        "items": {"type": "string"},
+                    },
+                    "steps": {
+                        "type": "array",
+                        "description": "Up to 200 steps, done in order. Example: [{\"do\": \"shape.box\", \"as\": \"label\", \"x\": 100, \"y\": 80, \"w\": 400, \"h\": 60, \"fill\": \"#463A96\"}]",
+                        "items": {"type": "object"},
+                    },
+                }),
+                json!([]),
+            ),
+        ),
     ];
     all.into_iter()
         .filter(|(name, ..)| names.contains(name))
@@ -465,6 +492,7 @@ pub fn read(tool: &str, input: &Value) -> Result<Call, String> {
             Ok(Call::Job { task, folder })
         }
         "draw" => read_draw(&parts),
+        "photoshop" => photoshop::read(&parts).map(Call::Photoshop),
         "status" | "stop" => {
             parts.only(tool, &[])?;
             Ok(if tool == "stop" {
@@ -1081,6 +1109,10 @@ pub struct Hands {
     pointing: Option<Pointing>,
     /// Background: everything happens in Mikuda's own Chrome window.
     behind: Option<behind::Behind>,
+    /// The Photoshop plugin, when it is connected.
+    photoshop: Option<Design>,
+    /// A plan was sent: only the photoshop tool works from then on.
+    designing: AtomicBool,
     /// A job the brain offered: its task and folder. The user is asked
     /// once the brain is done.
     offer: Mutex<Option<(String, Option<String>)>>,
@@ -1107,6 +1139,8 @@ impl Hands {
             listing: Mutex::new((Duration::ZERO, 0)),
             pointing: None,
             behind: None,
+            photoshop: None,
+            designing: AtomicBool::new(false),
             offer: Mutex::new(None),
         }
     }
@@ -1328,6 +1362,14 @@ impl Hands {
         if let Some(behind) = &self.behind {
             return self.one_behind(ticket, behind, call);
         }
+        if self.designing.load(Ordering::Relaxed)
+            && !matches!(call, Call::Photoshop(_) | Call::Job { .. })
+        {
+            return Ok(Answer::failed(
+                "Not done. This work is in Photoshop now: use only the photoshop tool. \
+                 document.picture shows the design.",
+            ));
+        }
         match call {
             Call::Look { which, size } => {
                 // Never Mikuda's own app window: the brain works on the user's.
@@ -1388,6 +1430,7 @@ impl Hands {
                 "Not done. Show only or Guide is on, so nothing can be drawn. Point at the steps.",
             )),
             Call::Design { name, parts } => self.design(ticket, &name, &parts),
+            Call::Photoshop(wanted) => self.photoshop(ticket, wanted),
             Call::Draw {
                 picture,
                 shape,

@@ -26,7 +26,7 @@ pub const REPLIES_AT_MOST: u32 = 40;
 const LONGEST_REPLY: u32 = 4096;
 /// A local model remembers little, so only its newest pictures are kept.
 const LOCAL_PICTURES: usize = 2;
-pub const TOOLS: [&str; 3] = ["look", "act", "draw"];
+pub const TOOLS: [&str; 4] = ["look", "act", "draw", "photoshop"];
 
 pub struct Talk<'a> {
     pub guard: &'a Guard,

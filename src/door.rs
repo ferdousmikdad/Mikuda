@@ -22,6 +22,7 @@ use crate::{
     hands::Hands,
     job::{self, Job},
     mcp::{self, Visitor},
+    photoshop::Photoshop,
     system::System,
     web::{self, Web},
 };
@@ -55,6 +56,7 @@ pub struct Service {
     port: Mutex<u16>,
     /// The Chrome add-on, for Background.
     web: Arc<Web>,
+    photoshop: Arc<Photoshop>,
 }
 
 /// The chosen brain may come in while this lives.
@@ -98,6 +100,7 @@ impl Service {
     pub fn new(guard: Arc<Guard>, display: Arc<dyn Display>) -> Arc<Self> {
         Arc::new(Self {
             web: Web::new(guard.clone()),
+            photoshop: Photoshop::new(guard.clone()),
             guard,
             display,
             inside: Mutex::new(None),
@@ -118,6 +121,11 @@ impl Service {
     /// The line to the Chrome add-on.
     pub fn web(&self) -> &Arc<Web> {
         &self.web
+    }
+
+    /// The line to the Photoshop plugin.
+    pub fn photoshop(&self) -> &Arc<Photoshop> {
+        &self.photoshop
     }
 
     pub fn display(&self) -> &Arc<dyn Display> {

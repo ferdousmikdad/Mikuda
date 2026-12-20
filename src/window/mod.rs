@@ -261,6 +261,8 @@ pub struct Parts {
     pub jobs: Option<Arc<crate::job::Jobs>>,
     /// The line to the Chrome add-on.
     pub web: Arc<Web>,
+    /// The line to the Photoshop plugin.
+    pub photoshop: Arc<crate::photoshop::Photoshop>,
     /// The last tasks, kept on this PC.
     pub history: Arc<History>,
     /// What Watch mode noted, kept on this PC.
@@ -485,6 +487,7 @@ impl Window {
             ("GET", "history") => self.history(),
             ("GET", "routines") => self.routines(),
             ("GET", "skills") => self.skills(),
+            ("GET", "photoshop") => Answer::json(&self.parts.photoshop.view()),
             ("GET", "memory") => self.memory(),
             ("GET", "watch") => self.watch(),
             ("GET", "video") => self.video_tool(),
@@ -1230,6 +1233,18 @@ impl Window {
                     },
                 }
             }
+            ("photoshop-connect", _) => {
+                match self.parts.photoshop.new_code(crate::photoshop::PORT) {
+                    Ok(_) => Answer::text(200, ""),
+                    Err(why) => Answer::text(409, &why),
+                }
+            }
+            ("photoshop-test", _) => answered(
+                self.parts
+                    .photoshop
+                    .test(Arc::new(self.parts.panel.clone())),
+            ),
+            ("photoshop-forget", _) => answered(self.parts.photoshop.forget()),
             ("taste-save", text) => answered(self.parts.skills.write_taste(text)),
             ("skill-delete", id) => answered(self.parts.skills.delete(id)),
             ("skill-show", id) => {

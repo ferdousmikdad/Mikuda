@@ -304,6 +304,18 @@ Mikuda notes what the user worked on, so "open my last project" works after the 
 6. **yt-dlp** comes only on a click in Settings, Dependencies, from its GitHub release, and is checked against that release's own SHA-256 list. This is not a fixed sum, as sites change and an old yt-dlp stops working; the address is fixed and never follows anything the user or a page gives. It runs with fixed options, `--ignore-config`, and the address after `--`, so nothing becomes an option. Its files go to a folder of their own, deleted after. At most 3 minutes per fetch and 2 hours of video.
 . **[new, 2026-12-20] (d) The PC's own sound,** the last way: when there is no video page in front, or the other ways failed (an Instagram reel that needs a sign-in, say), and only if the request was the user's. Mikuda hears what the PC plays (Windows loopback; on a Mac ScreenCaptureKit, without Mikuda's own voice), **never the microphone**, from the request until the clip ends (3 s of quiet after sound), at most 2 minutes; with no sound for 10 s it stops and says so. Only once a brain and a speech model are ready, so nothing is heard for nothing. The bar shows "Listening to the video… N s". **A spoken "stop" ("Mikuda, stop") only ends the hearing, and what was heard is summed up** (asked for by the user on 2026-12-20, for reels that loop); nothing acts there, as the summary brain has no tools. The Stop button and Esc twice still end it all. The sound stays in memory on this PC, made into words there (or by Sarvam if the user chose it), and is never kept. The brain gets the words and the screen's text (the window title and the names Windows gives; never what is in a field), both marked as content, and no tools. With a cloud brain, the first time says in the chat that the words go to it.
 
+## 12i. Working in Photoshop through the plugin **[new, 2026-12-20, approved by the user]**
+
+Mikuda's own Photoshop plugin makes designs by fixed commands. How it works is in `docs/skills/plugin.md`.
+
+1. **Your hands stay free.** You can use other apps while Mikuda designs. It never uses your mouse, keyboard or clipboard for this work. From the first plan on, the guard refuses them, and the screen too, until the work ends.
+2. **Clicking, scrolling or typing in Photoshop pauses it.** Mikuda sends nothing more until you say "go on". Only moving the mouse does not pause.
+3. **Stop always works:** the Stop button, Esc twice, or saying "stop". A step already running finishes first (a background removal can take longer). Nothing is repeated.
+4. **Only Mikuda's own document.** It makes a new one or works on a copy; it never changes or saves over yours.
+5. **The bar always shows "Photoshop", the current step and Stop.** If the bar cannot be shown, nothing runs.
+6. **It asks first, with a real click,** before replacing a file, saving outside its own folder, or using paid AI credits. Today the plugin has no command for any of the three, so it cannot do them at all: a taken file name gets a number.
+7. **A private connection.** You type a code from Mikuda into the plugin once. It works once, for 5 minutes, with 5 tries. After that a secret does it: the plugin keeps it, Mikuda keeps only its SHA-256. The connection stays on this computer, refuses web pages, and takes only the fixed commands. Making the code, Test and Disconnect need a real click.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

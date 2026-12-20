@@ -338,6 +338,12 @@ struct Question {
 const WORDS_ONLY: &str = "This work may only answer, not use the computer.";
 const ONLY_POINTS: &str = "Show only and Guide never use the mouse or keyboard.";
 const ONLY_BEHIND: &str = "Background never uses your mouse, keyboard or screen.";
+const ONLY_DESIGNS: &str = "This work is in Photoshop, through Mikuda's plugin. It never uses the \
+                            mouse, keyboard or screen: use only the photoshop tool.";
+const NO_BAR: &str = "Mikuda's bar cannot be shown, so nothing runs in Photoshop.";
+const NOT_DESIGN: &str = "Only work in Photoshop may use its plugin.";
+/// After a touch, how long until the window it brought up is in front.
+const TOUCH_SETTLES: Duration = Duration::from_millis(80);
 const NOT_BEHIND: &str = "Only Background works in Mikuda's own Chrome window.";
 /// Most of the user's hands kept while pointing.
 const SEEN_AT_MOST: usize = 256;
@@ -409,6 +415,12 @@ struct Inner {
     /// Background: this work happens in Mikuda's own Chrome window. Nothing
     /// is ever sent to the computer, and the user's hands are free.
     behind: bool,
+    /// The same, but in Photoshop through Mikuda's plugin. `behind` is true
+    /// too. Only a touch in Photoshop pauses it.
+    designing: bool,
+    /// The first and the last time the user pressed or scrolled somewhere
+    /// since the front app was last looked at, while designing.
+    touched: Option<(Duration, Duration)>,
     /// What the user's hands did while this work points, for Guide. Kinds
     /// only: never which key.
     seen: VecDeque<(Duration, Hand)>,
@@ -473,6 +485,8 @@ impl Guard {
                 changed: None,
                 pointing: false,
                 behind: false,
+                designing: false,
+                touched: None,
                 seen: VecDeque::new(),
                 stops: 0,
             }),
@@ -639,6 +653,19 @@ impl Guard {
                 }
             }
         }
+        // The user works in Photoshop now: it is theirs. Counted from the
+        // first touch, so going on and on does not put it off.
+        if let Some((first, last)) = inner.touched
+            && inner.designing
+            && now.saturating_sub(first) >= TOUCH_SETTLES
+        {
+            // A later touch may have brought up another window.
+            inner.touched = (last > first).then_some((last, last));
+            let front = self.system.front();
+            if front.is_some_and(|front| crate::photoshop::is_it(&front.app)) {
+                self.end(inner, tell, State::Paused);
+            }
+        }
         if inner.stuck {
             self.release(inner);
         }
@@ -747,6 +774,9 @@ impl Guard {
             // The user works elsewhere: only Esc answers a question.
             if what == Hand::EscDown && inner.state == State::Asking {
                 self.end(inner, tell, State::Paused);
+            } else if inner.designing && !matches!(what, Hand::Move { .. }) {
+                let first = inner.touched.map_or(at, |(first, _)| first);
+                inner.touched = Some((first, at));
             }
             return;
         }
@@ -772,6 +802,8 @@ impl Guard {
         inner.done = None;
         inner.pointing = false;
         inner.behind = false;
+        inner.designing = false;
+        inner.touched = None;
         inner.seen.clear();
         inner.state = next;
         if next == State::Stopped {
@@ -862,6 +894,8 @@ impl Guard {
             inner.words_only = words_only;
             inner.pointing = false;
             inner.behind = false;
+            inner.designing = false;
+            inner.touched = None;
             inner.seen.clear();
             // What the last work said or drew.
             tell.clear = true;
@@ -996,8 +1030,45 @@ impl Guard {
     pub fn send_behind(&self, ticket: Ticket, send: impl FnOnce()) -> Result<(), Trouble> {
         self.with(|inner, _| {
             Self::alive(inner, ticket)?;
-            if !inner.behind {
+            if !inner.behind || inner.designing {
                 return Err(Trouble::Refused(NOT_BEHIND.into()));
+            }
+            send();
+            inner.acted = Some(self.system.now());
+            Ok(())
+        })
+    }
+
+    /// From now on this work is in Photoshop, through Mikuda's plugin. The
+    /// mouse, the keyboard and the screen are refused, as in Background. The
+    /// user's hands pause it only when they use Photoshop.
+    pub fn only_design(&self, ticket: Ticket) -> Result<(), Trouble> {
+        // With no bar there is no Stop button, so nothing runs.
+        if !self.display.can_ask() {
+            return Err(Trouble::Refused(NO_BAR.into()));
+        }
+        self.with(|inner, _| {
+            Self::alive(inner, ticket)?;
+            Self::hands_allowed(inner)
+                .or_else(|why| if inner.designing { Ok(()) } else { Err(why) })?;
+            if !inner.designing {
+                inner.behind = true;
+                inner.designing = true;
+                inner.touched = None;
+                inner.care = Care::Talking;
+            }
+            Ok(())
+        })
+    }
+
+    /// Send a plan to the plugin, only while this work may go on. `send`
+    /// runs under the lock, so nothing can be sent after a stop. It must not
+    /// wait.
+    pub fn send_design(&self, ticket: Ticket, send: impl FnOnce()) -> Result<(), Trouble> {
+        self.with(|inner, _| {
+            Self::alive(inner, ticket)?;
+            if !inner.designing {
+                return Err(Trouble::Refused(NOT_DESIGN.into()));
             }
             send();
             inner.acted = Some(self.system.now());
@@ -1016,6 +1087,8 @@ impl Guard {
             WORDS_ONLY
         } else if inner.pointing {
             ONLY_POINTS
+        } else if inner.designing {
+            ONLY_DESIGNS
         } else if inner.behind {
             ONLY_BEHIND
         } else {
@@ -1284,7 +1357,12 @@ impl Guard {
             }
             // With no screenshot, no action on the screen can even start.
             if inner.behind {
-                return Err(Trouble::Refused(ONLY_BEHIND.into()));
+                let why = if inner.designing {
+                    ONLY_DESIGNS
+                } else {
+                    ONLY_BEHIND
+                };
+                return Err(Trouble::Refused(why.into()));
             }
             inner.shot_count += 1;
             shot.id = inner.shot_count;

@@ -20,6 +20,7 @@ mod mcp;
 mod measure;
 mod memory;
 mod notes;
+mod photoshop;
 mod risk;
 mod routines;
 mod screen;
@@ -47,7 +48,7 @@ const HELP: &str = "Use: mikuda [--help | --version | app [--toggle] | start | d
                     doctor [--json] | demo | pictures <folder> | watch | windows | \
                     brain [claude-code | codex | claude | gemini-live | local <folder>] | \
                     voice [wake on|off | speak on|off | girl | boy | key <keys>] | \
-                    times [--since YYYY-MM-DD] | mcp [--print-config] | \
+                    times [--since YYYY-MM-DD] | skill add <folder> | mcp [--print-config] | \
                     try notepad|long|drag|ask|background|brain|voice|instant|app|screen-text|sizes]";
 
 fn main() -> ExitCode {
@@ -70,6 +71,9 @@ fn main() -> ExitCode {
         ["brain", ref rest @ ..] => {
             brain::choose(system::current(), rest).map(|text| println!("{text}"))
         }
+        ["skill", "add", folder] => skills::Skills::new(system::current())
+            .add_from(std::path::Path::new(folder))
+            .map(|name| println!("Added {name}. Turn it on in Settings, Skills.")),
         ["doctor"] => doctor::run(&system::shared(), false),
         ["doctor", "--json"] => doctor::run(&system::shared(), true),
         ["voice", ref rest @ ..] => {
