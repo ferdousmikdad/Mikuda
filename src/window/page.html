@@ -2885,6 +2885,26 @@ async function loadPhotoshop() {
   test.addEventListener("click", async () => { await change("photoshop-test"); loadPhotoshop(); });
   line.append(words, test);
   card.replaceChildren(line);
+  const skill = got.skill || {};
+  const down = skill.download;
+  if (skill.update || down) {
+    const fresh = el("div", "switch");
+    const what = el("span", null, "A newer Photoshop Expert");
+    what.style.flex = "1";
+    const doing = down && !down.problem;
+    what.append(el("br"), el("span", down && down.problem ? "state no" : "quiet small", down && down.problem ? down.problem
+      : doing ? "Getting it and checking it… " + Math.round(100 * down.got / skill.size) + "%"
+      : "Better designs: glass, glow, clean edges, and a check that nothing is missing. Your pictures and taste stay."));
+    if (doing) {
+      fresh.append(what, smallButton("Stop", () => change("photoshop-get", "stop")));
+      if (card.offsetParent) { photoshopTimer = setTimeout(loadPhotoshop, 400); }
+    } else if (skill.update) {
+      fresh.append(what, smallButton(down ? "Try again" : "Update", async () => { await change("photoshop-get"); loadPhotoshop(); }, "main"));
+    } else {
+      fresh.append(what);
+    }
+    card.append(fresh);
+  }
   if (got.test && !testing) {
     card.append(el("p", null, got.test.good ? "✓ Everything works: " + got.test.tried + " commands." : "Not everything works. " + got.test.why));
   }

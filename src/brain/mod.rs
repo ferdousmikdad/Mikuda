@@ -497,7 +497,9 @@ fn about(acts: bool, main: &str) -> String {
          a colour or a thickness.\n\
          - \"Copy\" or \"copy the image\" in a browser or a viewer means the clipboard: right-click \
          the picture and click Copy image, at once, and say it is copied. Asked for \"a nice one\", \
-         choose it yourself. Never offer to recreate it. In a design app, \"copy the design\" \
+         choose it yourself. Never offer to recreate it. On Pinterest or any board of small \
+         pictures, never copy a thumbnail: open the picture's own page first, then right-click the large \
+         picture and click Copy image. In a design app, \"copy the design\" \
          means to make the same design there, with everything that is in it: never a short or \
          rough one to save time.\n\
          - The person watches while you make something big: let it grow. Send it in parts, each \
@@ -2566,15 +2568,16 @@ fn design_work(request: &str) -> bool {
 /// With a request for a design, when the expert skill is on.
 const PHOTOSHOP_ASK: &str = "Photoshop Expert is on. Work like this:\n\
      1. Look at the picture the person means first, large: while the script is open the screen \
-     cannot be seen.\n\
+     cannot be seen. List every element in it (logos, photos, every text, shapes, effects).\n\
      2. photoshop with read: every recipe you need, and \"commands\".\n\
      3. photoshop with steps: the whole design in one plan, ending with document.picture.\n\
-     4. Check once: compare with the picture the person likes, and fix all you find in one more \
-     plan.\n\
+     4. Check once: compare with the picture the person likes and with your list of elements \
+     (nothing missing), and fix all you find in one more plan.\n\
      5. Only if something is left that no command can do: photoshop with finish, then do it with \
      the mouse. Else leave this out.\n\
      Do a designer's usual work without asking: removing a background or cutting out a person \
-     (photo.cutout), resizing, placing and colour matching. Ask only about what the person wants.\n\
+     (photo.cutout), cleaning its edges, resizing, placing and colour matching. Ask only about \
+     what the person wants. Never draw a stand-in person: use a real photo, or ask for one.\n\
      6. Say \"The design is ready. Should I save it, or do you want changes?\", and honestly what \
      is weak or was not done.\n\
      It works in a new document, or in a copy of the one in front (document.open_copy), never in \

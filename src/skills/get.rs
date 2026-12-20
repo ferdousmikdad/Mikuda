@@ -24,6 +24,9 @@ const PACK: &str = "https://raw.githubusercontent.com/ferdousmikdad/mikuda-skill
                     264eb54956574087d8d811e56f8c54af90caaccc/packs/photoshop-expert.json";
 const SIZE: u64 = 110_701;
 const SHA256: &str = "a0bbc871e640bd52367f3dc74ce98db3d0cad3970f0f79a20a20a926a1cf32e5";
+/// Kept in the skill's folder: the SHA-256 of the pack it came from, so a
+/// newer pinned pack is offered as an update.
+const MARK: &str = "pack.txt";
 const BROKEN: &str = "The skill file is broken. Try again.";
 const NOT_WRITTEN: &str = "I cannot write my folder.";
 
@@ -39,7 +42,7 @@ impl Drop for Scratch {
 /// Download, check and add it, beside everything else. It stays off until the
 /// user turns it on.
 pub fn get(system: Arc<dyn System>, skills: Arc<Skills>) -> Result<(), String> {
-    if skills.has_expert() {
+    if skills.has_expert() && !update(&skills) {
         return Err("Photoshop Expert is there already.".into());
     }
     let folder = system.data_folder().ok_or(super::NO_FOLDER)?;
@@ -50,20 +53,63 @@ pub fn get(system: Arc<dyn System>, skills: Arc<Skills>) -> Result<(), String> {
         let file = scratch.0.join("pack.json");
         models::grab(PACK, &file, SIZE, SHA256, stop, tell)?;
         let pack = fs::read_to_string(&file).map_err(|_| BROKEN)?;
-        add(&*system, &skills, &pack, &scratch.0.join("skill"))
+        add(&*system, &skills, &pack, &scratch.0.join("skill"), SHA256)
     })
 }
 
-/// Unpack it into `place`, add it from there, and trust its script.
-fn add(system: &dyn System, skills: &Skills, pack: &str, place: &Path) -> Result<(), String> {
+/// Whether the skill there came from another pack than the pinned one.
+fn update(skills: &Skills) -> bool {
+    let Some(folder) = &skills.folder else {
+        return false;
+    };
+    let place = folder.join(ID);
+    place.is_dir() && fs::read_to_string(place.join(MARK)).ok().as_deref() != Some(SHA256)
+}
+
+/// Unpack it into `place`, add it from there, and trust its script. One that
+/// is there already is replaced, keeping whether it was on and its taste; if
+/// the new one cannot be added, the old one comes back.
+fn add(
+    system: &dyn System,
+    skills: &Skills,
+    pack: &str,
+    place: &Path,
+    sum: &str,
+) -> Result<(), String> {
     let pack: Value = serde_json::from_str(pack).map_err(|_| BROKEN)?;
     let files = pack["files"]
         .as_object()
         .filter(|_| pack["pack"] == 1)
         .ok_or(BROKEN)?;
     unpack(files, place)?;
-    let (_, script) = skills.add_from(place)?;
-    photoshop::trust(system, &script.ok_or(BROKEN)?)
+    let folder = skills.folder.as_ref().ok_or(super::NO_FOLDER)?;
+    let old = folder.join(ID);
+    let before = skills.all().into_iter().find(|skill| skill.id == ID);
+    let kept = place.with_file_name("skill-old");
+    if before.is_some() {
+        fs::rename(&old, &kept).map_err(|_| NOT_WRITTEN)?;
+    }
+    let put_back = |why: String| {
+        if before.is_some() {
+            let _ = fs::remove_dir_all(&old);
+            let _ = fs::rename(&kept, &old);
+        }
+        why
+    };
+    let (_, script) = skills.add_from(place).map_err(put_back)?;
+    let script = script.ok_or(BROKEN.to_string()).map_err(put_back)?;
+    photoshop::trust(system, &script).map_err(put_back)?;
+    if let Some(before) = before {
+        if !before.taste.is_empty() {
+            let _ = skills.write(ID, None, Some(&before.taste));
+        }
+        if before.on {
+            let _ = skills.turn(ID, true);
+        }
+    }
+    let _ = fs::remove_dir_all(&kept);
+    let _ = fs::write(old.join(MARK), sum);
+    Ok(())
 }
 
 fn unpack(files: &Map<String, Value>, place: &Path) -> Result<(), String> {
@@ -88,7 +134,12 @@ pub fn stop() {
 pub fn view(skills: &Skills) -> Value {
     let going = models::progress(ID)
         .map(|Progress { got, problem, .. }| json!({"got": got, "problem": problem}));
-    json!({"here": skills.has_expert(), "size": SIZE, "download": going})
+    json!({
+        "here": skills.has_expert(),
+        "update": skills.has_expert() && update(skills),
+        "size": SIZE,
+        "download": going,
+    })
 }
 
 #[cfg(test)]
@@ -121,7 +172,14 @@ mod tests {
     fn a_pack_is_added_off_and_its_script_is_trusted() {
         let (desk, skills, home) = rig();
         assert_eq!(view(&skills)["here"], false);
-        add(&*desk, &skills, &pack(&[]), &home.path().join("new")).unwrap();
+        add(
+            &*desk,
+            &skills,
+            &pack(&[]),
+            &home.path().join("new"),
+            SHA256,
+        )
+        .unwrap();
         assert_eq!(view(&skills)["here"], true);
         assert!(
             skills.designer().is_none(),
@@ -134,16 +192,49 @@ mod tests {
     }
 
     #[test]
+    fn an_older_pack_is_replaced_keeping_on_and_taste_and_a_broken_one_keeps_the_old() {
+        let (desk, skills, home) = rig();
+        add(&*desk, &skills, &pack(&[]), &home.path().join("a"), "old").unwrap();
+        assert_eq!(
+            view(&skills)["update"],
+            true,
+            "another pack than the pinned one"
+        );
+        skills.turn(ID, true).unwrap();
+        skills.write(ID, None, Some("Calm colours.")).unwrap();
+        // A broken new one: the old one stays, on, with its taste.
+        let odd = json!({"pack": 1, "files": {"guide.md": "no name"}}).to_string();
+        assert!(add(&*desk, &skills, &odd, &home.path().join("b"), SHA256).is_err());
+        let there = || {
+            skills
+                .all()
+                .into_iter()
+                .find(|skill| skill.id == ID)
+                .unwrap()
+        };
+        assert!(there().on && there().taste == "Calm colours.");
+        assert_eq!(view(&skills)["update"], true);
+        let new = pack(&[("script.js", "newer"), ("guide.md", "Study twice.")]);
+        add(&*desk, &skills, &new, &home.path().join("c"), SHA256).unwrap();
+        assert!(there().on && there().taste == "Calm colours.");
+        assert_eq!(there().guide, "Study twice.");
+        assert_eq!(skills.designer().unwrap().1, "newer");
+        assert!(photoshop::trusted(&*desk, "newer"));
+        assert_eq!(view(&skills)["update"], false);
+        assert!(get(desk, skills).is_err(), "never twice");
+    }
+
+    #[test]
     fn a_pack_with_anything_else_in_it_is_refused() {
         for name in ["../evil.md", "recipes/../../evil.md", "run.sh", "/tmp/x"] {
             let (desk, skills, home) = rig();
             let odd = pack(&[(name, "x")]);
-            assert!(add(&*desk, &skills, &odd, &home.path().join("new")).is_err());
+            assert!(add(&*desk, &skills, &odd, &home.path().join("new"), SHA256).is_err());
             assert!(!skills.has_expert() && !home.path().join("evil.md").exists());
         }
         let (desk, skills, home) = rig();
         for odd in ["", "{}", r#"{"pack":2,"files":{}}"#] {
-            assert!(add(&*desk, &skills, odd, &home.path().join("new")).is_err());
+            assert!(add(&*desk, &skills, odd, &home.path().join("new"), SHA256).is_err());
         }
     }
 
@@ -161,7 +252,7 @@ mod tests {
             .collect();
         assert_eq!((pack.len() as u64, sum.as_str()), (SIZE, SHA256));
         let (desk, skills, home) = rig();
-        add(&*desk, &skills, &pack, &home.path().join("new")).unwrap();
+        add(&*desk, &skills, &pack, &home.path().join("new"), SHA256).unwrap();
         assert!(skills.recipes("photoshop-expert").len() >= 9);
     }
 
