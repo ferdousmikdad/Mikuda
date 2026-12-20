@@ -420,6 +420,11 @@ pub trait System: Send + Sync {
     fn others_playing(&self) -> bool {
         false
     }
+    /// The picture on the clipboard, as PNG bytes. Read only right after
+    /// Mikuda itself clicked Copy Image.
+    fn copied_picture(&self) -> Option<Vec<u8>> {
+        None
+    }
     /// The song another app plays, as the system tells it, with its cover
     /// when `cover`. Only shown, never sent anywhere. `None` where it cannot
     /// be told.

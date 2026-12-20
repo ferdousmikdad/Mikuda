@@ -343,12 +343,9 @@ impl Display for Panel {
     }
 
     fn agent(&self, name: &str) {
-        let mut shared = self.lock();
-        if shared.agent.as_deref() != Some(name) {
-            shared.agent = Some(name.into());
-            drop(shared);
-            self.story.hand_over(name);
-        }
+        self.lock().agent = Some(name.into());
+        // Once for each request: the story knows.
+        self.story.hand_over(name);
     }
 
     fn play(&self, fun: Fun) {
@@ -2075,6 +2072,9 @@ fn quiet(view: &View) -> bool {
 #[derive(Default)]
 struct Sound {
     playing: AtomicBool,
+    /// How many looks in a row found sound: a click or a muted video that
+    /// opens the sound for a moment is not music.
+    loud_looks: std::sync::atomic::AtomicU8,
     looking: AtomicBool,
     /// The song another app plays, as the system says.
     song: Mutex<Option<Song>>,
@@ -2088,7 +2088,16 @@ impl Sound {
     /// Look whether other apps play sound, and which song. The cover is read
     /// only for a new song.
     fn look(&self, system: &dyn System) {
+        /// Looks in a row, 2 s apart, before it is music.
+        const STEADY: u8 = 3;
         let loud = system.others_playing();
+        let looks = if loud {
+            self.loud_looks.load(Ordering::Relaxed).saturating_add(1)
+        } else {
+            0
+        };
+        self.loud_looks.store(looks, Ordering::Relaxed);
+        let loud = looks >= STEADY;
         self.playing.store(loud, Ordering::Relaxed);
         let before = self.song();
         let song = (loud || before.is_some())

@@ -1249,6 +1249,19 @@ impl Worker {
             asked += "\n\n";
             asked += LAST_DESIGN;
         }
+        let copied: Vec<String> = photoshop
+            .files()
+            .into_iter()
+            .filter(|name| name.starts_with("copied-"))
+            .collect();
+        if expert.is_some() && !designs && !copied.is_empty() {
+            asked += &format!(
+                "\n\nPictures you copied before, kept in Photoshop Expert's files in the order \
+                 copied, named by the site: {}. \"The first one from Pinterest\" is the lowest \
+                 number with that site.",
+                copied.join(", ")
+            );
+        }
         if expert.is_some() && (designs || photoshop.has_design()) && wants_to_save(request) {
             asked += "\n\n";
             asked += SAVE_DESIGN;
@@ -1280,8 +1293,27 @@ impl Worker {
                 None,
             );
         }
-        // It takes over only when it starts to design: see `hands::photoshop`.
+        // Design work goes to its expert at once, in any design app: the app
+        // named, else the one in front. Only naming an app is not design work.
+        if agent.is_none() && acts && pointing.is_none() && !behind && design_work(request) {
+            let team = self.skills.agents();
+            let words = instant::words::words(request);
+            let said = |app: &str| {
+                let app = crate::skills::plain_app(app);
+                words.split_whitespace().any(|word| word == app)
+            };
+            let named = team
+                .iter()
+                .find(|(skill, _)| skill.apps.iter().any(|app| said(app)));
+            let in_front = self
+                .system
+                .front()
+                .and_then(|front| self.skills.for_front(&front))
+                .and_then(|front| team.iter().find(|(skill, _)| skill.id == front.id));
+            agent = named.or(in_front).map(|(_, name)| name.clone());
+        }
         if let Some(agent) = &agent {
+            self.service.display().agent(agent);
             asked += &format!(
                 "\n\nMikuda gave you this as {agent}, the designer of the team. Answer as the \
                  designer, in short, plain words. Have an art director's eye: one clear idea, the \
@@ -2486,14 +2518,49 @@ fn agent_name(skill: &crate::skills::Skill) -> String {
 fn wants_a_design(request: &str) -> bool {
     let words = instant::words::words(request);
     let has = |all: &[&str]| words.split_whitespace().any(|word| all.contains(&word));
-    if has(&["photoshop"]) {
+    let makes = has(&["make", "create", "design", "build", "draw"]);
+    if makes && has(&["photoshop"]) {
         return true;
     }
-    let makes = has(&["make", "create", "design", "build", "draw"]);
     let what = has(&["banner", "banners", "poster", "flyer", "thumbnail"])
         || words.contains("one like this")
         || words.contains("one like that");
     makes && what && !has(&["figma", "canva", "illustrator", "indesign"])
+}
+
+/// Making a design: a banner, a poster, a screen and such, or anything made
+/// in a design app.
+fn design_work(request: &str) -> bool {
+    let words = instant::words::words(request);
+    let has = |all: &[&str]| words.split_whitespace().any(|word| all.contains(&word));
+    let makes = has(&[
+        "make", "create", "design", "build", "draw", "redo", "remake",
+    ]);
+    let what = has(&[
+        "banner",
+        "banners",
+        "poster",
+        "flyer",
+        "thumbnail",
+        "logo",
+        "post",
+        "card",
+        "cover",
+        "mockup",
+        "layout",
+        "ui",
+        "screen",
+        "page",
+        "ad",
+        "design",
+        "frame",
+        "figma",
+        "photoshop",
+        "illustrator",
+        "canva",
+    ]) || words.contains("one like this")
+        || words.contains("one like that");
+    makes && what
 }
 
 /// With a request for a design, when the expert skill is on.
@@ -2506,6 +2573,8 @@ const PHOTOSHOP_ASK: &str = "Photoshop Expert is on. Work like this:\n\
      plan.\n\
      5. Only if something is left that no command can do: photoshop with finish, then do it with \
      the mouse. Else leave this out.\n\
+     Do a designer's usual work without asking: removing a background or cutting out a person \
+     (photo.cutout), resizing, placing and colour matching. Ask only about what the person wants.\n\
      6. Say \"The design is ready. Should I save it, or do you want changes?\", and honestly what \
      is weak or was not done.\n\
      It works in a new document, or in a copy of the one in front (document.open_copy), never in \

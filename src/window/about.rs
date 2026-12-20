@@ -11,6 +11,8 @@ const WEBSITE: &str = "https://ferdousmikdad.com";
 const GITHUB: &str = "https://github.com/ferdousmikdad/Mikuda";
 const STARS: &str = "https://api.github.com/repos/ferdousmikdad/Mikuda";
 const AGAIN: Duration = Duration::from_secs(60 * 60);
+/// After GitHub did not answer.
+const RETRY: Duration = Duration::from_secs(5 * 60);
 
 /// When GitHub was last asked, and what it said.
 static KNOWN: Mutex<(Option<Instant>, Option<u64>)> = Mutex::new((None, None));
@@ -27,7 +29,8 @@ pub fn site(which: &str) -> Option<&'static str> {
 /// The stars as last known. Asks GitHub beside, if it is time.
 pub fn stars() -> Option<u64> {
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    if known.0.is_none_or(|at| at.elapsed() >= AGAIN) {
+    let wait = if known.1.is_some() { AGAIN } else { RETRY };
+    if known.0.is_none_or(|at| at.elapsed() >= wait) {
         known.0 = Some(Instant::now());
         thread::spawn(|| {
             if let Some(stars) = ask() {

@@ -90,25 +90,107 @@ fn words(launch: &Launch, browser: Option<&Path>, ours: Option<&Path>) -> Vec<St
 
 /// A window of the user's own copy of the browser Mikuda's window runs in,
 /// never Mikuda's: asked to open that app, it only comes to the front.
-fn users_own(name: &str, ours: i32) -> Option<String> {
+fn users_own(name: &str, ours: i32) -> Option<(String, i32)> {
     super::screen::listed()
         .into_iter()
         .find(|window| window.pid != ours && window.app.eq_ignore_ascii_case(name))
-        .map(|window| window.number.to_string())
+        .map(|window| (window.number.to_string(), window.pid))
+}
+
+/// The installed app a said name means: the same name, else one whose name
+/// has every word said, the fewest other words first, then the newest, as
+/// "Adobe Photoshop 2027" before "Adobe Photoshop 2026".
+fn best_name(said: &str, installed: impl Iterator<Item = String>) -> Option<String> {
+    let words = |text: &str| -> Vec<String> {
+        text.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(String::from)
+            .collect()
+    };
+    let wanted = words(said);
+    if wanted.is_empty() {
+        return None;
+    }
+    let mut fitting: Vec<(usize, String)> = Vec::new();
+    for name in installed {
+        if name.eq_ignore_ascii_case(said.trim()) {
+            return Some(name);
+        }
+        let has = words(&name);
+        if wanted.iter().all(|word| has.contains(word)) {
+            fitting.push((has.len() - wanted.len(), name));
+        }
+    }
+    fitting.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
+    fitting.into_iter().next().map(|(_, name)| name)
+}
+
+#[cfg(test)]
+mod named {
+    use super::best_name;
+
+    #[test]
+    fn a_short_name_finds_the_newest_app_with_it() {
+        let installed = || {
+            [
+                "Adobe Photoshop 2026",
+                "Adobe Photoshop 2027",
+                "Photos",
+                "Adobe Illustrator 2027",
+            ]
+            .map(String::from)
+            .into_iter()
+        };
+        let best = |said| best_name(said, installed());
+        assert_eq!(best("photoshop").as_deref(), Some("Adobe Photoshop 2027"));
+        assert_eq!(
+            best("Adobe Photoshop").as_deref(),
+            Some("Adobe Photoshop 2027")
+        );
+        assert_eq!(best("photos").as_deref(), Some("Photos"));
+        assert_eq!(best("photo"), None);
+        assert_eq!(
+            best("illustrator").as_deref(),
+            Some("Adobe Illustrator 2027")
+        );
+    }
 }
 
 pub fn open(launch: &Launch) -> Result<(), String> {
     launch.check()?;
+    // "Photoshop" is "Adobe Photoshop 2027" here. `open` also brings a
+    // running app to the front, from a full screen app's space too.
+    let named;
+    let launch = match launch {
+        Launch::App(name) => {
+            let names = list().into_iter().filter_map(|(_, found)| match found {
+                Launch::App(real) => Some(real),
+                _ => None,
+            });
+            named = Launch::App(best_name(name, names).unwrap_or_else(|| name.clone()));
+            &named
+        }
+        _ => launch,
+    };
     // A second copy of it would start fresh, with its profile page.
     if let (Launch::App(name) | Launch::Entry(name), Some((pid, app))) =
         (launch, app_window::ours())
         && app
             .file_stem()
             .is_some_and(|stem| stem.eq_ignore_ascii_case(name.as_str()))
-        && let Some(window) = users_own(name, pid)
-        && super::names::act(crate::system::WindowAction::Show, &window)
+        && let Some((window, theirs)) = users_own(name, pid)
     {
-        return Ok(());
+        // Its own space first, when it is full screen.
+        if let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(theirs) {
+            #[allow(deprecated)]
+            app.activateWithOptions(
+                objc2_app_kit::NSApplicationActivationOptions::ActivateAllWindows,
+            );
+        }
+        if super::names::act(crate::system::WindowAction::Show, &window) {
+            return Ok(());
+        }
     }
     let ours = app_window::ours().map(|(_, app)| app);
     let browser = match launch {

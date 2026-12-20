@@ -314,6 +314,10 @@ impl System for Mac {
         devices::others_playing()
     }
 
+    fn copied_picture(&self) -> Option<Vec<u8>> {
+        stage::copied_picture()
+    }
+
     fn now_playing(&self, cover: bool) -> Option<Playing> {
         song::now_playing(cover)
     }

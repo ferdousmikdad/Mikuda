@@ -606,7 +606,8 @@ impl Photoshop {
                 Err(Trouble::Refused(why)) => (false, why),
                 Err(Trouble::Ended) => {
                     let why = ours.lock().why.take();
-                    (false, why.unwrap_or_else(|| "It was stopped.".into()))
+                    let paused = ours.guard.state() == State::Paused;
+                    (false, why.unwrap_or_else(|| ended_why(paused).into()))
                 }
             };
             let _ = ours.close(ticket);
@@ -642,6 +643,18 @@ impl Photoshop {
                 "tried": test.tried,
             })),
         })
+    }
+}
+
+/// Why a test ended that the guard ended: the user's own click or key in
+/// Photoshop hands it back to them.
+fn ended_why(paused: bool) -> &'static str {
+    if paused {
+        "You clicked or typed in Photoshop, so I stopped and left it to you. Keep your hands off \
+         Photoshop until the test is done. If Photoshop asks something, answer it, then press \
+         Test again."
+    } else {
+        "It was stopped."
     }
 }
 

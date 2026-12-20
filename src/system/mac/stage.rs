@@ -99,6 +99,8 @@ pub struct Mac {
     before: Option<Retained<NSRunningApplication>>,
     /// Whether the text box had the keyboard at the last pump.
     had_keyboard: bool,
+    /// Whether Mikuda was the app in front at the last pump.
+    was_active: bool,
 }
 
 /// Screen recorders see these windows. Mikuda's own pictures leave its
@@ -106,8 +108,8 @@ pub struct Mac {
 pub fn make(_hidden: bool) -> Result<Box<dyn Stage>, String> {
     let mtm = MainThreadMarker::new().ok_or("My windows must be made on the first thread.")?;
     let app = NSApplication::sharedApplication(mtm);
-    // No icon in the Dock and no menu bar of its own.
-    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    // An icon in the Dock: a click on it brings the window (see `pump`).
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
     // Once, before any event is read.
     app.finishLaunching();
     let windows = PIECES
@@ -151,6 +153,7 @@ pub fn make(_hidden: bool) -> Result<Box<dyn Stage>, String> {
         windows,
         before: None,
         had_keyboard: false,
+        was_active: false,
     }))
 }
 
@@ -244,6 +247,35 @@ fn paste() -> Option<String> {
         .stringForType(unsafe { NSPasteboardTypeString })?
         .to_string();
     Some(text.chars().take(LONGEST_PASTE).collect())
+}
+
+/// The picture on the clipboard as PNG: as it is, or made from the TIFF
+/// macOS keeps for most copied pictures.
+pub fn copied_picture() -> Option<Vec<u8>> {
+    use objc2_app_kit::{
+        NSBitmapImageFileType, NSBitmapImageRep, NSPasteboardTypePNG, NSPasteboardTypeTIFF,
+    };
+    /// Larger is not a picture to design with.
+    const MOST: usize = 30 * 1024 * 1024;
+    let board = NSPasteboard::generalPasteboard();
+    // SAFETY: constants of the system.
+    let (png, tiff) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeTIFF) };
+    let bytes = match board.dataForType(png) {
+        Some(data) => data.to_vec(),
+        None => {
+            let tiff = board.dataForType(tiff)?;
+            let picture = NSBitmapImageRep::imageRepWithData(&tiff)?;
+            // SAFETY: an empty dictionary of settings.
+            let made = unsafe {
+                picture.representationUsingType_properties(
+                    NSBitmapImageFileType::PNG,
+                    &objc2_foundation::NSDictionary::new(),
+                )
+            }?;
+            made.to_vec()
+        }
+    };
+    (bytes.len() <= MOST && bytes.starts_with(b"\x89PNG")).then_some(bytes)
 }
 
 /// Put text on the clipboard.
@@ -345,6 +377,13 @@ impl Stage for Mac {
             }
             app.sendEvent(&event);
         }
+        // Mikuda came to the front by the Dock or the app switcher, never
+        // by its own text box: its window is what the user wants.
+        let active = app.isActive();
+        if active && !self.was_active && !self.text_box().isKeyWindow() {
+            super::app_window::bring_back();
+        }
+        self.was_active = active;
         let has_keyboard = self.text_box().isKeyWindow();
         if self.had_keyboard && !has_keyboard {
             typed.push(Typed::Left);

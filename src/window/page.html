@@ -1256,9 +1256,15 @@ $("fold").addEventListener("click", () => {
 });
 $("aboutsite").addEventListener("click", () => post("open-site", "website"));
 $("aboutgithub").addEventListener("click", () => post("open-site", "github"));
-async function loadAbout() {
+async function loadAbout(again) {
   const got = await get("about");
-  if (got && got.stars != null) { $("aboutstars").textContent = got.stars.toLocaleString() + (got.stars === 1 ? " star" : " stars") + ". If Mikuda helps you, give it one."; }
+  if (got && got.stars != null) {
+    $("aboutstars").textContent = got.stars.toLocaleString() + (got.stars === 1 ? " star" : " stars") + ". If Mikuda helps you, give it one.";
+    $("aboutgithub").textContent = "★ Star · " + got.stars.toLocaleString();
+  } else if (!again) {
+    // GitHub is asked beside; the answer comes in a moment.
+    setTimeout(() => loadAbout(true), 2500);
+  }
 }
 /* The team: Mikuda on top, the Head of Design beside it with a crown, and its experts under it. */
 const CROWN = '<svg class="crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';

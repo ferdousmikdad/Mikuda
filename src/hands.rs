@@ -1531,10 +1531,14 @@ impl Hands {
     ) -> Result<(act::Done, Option<String>), Trouble> {
         let (doing, did) = live::words(&action);
         self.display.step(&live::now(of, &doing));
+        let copies = matches!(&action, Action::Click { name, .. } if copies_picture(name));
         let result = self.perform_quietly(ticket, action, picture, reason, quick);
         match &result {
             Ok(_) => {
                 self.display.step(&live::done(of, &did));
+                if copies {
+                    self.keep_copied();
+                }
                 let mut done = self.done.lock().unwrap_or_else(|e| e.into_inner());
                 if done.len() < DONE_AT_MOST {
                     done.push(did);
@@ -1545,6 +1549,47 @@ impl Hands {
             Err(Trouble::Ended) => {}
         }
         result
+    }
+
+    /// Keep the picture Mikuda just copied in its Photoshop files, named by
+    /// its turn and the site, as "copied-1-pinterest.png": the clipboard
+    /// holds only the last one, and a design can then use any of them.
+    fn keep_copied(&self) {
+        let Some(design) = &self.photoshop else {
+            return;
+        };
+        let system = self.guard.system();
+        // The browser puts it there a moment after the click.
+        let mut bytes = None;
+        for _ in 0..10 {
+            std::thread::sleep(Duration::from_millis(150));
+            bytes = system.copied_picture();
+            if bytes.is_some() {
+                break;
+            }
+        }
+        let Some(bytes) = bytes else {
+            self.display
+                .step("✗ The picture did not reach the clipboard");
+            return;
+        };
+        let turn = 1 + design
+            .line
+            .files()
+            .iter()
+            .filter(|name| name.starts_with("copied-"))
+            .count();
+        let site = system
+            .front()
+            .map(|front| site_of(&front.title))
+            .unwrap_or_default();
+        let name = format!("copied-{turn}-{site}.png");
+        match design.line.add_file(&name, &bytes) {
+            Ok(kept) => self
+                .display
+                .step(&format!("✓ Kept the copied picture as {kept}")),
+            Err(why) => self.display.step(&format!("✗ {why}")),
+        }
     }
 
     /// `quick`: no picture after it, as the next step follows at once.
@@ -2105,5 +2150,64 @@ pub fn why_over(guard: &Guard) -> &'static str {
         State::Paused | State::Typing => "The user took over. Stop and tell them.",
         State::Stopped => "Everything was stopped. Only the user can start again.",
         _ => "That work is over. Stop and tell the user.",
+    }
+}
+
+/// Whether clicking this copies a picture, as a browser's "Copy Image".
+fn copies_picture(name: &str) -> bool {
+    let name = name.trim().to_lowercase();
+    name == "copy image" || name == "copy picture"
+}
+
+/// The site in a browser's title, in a few plain words: "Pin on Ideas -
+/// Pinterest - Google Chrome" is "pinterest".
+fn site_of(title: &str) -> String {
+    let parts: Vec<&str> = title.split(" - ").map(str::trim).collect();
+    let browsers = [
+        "google chrome",
+        "chrome",
+        "safari",
+        "firefox",
+        "microsoft edge",
+        "arc",
+    ];
+    let site = parts
+        .iter()
+        .rev()
+        .find(|part| !browsers.contains(&part.to_lowercase().as_str()) && !part.contains("Profile"))
+        .copied()
+        .unwrap_or("web");
+    let plain: String = site
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let plain: String = plain
+        .split('-')
+        .filter(|word| !word.is_empty())
+        .take(3)
+        .collect::<Vec<_>>()
+        .join("-");
+    if plain.is_empty() {
+        "web".into()
+    } else {
+        plain
+    }
+}
+
+#[cfg(test)]
+mod copied {
+    use super::{copies_picture, site_of};
+
+    #[test]
+    fn a_copied_picture_is_named_by_its_site() {
+        assert!(copies_picture("Copy Image"));
+        assert!(!copies_picture("Copy Image Address"));
+        assert_eq!(
+            site_of("Pin on Ideas - Pinterest - Google Chrome"),
+            "pinterest"
+        );
+        assert_eq!(site_of("Ferdous Mikdad - Google Chrome"), "ferdous-mikdad");
+        assert_eq!(site_of("Google Chrome"), "web");
     }
 }

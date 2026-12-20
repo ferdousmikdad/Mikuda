@@ -2347,16 +2347,38 @@ fn saving_a_design_is_known() {
 }
 
 #[test]
+fn design_work_is_making_a_design_never_naming_an_app() {
+    for said in [
+        "make a banner in Figma",
+        "design a landing page",
+        "redo it in figma",
+        "make one like this",
+    ] {
+        assert!(super::design_work(said), "{said}");
+    }
+    for said in [
+        "open figma",
+        "open photoshop",
+        "what is this banner about",
+        "make it louder",
+    ] {
+        assert!(!super::design_work(said), "{said}");
+    }
+}
+
+#[test]
 fn a_banner_to_copy_is_known_as_work_for_photoshop() {
     for said in [
         "make one like this",
         "Create a banner like this for my shop",
         "design a poster",
-        "what is open in Photoshop?",
+        "make a banner in Photoshop",
     ] {
         assert!(super::wants_a_design(said), "{said}");
     }
     for said in [
+        "what is open in Photoshop?",
+        "open photoshop",
         "what is this banner about",
         "make a banner in Figma",
         "open my last project",
