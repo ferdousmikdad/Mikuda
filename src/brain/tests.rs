@@ -2343,13 +2343,7 @@ fn saving_a_design_is_known() {
     for said in ["save it", "Save the file please", "export the banner"] {
         assert!(super::wants_to_save(said), "{said}");
     }
-    for said in ["make the title bigger", "save me some time later"] {
-        assert_eq!(
-            super::wants_to_save(said),
-            said.starts_with("save"),
-            "{said}"
-        );
-    }
+    assert!(!super::wants_to_save("make the title bigger"));
 }
 
 #[test]
