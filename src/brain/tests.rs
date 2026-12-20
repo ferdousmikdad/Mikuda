@@ -2339,6 +2339,20 @@ fn command_code_gets_its_own_form_for_claude_and_a_session() {
 }
 
 #[test]
+fn saving_a_design_is_known() {
+    for said in ["save it", "Save the file please", "export the banner"] {
+        assert!(super::wants_to_save(said), "{said}");
+    }
+    for said in ["make the title bigger", "save me some time later"] {
+        assert_eq!(
+            super::wants_to_save(said),
+            said.starts_with("save"),
+            "{said}"
+        );
+    }
+}
+
+#[test]
 fn a_banner_to_copy_is_known_as_work_for_photoshop() {
     for said in [
         "make one like this",

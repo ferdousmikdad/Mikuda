@@ -1249,6 +1249,10 @@ impl Worker {
             asked += "\n\n";
             asked += LAST_DESIGN;
         }
+        if expert.is_some() && (designs || photoshop.has_design()) && wants_to_save(request) {
+            asked += "\n\n";
+            asked += SAVE_DESIGN;
+        }
         if let Some((skill, _)) = expert.as_ref().filter(|_| designs) {
             asked += "\n\n";
             asked += &self.skills.words_of(skill, request);
@@ -2502,11 +2506,26 @@ const PHOTOSHOP_ASK: &str = "Photoshop Expert is on. Work like this:\n\
      plan.\n\
      5. Only if something is left that no command can do: photoshop with finish, then do it with \
      the mouse. Else leave this out.\n\
-     6. Say \"The design is ready. You can check it.\", and honestly what is weak or was not done.\n\
+     6. Say \"The design is ready. Should I save it, or do you want changes?\", and honestly what \
+     is weak or was not done.\n\
      It works in a new document, or in a copy of the one in front (document.open_copy), never in \
-     the person's own.";
+     the person's own. Never save or export the design unless the person asks for it: \
+     document.picture is how you look at it.\n";
+/// When the person asks to save the design.
+const SAVE_DESIGN: &str = "To save the design: never document.save_copy or document.export. If the \
+     script is open, photoshop with finish first. Then bring Photoshop to the front with \
+     Mikuda's document showing, and press Cmd+Shift+S (Ctrl+Shift+S on Windows): Photoshop's own \
+     Save box opens. Leave it to the person, and say \"Choose where to save it, and click Save.\" \
+     Never click Save in it yourself.";
 const LAST_DESIGN: &str = "Mikuda's last design may still be open in Photoshop. To change it, use \
                            the photoshop tool: start with document.read.";
+/// Words that ask to save.
+fn wants_to_save(request: &str) -> bool {
+    let words = instant::words::words(request);
+    words
+        .split_whitespace()
+        .any(|word| matches!(word, "save" | "saved" | "export" | "download"))
+}
 
 /// "In the background, find …": the rest of the request, for this one task.
 /// Only at the start: "play music in the background" means something else.
