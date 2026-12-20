@@ -226,6 +226,8 @@ pub trait Display: Send + Sync {
     fn point(&self, _at: Option<(Rect, bool)>) {}
     /// The site Mikuda works on in Background. The bar shows it all the time.
     fn site(&self, _name: &str) {}
+    /// The agent that does this work, by its name, when it is not Mikuda.
+    fn agent(&self, _name: &str) {}
     /// Show a fun face for a while. Only the look changes.
     fn play(&self, _fun: Fun) {}
 }
@@ -1111,6 +1113,13 @@ impl Guard {
             inner.acted = Some(self.system.now());
             Ok(())
         })
+    }
+
+    /// Tell the user how this work stands, on the bar.
+    pub fn tell(&self, ticket: Ticket, words: &str) {
+        if !self.is_over(ticket) {
+            self.display.step(words);
+        }
     }
 
     /// The add-on said something about its window. Never waits.

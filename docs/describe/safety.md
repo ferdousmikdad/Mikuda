@@ -319,6 +319,14 @@ Mikuda opens its own script in Photoshop, which makes designs by fixed commands.
 9. **The bar always shows "Photoshop", the current step and Stop.** If the bar cannot be shown, nothing runs.
 10. **It asks first, with a real click,** before replacing a file, saving outside its own folder, or using paid AI credits. The script has no command for any of the three: a taken file name gets a number.
 11. **Your pictures.** Only JPG and PNG files you add yourself are there for the script, as copies. Adding, removing and Test need a real click.
+12. **Photoshop's question about a script** ("You are about to load a JavaScript file") **[new, 2026-12-21, approved by the user].** Mikuda may press Yes on it only when all of these are true:
+    - You turned this on once in Settings, with a real click. It is off at first.
+    - Mikuda opened its own script a moment ago, and the script's SHA-256 was checked just before.
+    - No such question was open before that. If one was, Mikuda opens nothing and tells you.
+    - The box belongs to Photoshop, and its words and its No and Yes buttons are exactly the known ones.
+    - Only one such box is open, and the script has not started yet.
+
+    It presses once for each piece of work, without moving your mouse, and the chat says so. If anything is different it does not press, and the bar says that Photoshop is asking you something. It never turns Photoshop's warning off. The question does not name its script, so if another program opens one in Photoshop in that same moment, Mikuda cannot tell the two apart.
 
 ## 13. Privacy
 

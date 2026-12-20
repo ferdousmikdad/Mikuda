@@ -27,6 +27,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     character::{
+        art::Head,
         face::{Face, Mood, character},
         fun::{Fun, Moments},
         motion::{fun_motion, motion, turned},
@@ -119,6 +120,8 @@ struct Shared {
     site: Option<String>,
     /// What this work is about, in a few words.
     title: Option<String>,
+    /// The agent Mikuda gave this work to, until its last words are gone.
+    agent: Option<String>,
     /// A fun face asked for in words, not yet seen by the window thread.
     fun_asked: Option<Fun>,
     /// The fun face shown now, for the app window.
@@ -211,6 +214,11 @@ impl Panel {
     }
 
     /// The fun face shown now, if any.
+    /// The agent that works now, or just did.
+    pub fn working_agent(&self) -> Option<String> {
+        self.lock().agent.clone()
+    }
+
     pub fn fun(&self) -> Option<Fun> {
         self.lock().fun_shown
     }
@@ -247,7 +255,9 @@ impl Display for Panel {
     }
 
     fn title(&self, request: &str) {
-        self.lock().title = live::title(request);
+        let mut shared = self.lock();
+        shared.title = live::title(request);
+        shared.agent = None;
     }
 
     fn clear(&self) {
@@ -264,6 +274,7 @@ impl Display for Panel {
         shared.pointed = None;
         shared.site = None;
         shared.title = None;
+        shared.agent = None;
     }
 
     fn finished(&self) {
@@ -329,6 +340,10 @@ impl Display for Panel {
 
     fn site(&self, name: &str) {
         self.lock().site = Some(name.into());
+    }
+
+    fn agent(&self, name: &str) {
+        self.lock().agent = Some(name.into());
     }
 
     fn play(&self, fun: Fun) {
@@ -417,6 +432,8 @@ pub struct Ui {
     last: Duration,
     mood: Mood,
     mood_since: Duration,
+    /// Whose head is shown.
+    head: Head,
     angle: f32,
 
     down: Option<Down>,
@@ -510,6 +527,7 @@ impl Ui {
             last: now,
             mood: Mood::Idle,
             mood_since: now,
+            head: Head::default(),
             angle: 0.0,
             down: None,
             hover: false,
@@ -1140,6 +1158,14 @@ impl Ui {
             if shared.said.as_ref().is_some_and(|said| over(said.until)) {
                 shared.said = None;
             }
+            if shared.said.is_none() && !matches!(snapshot.state, State::Running | State::Asking) {
+                shared.agent = None;
+            }
+            self.head = if shared.agent.is_some() {
+                Head::Designer
+            } else {
+                Head::Mikuda
+            };
             if over(shared.drawn_until) {
                 shared.drawings.clear();
                 shared.drawn_until = None;
@@ -1942,6 +1968,7 @@ impl Ui {
     fn face(&mut self, mood: Mood, fun: Option<Fun>, now: Duration, elapsed: f32) -> Face {
         let mut face = Face {
             fun,
+            head: self.head,
             headphones: self.moments.headphones(now),
             // Still notes and Z's, without animations.
             beat: if fun.is_some() { 130 } else { 0 },

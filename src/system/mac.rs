@@ -38,8 +38,8 @@ use std::{
 };
 
 use super::{
-    Abilities, Caught, CloseAsked, Files, Front, Launch, LocalEngine, Media, OpenWindow, Playing,
-    Shell, Speaker, Stage, System, Thing, Touch, WindowAction, single_file,
+    Abilities, AskBox, Caught, CloseAsked, Files, Front, Launch, LocalEngine, Media, OpenWindow,
+    Playing, Shell, Speaker, Stage, System, Thing, Touch, WindowAction, single_file,
 };
 use crate::{
     guard::Inbox,
@@ -270,6 +270,16 @@ impl System for Mac {
 
     fn open_photoshop(&self, script: &std::path::Path) -> Result<(), String> {
         apps::open_photoshop(script)
+    }
+
+    fn photoshop_asks(&self) -> Option<Vec<AskBox>> {
+        names::asks(apps::photoshop_pid())
+    }
+
+    fn answer_photoshop(&self, asked: &AskBox, button: &str) {
+        if let Some(pid) = apps::photoshop_pid() {
+            names::answer(pid, asked.clone(), button.into());
+        }
     }
 
     fn apps(&self) -> Vec<(String, Launch)> {

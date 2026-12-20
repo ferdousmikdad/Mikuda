@@ -13,6 +13,7 @@ use super::{
 };
 use crate::{
     character::{
+        art::Head,
         face::{Face, Mood, character},
         fun::{self, Fun},
     },
@@ -661,6 +662,25 @@ pub fn pictures(system: &dyn System, folder: &str) -> Result<(), String> {
         let name = format!("mikuda-{mood:?}.png").to_lowercase();
         let file = Path::new(folder).join(name);
         large(mood)
+            .ok_or_else(failed)?
+            .save_png(&file)
+            .map_err(|_| failed())?;
+        println!("Wrote {}", file.display());
+    }
+    // The designer on Mikuda's flower, and both heads alone.
+    for (name, mood, head, bare) in [
+        ("designer", Mood::Idle, Head::Designer, false),
+        ("designer-working", Mood::Working, Head::Designer, false),
+        ("designer-alone", Mood::Idle, Head::Designer, true),
+        ("alone", Mood::Idle, Head::Mikuda, true),
+    ] {
+        let face = Face {
+            head,
+            bare,
+            ..Face::default()
+        };
+        let file = Path::new(folder).join(format!("mikuda-{name}.png"));
+        large_with(mood, face)
             .ok_or_else(failed)?
             .save_png(&file)
             .map_err(|_| failed())?;

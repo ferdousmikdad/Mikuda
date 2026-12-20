@@ -29,6 +29,8 @@ const NOT_HERE: &str = "Not done. The Photoshop Expert skill is not here or not 
                         person: Settings, Skills.";
 
 pub struct Design {
+    /// The agent that does it.
+    pub agent: String,
     pub line: Arc<Photoshop>,
     /// The skill's script for Photoshop.
     pub script: String,
@@ -81,6 +83,14 @@ impl Hands {
         self
     }
 
+    /// The designer, when it did this work.
+    pub fn designed_by(&self) -> Option<&str> {
+        let design = self.photoshop.as_ref()?;
+        self.designed
+            .load(Ordering::Relaxed)
+            .then_some(design.agent.as_str())
+    }
+
     pub(super) fn photoshop(&self, ticket: Ticket, wanted: Wanted) -> Result<Answer, Trouble> {
         if self.pointing.is_some() {
             return Ok(Answer::failed(
@@ -127,6 +137,8 @@ impl Hands {
         self.guard.only_design(ticket)?;
         self.designing.store(true, Ordering::Relaxed);
         self.display.site(NAME);
+        self.display.agent(&design.agent);
+        self.designed.store(true, Ordering::Relaxed);
         let tell = |number: usize| {
             if let Some(step) = steps.get(number) {
                 let of = Some((number + 1, steps.len()));

@@ -28,6 +28,7 @@ use tiny_skia::{Color, Pixmap};
 use crate::{
     brain::{self, Choice, Showing, link, local_files},
     character::{
+        art::Head,
         face::{Face, Mood, character},
         fun::{self, Fun},
     },
@@ -235,7 +236,8 @@ const MOODS: [Mood; 10] = [
 ];
 
 /// The character alone, as a picture with a clear background.
-fn face(mood: Mood, fun: Option<Fun>) -> Option<Vec<u8>> {
+/// With `bare` only the head, as big as its cloud would be.
+fn face(mood: Mood, fun: Option<Fun>, head: Head, bare: bool) -> Option<Vec<u8>> {
     let s = 2.0;
     let size = (120.0 * s) as u32;
     let mut pixels = Pixmap::new(size, size)?;
@@ -244,9 +246,16 @@ fn face(mood: Mood, fun: Option<Fun>) -> Option<Vec<u8>> {
     let face = Face {
         beat: 130,
         fun,
+        head,
+        bare,
         ..Face::default()
     };
-    character(&mut pixels, (middle, middle), 90.0 * s, mood, face, s);
+    let width = match (bare, head) {
+        (false, _) => 90.0,
+        (true, Head::Mikuda) => 160.0,
+        (true, Head::Designer) => 182.0,
+    };
+    character(&mut pixels, (middle, middle), width * s, mood, face, s);
     pixels.encode_png().ok()
 }
 
@@ -506,6 +515,16 @@ impl Window {
                 view["on"] = self.parts.skills.designer().is_some().into();
                 Answer::json(&view)
             }
+            ("GET", "agents") => {
+                let agents: Vec<Value> = self
+                    .parts
+                    .skills
+                    .agents()
+                    .into_iter()
+                    .map(|(skill, name)| json!({"id": skill.id, "name": name, "skill": skill.name}))
+                    .collect();
+                Answer::json(&json!(agents))
+            }
             ("GET", "memory") => self.memory(),
             ("GET", "watch") => self.watch(),
             ("GET", "video") => self.video_tool(),
@@ -587,6 +606,7 @@ impl Window {
                         Who::Keep => "keep",
                     },
                     "text": line.text,
+                    "by": line.by,
                     "took": line.took.map(|took| took.as_millis() as u64),
                 })
             })
@@ -638,6 +658,7 @@ impl Window {
                 (Mood::Idle, Some(fun)) => fun.name(),
                 (mood, _) => mood_name(mood),
             },
+            "agent": panel.working_agent(),
             "words": words,
             "question": question,
             "problem": problem,
@@ -918,7 +939,17 @@ impl Window {
         }
     }
 
+    /// "idle", or "designer-idle" for the designer; "bare-" first gives only
+    /// the head.
     fn face(&self, name: &str) -> Answer {
+        let (bare, name) = match name.strip_prefix("bare-") {
+            Some(rest) => (true, rest),
+            None => (false, name),
+        };
+        let (head, name) = match name.strip_prefix("designer-") {
+            Some(rest) => (Head::Designer, rest),
+            None => (Head::Mikuda, name),
+        };
         let fun = fun::ALL.into_iter().find(|fun| fun.name() == name);
         let Some(mood) = MOODS
             .into_iter()
@@ -927,7 +958,7 @@ impl Window {
         else {
             return Answer::text(404, "Not here.");
         };
-        match face(mood, fun) {
+        match face(mood, fun, head, bare) {
             Some(body) => Answer {
                 status: 200,
                 kind: "image/png",
@@ -1274,6 +1305,7 @@ impl Window {
                 }
             }
             ("photoshop-file-remove", name) => answered(self.parts.photoshop.remove_file(name)),
+            ("photoshop-yes", on) => answered(self.parts.photoshop.set_yes(on == "on")),
             ("photoshop-folder", _) => {
                 let shown = self.parts.photoshop.files_folder().and_then(|folder| {
                     let files = system

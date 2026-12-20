@@ -265,6 +265,9 @@ fn an_expert_skill_is_added_from_a_folder_off_and_goes_before_the_small_one() {
     skills.turn("photoshop-expert", true).unwrap();
     assert_eq!(skills.for_front(&front).unwrap().id, "photoshop-expert");
     assert_eq!(skills.designer().unwrap().1, "ours");
+    // Both are on for one app: only the one that is used is an agent.
+    let agents: Vec<String> = skills.agents().into_iter().map(|(_, name)| name).collect();
+    assert_eq!(agents, ["Photoshop Expert"]);
     let names: Vec<String> = skills
         .recipes("photoshop-expert")
         .into_iter()

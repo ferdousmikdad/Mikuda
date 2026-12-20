@@ -468,6 +468,24 @@ fn a_job_beside_the_chat_keeps_stop_in_reach() {
 }
 
 #[test]
+fn the_designer_is_shown_while_it_works_and_then_mikuda_is_back() {
+    let mut rig = rig();
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.panel.title("make one like this");
+    rig.panel.agent("Photoshop Expert");
+    rig.pass(ms(1));
+    assert_eq!(rig.ui.head, Head::Designer);
+    rig.panel.say("The design is ready.");
+    rig.guard.finish(ticket);
+    rig.pass(ms(1));
+    assert_eq!(rig.ui.head, Head::Designer, "while its words are there");
+    rig.pass(Duration::from_secs(60));
+    rig.pass(ms(1));
+    assert_eq!(rig.ui.head, Head::Mikuda);
+    assert_eq!(rig.panel.working_agent(), None);
+}
+
+#[test]
 fn in_background_the_bar_names_the_site_and_gives_30_seconds() {
     let mut rig = rig();
     let ticket = rig.guard.begin_talking().unwrap();

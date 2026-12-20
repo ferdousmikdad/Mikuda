@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     guard::{Display, Guard, Source, State, Ticket, Trouble},
     settings,
-    system::System,
+    system::{AskBox, System},
 };
 use run::Run;
 
@@ -32,6 +32,22 @@ use run::Run;
 const SPEAKS: u64 = 1;
 /// SHA-256 of the script the user added with the skill.
 const SETTING: &str = "photoshop_script";
+/// "true" once the user let Mikuda press Yes on Photoshop's question.
+const SAYS_YES: &str = "photoshop_yes";
+/// Photoshop's question, word for word, and its buttons.
+const QUESTION: &str = "You are about to load a JavaScript file. Are you sure you want to do \
+                        this? To suppress this warning, add WarnRunningScripts 0 to the \
+                        PSUserConfig.txt file in the Photoshop settings folder and restart \
+                        Photoshop.";
+const YES: &str = "Yes";
+const NO: &str = "No";
+/// How often it is looked for, how long the user may take to answer, and how
+/// long it may stay after Yes was pressed.
+const LOOKS: Duration = Duration::from_millis(250);
+const ANSWERS: Duration = Duration::from_secs(180);
+/// How long the script may take once the question is answered.
+const AFTER: Duration = Duration::from_secs(30);
+const STAYS: Duration = Duration::from_secs(3);
 /// How long Photoshop may take to start our script, when it is open already
 /// and when it must start first.
 const STARTS: Duration = Duration::from_secs(12);
@@ -57,6 +73,12 @@ const CHANGED: &str = "Mikuda's Photoshop script is not the one that was added, 
 const OLDER: &str = "The Photoshop Expert skill and Mikuda do not fit together. Update both.";
 const NOT_STARTED: &str = "Photoshop did not start my script, so nothing was made. Look whether a \
                            box is open in Photoshop, then say \"go on\".";
+const ASKED_BEFORE: &str = "Photoshop already asks whether to run a script, and I did not open \
+                            that one. Answer it, then say \"go on\".";
+const PRESSED: &str = "✓ Pressed Yes in Photoshop, for my own script";
+const ASKS_YES: &str = "Photoshop asks about my script. Click Yes";
+const ASKS_SOMETHING: &str = "Photoshop is asking you something. Look at it";
+const MAY_ASK: &str = "Photoshop may be asking you something. Look at it";
 const GONE: &str = "My script in Photoshop ended, so I stopped.";
 const UNKNOWN: &str = "Photoshop does not answer, and I cannot tell whether my last step worked, so \
                        I stopped. Please look at it.";
@@ -86,6 +108,39 @@ struct Inner {
 pub struct Photoshop {
     guard: Arc<Guard>,
     inner: Mutex<Inner>,
+}
+
+/// What was seen of Photoshop's questions while a script starts.
+#[derive(Default)]
+struct Asking {
+    /// The boxes that were open before. `None` where they cannot be read.
+    before: Option<Vec<AskBox>>,
+    looked: Option<Duration>,
+    /// When the script was opened, or Yes was pressed.
+    since: Duration,
+    until: Duration,
+    /// A question came with this work, and one is open now.
+    seen: bool,
+    open: bool,
+    pressed: bool,
+    told: bool,
+}
+
+impl Asking {
+    fn opened(&mut self, now: Duration, waits: Duration) {
+        (self.since, self.until) = (now, now + waits);
+    }
+}
+
+/// Photoshop's own question before it runs a script, and no other. In
+/// another language it is not known, so the user answers.
+fn about_a_script(asked: &AskBox) -> bool {
+    asked.words == QUESTION && asked.buttons == [NO, YES]
+}
+
+/// Whether the user let Mikuda press Yes on that question.
+fn says_yes(system: &dyn System) -> bool {
+    settings::get(system, SAYS_YES).as_deref() == Some("true")
 }
 
 /// Whether this program is Photoshop: "Photoshop" on Windows, "Adobe
@@ -268,11 +323,24 @@ impl Photoshop {
         }
         let files = self.files_folder().map_err(Trouble::Refused)?;
         let folder = self.folder().map_err(Trouble::Refused)?;
-        let before = system.front().filter(|front| !is_it(&front.app));
+        let front = system.front().filter(|front| !is_it(&front.app));
         let here = system.windows().iter().any(|window| is_it(&window.app));
+        let mut asking = Asking {
+            before: system.photoshop_asks(),
+            ..Asking::default()
+        };
+        if asking.before.iter().flatten().any(about_a_script) {
+            self.guard.give_up(ticket, ASKED_BEFORE);
+            return Err(Trouble::Ended);
+        }
         // A start can get lost when the user changes the app at that moment,
-        // so it is tried twice. The first one is told to do nothing.
-        let tries = if here { 2 } else { 1 };
+        // so it is tried twice, but only where it can be seen that Photoshop
+        // asks nothing. The first one is told to do nothing.
+        let tries = if here && asking.before.is_some() {
+            2
+        } else {
+            1
+        };
         for _ in 0..tries {
             let mine = self.lock().mine.clone();
             let mut run = Run::new(&self.guard, ticket, &folder, &files, script, &mine)
@@ -281,10 +349,11 @@ impl Photoshop {
             system
                 .open_photoshop(&run.script())
                 .map_err(Trouble::Refused)?;
-            let until = system.now() + if here { STARTS } else { COLD };
-            while system.now() < until {
+            asking.opened(system.now(), if tries == 2 { STARTS } else { COLD });
+            while system.now() < asking.until {
                 self.guard.check(ticket)?;
                 let Some(said) = run.hear() else {
+                    self.look_for_question(ticket, &mut asking)?;
                     system.sleep(TURN);
                     continue;
                 };
@@ -293,13 +362,69 @@ impl Photoshop {
                 }
                 // From here on a hand in Photoshop is the user's wish.
                 self.guard.design_started(ticket)?;
-                run.back = before.map(|front| (front.id, system.now() + JUMPS));
+                run.back = front.map(|front| (front.id, system.now() + JUMPS));
                 self.give_back(ticket, &run);
                 return Ok(Arc::new(run));
+            }
+            // Opened again, it would ask again.
+            if asking.seen {
+                break;
             }
         }
         self.guard.give_up(ticket, NOT_STARTED);
         Err(Trouble::Ended)
+    }
+
+    /// While the script has not started: whether Photoshop asks something.
+    /// Yes is pressed only as `safety.md` 12i, 12 says. Else the user is told.
+    fn look_for_question(&self, ticket: Ticket, asking: &mut Asking) -> Result<(), Trouble> {
+        let system = self.system();
+        let now = system.now();
+        if asking.looked.is_some_and(|at| now < at + LOOKS) {
+            return Ok(());
+        }
+        asking.looked = Some(now);
+        let Some(before) = &asking.before else {
+            // It cannot be read here, so it is only said that it may ask.
+            if !asking.told && now >= asking.since + STARTS {
+                asking.told = true;
+                self.guard.tell(ticket, MAY_ASK);
+            }
+            return Ok(());
+        };
+        // A busy Photoshop gives no answer. That says nothing.
+        let Some(mut open) = system.photoshop_asks() else {
+            return Ok(());
+        };
+        open.retain(|asked| !before.contains(asked));
+        if open.is_empty() {
+            if asking.open {
+                asking.open = false;
+                asking.until = now + AFTER;
+            }
+            return Ok(());
+        }
+        if !asking.seen {
+            asking.until = now + ANSWERS;
+        }
+        (asking.seen, asking.open) = (true, true);
+        if let [asked] = open.as_slice()
+            && about_a_script(asked)
+            && !asking.pressed
+            && says_yes(system)
+        {
+            self.guard
+                .send_design(ticket, || system.answer_photoshop(asked, YES))?;
+            asking.pressed = true;
+            asking.since = now;
+            self.guard.tell(ticket, PRESSED);
+        } else if !asking.told && (!asking.pressed || now >= asking.since + STAYS) {
+            asking.told = true;
+            let known = open.iter().all(about_a_script);
+            self.guard
+                .tell(ticket, if known { ASKS_YES } else { ASKS_SOMETHING });
+        }
+        Ok(())
     }
 
     /// Photoshop jumped in front by itself: the user's window comes back.
@@ -484,12 +609,20 @@ impl Photoshop {
         Ok(())
     }
 
+    /// Whether Mikuda may press Yes on Photoshop's question. Only by a real
+    /// click in Settings.
+    pub fn set_yes(&self, on: bool) -> Result<(), String> {
+        settings::set(self.system(), &[(SAYS_YES, on.then(|| "true".into()))])
+    }
+
     /// How it stands, for Settings.
     pub fn view(&self) -> Value {
         let files = self.files();
         let inner = self.lock();
         json!({
             "files": files,
+            "yes": says_yes(self.system()),
+            "canYes": self.system().photoshop_asks().is_some(),
             "test": inner.test.as_ref().map(|test| json!({
                 "running": test.running,
                 "good": test.good,

@@ -129,6 +129,7 @@ const JPEG: &str = "/9j/4AAQ";
 
 fn hands(rig: &Rig) -> Hands {
     Hands::new(rig.guard.clone(), rig.screen.clone(), None).with_photoshop(Design {
+        agent: "Photoshop Expert".into(),
         line: rig.photoshop.clone(),
         script: SCRIPT.into(),
         recipes: vec![("label-box".into(), "A filled box.".into())],
@@ -346,6 +347,139 @@ fn a_start_that_got_lost_is_tried_once_more_and_then_it_says_so() {
     assert_eq!(problems, [NOT_STARTED]);
     // The first one finds its folder gone if it starts late.
     assert!(!rig.desk.world().scripts[0].exists());
+}
+
+fn question() -> AskBox {
+    AskBox {
+        words: QUESTION.into(),
+        buttons: vec!["No".into(), "Yes".into()],
+    }
+}
+
+/// Start a design while Photoshop asks this, and go on once `then` is done.
+fn asked(rig: &Rig, box_: AskBox, then: impl FnOnce(&Rig)) {
+    rig.desk.world().asks_about_script = Some(box_);
+    let ticket = rig.guard.begin_talking().unwrap();
+    let hands = hands(rig);
+    thread::scope(|scope| {
+        let work = scope.spawn(|| hands.run(ticket, hands::read("photoshop", &steps(&["a"]))));
+        let mut script = Pretended::opened(&rig.desk, 1);
+        then(rig);
+        script.hello();
+        script.plan(&Value::Null);
+        assert!(!work.join().unwrap().unwrap().failed);
+    });
+    assert_eq!(rig.desk.world().scripts.len(), 1, "never opened twice");
+}
+
+fn told(rig: &Rig, words: &str) -> bool {
+    let steps = rig.screen.steps.lock().unwrap();
+    steps.iter().any(|step| step.contains(words))
+}
+
+#[test]
+fn yes_is_pressed_once_on_photoshops_question_when_the_user_allowed_it() {
+    let rig = rig();
+    rig.photoshop.set_yes(true).unwrap();
+    // A box of the user's that was open before is left alone.
+    let other = AskBox {
+        words: "Save changes?".into(),
+        buttons: vec!["Cancel".into(), "Yes".into()],
+    };
+    rig.desk.world().asks = Some(vec![other.clone()]);
+    asked(&rig, question(), |rig| {
+        until(|| !rig.desk.world().answered.is_empty());
+    });
+    let world = rig.desk.world();
+    assert_eq!(world.answered, [(question(), "Yes".to_string())]);
+    assert_eq!(world.asks, Some(vec![other]));
+    assert!(world.sent.is_empty(), "the mouse does not move");
+    drop(world);
+    assert!(told(&rig, "Pressed Yes in Photoshop"));
+}
+
+#[test]
+fn without_leave_or_with_another_box_the_user_is_asked_and_nothing_is_pressed() {
+    let off = rig();
+    asked(&off, question(), |rig| {
+        until(|| told(rig, ASKS_YES));
+        // Longer than a start may take: it waits and opens no second one.
+        rig.desk.world().clock += COLD;
+        thread::sleep(Duration::from_millis(30));
+        rig.desk.world().asks = Some(Vec::new());
+    });
+    assert!(off.desk.world().answered.is_empty());
+
+    let mut longer = question();
+    longer.words += " Delete all files too?";
+    let mut buttons = question();
+    buttons.buttons.push("Always".into());
+    for box_ in [longer, buttons] {
+        let rig = rig();
+        rig.photoshop.set_yes(true).unwrap();
+        asked(&rig, box_, |rig| until(|| told(rig, ASKS_SOMETHING)));
+        assert!(rig.desk.world().answered.is_empty());
+    }
+}
+
+#[test]
+fn two_new_boxes_are_never_answered() {
+    let rig = rig();
+    rig.photoshop.set_yes(true).unwrap();
+    let mut asking = Asking {
+        before: Some(Vec::new()),
+        ..Asking::default()
+    };
+    rig.desk.world().asks = Some(vec![question(), question()]);
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.guard.only_design(ticket).unwrap();
+    rig.photoshop
+        .look_for_question(ticket, &mut asking)
+        .unwrap();
+    assert!(rig.desk.world().answered.is_empty() && told(&rig, ASKS_YES));
+}
+
+#[test]
+fn a_question_that_was_open_before_stops_the_start() {
+    let rig = rig();
+    rig.photoshop.set_yes(true).unwrap();
+    rig.desk.world().asks = Some(vec![question()]);
+    let ticket = rig.guard.begin_talking().unwrap();
+    let done = hands(&rig).run(ticket, hands::read("photoshop", &steps(&["a"])));
+    assert!(matches!(done, Err(Trouble::Ended)));
+    let world = rig.desk.world();
+    assert!(world.scripts.is_empty() && world.answered.is_empty());
+    assert_eq!(*rig.screen.problems.lock().unwrap(), [ASKED_BEFORE]);
+}
+
+#[test]
+fn after_stop_yes_is_never_pressed() {
+    let rig = rig();
+    rig.photoshop.set_yes(true).unwrap();
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.guard.only_design(ticket).unwrap();
+    rig.guard.press(Whose::User, Press::Stop);
+    rig.desk.world().asks = Some(vec![question()]);
+    let mut asking = Asking {
+        before: Some(Vec::new()),
+        ..Asking::default()
+    };
+    let looked = rig.photoshop.look_for_question(ticket, &mut asking);
+    assert_eq!(looked, Err(Trouble::Ended));
+    assert!(rig.desk.world().answered.is_empty());
+}
+
+#[test]
+fn where_boxes_cannot_be_read_the_script_is_opened_once_and_the_user_is_told() {
+    let rig = rig();
+    rig.desk.world().frozen = false;
+    rig.desk.world().asks = None;
+    rig.photoshop.set_yes(true).unwrap();
+    let ticket = rig.guard.begin_talking().unwrap();
+    let done = hands(&rig).run(ticket, hands::read("photoshop", &steps(&["a"])));
+    assert!(matches!(done, Err(Trouble::Ended)));
+    assert_eq!(rig.desk.world().scripts.len(), 1);
+    assert!(told(&rig, MAY_ASK) && rig.desk.world().answered.is_empty());
 }
 
 #[test]

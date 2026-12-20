@@ -231,14 +231,19 @@ fn the_brain_picker_stays_open_while_chosen_from() {
 #[test]
 fn every_face_is_drawn() {
     for mood in MOODS {
-        let png = face(mood, None).unwrap();
+        let png = face(mood, None, Head::Mikuda, false).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "{}", mood_name(mood));
     }
     for fun in crate::character::fun::ALL {
-        let png = face(Mood::Idle, Some(fun)).unwrap();
+        let png = face(Mood::Idle, Some(fun), Head::Mikuda, false).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "{}", fun.name());
         // A fun face looks different from the plain one.
-        assert_ne!(png, face(Mood::Idle, None).unwrap(), "{}", fun.name());
+        assert_ne!(
+            png,
+            face(Mood::Idle, None, Head::Mikuda, false).unwrap(),
+            "{}",
+            fun.name()
+        );
     }
 }
 
@@ -864,6 +869,48 @@ fn local_models_need_a_real_press_and_say_what_is_wrong() {
 }
 
 #[test]
+fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
+    let (desk, _, mut window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_path_buf());
+    window.parts.skills = Arc::new(crate::skills::Skills::new(&*desk));
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let got = |what: &str| -> Value {
+        serde_json::from_slice(&window.answer(&get(&at(what))).body).unwrap()
+    };
+    assert_eq!(got("agents"), json!([]), "only Mikuda at first");
+    window.parts.skills.turn("google-sheets", true).unwrap();
+    assert_eq!(got("agents"), json!([]), "not a design skill");
+    window.parts.skills.turn("figma", true).unwrap();
+    assert_eq!(got("agents")[0]["name"], "Figma Expert");
+
+    window.story.add(Who::Mikuda, "hi", None);
+    window
+        .story
+        .add_by(Some("Figma Expert"), Who::Mikuda, "Ready.", None);
+    window.parts.panel.agent("Figma Expert");
+    let state = got("state?after=0");
+    assert_eq!(state["agent"], "Figma Expert");
+    let by: Vec<&Value> = state["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| &line["by"])
+        .collect();
+    assert_eq!(by, [&Value::Null, &json!("Figma Expert")]);
+
+    let face = |name: &str| window.answer(&get(&at(&format!("face/{name}"))));
+    let all = ["idle", "bare-idle", "designer-idle", "bare-designer-idle"].map(|name| {
+        let picture = face(name);
+        assert_eq!(picture.status, 200, "{name}");
+        picture.body
+    });
+    let different: std::collections::BTreeSet<_> = all.iter().collect();
+    assert_eq!(different.len(), all.len());
+    assert_eq!(face("designer-").status, 404);
+}
+
+#[test]
 fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
     let (desk, _, window, _) = window();
     let dir = tempfile::tempdir().unwrap();
@@ -879,6 +926,7 @@ fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
         ("photoshop-file", body.as_str()),
         ("photoshop-file-remove", "My-logo.jpg"),
         ("photoshop-folder", ""),
+        ("photoshop-yes", "on"),
     ] {
         assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
     }
@@ -901,6 +949,11 @@ fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
     let got: Value = serde_json::from_slice(&window.answer(&get(&at("photoshop"))).body).unwrap();
     assert_eq!(got["files"], json!(["My-logo-2.jpg", "My-logo.jpg"]));
     assert_eq!(got["on"], false);
+    assert_eq!(got["yes"], false, "Yes is never pressed at first");
+    for (said, on) in [("on", true), ("off", false)] {
+        assert_eq!(window.answer(&post(&at("photoshop-yes"), said)).status, 200);
+        assert_eq!(window.parts.photoshop.view()["yes"], on);
+    }
     for (name, status) in [("../../settings.toml", 409), ("My-logo.jpg", 200)] {
         let gone = window.answer(&post(&at("photoshop-file-remove"), name));
         assert_eq!(gone.status, status, "{name}");

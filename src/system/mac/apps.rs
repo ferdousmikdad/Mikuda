@@ -4,6 +4,8 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    thread,
+    time::{Duration, Instant},
 };
 
 use objc2_app_kit::{NSRunningApplication, NSWorkspace};
@@ -103,8 +105,19 @@ pub fn open(launch: &Launch) -> Result<(), String> {
 }
 
 /// The Photoshop that runs, else the newest one: there may be several.
+/// How long `open` is waited for.
+const OPENS: Duration = Duration::from_secs(2);
+const PHOTOSHOP: &str = "com.adobe.Photoshop";
+
+/// The running Photoshop's number, by the id in its signature.
+pub fn photoshop_pid() -> Option<i32> {
+    let id = NSString::from_str(PHOTOSHOP);
+    let running = NSRunningApplication::runningApplicationsWithBundleIdentifier(&id);
+    running.iter().next().map(|app| app.processIdentifier())
+}
+
 fn photoshop() -> Option<PathBuf> {
-    let id = NSString::from_str("com.adobe.Photoshop");
+    let id = NSString::from_str(PHOTOSHOP);
     let running = NSRunningApplication::runningApplicationsWithBundleIdentifier(&id);
     if let Some(app) = running.iter().next()
         && let Some(place) = app.bundleURL().and_then(|url| url.path())
@@ -137,14 +150,23 @@ fn newest_photoshop(names: impl Iterator<Item = String>) -> Option<String> {
 
 pub fn open_photoshop(script: &Path) -> Result<(), String> {
     let app = photoshop().ok_or("I found no Photoshop on this computer.")?;
-    let opened = Command::new("/usr/bin/open")
+    const NOT_OPENED: &str = "I could not open Photoshop.";
+    let mut opening = Command::new("/usr/bin/open")
         .arg("-a")
         .args([&app, script])
-        .status();
-    match opened {
-        Ok(status) if status.success() => Ok(()),
-        _ => Err("I could not open Photoshop.".into()),
+        .spawn()
+        .map_err(|_| NOT_OPENED)?;
+    let until = Instant::now() + OPENS;
+    while Instant::now() < until {
+        match opening.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(None) => thread::sleep(Duration::from_millis(20)),
+            _ => return Err(NOT_OPENED.into()),
+        }
     }
+    // It may wait until the user answers a question in Photoshop.
+    thread::spawn(move || opening.wait());
+    Ok(())
 }
 
 #[cfg(test)]

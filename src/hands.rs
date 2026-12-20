@@ -1118,6 +1118,8 @@ pub struct Hands {
     photoshop: Option<Design>,
     /// The script is open: only the photoshop tool works until it has ended.
     designing: AtomicBool,
+    /// Photoshop was worked in, so the answer is the designer's.
+    designed: AtomicBool,
     /// A job the brain offered: its task and folder. The user is asked
     /// once the brain is done.
     offer: Mutex<Option<(String, Option<String>)>>,
@@ -1146,6 +1148,7 @@ impl Hands {
             behind: None,
             photoshop: None,
             designing: AtomicBool::new(false),
+            designed: AtomicBool::new(false),
             offer: Mutex::new(None),
         }
     }

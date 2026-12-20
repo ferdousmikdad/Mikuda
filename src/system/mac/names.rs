@@ -20,7 +20,7 @@ use objc2_core_foundation::{
 use super::screen::{self, Listed, Screens};
 use crate::{
     screen::Rect,
-    system::{Front, Thing, WindowAction},
+    system::{AskBox, Front, Thing, WindowAction},
 };
 
 /// For one name.
@@ -495,6 +495,90 @@ pub fn in_window(front: &Front) -> Option<Vec<Thing>> {
         reading.inside(&window, listed.area, 0);
         Some(reading.things)
     })
+}
+
+/// A box that asks something has few parts. Other windows are passed over.
+const PARTS_OF_A_BOX: usize = 40;
+
+/// A box, and its buttons by name.
+type OpenBox = (AskBox, Vec<(String, Element)>);
+
+/// The words and buttons of a small window, with the buttons themselves.
+fn ask_box(window: &CFType) -> Option<OpenBox> {
+    fn read(
+        element: &Element,
+        depth: usize,
+        left: &mut usize,
+        words: &mut Vec<String>,
+        buttons: &mut Vec<(String, Element)>,
+    ) -> Option<()> {
+        *left = left.checked_sub(1)?;
+        let facts = facts(element)?;
+        match facts.kind {
+            Some("text") => words.extend(facts.name.split_whitespace().map(String::from)),
+            // The round buttons of a window have no name.
+            Some("button") if !facts.name.is_empty() => {
+                buttons.push((facts.name, element.clone()));
+            }
+            _ => {}
+        }
+        if depth < 8 {
+            for child in &facts.children {
+                read(child, depth + 1, left, words, buttons)?;
+            }
+        }
+        Some(())
+    }
+    let mut left = PARTS_OF_A_BOX;
+    let (mut words, mut buttons) = (Vec::new(), Vec::new());
+    for child in list(&*get(window, "AXChildren")?) {
+        read(&child, 0, &mut left, &mut words, &mut buttons)?;
+    }
+    if words.is_empty() || buttons.is_empty() {
+        return None;
+    }
+    let mut named: Vec<String> = buttons.iter().map(|(name, _)| name.clone()).collect();
+    named.sort();
+    let asked = AskBox {
+        words: words.join(" "),
+        buttons: named,
+    };
+    Some((asked, buttons))
+}
+
+fn boxes(pid: i32) -> Option<Vec<OpenBox>> {
+    let app = app(pid)?;
+    let windows = list(&*get(&app, "AXWindows")?);
+    Some(windows.iter().filter_map(|w| ask_box(w)).collect())
+}
+
+/// The boxes of this app that ask something. With no app there are none.
+pub fn asks(pid: Option<i32>) -> Option<Vec<AskBox>> {
+    let Some(pid) = pid else {
+        return Some(Vec::new());
+    };
+    ask(&LISTS, LIST_WAIT, move || {
+        Some(boxes(pid)?.into_iter().map(|(asked, _)| asked).collect())
+    })
+}
+
+/// Press a button of a box, only if exactly one box is still just like that.
+/// Goes on beside, so nobody waits for it.
+pub fn answer(pid: i32, asked: AskBox, button: String) {
+    let since = Instant::now();
+    let job = Box::new(move || {
+        if since.elapsed() >= LIST_WAIT {
+            return;
+        }
+        let mut same = boxes(pid).unwrap_or_default();
+        same.retain(|(there, _)| *there == asked);
+        if let [(_, buttons)] = same.as_slice()
+            && let Some((_, element)) = buttons.iter().find(|(name, _)| *name == button)
+        {
+            press(element, "AXPress");
+        }
+    });
+    let _ = LISTS.get_or_init(worker).send(job);
 }
 
 /// The file open in the window in front, as its app gives it. Only its

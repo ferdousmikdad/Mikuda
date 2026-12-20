@@ -4,7 +4,7 @@ use cosmic_text::Color;
 use tiny_skia::{Path, PathBuilder, Pixmap};
 
 use super::{
-    art::{self, Tint},
+    art::{self, Head, Tint},
     fun::Fun,
     props,
     shapes::{fill, line, round},
@@ -50,7 +50,12 @@ pub struct Face {
     pub headphones: bool,
     /// The head swinging side to side, in half points.
     pub sway: i8,
+    /// Whose head it is.
+    pub head: Head,
+    /// Only the head, without the cloud: the small icons in the Agents list.
+    pub bare: bool,
 }
+
 fn points(points: &[(f32, f32)]) -> Option<Path> {
     let mut path = PathBuilder::new();
     let (first, rest) = points.split_first()?;
@@ -75,7 +80,7 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
         Mood::Stopped => Tint::Grey,
         _ => Tint::Blue,
     };
-    let Some(layers) = art::layers(width, tint) else {
+    let Some(layers) = art::layers(width, tint, face.head) else {
         return;
     };
     // The head leans towards what it looks at, ahead of the cloud behind it.
@@ -85,7 +90,9 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
         centre.1 + look.1 * 0.9 + f32::from(face.bob) * 0.5 * s,
     );
     let turn = f32::from(face.turn) / 10.;
-    art::place(pixels, &layers.cloud, centre, appear, turn);
+    if !face.bare {
+        art::place(pixels, &layers.cloud, centre, appear, turn);
+    }
     art::place(pixels, &layers.head, head, grow, 0.);
     let k = width / art::BOX * grow;
     let between = (head.0 + look.0 * 0.6, head.1 + look.1 * 0.6);
@@ -100,7 +107,9 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
         Some(Fun::Sleepy) => Look::Sleepy,
         _ => Look::Mood(mood, face.blink),
     };
-    eyes(pixels, between, shown, k);
+    // A triangle is widest low down, so its eyes are lower.
+    let low = if face.head == Head::Designer { 88. } else { 0. };
+    eyes(pixels, (between.0, between.1 + low * k), shown, k);
     let middle = (between.0, between.1 - 20. * k);
     match fun {
         Some(Fun::Music | Fun::Happy | Fun::Dance) => props::cheeks(pixels, middle, k),

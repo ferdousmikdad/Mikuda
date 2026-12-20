@@ -294,6 +294,15 @@ pub enum LocalEngine {
     MacMetal,
 }
 
+/// A box in which an app asks the user something.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AskBox {
+    /// All its words, with one space between them.
+    pub words: String,
+    /// In the order of the alphabet.
+    pub buttons: Vec<String>,
+}
+
 pub trait System: Send + Sync {
     fn name(&self) -> &'static str;
 
@@ -337,6 +346,15 @@ pub trait System: Send + Sync {
     fn open_photoshop(&self, _script: &Path) -> Result<(), String> {
         Err("Work in Photoshop is not built on this system yet.".into())
     }
+
+    /// The small boxes open in Photoshop that have words and buttons. `None`
+    /// where they cannot be read.
+    fn photoshop_asks(&self) -> Option<Vec<AskBox>> {
+        None
+    }
+    /// Press this button of this box in Photoshop, if it is still there just
+    /// as it was. Never waits; `photoshop_asks` shows whether it worked.
+    fn answer_photoshop(&self, _asked: &AskBox, _button: &str) {}
 
     /// Make Mikuda's windows. Screen recorders see them; with `hidden`,
     /// Mikuda's own pictures do not.

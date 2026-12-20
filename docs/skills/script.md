@@ -39,11 +39,11 @@ Later, "make the title bigger" opens the script again; it finds its own document
 ## 4. What real Photoshop does
 
 - Opening a script brings Photoshop in front, and it jumps there again a few times in the first seconds. Mikuda brings the user's window back for 8 seconds.
-- If the user changes the app before the script starts, the start can get lost. Mikuda waits 12 s for the hello and tries once more.
+- If the user changes the app before the script starts, the start can get lost. Mikuda waits 12 s for the hello and tries once more, but only when it sees that Photoshop asks nothing.
 - A script may not use the network, so a folder is used.
 - While a script is open, Photoshop is busy and shows its own bar.
 - With the Mac's screen locked, no script starts.
-- On 2026-12-20 the hello once came after 45 to 64 s. A small box (472 x 129) stood in Photoshop until then, most likely its own question whether to run the script. Mikuda waits 12 s, so it would have given up. **Open:** wait longer, and say in the bar that Photoshop is asking.
+- **Photoshop asks before each script** (seen on 2026-12-21, Photoshop 2027 on a Mac): "You are about to load a JavaScript file. Are you sure you want to do this?…", with No (the main button) and Yes. It does not name the script. The script waits until the answer, which explains starts of 45 to 64 s. Mikuda reads the box through macOS's Accessibility, waits up to 3 minutes for an answer, and presses Yes itself only as `safety.md` 12i, rule 12 allows (Settings, Skills, "Press Yes for me"). In another language, or on Windows, the user presses Yes: there Mikuda cannot read the box yet.
 - Some steps do nothing and give no error: pulling a layer to four corners (`transform` with `quadrilateral`, 8 forms tried). `layer.fit` moves the dots itself. So look at the picture, never only at "finished".
 - Cutouts go wrong when other layers can be seen, or when the photo is small. The script hides the others; the recipe says to cut out large.
 

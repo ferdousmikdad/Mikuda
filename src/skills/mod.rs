@@ -287,6 +287,35 @@ impl Skills {
             .collect()
     }
 
+    /// The name of the agent that works with this skill: each design skill
+    /// has one, such as "Figma Expert".
+    pub fn agent_of(skill: &Skill) -> Option<String> {
+        let name = skill.name.trim();
+        skill.design.then(|| {
+            if name.to_lowercase().ends_with("expert") {
+                name.into()
+            } else {
+                format!("{name} Expert")
+            }
+        })
+    }
+
+    /// The agents beside Mikuda: one for each design skill that is on. Of two
+    /// for one app, the one that would be used.
+    pub fn agents(&self) -> Vec<(Skill, String)> {
+        let mut all = self.all();
+        all.retain(|skill| {
+            skill.on
+                && skill
+                    .apps
+                    .first()
+                    .is_none_or(|app| self.for_app(app).is_some_and(|best| best.id == skill.id))
+        });
+        all.into_iter()
+            .filter_map(|skill| Self::agent_of(&skill).map(|name| (skill, name)))
+            .collect()
+    }
+
     /// The skill that is on and can design in Photoshop, and its script.
     pub fn designer(&self) -> Option<(Skill, String)> {
         let skill = self.for_app("photoshop")?;

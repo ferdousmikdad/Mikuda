@@ -25,6 +25,8 @@ pub struct Line {
     pub who: Who,
     pub text: String,
     pub took: Option<Duration>,
+    /// The agent that said it, when it was not Mikuda.
+    pub by: Option<String>,
 }
 
 /// The lines, and the last place the window was asked to open, with its
@@ -38,6 +40,11 @@ impl Story {
     }
 
     pub fn add(&self, who: Who, text: &str, took: Option<Duration>) {
+        self.add_by(None, who, text, took);
+    }
+
+    /// The same, from the agent with this name.
+    pub fn add_by(&self, by: Option<&str>, who: Who, text: &str, took: Option<Duration>) {
         let text = text.trim();
         if text.is_empty() {
             return;
@@ -58,6 +65,7 @@ impl Story {
             who,
             text: text.to_owned(),
             took,
+            by: by.map(String::from),
         });
         if story.0.len() > LINES {
             story.0.pop_front();

@@ -1208,6 +1208,7 @@ impl Worker {
         }
         if let Some((skill, script)) = &expert {
             hands = hands.with_photoshop(crate::hands::Design {
+                agent: agent_name(skill),
                 line: photoshop.clone(),
                 script: script.clone(),
                 recipes: self.skills.recipes(&skill.id),
@@ -1240,6 +1241,8 @@ impl Worker {
                 );
             }
         }
+        // The agent this work is given to, when it is not Mikuda's own.
+        let mut agent = None;
         // What Mikuda knows about the app in front. Not in Background, where
         // the front window is not the one worked in.
         if !designs && expert.is_some() && photoshop.has_design() {
@@ -1249,11 +1252,7 @@ impl Worker {
         if let Some((skill, _)) = expert.as_ref().filter(|_| designs) {
             asked += "\n\n";
             asked += &self.skills.words_of(skill, request);
-            self.story.add(
-                Who::Note,
-                &format!("Using what I know about {}.", skill.name),
-                None,
-            );
+            agent = Some(agent_name(skill));
             asked += "\n\n";
             asked += PHOTOSHOP_ASK;
             let files = photoshop.files();
@@ -1271,10 +1270,24 @@ impl Worker {
         {
             asked += "\n\n";
             asked += &known;
-            self.story.add(
-                Who::Note,
-                &format!("Using what I know about {}.", skill.name),
-                None,
+            agent = Skills::agent_of(&skill);
+            if agent.is_none() {
+                self.story.add(
+                    Who::Note,
+                    &format!("Using what I know about {}.", skill.name),
+                    None,
+                );
+            }
+        }
+        if let Some(agent) = &agent {
+            display.agent(agent);
+            let gives = format!("This is design work, so I gave it to {agent}.");
+            self.story.add(Who::Note, &gives, None);
+            asked += &format!(
+                "\n\nMikuda gave you this as {agent}, the designer of the team. Answer as the \
+                 designer, in short, plain words. Have an art director's eye: one clear idea, the \
+                 main words biggest, even spacing, one light, and the colours of every photo in \
+                 balance with the design."
             );
         }
         match pointing {
@@ -1375,7 +1388,8 @@ impl Worker {
             } else {
                 &ending.answer
             };
-            self.story.add(Who::Mikuda, said, Some(took));
+            let by = agent.as_deref().or(hands.designed_by());
+            self.story.add_by(by, Who::Mikuda, said, Some(took));
         }
         let how = if ending.finished {
             // Say it before the work ends, so that it stays on the bar.
@@ -2462,6 +2476,10 @@ impl Worker {
         // The guard has already said why.
         Err(String::new())
     }
+}
+
+fn agent_name(skill: &crate::skills::Skill) -> String {
+    Skills::agent_of(skill).unwrap_or_else(|| skill.name.clone())
 }
 
 /// Photoshop by name, or "make one like this" with a banner on the screen.

@@ -13,8 +13,8 @@ use crate::{
     input::Input,
     screen::{Monitor, Picture, Rect},
     system::{
-        Abilities, Caught, Files, Front, Launch, OpenWindow, PIECE, Place, Speaker, System, Thing,
-        Touch, WindowAction,
+        Abilities, AskBox, Caught, Files, Front, Launch, OpenWindow, PIECE, Place, Speaker, System,
+        Thing, Touch, WindowAction,
     },
 };
 
@@ -54,6 +54,11 @@ pub struct World {
     pub opened: Vec<Launch>,
     /// The scripts opened in Photoshop.
     pub scripts: Vec<PathBuf>,
+    /// The boxes open in Photoshop, and the one that opens with a script.
+    pub asks: Option<Vec<AskBox>>,
+    pub asks_about_script: Option<AskBox>,
+    /// The buttons pressed in them.
+    pub answered: Vec<(AskBox, String)>,
     pub copied: Vec<String>,
     pub window_acts: Vec<(WindowAction, String)>,
     pub names: Vec<(Rect, String)>,
@@ -200,6 +205,9 @@ impl Pretend {
     pub fn new() -> Self {
         Self(Arc::new(Mutex::new(World {
             scripts: Vec::new(),
+            asks: Some(Vec::new()),
+            asks_about_script: None,
+            answered: Vec::new(),
             clock: ms(10_000),
             monitors: vec![monitor("one", 0, 0, 1280, 720, 96)],
             shade: 100,
@@ -545,8 +553,27 @@ impl System for Pretend {
     }
 
     fn open_photoshop(&self, script: &Path) -> Result<(), String> {
-        self.world().scripts.push(script.into());
+        let mut world = self.world();
+        world.scripts.push(script.into());
+        let asked = world.asks_about_script.clone();
+        world
+            .asks
+            .iter_mut()
+            .for_each(|all| all.extend(asked.clone()));
         Ok(())
+    }
+
+    fn photoshop_asks(&self) -> Option<Vec<AskBox>> {
+        self.world().asks.clone()
+    }
+
+    /// The box closes, as a real one does.
+    fn answer_photoshop(&self, asked: &AskBox, button: &str) {
+        let mut world = self.world();
+        world.answered.push((asked.clone(), button.into()));
+        if let Some(all) = &mut world.asks {
+            all.retain(|there| there != asked);
+        }
     }
 
     fn ears(&self) -> Option<PathBuf> {

@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 25] = [
+pub const NAMES: [&str; 26] = [
     "brain",
     // Models the user connected, one a line: see `brain::link`.
     "links",
@@ -47,6 +47,9 @@ pub const NAMES: [&str; 25] = [
     "add_on",
     // Which Photoshop script the user added: see `photoshop`.
     "photoshop_script",
+    // "true" once the user let Mikuda press Yes when Photoshop asks about
+    // that script (`safety.md` 12i, 12).
+    "photoshop_yes",
     // "true" once the user saw that their hand stops Mikuda on this Mac.
     "control_checked",
     // "yes" once the user was told where the words of the PC's sound go.

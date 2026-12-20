@@ -133,6 +133,8 @@ button:disabled { opacity: .45; cursor: default; }
 .folder .cap > svg:first-child { color: var(--blue); }
 .folder .chat-item { background: var(--mine); grid-template-columns: 34px minmax(0, 1fr) auto; padding: 8px; }
 .folder .chat-item img { width: 34px; height: 34px; }
+#agentlist .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folder .chat-item + .chat-item, #agentlist:not([hidden]):not(:empty) { margin-top: 3px; }
 #savedtop, .dayitems { display: flex; flex-direction: column; gap: 2px; }
 .savedrow { display: flex; align-items: center; border-radius: 10px; }
 .savedrow:hover { background: var(--hover); }
@@ -493,8 +495,9 @@ body.quick .ways button svg { display: none; }
           <span class="at" id="agenttime"></span>
           <span class="last" id="agentlast">Ask me anything.</span>
         </button>
+        <div id="agentlist"></div>
       </div>
-      <p class="blurb">More agents are coming.</p>
+      <p class="blurb" id="moreagents"></p>
     </div>
 
     <div class="pane shown" id="pane-chats">
@@ -534,7 +537,7 @@ body.quick .ways button svg { display: none; }
   <section id="main" aria-label="Mikuda">
     <div id="status">
       <img id="headface" alt="">
-      <span class="name">Mikuda</span>
+      <span class="name" id="headname">Mikuda</span>
       <span id="state" aria-live="polite">Ready</span>
       <span class="tag" id="privatetag" hidden>Private</span>
       <span id="doing"></span><span class="grow"></span>
@@ -1056,14 +1059,14 @@ function add(line, chat) {
     msg.className = "msg from";
     const col = document.createElement("div");
     col.className = "col";
-    if (lastWho !== "mikuda") {
+    if (lastWho !== "mikuda" + (line.by || "")) {
       const av = document.createElement("img");
       av.className = "av";
       av.alt = "";
-      av.src = base + "face/idle";
+      av.src = base + "face/" + (line.by ? "designer-" : "") + "idle";
       const by = document.createElement("span");
       by.className = "by";
-      by.textContent = "Mikuda";
+      by.textContent = line.by || "Mikuda";
       col.append(by, bubble);
       msg.append(av, col);
     } else {
@@ -1074,12 +1077,17 @@ function add(line, chat) {
     }
     chat.append(msg);
   }
-  lastWho = line.who;
+  lastWho = line.who + (line.who === "mikuda" && line.by || "");
   if (line.who !== "note") {
     $("lastline").textContent = (line.who === "you" ? "You: " : "") + line.text;
     $("lasttime").textContent = clock(new Date());
-    $("agentlast").textContent = $("lastline").textContent;
-    $("agenttime").textContent = $("lasttime").textContent;
+    if (line.by) {
+      agentSaid[line.by] = line.text;
+      agentRows();
+    } else {
+      $("agentlast").textContent = $("lastline").textContent;
+      $("agenttime").textContent = $("lasttime").textContent;
+    }
   }
   if (line.who === "you") { $("steps").replaceChildren(); }
   // Only steps really done go in the quick panel.
@@ -1150,6 +1158,7 @@ function go(name) {
   if (name === "screen") { view("screenview"); }
   else if (name === "past" && shownTask >= 0) { view("taskview"); }
   else { view("chatview"); }
+  if (name === "agents") { loadAgents(); }
   if (name === "past") { loadTasks(); }
   if (name === "saved") { loadSaved(); }
 }
@@ -1163,7 +1172,43 @@ $("fold").addEventListener("click", () => {
   const open = $("fold").getAttribute("aria-expanded") !== "true";
   $("fold").setAttribute("aria-expanded", open ? "true" : "false");
   $("mikudaagent").hidden = !open;
+  $("agentlist").hidden = !open;
 });
+/* The agents beside Mikuda: one for each design skill that is on. Mikuda gives them the work. */
+const agentSaid = {};
+let agents = [], agentNow = null;
+function agentRows() {
+  const list = $("agentlist");
+  list.replaceChildren(...agents.map((agent) => {
+    const works = agent.name === agentNow;
+    const row = el("button", "chat-item");
+    row.type = "button";
+    row.title = "Give " + agent.name + " a design";
+    const icon = el("img");
+    icon.alt = "";
+    icon.src = base + "face/bare-designer-" + (works ? mood : "idle");
+    const who = el("span", "who");
+    who.append(el("b", null, agent.name));
+    const said = agentSaid[agent.name];
+    const last = el("span", "last", works ? "Working on your design…" : said || "Show me a design you like.");
+    row.append(icon, who, el("span", "at"), last);
+    row.addEventListener("click", () => {
+      closeTask();
+      home(!$("chat").children.length);
+      const text = $("text");
+      if (!text.value.trim()) { text.value = "In " + agent.skill.replace(/ expert$/i, "") + ", "; }
+      text.focus();
+    });
+    return row;
+  }));
+  $("moreagents").textContent = agents.length
+    ? "Mikuda gives design work to the right agent by itself."
+    : "Turn on a design skill, such as Photoshop Expert, and its designer joins here.";
+}
+async function loadAgents() {
+  const got = await get("agents");
+  if (got) { agents = got; agentRows(); }
+}
 
 function dotClass(how) { return how === "finished" ? "dot" : (how === "error" || how === "refused") ? "dot bad" : "dot cut"; }
 
@@ -1364,9 +1409,15 @@ function show(now) {
     if (opened !== null && now.open.number > opened && !quick) { openPlace(now.open.place); }
     opened = now.open.number;
   }
-  if (now.mood !== mood) {
+  if (now.mood !== mood || now.agent !== agentNow) {
     mood = now.mood;
-    for (const id of ["face", "headface", "chatface", "cardface", "agentface", "helloface"]) { $(id).src = base + "face/" + mood; }
+    agentNow = now.agent;
+    const whose = agentNow ? "designer-" : "";
+    for (const id of ["face", "headface", "chatface", "cardface", "helloface"]) { $(id).src = base + "face/" + whose + mood; }
+    // In the Agents list only the heads, without the flower.
+    $("agentface").src = base + "face/bare-" + (agentNow ? "idle" : mood);
+    $("headname").textContent = agentNow || "Mikuda";
+    agentRows();
   }
   const name = STATES[now.state] || now.state;
   $("state").textContent = name;
@@ -2674,6 +2725,21 @@ async function loadPhotoshop() {
   if (got.test && !testing) {
     card.append(el("p", null, got.test.good ? "✓ Everything works: " + got.test.tried + " commands." : "Not everything works. " + got.test.why));
   }
+  const yes = el("div", "switch");
+  const about = el("span", null, "Press Yes for me");
+  about.style.flex = "1";
+  about.append(el("br"), el("span", "quiet small", got.canYes
+    ? "Photoshop asks \u201cAre you sure?\u201d each time a script starts. Mikuda then presses Yes, only for its own checked script, and your mouse does not move. Never on another question."
+    : "Photoshop asks \u201cAre you sure?\u201d each time a script starts. Mikuda cannot read that question here, so please click Yes yourself."));
+  const turn = el("button");
+  turn.type = "button";
+  turn.disabled = !got.canYes && !got.yes;
+  turn.setAttribute("role", "switch");
+  turn.setAttribute("aria-checked", got.yes ? "true" : "false");
+  turn.setAttribute("aria-label", "Press Yes for me");
+  turn.addEventListener("click", async () => { await change("photoshop-yes", got.yes ? "off" : "on"); loadPhotoshop(); });
+  yes.append(about, turn);
+  card.append(yes);
   const pick = el("input");
   pick.type = "file";
   pick.accept = "image/png,image/jpeg";
@@ -2701,6 +2767,7 @@ async function loadPhotoshop() {
   if (testing && card.offsetParent) { photoshopTimer = setTimeout(loadPhotoshop, 1500); }
 }
 async function loadSkills() {
+  loadAgents();
   const list = $("skilllist");
   const got = await get("skills");
   list.replaceChildren();
@@ -2924,6 +2991,8 @@ document.addEventListener("keydown", (event) => {
 });
 setInterval(() => { if (running) { $("timer").textContent = seconds(Date.now() - running); } }, 500);
 themed();
+agentRows();
+loadAgents();
 home(true);
 showTasks();
 showSaved();
