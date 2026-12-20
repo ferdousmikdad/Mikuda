@@ -130,6 +130,10 @@ impl System for Mac {
         screen::capture(monitor)
     }
 
+    fn ready_screen(&self) {
+        screen::get_ready();
+    }
+
     fn front(&self) -> Option<Front> {
         screen::front()
     }

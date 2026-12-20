@@ -966,3 +966,17 @@ fn the_notch_can_follow_the_mouse_to_another_screen() {
     let home = rig.ui.home();
     assert!(home.x > 1280 && home.x + home.width < 1280 + 1920);
 }
+
+#[test]
+fn sound_with_no_song_or_video_never_brings_the_music_face() {
+    let mut rig = rig();
+    rig.desk.world().others_playing = true;
+    for _ in 0..30 {
+        rig.pass(Duration::from_secs(2));
+        thread::sleep(ms(5));
+        assert!(
+            !matches!(rig.ui.fun, Some(Fun::Music | Fun::Dance)),
+            "a call or a game is not music"
+        );
+    }
+}

@@ -178,6 +178,26 @@ fn ready() -> MutexGuard<'static, Vec<Ready>> {
     READY.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Ask macOS now, beside, what a picture of each monitor holds, so the next
+/// capture skips it. One at a time.
+pub fn get_ready() {
+    static GOING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
+    if GOING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        if let Ok(monitors) = monitors() {
+            for monitor in monitors {
+                // A fresh one, so it lasts the whole time it is kept.
+                ready().retain(|kept| kept.monitor != monitor);
+                let _ = autoreleasepool(|_| filter(&monitor).map(|_| ()));
+            }
+        }
+        GOING.store(false, Ordering::SeqCst);
+    });
+}
+
 /// The monitor without Mikuda's own windows, and whether it was kept.
 pub fn filter(monitor: &Monitor) -> Result<(Retained<SCContentFilter>, bool), String> {
     {
@@ -484,4 +504,35 @@ pub fn notch(monitor: &Monitor) -> Option<Rect> {
         width: real(width),
         height: real(height),
     })
+}
+
+#[cfg(test)]
+mod speed {
+    use super::*;
+
+    /// `cargo test first_look_speed -- --ignored --nocapture`, by hand: how
+    /// long a first look takes cold, and after `get_ready`. Reads the screen
+    /// only, and keeps no picture.
+    #[test]
+    #[ignore = "reads the real screen"]
+    fn first_look_speed() {
+        let monitor = monitors().unwrap().remove(0);
+        let time = |ready: bool| {
+            ready_now().clear();
+            if ready {
+                get_ready();
+                std::thread::sleep(Duration::from_millis(1500));
+            }
+            let start = Instant::now();
+            let _ = capture(&monitor);
+            start.elapsed().as_millis()
+        };
+        for _ in 0..3 {
+            println!("cold {} ms, ready {} ms", time(false), time(true));
+        }
+    }
+
+    fn ready_now() -> MutexGuard<'static, Vec<Ready>> {
+        ready()
+    }
 }

@@ -91,7 +91,14 @@ struct Test {
     good: bool,
     why: String,
     tried: usize,
+    /// The Test's banner was made, and is open in Photoshop.
+    banner: bool,
 }
+
+/// The maker's photo, for the Test's banner. The user agreed that it ships.
+const MAKER: &[u8] = include_bytes!("../../assets/test/maker.jpg");
+/// Its name in the script's folder while the Test runs.
+const MAKER_FILE: &str = "mikuda-test-person.jpg";
 
 #[derive(Default)]
 struct Inner {
@@ -589,15 +596,31 @@ impl Photoshop {
         display.site(NAME);
         display.step(&crate::live::now(None, "Testing every command"));
         let ours = self.clone();
+        // With no photo, the test still tries every command.
+        let maker = self
+            .files_folder()
+            .ok()
+            .map(|folder| folder.join(MAKER_FILE))
+            .filter(|file| fs::write(file, MAKER).is_ok());
+        let message = match &maker {
+            Some(_) => json!({"do": "test", "person": MAKER_FILE}),
+            None => json!({"do": "test"}),
+        };
         thread::spawn(move || {
             let mut tried = std::collections::BTreeSet::new();
-            let done = ours.ask(ticket, &script, json!({"do": "test"}), |step| {
-                if let Some(name) = step["do"].as_str() {
-                    tried.insert(name.to_owned());
+            let mut banner = false;
+            let done = ours.ask(ticket, &script, message, |step| {
+                if let Some(name) = step["do"].as_str()
+                    && tried.insert(name.to_owned())
+                {
+                    display.step(&crate::live::now(None, &step_words(name)));
                 }
             });
             let (good, why) = match done {
-                Ok(result) if result["good"] == true => (true, String::new()),
+                Ok(result) if result["good"] == true => {
+                    banner = result["banner"] == true;
+                    (true, String::new())
+                }
                 Ok(result) => {
                     let why = result["why"].as_str();
                     let why = why.unwrap_or("Not every command was tried.");
@@ -611,11 +634,29 @@ impl Photoshop {
                 }
             };
             let _ = ours.close(ticket);
+            if let Some(file) = &maker {
+                let _ = fs::remove_file(file);
+            }
+            display.note(&if good && banner {
+                format!(
+                    "Photoshop test: everything works, {} commands. Your banner is open in \
+                     Photoshop.",
+                    tried.len()
+                )
+            } else if good {
+                format!(
+                    "Photoshop test: everything works, {} commands.",
+                    tried.len()
+                )
+            } else {
+                format!("Photoshop test: not everything works. {why}")
+            });
             ours.lock().test = Some(Test {
                 running: false,
                 good,
                 why,
                 tried: tried.len(),
+                banner,
             });
             ours.guard.finish(ticket);
         });
@@ -641,9 +682,29 @@ impl Photoshop {
                 "good": test.good,
                 "why": test.why,
                 "tried": test.tried,
+                "banner": test.banner,
             })),
         })
     }
+}
+
+/// A command, in a few plain words for the bar while the test runs.
+fn step_words(command: &str) -> String {
+    let words = match command {
+        "document.new" => "Making a new document",
+        "photo.place" => "Placing the photo",
+        "photo.cutout" => "Cutting out the photo",
+        "photo.match" => "Matching the light",
+        "photo.edges" => "Cleaning the edges",
+        "effect.glass" => "Making the glass box",
+        "text.add" | "text.change" => "Writing the words",
+        "layer.blur" => "Blurring",
+        "style.set" => "Adding glow and shadows",
+        "document.picture" => "Looking at the design",
+        "document.save_copy" | "document.export" => "Saving a test copy",
+        other => return format!("Trying {other}"),
+    };
+    words.into()
 }
 
 /// Why a test ended that the guard ended: the user's own click or key in

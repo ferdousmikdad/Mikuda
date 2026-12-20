@@ -1223,11 +1223,13 @@ impl Guard {
 
     /// The user wants to type. Running work pauses first.
     pub fn start_typing(&self) -> bool {
-        self.with(|inner, tell| {
+        let mut began = false;
+        let typing = self.with(|inner, tell| {
             if matches!(inner.state, State::Running | State::Asking) {
                 self.end(inner, tell, State::Paused);
             }
             if inner.state != State::Typing {
+                began = true;
                 inner.before_typing = match inner.state {
                     State::Listening => inner.before_listening,
                     state => state,
@@ -1236,7 +1238,11 @@ impl Guard {
                 inner.done = None;
             }
             true
-        })
+        });
+        if began {
+            self.system.ready_screen();
+        }
+        typing
     }
 
     /// Sending is a new request from the user. Canceling leaves things as they
@@ -1256,18 +1262,25 @@ impl Guard {
     /// Show that Mikuda listens, or that it no longer does. Paused work stays
     /// paused when nothing was said. True while it is the state.
     pub fn listen(&self, on: bool) -> bool {
-        self.with(|inner, _| {
+        let mut began = false;
+        let listening = self.with(|inner, _| {
             match inner.state {
                 State::Ready | State::Paused | State::Stopped if on && !inner.stuck => {
                     inner.before_listening = inner.state;
                     inner.state = State::Listening;
                     inner.done = None;
+                    began = true;
                 }
                 State::Listening if !on => inner.state = inner.before_listening,
                 _ => {}
             }
             inner.state == State::Listening
-        })
+        });
+        // A request is coming: the first look at the screen will be quicker.
+        if began {
+            self.system.ready_screen();
+        }
+        listening
     }
 
     /// The user asked for something new: end the old work, and resume if it

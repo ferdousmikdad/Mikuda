@@ -134,6 +134,8 @@ pub struct World {
     pub played: Vec<Vec<f32>>,
     /// How often the PC's sound was heard.
     pub heard_playing: u32,
+    /// How often a request was said to be coming.
+    pub screen_readied: u32,
     /// The control test runs.
     pub checking: bool,
     /// What Chrome was told about the add-on's helper.
@@ -264,6 +266,7 @@ impl Pretend {
             media_pressed: Vec::new(),
             played: Vec::new(),
             heard_playing: 0,
+            screen_readied: 0,
             checking: false,
             abilities: Abilities {
                 see: true,
@@ -518,6 +521,10 @@ impl System for Pretend {
 
     fn can_hear_playing(&self) -> bool {
         !self.world().played.is_empty()
+    }
+
+    fn ready_screen(&self) {
+        self.world().screen_readied += 1;
     }
 
     fn others_playing(&self) -> bool {

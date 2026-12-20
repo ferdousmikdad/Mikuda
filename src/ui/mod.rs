@@ -2098,7 +2098,6 @@ impl Sound {
         };
         self.loud_looks.store(looks, Ordering::Relaxed);
         let loud = looks >= STEADY;
-        self.playing.store(loud, Ordering::Relaxed);
         let before = self.song();
         let song = (loud || before.is_some())
             .then(|| system.now_playing(false))
@@ -2114,6 +2113,10 @@ impl Sound {
                 };
                 Song::new(playing, before.as_ref(), system.now())
             });
+        // Music only from a player or YouTube that plays: other sound, such as
+        // a call, a game or a page's own sounds, is not music.
+        let music = loud && song.as_ref().is_some_and(|song| !song.paused);
+        self.playing.store(music, Ordering::Relaxed);
         *self.song.lock().unwrap_or_else(|e| e.into_inner()) = song;
     }
 }

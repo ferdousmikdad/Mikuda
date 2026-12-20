@@ -46,6 +46,53 @@ const V: u16 = 9;
 
 /// Whether the text box may take the keyboard now.
 static KEYBOARD: AtomicBool = AtomicBool::new(false);
+/// The user clicked Mikuda in the Dock (or opened the app again) since the
+/// last pump.
+static DOCK_CLICKED: AtomicBool = AtomicBool::new(false);
+
+/// macOS's "open again" message, which comes only from the Dock or from
+/// opening the app while it runs: never when Mikuda comes to the front by
+/// itself, as when its text box takes the keyboard.
+const CORE_EVENTS: u32 = u32::from_be_bytes(*b"aevt");
+const REOPEN: u32 = u32::from_be_bytes(*b"rapp");
+
+define_class!(
+    #[unsafe(super(objc2_foundation::NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "MikudaDockClick"]
+    struct DockClick;
+
+    impl DockClick {
+        #[unsafe(method(reopen:reply:))]
+        fn reopen(&self, _event: *mut AnyObject, _reply: *mut AnyObject) {
+            DOCK_CLICKED.store(true, Ordering::Relaxed);
+        }
+    }
+);
+
+impl DockClick {
+    /// Listen for the Dock. Kept for as long as the windows are.
+    fn listen(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: a plain object of our own, made the usual way.
+        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        let manager = objc2_foundation::NSAppleEventManager::sharedAppleEventManager();
+        // SAFETY: the method has the form macOS calls, and `this` lives as
+        // long as the stage.
+        // Sent by name, as the method needs a library Mikuda does not have.
+        let handler: &AnyObject = &this;
+        let _: () = unsafe {
+            msg_send![
+                &manager,
+                setEventHandler: handler,
+                andSelector: objc2::sel!(reopen:reply:),
+                forEventClass: CORE_EVENTS,
+                andEventID: REOPEN
+            ]
+        };
+        this
+    }
+}
 
 define_class!(
     #[unsafe(super(NSPanel, NSWindow, objc2_app_kit::NSResponder, objc2_foundation::NSObject))]
@@ -99,6 +146,7 @@ pub struct Mac {
     before: Option<Retained<NSRunningApplication>>,
     /// Whether the text box had the keyboard at the last pump.
     had_keyboard: bool,
+    _dock: Retained<DockClick>,
 }
 
 /// Screen recorders see these windows. Mikuda's own pictures leave its
@@ -106,10 +154,12 @@ pub struct Mac {
 pub fn make(_hidden: bool) -> Result<Box<dyn Stage>, String> {
     let mtm = MainThreadMarker::new().ok_or("My windows must be made on the first thread.")?;
     let app = NSApplication::sharedApplication(mtm);
-    // No icon in the Dock and no menu bar of its own.
-    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    // An icon in the Dock: a click on it brings the window (see `pump`).
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
     // Once, before any event is read.
     app.finishLaunching();
+    // After finishLaunching, which sets its own.
+    let dock = DockClick::listen(mtm);
     let windows = PIECES
         .iter()
         .enumerate()
@@ -151,6 +201,7 @@ pub fn make(_hidden: bool) -> Result<Box<dyn Stage>, String> {
         windows,
         before: None,
         had_keyboard: false,
+        _dock: dock,
     }))
 }
 
@@ -373,6 +424,12 @@ impl Stage for Mac {
                 continue;
             }
             app.sendEvent(&event);
+        }
+        // Only the window that runs is brought to the front. A new one is
+        // never opened: its first address works once, and closing the window
+        // closes Mikuda anyway.
+        if DOCK_CLICKED.swap(false, Ordering::Relaxed) {
+            super::app_window::show_running();
         }
         let has_keyboard = self.text_box().isKeyWindow();
         if self.had_keyboard && !has_keyboard {

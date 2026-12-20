@@ -54,10 +54,8 @@ const HELP: &str = "Use: mikuda [--help | --version | app [--toggle] | start | d
 /// Add a skill from a folder. Doing this is how the user trusts its script.
 fn add_skill(folder: &str) -> Result<(), String> {
     let system = system::current();
-    let (name, script) = skills::Skills::new(system).add_from(std::path::Path::new(folder))?;
-    if let Some(script) = script {
-        photoshop::trust(system, &script)?;
-    }
+    let skills = skills::Skills::new(system);
+    let name = skills::get::add_folder(system, &skills, std::path::Path::new(folder))?;
     println!("Added {name}. Turn it on in Settings, Skills.");
     Ok(())
 }

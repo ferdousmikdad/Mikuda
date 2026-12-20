@@ -317,6 +317,9 @@ pub trait System: Send + Sync {
     fn monitors(&self) -> Result<Vec<Monitor>, String>;
     /// A picture of one monitor, without Mikuda's own windows.
     fn capture(&self, monitor: &Monitor) -> Result<Picture, String>;
+    /// A request may come soon: get ready to capture quickly, beside, without
+    /// waiting. Never a picture: only what a capture needs to start.
+    fn ready_screen(&self) {}
     fn front(&self) -> Option<Front>;
     fn pointer(&self) -> (i32, i32);
     /// Send one event, marked as ours.

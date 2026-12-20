@@ -1006,3 +1006,16 @@ fn in_a_design_app_removing_asks_nothing_but_the_rest_still_asks() {
     desk.world().front = Some(crate::pretend::front("3", "notepad"));
     assert!(with(Action::Keys("Delete".into()), "").is_err());
 }
+
+#[test]
+fn the_screen_gets_ready_once_when_the_user_starts_to_talk_or_type() {
+    let desk = Arc::new(Pretend::new());
+    let guard = Guard::new(desk.clone(), Arc::new(Screen::default()));
+    assert!(guard.listen(true));
+    assert!(guard.listen(true));
+    assert_eq!(desk.world().screen_readied, 1, "once, not for every sound");
+    guard.listen(false);
+    assert!(guard.start_typing());
+    assert!(guard.start_typing());
+    assert_eq!(desk.world().screen_readied, 2);
+}

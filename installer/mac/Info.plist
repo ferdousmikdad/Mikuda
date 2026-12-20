@@ -13,8 +13,6 @@
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <!-- Screen pictures without Mikuda's own windows need ScreenCaptureKit's screenshots. -->
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <!-- No icon in the Dock: Mikuda floats. -->
-  <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Mikuda hears you only while you hold the talk key, or listens for its name if you turn that on.</string>
   <key>NSAppleEventsUsageDescription</key><string>Mikuda asks Finder which files you selected, for file actions such as zip, rename or move to the Trash, and shows the song in Music or Spotify with its pause and next buttons.</string>
