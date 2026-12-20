@@ -61,7 +61,19 @@ pub enum Head {
     Mikuda,
     /// The designer's: a soft triangle, as an artist's set square.
     Designer,
+    /// An expert under the Head of Design: the same shape, in the colour of
+    /// its app (see `skills::EXPERTS`).
+    Expert(u8),
 }
+
+/// Each expert's colours: light at the top, deeper below, and the edge.
+const EXPERT_COLOURS: [[Rgb; 3]; 5] = [
+    [[72., 178., 255.], [24., 104., 230.], [12., 60., 170.]],
+    [[190., 120., 255.], [130., 64., 235.], [86., 30., 180.]],
+    [[255., 186., 64.], [246., 120., 20.], [196., 76., 10.]],
+    [[64., 222., 214.], [10., 160., 190.], [6., 104., 140.]],
+    [[150., 220., 120.], [56., 170., 100.], [24., 116., 70.]],
+];
 
 pub struct Layers {
     pub cloud: Pixmap,
@@ -176,17 +188,19 @@ fn triangle_depth(x: f32, y: f32) -> f32 {
     CORNER + if inside > 0. { near } else { -near }
 }
 
-/// Warm coral, lit from the top left as the cream head is.
-fn coral(x: f32, y: f32, d: f32) -> Rgb {
+/// Warm coral for the designer, or an expert's colours, lit from the top
+/// left as the cream head is.
+fn coral(x: f32, y: f32, d: f32, whose: Head) -> Rgb {
+    let [top, low, edge] = match whose {
+        Head::Expert(kind) => EXPERT_COLOURS[usize::from(kind).min(EXPERT_COLOURS.len() - 1)],
+        _ => [[255., 138., 92.], [240., 74., 98.], [206., 48., 92.]],
+    };
     let (u, v) = ((x - 700.) / 390., (y - 715.) / 400.);
-    let mut color = mix([255., 138., 92.], [240., 74., 98.], smooth(-0.7, 0.9, v));
-    color = mix(
-        color,
-        [255., 196., 150.],
-        spot(u, v, -0.2, -0.55, 0.42) * 0.8,
-    );
+    let mut color = mix(top, low, smooth(-0.7, 0.9, v));
+    let light = mix(top, [255.; 3], 0.45);
+    color = mix(color, light, spot(u, v, -0.2, -0.55, 0.42) * 0.8);
     let side = 1. - smooth(0., 95., d);
-    mix(color, [206., 48., 92.], side * smooth(-0.5, 1., v) * 0.6)
+    mix(color, edge, side * smooth(-0.5, 1., v) * 0.6)
 }
 
 /// Cream with light from the top left and blue light coming back from below.
@@ -248,12 +262,15 @@ fn make(width: f32, tint: Tint, whose: Head) -> Option<Layers> {
         let shadow = 0.34 * smooth(-MARGIN, 30., depth(&lobes, x, y - 38.));
         over(body, ([6., 24., 60.], shadow))
     })?;
-    if whose == Head::Designer {
+    if whose != Head::Mikuda {
         let head = shaded(size, k, |x, y| {
             let d = triangle_depth(x, y);
             let cast = smooth(-105., 40., triangle_depth(x, y - 48.));
             let solid = (d / soft + 0.5).clamp(0., 1.);
-            over((coral(x, y, d), solid), ([0., 52., 140.], 0.46 * cast))
+            over(
+                (coral(x, y, d, whose), solid),
+                ([0., 52., 140.], 0.46 * cast),
+            )
         })?;
         return Some(Layers { cloud, head });
     }

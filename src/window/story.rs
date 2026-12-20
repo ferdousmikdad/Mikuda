@@ -27,12 +27,31 @@ pub struct Line {
     pub took: Option<Duration>,
     /// The agent that said it, when it was not Mikuda.
     pub by: Option<String>,
+    /// Whose chat it is in: `MIKUDA` or `DESIGN`.
+    pub chat: &'static str,
+    /// The chat it leads to, when clicked.
+    pub link: Option<&'static str>,
 }
+
+/// The chats: Mikuda's own, and that of the Head of Design and its experts.
+pub const MIKUDA: &str = "mikuda";
+pub const DESIGN: &str = "design";
 
 /// The lines, and the last place the window was asked to open, with its
 /// number, so each ask opens it once.
 #[derive(Default)]
-pub struct Story(Mutex<(VecDeque<Line>, u64)>, Mutex<(u64, &'static str)>);
+pub struct Story(
+    Mutex<(VecDeque<Line>, u64)>,
+    Mutex<(u64, &'static str)>,
+    Mutex<Now>,
+);
+
+/// Which chat this work's lines go to, and the request it started with.
+#[derive(Default)]
+struct Now {
+    chat: Option<&'static str>,
+    asked: Option<String>,
+}
 
 impl Story {
     fn lock(&self) -> MutexGuard<'_, (VecDeque<Line>, u64)> {
@@ -45,17 +64,59 @@ impl Story {
 
     /// The same, from the agent with this name.
     pub fn add_by(&self, by: Option<&str>, who: Who, text: &str, took: Option<Duration>) {
+        let chat = {
+            let mut now = self.2.lock().unwrap_or_else(|e| e.into_inner());
+            if who == Who::You {
+                // A new request starts with Mikuda.
+                *now = Now {
+                    chat: None,
+                    asked: Some(text.trim().into()),
+                };
+            }
+            now.chat.unwrap_or(MIKUDA)
+        };
+        self.put(by, who, text, took, chat, None);
+    }
+
+    /// From now on this work is the Head of Design's: Mikuda's chat says so,
+    /// with a link, and the request and the rest go to the design chat.
+    pub fn hand_over(&self, expert: &str) {
+        let asked = {
+            let mut now = self.2.lock().unwrap_or_else(|e| e.into_inner());
+            if now.chat == Some(DESIGN) {
+                return;
+            }
+            now.chat = Some(DESIGN);
+            now.asked.clone()
+        };
+        let lead = crate::skills::LEAD;
+        let gave = format!("Gave this to @{lead}.");
+        self.put(None, Who::Note, &gave, None, MIKUDA, Some(DESIGN));
+        if let Some(asked) = asked {
+            self.put(None, Who::You, &asked, None, DESIGN, None);
+        }
+        let gave = format!("{lead} gave this to {expert}.");
+        self.put(None, Who::Note, &gave, None, DESIGN, None);
+    }
+
+    fn put(
+        &self,
+        by: Option<&str>,
+        who: Who,
+        text: &str,
+        took: Option<Duration>,
+        chat: &'static str,
+        link: Option<&'static str>,
+    ) {
         let text = text.trim();
         if text.is_empty() {
             return;
         }
         let mut story = self.lock();
         // The same note twice in a row says nothing new.
-        if story
-            .0
-            .back()
-            .is_some_and(|last| last.who == who && last.text == text && took.is_none())
-        {
+        if story.0.back().is_some_and(|last| {
+            last.who == who && last.text == text && last.chat == chat && took.is_none()
+        }) {
             return;
         }
         story.1 += 1;
@@ -66,6 +127,8 @@ impl Story {
             text: text.to_owned(),
             took,
             by: by.map(String::from),
+            chat,
+            link,
         });
         if story.0.len() > LINES {
             story.0.pop_front();
@@ -112,5 +175,36 @@ mod tests {
         story.add(Who::Note, "same", None);
         story.add(Who::Note, "same", None);
         assert_eq!(story.since(250).len(), 1);
+    }
+
+    #[test]
+    fn handed_over_work_goes_on_in_the_design_chat() {
+        let story = Story::default();
+        story.add(Who::You, "make one like this", None);
+        story.add(Who::Note, "Looking at it", None);
+        story.hand_over("Pixie");
+        story.hand_over("Pixie");
+        story.add_by(Some("Pixie"), Who::Mikuda, "Ready.", None);
+        story.add(Who::You, "what time is it", None);
+        story.add(Who::Mikuda, "10:41.", None);
+        let all: Vec<(&str, String, Option<&str>)> = story
+            .since(0)
+            .into_iter()
+            .map(|line| (line.chat, line.text, line.link))
+            .collect();
+        let line = |chat, text: &str, link| (chat, text.to_string(), link);
+        assert_eq!(
+            all,
+            [
+                line(MIKUDA, "make one like this", None),
+                line(MIKUDA, "Looking at it", None),
+                line(MIKUDA, "Gave this to @Head of Design.", Some(DESIGN)),
+                line(DESIGN, "make one like this", None),
+                line(DESIGN, "Head of Design gave this to Pixie.", None),
+                line(DESIGN, "Ready.", None),
+                line(MIKUDA, "what time is it", None),
+                line(MIKUDA, "10:41.", None),
+            ]
+        );
     }
 }

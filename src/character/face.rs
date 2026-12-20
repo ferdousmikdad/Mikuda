@@ -108,7 +108,7 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
         _ => Look::Mood(mood, face.blink),
     };
     // A triangle is widest low down, so its eyes are lower.
-    let low = if face.head == Head::Designer { 88. } else { 0. };
+    let low = if face.head == Head::Mikuda { 0. } else { 88. };
     eyes(pixels, (between.0, between.1 + low * k), shown, k);
     let middle = (between.0, between.1 - 20. * k);
     match fun {

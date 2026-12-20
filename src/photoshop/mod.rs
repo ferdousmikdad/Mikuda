@@ -103,6 +103,8 @@ struct Inner {
     /// Mikuda's documents as the script last told them, for the next time.
     mine: Value,
     test: Option<Test>,
+    /// Why the last work ended, when it ended here.
+    why: Option<String>,
 }
 
 pub struct Photoshop {
@@ -330,7 +332,7 @@ impl Photoshop {
             ..Asking::default()
         };
         if asking.before.iter().flatten().any(about_a_script) {
-            self.guard.give_up(ticket, ASKED_BEFORE);
+            self.gave_up(ticket, ASKED_BEFORE);
             return Err(Trouble::Ended);
         }
         // A start can get lost when the user changes the app at that moment,
@@ -371,7 +373,7 @@ impl Photoshop {
                 break;
             }
         }
-        self.guard.give_up(ticket, NOT_STARTED);
+        self.gave_up(ticket, NOT_STARTED);
         Err(Trouble::Ended)
     }
 
@@ -425,6 +427,12 @@ impl Photoshop {
                 .tell(ticket, if known { ASKS_YES } else { ASKS_SOMETHING });
         }
         Ok(())
+    }
+
+    /// End the work and say why, also to the Test.
+    fn gave_up(&self, ticket: Ticket, why: &str) {
+        self.lock().why = Some(why.into());
+        self.guard.give_up(ticket, why);
     }
 
     /// Photoshop jumped in front by itself: the user's window comes back.
@@ -529,7 +537,7 @@ impl Photoshop {
                     continue;
                 }
             };
-            self.guard.give_up(ticket, why);
+            self.gave_up(ticket, why);
             return Err(Trouble::Ended);
         }
     }
@@ -573,6 +581,7 @@ impl Photoshop {
             Trouble::Refused(why) => why,
             Trouble::Ended => BUSY.into(),
         })?;
+        self.lock().why = None;
         self.lock().test = Some(Test {
             running: true,
             ..Test::default()
@@ -595,7 +604,10 @@ impl Photoshop {
                     (false, why.chars().take(300).collect())
                 }
                 Err(Trouble::Refused(why)) => (false, why),
-                Err(Trouble::Ended) => (false, "It was stopped, or could not start.".into()),
+                Err(Trouble::Ended) => {
+                    let why = ours.lock().why.take();
+                    (false, why.unwrap_or_else(|| "It was stopped.".into()))
+                }
             };
             let _ = ours.close(ticket);
             ours.lock().test = Some(Test {

@@ -7,6 +7,7 @@
 //! send here acts without a real key press or click just before: only Stop
 //! works without one.
 
+mod about;
 pub mod story;
 
 use std::{
@@ -253,7 +254,7 @@ fn face(mood: Mood, fun: Option<Fun>, head: Head, bare: bool) -> Option<Vec<u8>>
     let width = match (bare, head) {
         (false, _) => 90.0,
         (true, Head::Mikuda) => 160.0,
-        (true, Head::Designer) => 182.0,
+        (true, _) => 182.0,
     };
     character(&mut pixels, (middle, middle), width * s, mood, face, s);
     pixels.encode_png().ok()
@@ -517,15 +518,24 @@ impl Window {
                 Answer::json(&view)
             }
             ("GET", "agents") => {
-                let agents: Vec<Value> = self
+                let experts: Vec<Value> = self
                     .parts
                     .skills
                     .agents()
                     .into_iter()
-                    .map(|(skill, name)| json!({"id": skill.id, "name": name, "skill": skill.name}))
+                    .map(|(skill, name)| {
+                        json!({
+                            "id": skill.id,
+                            "name": name,
+                            "skill": skill.name,
+                            "app": skill.apps.first().map(|app| crate::skills::plain_app(app)),
+                            "kind": crate::skills::expert_kind(&skill),
+                        })
+                    })
                     .collect();
-                Answer::json(&json!(agents))
+                Answer::json(&json!({"lead": crate::skills::LEAD, "experts": experts}))
             }
+            ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
             ("GET", "watch") => self.watch(),
             ("GET", "video") => self.video_tool(),
@@ -608,6 +618,8 @@ impl Window {
                     },
                     "text": line.text,
                     "by": line.by,
+                    "chat": line.chat,
+                    "link": line.link,
                     "took": line.took.map(|took| took.as_millis() as u64),
                 })
             })
@@ -947,9 +959,14 @@ impl Window {
             Some(rest) => (true, rest),
             None => (false, name),
         };
-        let (head, name) = match name.strip_prefix("designer-") {
-            Some(rest) => (Head::Designer, rest),
-            None => (Head::Mikuda, name),
+        let expert = name
+            .strip_prefix("expert-")
+            .and_then(|rest| rest.split_once('-'))
+            .and_then(|(kind, rest)| Some((Head::Expert(kind.parse().ok()?), rest)));
+        let (head, name) = match (expert, name.strip_prefix("designer-")) {
+            (Some(expert), _) => expert,
+            (None, Some(rest)) => (Head::Designer, rest),
+            (None, None) => (Head::Mikuda, name),
         };
         let fun = fun::ALL.into_iter().find(|fun| fun.name() == name);
         let Some(mood) = MOODS
@@ -1314,6 +1331,10 @@ impl Window {
                 }
             }
             ("photoshop-file-remove", name) => answered(self.parts.photoshop.remove_file(name)),
+            ("open-site", which) => match about::site(which) {
+                Some(site) => answered(system.open(&crate::system::Launch::Website(site.into()))),
+                None => Answer::text(404, "Not here."),
+            },
             ("photoshop-yes", on) => answered(self.parts.photoshop.set_yes(on == "on")),
             ("photoshop-folder", _) => {
                 let shown = self.parts.photoshop.files_folder().and_then(|folder| {

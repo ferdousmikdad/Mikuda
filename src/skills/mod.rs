@@ -100,6 +100,32 @@ const READY: [Ready; 3] = [
     },
 ];
 
+/// The leader of the design experts, beside Mikuda.
+pub const LEAD: &str = "Head of Design";
+/// Each design app's expert, by the app's plain name. Its place here is its
+/// face's colour.
+pub const EXPERTS: [(&str, &str); 4] = [
+    ("Pixie", "photoshop"),
+    ("Figgy", "figma"),
+    ("Vecto", "illustrator"),
+    ("Canvy", "canva"),
+];
+
+/// Which expert works with this skill: its place in `EXPERTS`, or past its
+/// end for an app it does not know.
+pub fn expert_kind(skill: &Skill) -> usize {
+    let app = skill
+        .apps
+        .first()
+        .map(|app| plain_app(app))
+        .unwrap_or_default();
+    let named = skill.name.to_lowercase();
+    EXPERTS
+        .iter()
+        .position(|(_, which)| app == *which || named.starts_with(which))
+        .unwrap_or(EXPERTS.len())
+}
+
 /// A program's plain name: "photoshop" for "Adobe Photoshop 2027", as a Mac
 /// calls it.
 pub fn plain_app(app: &str) -> String {
@@ -288,16 +314,14 @@ impl Skills {
             .collect()
     }
 
-    /// The name of the agent that works with this skill: each design skill
-    /// has one, such as "Figma Designer". Only a skill that calls itself an
-    /// expert is one.
+    /// The name of the expert that works with this skill, under the Head of
+    /// Design: each design app has one of its own.
     pub fn agent_of(skill: &Skill) -> Option<String> {
-        let name = skill.name.trim();
         skill.design.then(|| {
-            if name.to_lowercase().ends_with("expert") {
-                name.into()
-            } else {
-                format!("{name} Designer")
+            let kind = expert_kind(skill);
+            match EXPERTS.get(kind) {
+                Some((name, _)) => (*name).into(),
+                None => format!("{} Expert", skill.name.trim()),
             }
         })
     }

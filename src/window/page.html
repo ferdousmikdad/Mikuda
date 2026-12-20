@@ -135,6 +135,27 @@ button:disabled { opacity: .45; cursor: default; }
 .folder .chat-item img { width: 34px; height: 34px; }
 #agentlist .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .folder .chat-item + .chat-item, #agentlist:not([hidden]):not(:empty) { margin-top: 3px; }
+#agentlist { display: flex; flex-direction: column; gap: 3px; }
+.folder .chat-item[aria-current="true"] { outline: 1.5px solid var(--blue); outline-offset: -1.5px; }
+.crown { width: 14px; height: 14px; flex: none; color: rgb(245, 180, 30); }
+.team { width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--quiet); padding: 0; display: grid; place-items: center; }
+.team:hover { background: var(--soft); }
+.team svg { width: 14px; height: 14px; transition: transform var(--move); }
+.team[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.expert { margin-left: 16px; width: calc(100% - 16px) !important; }
+#chat[data-show="mikuda"] > [data-chat="design"], #chat[data-show="design"] > [data-chat="mikuda"] { display: none !important; }
+details.steps { align-self: flex-start; margin-left: 42px; max-width: 80%; color: var(--quiet); font-size: 13px; }
+details.steps summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; }
+details.steps summary::-webkit-details-marker { display: none; }
+details.steps summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform var(--move); }
+details.steps[open] summary::after { transform: rotate(225deg) translateY(-1px); }
+details.steps.going summary { animation: soft 1.6s ease-in-out infinite; }
+@keyframes soft { 50% { opacity: .55; } }
+details.steps .inside { margin-top: 6px; border: 1px solid var(--edge); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130, 110)); }
+.note .goto { border: 0; background: transparent; color: var(--blue); font: inherit; font-weight: 600; padding: 0; cursor: pointer; }
+.aboutme { display: flex; flex-direction: column; gap: 10px; }
+.aboutme .linkish { border: 0; background: transparent; color: var(--blue); font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }
 #savedtop, .dayitems { display: flex; flex-direction: column; gap: 2px; }
 .savedrow { display: flex; align-items: center; border-radius: 10px; }
 .savedrow:hover { background: var(--hover); }
@@ -627,6 +648,7 @@ body.quick .ways button svg { display: none; }
       <button type="button" data-part="skills"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>Skills</button>
       <button type="button" data-part="background"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6.5 6.8v.1M9 6.8v.1"/></svg>Background</button>
       <button type="button" data-part="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Privacy</button>
+      <button type="button" data-part="about"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>About</button>
       <button type="button" data-part="how"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></svg>How it works</button>
     </nav>
     <div class="content">
@@ -775,6 +797,15 @@ body.quick .ways button svg { display: none; }
         </div>
       </section>
 
+      <section class="part" id="part-about">
+        <h2>About</h2>
+        <div class="card aboutme">
+          <p><b>Mikuda</b>, a floating helper for your desktop that hears you, sees the screen and works only while you watch.</p>
+          <p>Made by <button type="button" class="linkish" id="aboutsite">Ferdous Mikdad</button> · ferdousmikdad.com</p>
+          <div class="switch"><span>Open source on GitHub<br><span class="quiet small" id="aboutstars">If Mikuda helps you, give it a star.</span></span><button type="button" id="aboutgithub" class="main">★ Star on GitHub</button></div>
+        </div>
+      </section>
+
       <section class="part" id="part-how">
         <h2>How it works</h2>
         <div class="card">
@@ -859,7 +890,7 @@ const native = window.chrome && window.chrome.webview;
 const tellWindow = (word) => { if (native) { native.postMessage(word); } };
 let after = 0, mood = "", seeing = false, shots = 0, closed = false;
 let tasks = [], saved = [], pastCount = -1, savedCount = -1, place = "chats", shownTask = -1;
-let running = null, state = "", lastWho = "", lastAt = 0;
+let running = null, state = "", lastAt = 0;
 let lastTheme = null, opened = null;
 let jobSeen = "", jobHidden = "";
 const STATES = {
@@ -986,6 +1017,7 @@ function showSavedTop() {
 function scrolled(make) {
   const chat = $("chat");
   const near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+  if (!chat.dataset.show) { chat.dataset.show = chatShown; }
   make(chat);
   if (near) { chat.scrollTop = chat.scrollHeight; }
 }
@@ -997,7 +1029,7 @@ function stamp(chat) {
     day.className = "day";
     day.textContent = "Today " + clock(new Date(now));
     chat.append(day);
-    lastWho = "";
+    for (const whose in lastBy) { delete lastBy[whose]; }
   }
   lastAt = now;
 }
@@ -1009,17 +1041,63 @@ function note(text) {
     const line = document.createElement("div");
     line.className = "note";
     line.textContent = text;
+    line.dataset.chat = chatShown;
     chat.append(line);
-    lastWho = "note";
+    lastBy[chatShown] = "note";
   });
 }
 
+/* Each chat: Mikuda's, and that of the Head of Design. Steps fold into one line per task. */
+const lastBy = {}, folds = {};
+let chatShown = "mikuda";
+function put(chat, line, node) { node.dataset.chat = line.chat || "mikuda"; chat.append(node); }
+function isStep(line) {
+  return line.who === "note" && !line.link && !/gave this to/.test(line.text);
+}
+function closeFold(whose, took) {
+  const fold = folds[whose];
+  if (!fold) { return; }
+  folds[whose] = null;
+  fold.classList.remove("going");
+  const many = fold.count === 1 ? "1 step" : fold.count + " steps";
+  fold.head.textContent = (took >= 1000 ? "Worked for " + seconds(took) + " · " : "") + many + (fold.bad ? " · " + fold.bad + " not done" : "");
+}
 function add(line, chat) {
   if (trying && line.number > tryFrom && line.who === "mikuda" && $("trysaid")) { $("trysaid").textContent = line.text; }
+  const whose = line.chat || "mikuda";
   stamp(chat);
+  if (isStep(line)) {
+    let fold = folds[whose];
+    if (!fold) {
+      fold = el("details", "steps going");
+      fold.head = el("summary", null, "Working…");
+      fold.inside = el("div", "inside");
+      fold.count = 0;
+      fold.bad = 0;
+      fold.append(fold.head, fold.inside);
+      put(chat, line, fold);
+      folds[whose] = fold;
+    }
+    fold.count += 1;
+    if (line.text.startsWith("✗")) { fold.bad += 1; }
+    fold.inside.append(el("div", line.text.startsWith("✗") ? "bad" : null, line.text));
+    lastBy[whose] = "note";
+    showStep(line);
+    return;
+  }
+  closeFold(whose, line.who === "mikuda" ? line.took : null);
   const bubble = document.createElement("div");
   bubble.className = line.who === "note" || line.who === "keep" ? "note" : "bubble";
   bubble.textContent = line.text;
+  if (line.link) {
+    // "Gave this to @Head of Design.": the name leads to that chat.
+    const [before, after] = line.text.split("@");
+    const name = after.replace(/\.$/, "");
+    const go = el("button", "goto", "@" + name);
+    go.type = "button";
+    go.addEventListener("click", () => showChat(line.link));
+    bubble.replaceChildren(before, go, ".");
+  }
   if (line.took != null) {
     const took = document.createElement("span");
     took.className = "took";
@@ -1043,27 +1121,27 @@ function add(line, chat) {
     no.addEventListener("click", answer("routine-drop", "Not kept."));
     ask.append(keep, no);
     bubble.append(ask);
-    chat.append(bubble);
-    lastWho = "note";
+    put(chat, line, bubble);
+    lastBy[whose] = "note";
     return;
   }
   if (line.who === "note") {
-    chat.append(bubble);
+    put(chat, line, bubble);
   } else if (line.who === "you") {
     const msg = document.createElement("div");
     msg.className = "msg you";
     msg.append(bubble);
-    chat.append(msg);
+    put(chat, line, msg);
   } else {
     const msg = document.createElement("div");
     msg.className = "msg from";
     const col = document.createElement("div");
     col.className = "col";
-    if (lastWho !== "mikuda" + (line.by || "")) {
+    if (lastBy[whose] !== "mikuda" + (line.by || "")) {
       const av = document.createElement("img");
       av.className = "av";
       av.alt = "";
-      av.src = base + "face/" + (line.by ? "designer-" : "") + "idle";
+      av.src = base + "face/" + (line.by ? faceOf(line.by) : "idle");
       const by = document.createElement("span");
       by.className = "by";
       by.textContent = line.by || "Mikuda";
@@ -1075,29 +1153,31 @@ function add(line, chat) {
       col.append(bubble);
       msg.append(pad, col);
     }
-    chat.append(msg);
+    put(chat, line, msg);
   }
-  lastWho = line.who + (line.who === "mikuda" && line.by || "");
+  lastBy[whose] = line.who + (line.who === "mikuda" && line.by || "");
   if (line.who !== "note") {
-    $("lastline").textContent = (line.who === "you" ? "You: " : "") + line.text;
-    $("lasttime").textContent = clock(new Date());
-    if (line.by) {
-      agentSaid[line.by] = line.text;
-      agentRows();
+    const said = (line.who === "you" ? "You: " : "") + line.text;
+    lastSaid[whose] = { text: said, at: clock(new Date()) };
+    if (whose === "mikuda") {
+      $("lastline").textContent = said;
+      $("lasttime").textContent = lastSaid[whose].at;
+      $("agentlast").textContent = said;
+      $("agenttime").textContent = lastSaid[whose].at;
     } else {
-      $("agentlast").textContent = $("lastline").textContent;
-      $("agenttime").textContent = $("lasttime").textContent;
+      agentRows();
     }
   }
   if (line.who === "you") { $("steps").replaceChildren(); }
-  // Only steps really done go in the quick panel.
-  if (line.who === "note" && /^[✓✗]/.test(line.text)) {
-    const step = document.createElement("div");
-    step.className = "step" + (line.text.startsWith("✗") ? " bad" : "");
-    step.textContent = line.text;
-    $("steps").append(step);
-    $("steps").scrollTop = $("steps").scrollHeight;
-  }
+}
+/* Only steps really done go in the quick panel. */
+function showStep(line) {
+  if (!/^[✓✗]/.test(line.text)) { return; }
+  const step = document.createElement("div");
+  step.className = "step" + (line.text.startsWith("✗") ? " bad" : "");
+  step.textContent = line.text;
+  $("steps").append(step);
+  $("steps").scrollTop = $("steps").scrollHeight;
 }
 
 /* Light or dark. */
@@ -1166,7 +1246,7 @@ for (const button of document.querySelectorAll("#rail [data-place]")) {
   button.addEventListener("click", () => go(button.dataset.place));
 }
 for (const id of ["mikudachat", "mikudaagent"]) {
-  $(id).addEventListener("click", () => { closeTask(); home(!$("chat").children.length); $("text").focus(); });
+  $(id).addEventListener("click", () => showChat("mikuda"));
 }
 $("fold").addEventListener("click", () => {
   const open = $("fold").getAttribute("aria-expanded") !== "true";
@@ -1174,40 +1254,85 @@ $("fold").addEventListener("click", () => {
   $("mikudaagent").hidden = !open;
   $("agentlist").hidden = !open;
 });
-/* The agents beside Mikuda: one for each design skill that is on. Mikuda gives them the work. */
-const agentSaid = {};
-let agents = [], agentNow = null;
+$("aboutsite").addEventListener("click", () => post("open-site", "website"));
+$("aboutgithub").addEventListener("click", () => post("open-site", "github"));
+async function loadAbout() {
+  const got = await get("about");
+  if (got && got.stars != null) { $("aboutstars").textContent = got.stars.toLocaleString() + (got.stars === 1 ? " star" : " stars") + ". If Mikuda helps you, give it one."; }
+}
+/* The team: Mikuda on top, the Head of Design beside it with a crown, and its experts under it. */
+const CROWN = '<svg class="crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
+const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 10 5 5 5-5"/></svg>';
+const lastSaid = {};
+let team = { lead: "Head of Design", experts: [] }, agentNow = null, teamOpen = true;
+function faceOf(name) {
+  const expert = team.experts.find((one) => one.name === name);
+  return expert ? "expert-" + expert.kind + "-idle" : "designer-idle";
+}
+function agentRow(face, name, tag, last, chat, extra) {
+  const row = el("button", "chat-item");
+  row.type = "button";
+  const icon = el("img");
+  icon.alt = "";
+  icon.src = base + "face/" + face;
+  const who = el("span", "who");
+  who.append(el("b", null, name));
+  if (tag) { who.append(el("span", "tag", tag)); }
+  if (extra) { extra(who); }
+  row.append(icon, who, el("span", "at"), el("span", "last", last));
+  row.setAttribute("aria-current", chatShown === chat ? "true" : "false");
+  row.addEventListener("click", () => showChat(chat));
+  return row;
+}
 function agentRows() {
   const list = $("agentlist");
-  list.replaceChildren(...agents.map((agent) => {
-    const works = agent.name === agentNow;
-    const row = el("button", "chat-item");
-    row.type = "button";
-    row.title = "Give " + agent.name + " a design";
-    const icon = el("img");
-    icon.alt = "";
-    icon.src = base + "face/bare-designer-" + (works ? mood : "idle");
-    const who = el("span", "who");
-    who.append(el("b", null, agent.name));
-    const said = agentSaid[agent.name];
-    const last = el("span", "last", works ? "Working on your design…" : said || "Show me a design you like.");
-    row.append(icon, who, el("span", "at"), last);
-    row.addEventListener("click", () => {
-      closeTask();
-      home(!$("chat").children.length);
-      const text = $("text");
-      if (!text.value.trim()) { text.value = "In " + agent.skill.replace(/ expert$/i, "") + ", "; }
-      text.focus();
-    });
-    return row;
-  }));
-  $("moreagents").textContent = agents.length
-    ? "Mikuda gives design work to the right agent by itself."
-    : "Turn on a design skill, such as Photoshop Expert, and its designer joins here.";
+  $("mikudaagent").setAttribute("aria-current", chatShown === "mikuda" ? "true" : "false");
+  if (!team.experts.length) {
+    list.replaceChildren();
+    $("moreagents").textContent = "Turn on a design skill, such as Photoshop Expert, and the Head of Design joins with its experts.";
+    return;
+  }
+  const works = !!agentNow;
+  const said = lastSaid.design;
+  const lead = agentRow("bare-designer-" + (works ? mood : "idle"), team.lead, "", works ? "Working with " + agentNow + "…" : said ? said.text : "Show me a design you like.", "design", (who) => {
+    who.insertAdjacentHTML("beforeend", CROWN);
+    const fold = el("span", "team");
+    fold.setAttribute("role", "button");
+    fold.setAttribute("aria-label", teamOpen ? "Hide the experts" : "Show the experts");
+    fold.setAttribute("aria-expanded", teamOpen ? "true" : "false");
+    fold.innerHTML = CHEVRON;
+    fold.addEventListener("click", (event) => { event.stopPropagation(); teamOpen = !teamOpen; agentRows(); });
+    who.append(fold);
+  });
+  const rows = [lead];
+  if (teamOpen) {
+    for (const expert of team.experts) {
+      const app = expert.app ? expert.app.charAt(0).toUpperCase() + expert.app.slice(1) : expert.skill;
+      const row = agentRow("bare-expert-" + expert.kind + "-" + (agentNow === expert.name ? mood : "idle"), expert.name, app, agentNow === expert.name ? "Working…" : "Works in " + app + ".", "design");
+      row.classList.add("expert");
+      row.setAttribute("aria-current", "false");
+      rows.push(row);
+    }
+  }
+  list.replaceChildren(...rows);
+  $("moreagents").textContent = "Mikuda gives design work to the Head of Design, who gives it to the right expert.";
+}
+function showChat(which) {
+  chatShown = which;
+  $("chat").dataset.show = which;
+  const design = which === "design";
+  $("headname").textContent = design ? team.lead : "Mikuda";
+  $("headface").src = base + "face/" + (design ? "designer-" : "") + (design === !!agentNow ? mood : "idle");
+  agentRows();
+  closeTask();
+  const any = [...$("chat").children].some((node) => node.dataset.chat === which);
+  home(!any);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  $("text").focus();
 }
 async function loadAgents() {
   const got = await get("agents");
-  if (got) { agents = got; agentRows(); }
+  if (got && got.experts) { team = got; agentRows(); }
 }
 
 function dotClass(how) { return how === "finished" ? "dot" : (how === "error" || how === "refused") ? "dot bad" : "dot cut"; }
@@ -1413,10 +1538,11 @@ function show(now) {
     mood = now.mood;
     agentNow = now.agent;
     const whose = agentNow ? "designer-" : "";
-    for (const id of ["face", "headface", "chatface", "cardface", "helloface"]) { $(id).src = base + "face/" + whose + mood; }
+    for (const id of ["face", "chatface", "cardface", "helloface"]) { $(id).src = base + "face/" + whose + mood; }
+    const design = chatShown === "design";
+    $("headface").src = base + "face/" + (design ? "designer-" : "") + (design === !!agentNow ? mood : "idle");
     // In the Agents list only the heads, without the flower.
     $("agentface").src = base + "face/bare-" + (agentNow ? "idle" : mood);
-    $("headname").textContent = agentNow || "Mikuda";
     agentRows();
   }
   const name = STATES[now.state] || now.state;
@@ -1686,6 +1812,7 @@ function part(name) {
   for (const button of document.querySelectorAll("#prefs nav [data-part]")) {
     button.setAttribute("aria-current", button.dataset.part === name ? "true" : "false");
   }
+  if (name === "about") { loadAbout(); }
   for (const section of document.querySelectorAll(".part")) { section.classList.toggle("shown", section.id === "part-" + name); }
   if (name === "skills") { loadSkills(); loadPhotoshop(); }
 }

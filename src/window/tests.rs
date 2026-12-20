@@ -604,7 +604,7 @@ fn every_place_and_settings_section_has_its_own_part() {
         assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
     }
     let parts = named("data-part=\"");
-    assert_eq!(parts.len(), 8);
+    assert_eq!(parts.len(), 9);
     for part in parts {
         assert!(PAGE.contains(&format!("id=\"part-{part}\"")), "{part}");
     }
@@ -878,33 +878,59 @@ fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
     let got = |what: &str| -> Value {
         serde_json::from_slice(&window.answer(&get(&at(what))).body).unwrap()
     };
-    assert_eq!(got("agents"), json!([]), "only Mikuda at first");
+    let experts = |got: Value| got["experts"].clone();
+    assert_eq!(experts(got("agents")), json!([]), "only Mikuda at first");
     window.parts.skills.turn("google-sheets", true).unwrap();
-    assert_eq!(got("agents"), json!([]), "not a design skill");
+    assert_eq!(experts(got("agents")), json!([]), "not a design skill");
     window.parts.skills.turn("figma", true).unwrap();
-    assert_eq!(got("agents")[0]["name"], "Figma Designer");
+    assert_eq!(got("agents")["lead"], "Head of Design");
+    assert_eq!(experts(got("agents"))[0]["name"], "Figgy");
+    assert_eq!(experts(got("agents"))[0]["kind"], 1);
 
-    window.story.add(Who::Mikuda, "hi", None);
+    window.story.add(Who::You, "make one like this", None);
+    window.parts.panel.agent("Figgy");
     window
         .story
-        .add_by(Some("Figma Designer"), Who::Mikuda, "Ready.", None);
-    window.parts.panel.agent("Figma Designer");
+        .add_by(Some("Figgy"), Who::Mikuda, "Ready.", None);
     let state = got("state?after=0");
-    assert_eq!(state["agent"], "Figma Designer");
-    let by: Vec<&Value> = state["lines"]
+    assert_eq!(state["agent"], "Figgy");
+    let lines: Vec<(Value, Value, Value)> = state["lines"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|line| &line["by"])
+        .map(|line| {
+            (
+                line["chat"].clone(),
+                line["by"].clone(),
+                line["link"].clone(),
+            )
+        })
         .collect();
-    assert_eq!(by, [&Value::Null, &json!("Figma Designer"), &Value::Null]);
-    let note = &state["lines"][2]["text"];
-    assert_eq!(note, "This is design work, so I gave it to Figma Designer.");
-    window.parts.panel.agent("Figma Designer");
-    assert_eq!(got("state?after=3")["lines"], json!([]), "said once");
+    let (mikuda, design) = (json!("mikuda"), json!("design"));
+    assert_eq!(
+        lines,
+        [
+            (mikuda.clone(), Value::Null, Value::Null),
+            (mikuda, Value::Null, design.clone()),
+            (design.clone(), Value::Null, Value::Null),
+            (design.clone(), Value::Null, Value::Null),
+            (design, json!("Figgy"), Value::Null),
+        ]
+    );
+    assert_eq!(state["lines"][1]["text"], "Gave this to @Head of Design.");
+    window.parts.panel.agent("Figgy");
+    assert_eq!(got("state?after=5")["lines"], json!([]), "said once");
 
     let face = |name: &str| window.answer(&get(&at(&format!("face/{name}"))));
-    let all = ["idle", "bare-idle", "designer-idle", "bare-designer-idle"].map(|name| {
+    let all = [
+        "idle",
+        "bare-idle",
+        "designer-idle",
+        "bare-designer-idle",
+        "bare-expert-0-idle",
+        "bare-expert-1-idle",
+    ]
+    .map(|name| {
         let picture = face(name);
         assert_eq!(picture.status, 200, "{name}");
         picture.body
