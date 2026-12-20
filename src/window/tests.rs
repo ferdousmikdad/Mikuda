@@ -922,6 +922,7 @@ fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
     let body = json!({"name": "../My logo!.JPG", "data": BASE64_STANDARD.encode(&picture)});
     let body = body.to_string();
     for (what, body) in [
+        ("photoshop-get", ""),
         ("photoshop-test", ""),
         ("photoshop-file", body.as_str()),
         ("photoshop-file-remove", "My-logo.jpg"),
@@ -949,6 +950,7 @@ fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
     let got: Value = serde_json::from_slice(&window.answer(&get(&at("photoshop"))).body).unwrap();
     assert_eq!(got["files"], json!(["My-logo-2.jpg", "My-logo.jpg"]));
     assert_eq!(got["on"], false);
+    assert_eq!(got["skill"]["here"], false, "so Get is shown");
     assert_eq!(got["yes"], false, "Yes is never pressed at first");
     for (said, on) in [("on", true), ("off", false)] {
         assert_eq!(window.answer(&post(&at("photoshop-yes"), said)).status, 200);

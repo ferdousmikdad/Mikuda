@@ -513,6 +513,7 @@ impl Window {
             ("GET", "photoshop") => {
                 let mut view = self.parts.photoshop.view();
                 view["on"] = self.parts.skills.designer().is_some().into();
+                view["skill"] = crate::skills::get::view(&self.parts.skills);
                 Answer::json(&view)
             }
             ("GET", "agents") => {
@@ -1282,6 +1283,14 @@ impl Window {
                     },
                 }
             }
+            ("photoshop-get", "stop") => {
+                crate::skills::get::stop();
+                Answer::text(200, "")
+            }
+            ("photoshop-get", _) => answered(crate::skills::get::get(
+                system.clone(),
+                self.parts.skills.clone(),
+            )),
             ("photoshop-test", _) => match self.parts.skills.designer() {
                 Some((_, script)) => answered(
                     self.parts

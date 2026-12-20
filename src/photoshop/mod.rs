@@ -159,7 +159,7 @@ pub fn trust(system: &dyn System, script: &str) -> Result<(), String> {
     settings::set(system, &[(SETTING, Some(sum))])
 }
 
-fn trusted(system: &dyn System, script: &str) -> bool {
+pub fn trusted(system: &dyn System, script: &str) -> bool {
     settings::get(system, SETTING).is_some_and(|sum| sum == hex(&Sha256::digest(script.as_bytes())))
 }
 

@@ -1,6 +1,12 @@
 # Getting the skill: the repo, the tab and the Test
 
-**Status:** the Test and Add pictures are built (P3). **There is no plugin to install and no code any more:** section 2, step 2 is gone, as Mikuda opens its script by itself ([script.md](script.md)). Get comes last (P6). Until then: `mikuda skill add <folder of photoshop-expert>`, then turn it on in Settings, Skills.
+**Status:** Get, Turn on, Test and Add pictures are built. Update is not.
+
+**How Get works now (2026-12-21), in place of the zip, the release and the signed catalog below:** `node tools/build.js` in `mikuda-skills` packs the skill into one file, `packs/photoshop-expert.json`. Mikuda (`src/skills/get.rs`) knows its address with the commit in it, its size and its SHA-256, and throws any other file away. So there is no key to keep, and nobody who gets into the skills repository can change what a Mikuda fetches. Only known file names are unpacked. The skill is off until the user turns it on.
+
+**A new version of the skill:** build, test and commit in `mikuda-skills`, push it, then put the new commit, size and sum in `get.rs`, and run `cargo test the_pack_beside -- --ignored` and `cargo test the_real_pack -- --ignored`. It comes to users with the next Mikuda; until Update is built they delete the old one and press Get.
+
+**There is no plugin to install and no code any more:** section 2, step 2 is gone, as Mikuda opens its script by itself ([script.md](script.md)).
 
 ## 1. The repo `mikuda-skills`
 

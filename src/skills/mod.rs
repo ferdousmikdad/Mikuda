@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{memory, settings, system::Front, system::System};
 
+pub mod get;
 #[cfg(test)]
 mod tests;
 
@@ -315,6 +316,15 @@ impl Skills {
         all.into_iter()
             .filter_map(|skill| Self::agent_of(&skill).map(|name| (skill, name)))
             .collect()
+    }
+
+    /// Whether a skill that can design in Photoshop was added, on or off.
+    pub fn has_expert(&self) -> bool {
+        self.folder.as_ref().is_some_and(|folder| {
+            self.all().iter().any(|skill| {
+                skill.has_app("photoshop") && script_in(&folder.join(&skill.id)).is_some()
+            })
+        })
     }
 
     /// The skill that is on and can design in Photoshop, and its script.

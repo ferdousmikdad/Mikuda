@@ -2705,12 +2705,42 @@ async function addPictures(files) {
   }
   loadPhotoshop();
 }
+let expertWaits = false;
+/* Before it is on: Get, then Turn on. */
+function photoshopSetup(card, skill) {
+  const line = el("div", "switch");
+  const words = el("span", null, "Photoshop Expert");
+  words.style.flex = "1";
+  const right = el("span", "row");
+  const down = skill.download;
+  let about = "A designer for your team. Show it a banner you like, and it builds one like it in Photoshop, with your words, logo and photos, in layers you can change.";
+  if (skill.here) {
+    about = "It is here. Turn it on, and the designer joins your Agents.";
+    right.append(smallButton("Turn on", async () => {
+      if (await change("skill-on", JSON.stringify({ id: "photoshop-expert", on: true })) != null) { loadSkills(); loadPhotoshop(); }
+    }, "main"));
+    if (expertWaits) { expertWaits = false; loadSkills(); }
+  } else if (down && !down.problem) {
+    expertWaits = true;
+    about = "Getting it and checking it…";
+    right.append(el("span", "quiet small", Math.round(100 * down.got / skill.size) + "%"), smallButton("Stop", () => change("photoshop-get", "stop")));
+    if (card.offsetParent) { photoshopTimer = setTimeout(loadPhotoshop, 400); }
+  } else {
+    right.append(smallButton(down ? "Try again" : "Get", async () => { expertWaits = true; await change("photoshop-get"); loadPhotoshop(); }, "main"));
+  }
+  words.append(el("br"), el("span", "quiet small", about));
+  if (!skill.here && !down) { words.append(el("br"), el("span", "quiet small", "Free, " + Math.round(skill.size / 1000) + " KB, from Mikuda's own GitHub. You need Photoshop 2025 or newer.")); }
+  if (down && down.problem) { words.append(el("br"), el("span", "state no", down.problem)); }
+  line.append(words, right);
+  card.replaceChildren(line);
+}
 async function loadPhotoshop() {
   clearTimeout(photoshopTimer);
   const card = $("photoshopcard");
   const got = await get("photoshop");
-  card.hidden = !got || !got.on;
+  card.hidden = !got;
   if (card.hidden) { return; }
+  if (!got.on) { photoshopSetup(card, got.skill); return; }
   const testing = !!(got.test && got.test.running);
   const line = el("div", "switch");
   const words = el("span", null, "Photoshop Expert");
@@ -2808,7 +2838,7 @@ async function loadSkills() {
     turn.setAttribute("aria-checked", skill.on ? "true" : "false");
     turn.setAttribute("aria-label", skill.name + " skill");
     turn.addEventListener("click", async () => {
-      if (await change("skill-on", JSON.stringify({ id: skill.id, on: !skill.on })) != null) { loadSkills(); }
+      if (await change("skill-on", JSON.stringify({ id: skill.id, on: !skill.on })) != null) { loadSkills(); loadPhotoshop(); }
     });
     const right = el("span", "row");
     right.append(open);
@@ -2841,7 +2871,7 @@ async function loadSkills() {
       show.type = "button";
       show.addEventListener("click", () => change("skill-show", skill.id));
       tools.append(save, show, sureButton("Delete", async () => {
-        if (await change("skill-delete", skill.id) != null) { skillOpen = ""; loadSkills(); }
+        if (await change("skill-delete", skill.id) != null) { skillOpen = ""; loadSkills(); loadPhotoshop(); }
       }));
       body.append(guideLabel, guide, tasteLabel, taste, tools);
       if (skill.recipes.length) { body.append(el("label", null, "Saved steps, done again with no brain")); }
