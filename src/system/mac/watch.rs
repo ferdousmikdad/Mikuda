@@ -1,6 +1,9 @@
-//! The watcher for the user's own mouse and keys: an event tap on
-//! a thread that does nothing else. macOS switches a slow tap off; that is
-//! "I cannot see your hands", and Mikuda stops.
+//! The watcher for the user's own mouse and keys: a tap that only listens, on
+//! a thread that does nothing else. If macOS switches it off, that is "I
+//! cannot see your hands", and Mikuda stops. A second, small tap only keeps a
+//! Tab that answers a question: macOS switches a tap that may keep events off
+//! when the Mac is busy (Photoshop removing a background), so that one is
+//! only turned on again, and the watching is never in it.
 //!
 //! For keys only "Esc" or "some other key" is kept. Never which key. The one
 //! exception is Tab, and only while a question waits for it.
@@ -44,6 +47,9 @@ static OFF: AtomicBool = AtomicBool::new(false);
 
 /// The tap may keep events from apps, so Tab can answer a question.
 static KEEPS_KEYS: AtomicBool = AtomicBool::new(false);
+/// The tap for Tab, to turn it on again. It lives as long as the program.
+static TAB_TAP: std::sync::atomic::AtomicPtr<CFMachPort> =
+    std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
 
 /// A real hand was seen, and known as one.
 static HAND: AtomicBool = AtomicBool::new(false);
@@ -221,12 +227,31 @@ unsafe extern "C-unwind" fn callback(
         }
     } else {
         // SAFETY: the system passes a valid event for this call.
-        let event = unsafe { event.as_ref() };
-        if tabbed(kind, event) {
-            // The app in front never gets it.
-            return std::ptr::null_mut();
+        heard(kind, unsafe { event.as_ref() });
+    }
+    event.as_ptr()
+}
+
+/// The small tap in front of the watcher: only keys, only to keep a Tab that
+/// answers a question. A kept Tab never reaches the watcher.
+unsafe extern "C-unwind" fn tab_callback(
+    _: CGEventTapProxy,
+    kind: CGEventType,
+    event: NonNull<CGEvent>,
+    _: *mut c_void,
+) -> *mut CGEvent {
+    if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
+        let tap = TAB_TAP.load(Ordering::Relaxed);
+        // SAFETY: set once to the tap, which is never freed.
+        if let Some(tap) = unsafe { tap.as_ref() } {
+            CGEvent::tap_enable(tap, true);
         }
-        heard(kind, event);
+        return event.as_ptr();
+    }
+    // SAFETY: the system passes a valid event for this call.
+    if tabbed(kind, unsafe { event.as_ref() }) {
+        // The app in front never gets it.
+        return std::ptr::null_mut();
     }
     event.as_ptr()
 }
@@ -263,37 +288,42 @@ pub fn start(inbox: Inbox) -> Result<(), String> {
         .spawn(move || {
             // SAFETY: the callback lives as long as the program and takes no
             // data of ours.
-            let make = |options| unsafe {
+            let make = |options, mask, call| unsafe {
                 CGEvent::tap_create(
                     CGEventTapLocation::HIDEventTap,
                     CGEventTapPlacement::HeadInsertEventTap,
                     options,
                     mask,
-                    Some(callback),
+                    call,
                     std::ptr::null_mut(),
                 )
             };
-            // A tap that may keep a Tab from the app needs Accessibility too.
-            // Without it, only listen, and Tab does not answer questions.
-            let tap = match make(CGEventTapOptions::Default) {
-                Some(tap) => {
-                    KEEPS_KEYS.store(true, Ordering::Relaxed);
-                    Some(tap)
-                }
-                None => make(CGEventTapOptions::ListenOnly),
-            };
-            let Some(tap) = tap else {
+            let Some(tap) = make(CGEventTapOptions::ListenOnly, mask, Some(callback)) else {
                 let _ = ready.send(false);
                 return;
             };
-            let source = CFMachPort::new_run_loop_source(None, Some(&tap), 0);
             let Some(run_loop) = CFRunLoop::current() else {
                 let _ = ready.send(false);
                 return;
             };
-            // SAFETY: a constant of the system.
-            run_loop.add_source(source.as_deref(), unsafe { kCFRunLoopCommonModes });
-            CGEvent::tap_enable(&tap, true);
+            let add = |tap: &CFMachPort| {
+                let source = CFMachPort::new_run_loop_source(None, Some(tap), 0);
+                // SAFETY: a constant of the system.
+                run_loop.add_source(source.as_deref(), unsafe { kCFRunLoopCommonModes });
+                CGEvent::tap_enable(tap, true);
+            };
+            add(&tap);
+            // Made after the watcher, so it is in front of it. Keeping a Tab
+            // needs Accessibility too; without it, Tab answers nothing.
+            let keys = bit(CGEventType::KeyDown) | bit(CGEventType::KeyUp);
+            if let Some(keeper) = make(CGEventTapOptions::Default, keys, Some(tab_callback)) {
+                add(&keeper);
+                TAB_TAP.store(
+                    objc2_core_foundation::CFRetained::into_raw(keeper).as_ptr(),
+                    Ordering::Relaxed,
+                );
+                KEEPS_KEYS.store(true, Ordering::Relaxed);
+            }
             let _ = ready.send(true);
             CFRunLoop::run();
         })
