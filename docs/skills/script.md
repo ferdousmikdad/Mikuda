@@ -16,7 +16,7 @@ Later, "make the title bigger" opens the script again; it finds its own document
 
 | Where | What |
 |---|---|
-| `mikuda-skills/photoshop-expert/plugin/` | The 25 commands, their checks, plans and the test. Shared with the spare plugin |
+| `mikuda-skills/photoshop-expert/plugin/` | The 29 commands, their checks, plans and the test. Shared with the spare plugin |
 | `mikuda-skills/photoshop-expert/script/session.js` | Waits for plans, hears Stop, knows its document again |
 | `mikuda-skills/tools/build.js` | Makes `script.js` (the one file) and `recipes/commands.md` (what the brain reads). **Run it after every change there** |
 | `src/photoshop/` | Opens the script, talks with it, ends it, keeps the user's pictures |
@@ -42,6 +42,10 @@ Later, "make the title bigger" opens the script again; it finds its own document
 - If the user changes the app before the script starts, the start can get lost. Mikuda waits 12 s for the hello and tries once more.
 - A script may not use the network, so a folder is used.
 - While a script is open, Photoshop is busy and shows its own bar.
+- With the Mac's screen locked, no script starts.
+- On 2026-12-20 the hello once came after 45 to 64 s. A small box (472 x 129) stood in Photoshop until then, most likely its own question whether to run the script. Mikuda waits 12 s, so it would have given up. **Open:** wait longer, and say in the bar that Photoshop is asking.
+- Some steps do nothing and give no error: pulling a layer to four corners (`transform` with `quadrilateral`, 8 forms tried). `layer.fit` moves the dots itself. So look at the picture, never only at "finished".
+- Cutouts go wrong when other layers can be seen, or when the photo is small. The script hides the others; the recipe says to cut out large.
 
 ## 5. Not tested yet
 
