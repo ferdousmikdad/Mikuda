@@ -882,22 +882,22 @@ fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
     window.parts.skills.turn("google-sheets", true).unwrap();
     assert_eq!(got("agents"), json!([]), "not a design skill");
     window.parts.skills.turn("figma", true).unwrap();
-    assert_eq!(got("agents")[0]["name"], "Figma Expert");
+    assert_eq!(got("agents")[0]["name"], "Figma Designer");
 
     window.story.add(Who::Mikuda, "hi", None);
     window
         .story
-        .add_by(Some("Figma Expert"), Who::Mikuda, "Ready.", None);
-    window.parts.panel.agent("Figma Expert");
+        .add_by(Some("Figma Designer"), Who::Mikuda, "Ready.", None);
+    window.parts.panel.agent("Figma Designer");
     let state = got("state?after=0");
-    assert_eq!(state["agent"], "Figma Expert");
+    assert_eq!(state["agent"], "Figma Designer");
     let by: Vec<&Value> = state["lines"]
         .as_array()
         .unwrap()
         .iter()
         .map(|line| &line["by"])
         .collect();
-    assert_eq!(by, [&Value::Null, &json!("Figma Expert")]);
+    assert_eq!(by, [&Value::Null, &json!("Figma Designer")]);
 
     let face = |name: &str| window.answer(&get(&at(&format!("face/{name}"))));
     let all = ["idle", "bare-idle", "designer-idle", "bare-designer-idle"].map(|name| {

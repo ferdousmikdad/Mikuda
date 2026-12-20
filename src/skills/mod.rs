@@ -288,14 +288,15 @@ impl Skills {
     }
 
     /// The name of the agent that works with this skill: each design skill
-    /// has one, such as "Figma Expert".
+    /// has one, such as "Figma Designer". Only a skill that calls itself an
+    /// expert is one.
     pub fn agent_of(skill: &Skill) -> Option<String> {
         let name = skill.name.trim();
         skill.design.then(|| {
             if name.to_lowercase().ends_with("expert") {
                 name.into()
             } else {
-                format!("{name} Expert")
+                format!("{name} Designer")
             }
         })
     }
