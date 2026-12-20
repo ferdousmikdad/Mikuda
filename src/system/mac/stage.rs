@@ -99,8 +99,6 @@ pub struct Mac {
     before: Option<Retained<NSRunningApplication>>,
     /// Whether the text box had the keyboard at the last pump.
     had_keyboard: bool,
-    /// Whether Mikuda was the app in front at the last pump.
-    was_active: bool,
 }
 
 /// Screen recorders see these windows. Mikuda's own pictures leave its
@@ -108,8 +106,8 @@ pub struct Mac {
 pub fn make(_hidden: bool) -> Result<Box<dyn Stage>, String> {
     let mtm = MainThreadMarker::new().ok_or("My windows must be made on the first thread.")?;
     let app = NSApplication::sharedApplication(mtm);
-    // An icon in the Dock: a click on it brings the window (see `pump`).
-    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    // No icon in the Dock and no menu bar of its own.
+    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     // Once, before any event is read.
     app.finishLaunching();
     let windows = PIECES
@@ -153,7 +151,6 @@ pub fn make(_hidden: bool) -> Result<Box<dyn Stage>, String> {
         windows,
         before: None,
         had_keyboard: false,
-        was_active: false,
     }))
 }
 
@@ -377,13 +374,6 @@ impl Stage for Mac {
             }
             app.sendEvent(&event);
         }
-        // Mikuda came to the front by the Dock or the app switcher, never
-        // by its own text box: its window is what the user wants.
-        let active = app.isActive();
-        if active && !self.was_active && !self.text_box().isKeyWindow() {
-            super::app_window::bring_back();
-        }
-        self.was_active = active;
         let has_keyboard = self.text_box().isKeyWindow();
         if self.had_keyboard && !has_keyboard {
             typed.push(Typed::Left);

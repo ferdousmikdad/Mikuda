@@ -18,20 +18,6 @@ const BROWSERS: [&str; 2] = [
 
 /// The browser Mikuda's window runs in, and its app.
 static OURS: Mutex<Option<(Child, PathBuf)>> = Mutex::new(None);
-/// The browser and the address the window opened with, to open it again.
-static OPENED: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
-
-/// A click on Mikuda in the Dock: its window comes to the front, or opens
-/// again if it was closed.
-pub fn bring_back() {
-    if show_running() {
-        return;
-    }
-    let opened = OPENED.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    if let Some((browser, address)) = opened {
-        let _ = app(&browser, &address);
-    }
-}
 
 /// Its process number and its app, while it runs.
 pub fn ours() -> Option<(i32, PathBuf)> {
@@ -50,10 +36,7 @@ pub fn open(first: &str) -> Result<bool, String> {
         .map(PathBuf::from)
         .find(|file| file.is_file());
     match own {
-        Some(browser) => {
-            app(&browser, first)?;
-            *OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some((browser, first.into()));
-        }
+        Some(browser) => app(&browser, first)?,
         None => {
             let opened = Command::new("/usr/bin/open")
                 .arg(first)
