@@ -897,7 +897,11 @@ fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
         .iter()
         .map(|line| &line["by"])
         .collect();
-    assert_eq!(by, [&Value::Null, &json!("Figma Designer")]);
+    assert_eq!(by, [&Value::Null, &json!("Figma Designer"), &Value::Null]);
+    let note = &state["lines"][2]["text"];
+    assert_eq!(note, "This is design work, so I gave it to Figma Designer.");
+    window.parts.panel.agent("Figma Designer");
+    assert_eq!(got("state?after=3")["lines"], json!([]), "said once");
 
     let face = |name: &str| window.answer(&get(&at(&format!("face/{name}"))));
     let all = ["idle", "bare-idle", "designer-idle", "bare-designer-idle"].map(|name| {

@@ -137,8 +137,9 @@ impl Hands {
         self.guard.only_design(ticket)?;
         self.designing.store(true, Ordering::Relaxed);
         self.display.site(NAME);
-        self.display.agent(&design.agent);
-        self.designed.store(true, Ordering::Relaxed);
+        if !self.designed.swap(true, Ordering::Relaxed) {
+            self.display.agent(&design.agent);
+        }
         let tell = |number: usize| {
             if let Some(step) = steps.get(number) {
                 let of = Some((number + 1, steps.len()));

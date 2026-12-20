@@ -88,8 +88,28 @@ fn words(launch: &Launch, browser: Option<&Path>, ours: Option<&Path>) -> Vec<St
     }
 }
 
+/// A window of the user's own copy of the browser Mikuda's window runs in,
+/// never Mikuda's: asked to open that app, it only comes to the front.
+fn users_own(name: &str, ours: i32) -> Option<String> {
+    super::screen::listed()
+        .into_iter()
+        .find(|window| window.pid != ours && window.app.eq_ignore_ascii_case(name))
+        .map(|window| window.number.to_string())
+}
+
 pub fn open(launch: &Launch) -> Result<(), String> {
     launch.check()?;
+    // A second copy of it would start fresh, with its profile page.
+    if let (Launch::App(name) | Launch::Entry(name), Some((pid, app))) =
+        (launch, app_window::ours())
+        && app
+            .file_stem()
+            .is_some_and(|stem| stem.eq_ignore_ascii_case(name.as_str()))
+        && let Some(window) = users_own(name, pid)
+        && super::names::act(crate::system::WindowAction::Show, &window)
+    {
+        return Ok(());
+    }
     let ours = app_window::ours().map(|(_, app)| app);
     let browser = match launch {
         Launch::Website(address) if ours.is_some() => browser_for(address),

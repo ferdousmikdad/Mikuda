@@ -1270,19 +1270,14 @@ impl Worker {
         {
             asked += "\n\n";
             asked += &known;
-            agent = Skills::agent_of(&skill);
-            if agent.is_none() {
-                self.story.add(
-                    Who::Note,
-                    &format!("Using what I know about {}.", skill.name),
-                    None,
-                );
-            }
+            self.story.add(
+                Who::Note,
+                &format!("Using what I know about {}.", skill.name),
+                None,
+            );
         }
+        // It takes over only when it starts to design: see `hands::photoshop`.
         if let Some(agent) = &agent {
-            display.agent(agent);
-            let gives = format!("This is design work, so I gave it to {agent}.");
-            self.story.add(Who::Note, &gives, None);
             asked += &format!(
                 "\n\nMikuda gave you this as {agent}, the designer of the team. Answer as the \
                  designer, in short, plain words. Have an art director's eye: one clear idea, the \
@@ -1388,7 +1383,7 @@ impl Worker {
             } else {
                 &ending.answer
             };
-            let by = agent.as_deref().or(hands.designed_by());
+            let by = hands.designed_by();
             self.story.add_by(by, Who::Mikuda, said, Some(took));
         }
         let how = if ending.finished {

@@ -163,6 +163,10 @@ fn the_script_builds_then_ends_and_only_then_the_mouse_is_free() {
     let hands = hands(&rig);
     let run = |tool: &str, input: &Value| hands.run(ticket, hands::read(tool, input)).unwrap();
     let read = run("photoshop", &json!({"read": ["label-box", "none"]}));
+    assert!(
+        rig.screen.agents.lock().unwrap().is_empty(),
+        "reading is not designing yet"
+    );
     assert!(read.text.contains("A filled box.") && read.text.contains("Not there"));
     assert!(
         run("photoshop", &json!({"finish": true})).failed,
@@ -212,6 +216,7 @@ fn the_script_builds_then_ends_and_only_then_the_mouse_is_free() {
         assert_ne!(first["number"], second["number"]);
     });
     assert_eq!(rig.desk.world().scripts.len(), 1, "one script for one work");
+    assert_eq!(*rig.screen.agents.lock().unwrap(), ["Photoshop Expert"]);
     let told = rig.screen.steps.lock().unwrap().join("|");
     assert!(
         told.contains("Design ready. I'll use the mouse now"),

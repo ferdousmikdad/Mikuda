@@ -343,7 +343,13 @@ impl Display for Panel {
     }
 
     fn agent(&self, name: &str) {
-        self.lock().agent = Some(name.into());
+        let mut shared = self.lock();
+        if shared.agent.as_deref() != Some(name) {
+            shared.agent = Some(name.into());
+            drop(shared);
+            let gives = format!("This is design work, so I gave it to {name}.");
+            self.story.add(Who::Note, &gives, None);
+        }
     }
 
     fn play(&self, fun: Fun) {

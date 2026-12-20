@@ -743,6 +743,8 @@ pub struct Screen {
     pub played: Mutex<Vec<crate::character::fun::Fun>>,
     /// Runs as soon as a question is shown.
     pub on_ask: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// The agents that took over.
+    pub agents: Mutex<Vec<String>>,
 }
 
 impl Display for Screen {
@@ -787,6 +789,10 @@ impl Display for Screen {
 
     fn site(&self, name: &str) {
         self.sites.lock().unwrap().push(name.into());
+    }
+
+    fn agent(&self, name: &str) {
+        self.agents.lock().unwrap().push(name.into());
     }
 
     fn play(&self, fun: crate::character::fun::Fun) {

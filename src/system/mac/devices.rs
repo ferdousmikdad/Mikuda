@@ -138,12 +138,41 @@ pub fn microphones() -> Vec<(String, String)> {
 /// Whether an app other than Mikuda has its sound running. Needs macOS 14.2;
 /// before it the list is empty.
 pub fn others_playing() -> bool {
-    let own = std::process::id();
+    let ours = family(std::process::id());
     numbers(SYSTEM, b"prs#").into_iter().any(|process| {
         number(process, b"piro") == Some(1)
-            && number(process, b"ppid").is_some_and(|pid| pid != own)
+            && number(process, b"ppid").is_some_and(|pid| !ours.contains(&pid))
             && !text(process, b"pbid").is_some_and(|id| id.ends_with(DINGS))
     })
+}
+
+#[link(name = "proc")]
+unsafe extern "C" {
+    fn proc_listchildpids(ppid: i32, buffer: *mut c_void, size: i32) -> i32;
+}
+
+/// This process and every process it started, and those they started: its
+/// own voice speaks from one of them, and its window plays in another.
+fn family(own: u32) -> Vec<u32> {
+    const MOST: usize = 256;
+    let mut all = vec![own];
+    let mut at = 0;
+    while at < all.len() && all.len() < MOST {
+        let mut children = [0_i32; 64];
+        let room = size_of_val(&children) as i32;
+        // SAFETY: the buffer has room for `room` bytes, as told.
+        let count =
+            unsafe { proc_listchildpids(all[at] as i32, children.as_mut_ptr().cast(), room) };
+        let count = usize::try_from(count).unwrap_or(0).min(children.len());
+        all.extend(
+            children[..count]
+                .iter()
+                .filter(|pid| **pid > 0)
+                .map(|pid| *pid as u32),
+        );
+        at += 1;
+    }
+    all
 }
 
 /// Whether this app, or a part of it, has its sound running.
@@ -172,6 +201,19 @@ mod tests {
     }
 
     /// By hand, with and without a song: `cargo test real_mac_sound -- --ignored --nocapture`.
+    #[test]
+    fn a_child_of_this_process_is_its_own() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        let ours = family(std::process::id());
+        let _ = child.kill();
+        let _ = child.wait();
+        assert!(ours.contains(&std::process::id()) && ours.contains(&child.id()));
+        assert!(!ours.contains(&1), "never the system's first process");
+    }
+
     #[test]
     #[ignore = "asks about this Mac's real sound"]
     fn the_real_mac_sound_can_be_told() {
