@@ -122,6 +122,26 @@ fn ring(
     }
 }
 
+/// Set by the Restart button: once all is closed, Mikuda starts again.
+pub static RESTART: AtomicBool = AtomicBool::new(false);
+
+/// Started again by the Restart button: the old Mikuda may still be closing,
+/// so wait for it, at most 15 s.
+pub fn run_again() -> Result<(), String> {
+    let system = system::shared();
+    for _ in 0..60 {
+        match system.only_one(false) {
+            // Let go of it again: `run` takes it.
+            Some(claimed) => {
+                drop(claimed);
+                return run(Mode::App, false);
+            }
+            None => system.sleep(Duration::from_millis(250)),
+        }
+    }
+    Err("The old Mikuda did not close.".into())
+}
+
 pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let system = system::shared();
     // Two would fight over the mouse.
@@ -414,6 +434,9 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     }
     if let Some(ringer) = ringer {
         let _ = ringer.join();
+    }
+    if RESTART.load(Ordering::Relaxed) && !system.start_again() {
+        eprintln!("I could not start again. Open Mikuda yourself.");
     }
     if matches!(mode, Mode::Do(_)) {
         for line in story.since(0) {

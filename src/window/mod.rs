@@ -1362,6 +1362,12 @@ impl Window {
                 self.parts.quit.store(true, Ordering::Relaxed);
                 Answer::text(200, "")
             }
+            ("restart", _) => {
+                guard.stop();
+                crate::app::RESTART.store(true, Ordering::Relaxed);
+                self.parts.quit.store(true, Ordering::Relaxed);
+                Answer::text(200, "")
+            }
             ("answer-only", word @ ("on" | "off")) => {
                 self.parts
                     .answer_only

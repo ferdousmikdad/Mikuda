@@ -2126,7 +2126,7 @@ function voiceRows(card) {
     about.append(el("br"), el("span", "quiet small", "If the one you chose is unplugged, the usual one is used."));
     const pick = el("select");
     pick.setAttribute("aria-label", "Microphone");
-    pick.append(new Option("The usual one, set in Windows", ""));
+    pick.append(new Option(setup && setup.system === "Mac" ? "The usual one, set in System Settings" : "The usual one, set in Windows", ""));
     for (const mic of voice.microphones) { pick.append(new Option(mic.name, mic.id)); }
     pick.value = voice.microphones.some((mic) => mic.id === voice.microphone) ? voice.microphone : "";
     pick.addEventListener("click", (event) => event.stopPropagation());
@@ -2189,8 +2189,8 @@ function drawFiles(box) {
   const words = el("span", "grow");
   const right = el("div", "row");
   if (!files) {
-    words.append(el("b", null, "The voice files are here"), el("br"), el("span", "quiet small", setup.system === "Mac" ? "Quit Mikuda, with Quit at the bottom of the side list, and open it again to talk with it." : "Quit Mikuda from its tray icon and open it again to talk with it."));
-    right.append(stateMark("ok", "Ready"));
+    words.append(el("b", null, "The voice files are here"), el("br"), el("span", "quiet small", "Restart Mikuda once to talk with it. Then Wake word and Speak answers can be turned on."));
+    right.append(smallButton("Restart now", () => post("restart"), "main"));
   } else {
     words.append(el("b", null, "Get the voice"), " ", el("span", "quiet small", files.size), el("br"),
       el("span", "quiet small", setup.voice.speaks ? "Mikuda needs these free files to " + (setup.voice.ready ? "speak" : "hear and speak") + " on this computer. They come from GitHub and Hugging Face, and each one is checked. " + (setup.voice.ready ? "Without them answers are only shown." : "Without them you can type.") : "Mikuda needs this free file to hear you on this computer. It comes from Hugging Face and is checked. Without it you can type."));

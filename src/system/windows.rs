@@ -97,6 +97,22 @@ impl System for Windows {
         screen::monitors()
     }
 
+    fn start_again(&self) -> bool {
+        use std::os::windows::process::CommandExt;
+        /// No console window, and not ended with this one.
+        const QUIET: u32 = 0x0800_0000 | 0x0000_0200;
+        std::env::current_exe().is_ok_and(|me| {
+            std::process::Command::new(me)
+                .args(["app", "--again"])
+                .creation_flags(QUIET)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .is_ok()
+        })
+    }
+
     fn capture(&self, monitor: &Monitor) -> Result<Picture, String> {
         screen::capture(monitor)
     }

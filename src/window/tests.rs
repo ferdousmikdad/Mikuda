@@ -421,6 +421,7 @@ fn history_saved_steps_and_switches_need_a_real_press() {
         ("history-clear", ""),
         ("routine-forget", "{}"),
         ("quit", ""),
+        ("restart", ""),
         ("answer-only", "on"),
         ("theme", "dark"),
         ("style", "notch"),
@@ -471,6 +472,13 @@ fn history_saved_steps_and_switches_need_a_real_press() {
     assert_eq!(window.answer(&post(&at("quit"), "")).status, 200);
     assert!(window.parts.quit.load(Ordering::Relaxed));
     assert!(guard.is_over(ticket), "quitting stops the work");
+    window.parts.quit.store(false, Ordering::Relaxed);
+    assert_eq!(window.answer(&post(&at("restart"), "")).status, 200);
+    assert!(window.parts.quit.load(Ordering::Relaxed), "it closes first");
+    assert!(
+        crate::app::RESTART.load(Ordering::Relaxed),
+        "then starts again"
+    );
 }
 
 #[test]

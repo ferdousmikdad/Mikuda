@@ -621,8 +621,11 @@ fn the_test_button_tells_how_it_went() {
     assert_eq!(asked["do"], "test");
     // The maker's photo is there for the banner while the test runs.
     assert_eq!(asked["person"], MAKER_FILE);
+    assert_eq!(asked["logo"], LOGO_FILE);
     let photo = rig.photoshop.files_folder().unwrap().join(MAKER_FILE);
+    let logo = rig.photoshop.files_folder().unwrap().join(LOGO_FILE);
     assert_eq!(fs::read(&photo).unwrap(), MAKER);
+    assert_eq!(fs::read(&logo).unwrap(), LOGO);
     for name in ["shape.box", "shape.box", "text.add"] {
         script.say(&json!({"number": asked["number"], "step": {"do": name}}));
     }
@@ -633,7 +636,7 @@ fn the_test_button_tells_how_it_went() {
     let test = rig.photoshop.view()["test"].clone();
     assert_eq!((&test["good"], &test["tried"]), (&json!(true), &json!(2)));
     assert_eq!(test["banner"], true);
-    assert!(!photo.exists(), "gone after the test");
+    assert!(!photo.exists() && !logo.exists(), "gone after the test");
     until(|| rig.guard.state() == State::Ready);
 }
 

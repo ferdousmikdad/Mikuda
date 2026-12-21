@@ -134,6 +134,26 @@ impl System for Mac {
         screen::get_ready();
     }
 
+    /// Through `open`, so macOS starts the app itself, with its permissions.
+    fn start_again(&self) -> bool {
+        let Some(app) = std::env::current_exe().ok().and_then(|file| {
+            file.ancestors()
+                .find(|folder| folder.extension().is_some_and(|kind| kind == "app"))
+                .map(std::path::Path::to_path_buf)
+        }) else {
+            return false;
+        };
+        std::process::Command::new("/usr/bin/open")
+            .arg("-n")
+            .arg(app)
+            .args(["--args", "app", "--again"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .is_ok()
+    }
+
     fn front(&self) -> Option<Front> {
         screen::front()
     }

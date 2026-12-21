@@ -74,6 +74,7 @@ fn main() -> ExitCode {
         ["start"] => app::run(app::Mode::Start, false),
         ["app"] => app::run(app::Mode::App, false),
         ["app", "--toggle"] => app::run(app::Mode::App, true),
+        ["app", "--again"] => app::run_again(),
         ["do", text] => app::run(app::Mode::Do(text.into()), false),
         ["demo"] => app::run(app::Mode::Demo, false),
         ["pictures", folder] => ui::demo::pictures(system::current(), folder),

@@ -96,6 +96,18 @@ impl System for Linux {
         }
     }
 
+    fn start_again(&self) -> bool {
+        std::env::current_exe().is_ok_and(|me| {
+            std::process::Command::new(me)
+                .args(["app", "--again"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .is_ok()
+        })
+    }
+
     fn capture(&self, monitor: &Monitor) -> Result<Picture, String> {
         screen::capture(monitor)
     }

@@ -99,6 +99,9 @@ struct Test {
 const MAKER: &[u8] = include_bytes!("../../assets/test/maker.jpg");
 /// Its name in the script's folder while the Test runs.
 const MAKER_FILE: &str = "mikuda-test-person.jpg";
+/// Mikuda's own face, for the banner too.
+const LOGO: &[u8] = include_bytes!("../../assets/test/logo.png");
+const LOGO_FILE: &str = "mikuda-test-logo.png";
 
 #[derive(Default)]
 struct Inner {
@@ -597,14 +600,22 @@ impl Photoshop {
         display.step(&crate::live::now(None, "Testing every command"));
         let ours = self.clone();
         // With no photo, the test still tries every command.
-        let maker = self
+        let pictures: Vec<PathBuf> = self
             .files_folder()
             .ok()
-            .map(|folder| folder.join(MAKER_FILE))
-            .filter(|file| fs::write(file, MAKER).is_ok());
-        let message = match &maker {
-            Some(_) => json!({"do": "test", "person": MAKER_FILE}),
-            None => json!({"do": "test"}),
+            .map(|folder| {
+                [(MAKER_FILE, MAKER), (LOGO_FILE, LOGO)]
+                    .into_iter()
+                    .map(|(name, bytes)| (folder.join(name), bytes))
+                    .filter(|(file, bytes)| fs::write(file, bytes).is_ok())
+                    .map(|(file, _)| file)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let message = if pictures.len() == 2 {
+            json!({"do": "test", "person": MAKER_FILE, "logo": LOGO_FILE})
+        } else {
+            json!({"do": "test"})
         };
         thread::spawn(move || {
             let mut tried = std::collections::BTreeSet::new();
@@ -634,7 +645,7 @@ impl Photoshop {
                 }
             };
             let _ = ours.close(ticket);
-            if let Some(file) = &maker {
+            for file in &pictures {
                 let _ = fs::remove_file(file);
             }
             display.note(&if good && banner {

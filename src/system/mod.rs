@@ -320,6 +320,11 @@ pub trait System: Send + Sync {
     /// A request may come soon: get ready to capture quickly, beside, without
     /// waiting. Never a picture: only what a capture needs to start.
     fn ready_screen(&self) {}
+    /// Start Mikuda once more, as an app, after this one has closed. False if
+    /// it could not.
+    fn start_again(&self) -> bool {
+        false
+    }
     fn front(&self) -> Option<Front>;
     fn pointer(&self) -> (i32, i32);
     /// Send one event, marked as ours.
