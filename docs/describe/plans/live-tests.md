@@ -415,3 +415,6 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 270 | Leave Mikuda alone for a minute, then say or type a request that looks at the screen | It answers as before; the first look is a little quicker (measured: 162 ms cold, about 40 ms ready) | ⬜ |
 | 271 | Mac: Mikuda's icon is in the Dock. Click it; minimise the app window and click it again; type in Mikuda's own text box; press Cmd+Tab to Mikuda | The app window comes to the front each time from the Dock, never a second window and never "Not here.". Typing in the text box is not interrupted. Cmd+Tab only switches | ✅ |
 | 272 | Fresh install: let the voice files download, then press Restart now on Settings, Voice | Mikuda closes and opens again by itself; Wake word and Speak answers can be turned on. The microphone list says "set in System Settings" on a Mac | ⬜ |
+| 273 | Photoshop Expert on, Photoshop open, no picture shown: say "design a hiring banner in Photoshop" | The bar says "Looking for ideas on Dribbble" for up to a minute, no browser window opens, then Pixie makes its own design in that mood (not a copy of one) | ⬜ |
+| 274 | Same as 273, but press Stop while it says "Looking for ideas" | It stops at once; nothing is left open | ⬜ |
+| 275 | Turn private mode on, then ask for a design with no picture | No looking for ideas; it designs from its own guide | ⬜ |
