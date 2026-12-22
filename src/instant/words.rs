@@ -416,9 +416,15 @@ fn title_case(name: &str) -> String {
 
 /// Switch to it if it is open, and start it if it is not.
 fn open(name: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Option<Command> {
+    // Speech often writes these as two words.
+    let site_name = match name {
+        "you tube" | "you-tube" => "youtube",
+        "g mail" | "g-mail" => "gmail",
+        _ => name,
+    };
     let site = SITES
         .iter()
-        .find(|(site, _)| *site == name)
+        .find(|(site, _)| *site == site_name)
         .map(|(_, url)| (*url).to_owned())
         .or_else(|| website(name));
     let known = |name: &str| {
@@ -896,6 +902,12 @@ mod tests {
             ("Open Notepad", "Microsoft.WindowsNotepad_x!App"),
             ("open calc", "Calculator"),
             ("open youtube", "https://youtube.com"),
+            (
+                "Hey Mikuda, can you go to You Tube, please?",
+                "https://youtube.com",
+            ),
+            ("open G-mail", "https://mail.google.com"),
+            ("open g mail", "https://mail.google.com"),
             ("go to wikipedia.org", "https://wikipedia.org"),
         ] {
             assert_eq!(opened(parse(text)), target, "{text}");
