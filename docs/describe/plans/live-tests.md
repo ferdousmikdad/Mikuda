@@ -432,3 +432,9 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 287 | Ask for 285 and press Stop, or move the mouse, while it works in Chrome | It stops or pauses there and does not go back by itself | ⬜ |
 | 288 | One app with two windows on two screens (two Chrome windows): "what is open?", then ask for the page in the other one | The right window comes, not the nearest one | ⬜ |
 | 289 | Windows: two desktops, "next desktop" and "previous desktop" | It changes. Windows on other desktops are not listed yet | ⬜ |
+| 290 | Windows: click the Desktop, then click Mikuda's own window, and ask "open Notepad"; again with a brain: "open Chrome and find YouTube". Then on the Desktop ask it to type hello | Both open. Typing is refused until a window is in front | ⬜ |
+| 291 | Settings, Brain, Codex: put in a model ID and "High", save, and ask something. Then a wrong ID. Then empty | The first answers; the wrong one says the model is not supported; empty works as before | ⬜ |
+| 292 | Settings, Voice: get "English, better recognition" and choose it. Say a few long sentences | It downloads 190 MB and hears at least as well as the fast one; note how long it takes | ⬜ |
+| 293 | Say "open You Tube" and "open G mail" | They open at once, with no brain | ⬜ |
+| 294 | Hold the talk key: "Open YouTube", wait a second, "no, open Gmail", let go | Nothing opens before you let go, and the whole sentence counts | ⬜ |
+| 295 | Gemini Live: a task with several clicks | It works from the newest screen after each click | ⬜ |
