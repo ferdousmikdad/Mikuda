@@ -215,6 +215,74 @@ fn a_tap_listens_until_the_user_is_quiet() {
 }
 
 #[test]
+fn a_tap_transcribes_pauses_but_only_submits_the_finished_request() {
+    let mut rig = rig(false);
+    let dir = tempfile::tempdir().unwrap();
+    rig.desk.world().folder = Some(dir.path().to_owned());
+    rig.desk.world().knows_voices = true;
+    let model = models::chosen(&*rig.desk);
+    let file = models::file(&*rig.desk, &model).unwrap();
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, b"lmgg").unwrap();
+
+    tap(&mut rig);
+    rig.hears = "Open YouTube";
+    rig.sound(SPEECH, 30);
+    rig.sound(QUIET, 16);
+    assert_eq!(rig.asked, 1);
+    assert!(rig.requests.try_recv().is_err());
+
+    rig.hears = "Open YouTube and search for cats";
+    rig.sound(SPEECH, 30);
+    rig.sound(QUIET, 16);
+    assert_eq!(rig.asked, 2);
+    assert!(rig.requests.try_recv().is_err());
+
+    rig.sound(QUIET, 40);
+    assert_eq!(rig.asked, 2, "reuse the completed transcription");
+    assert_eq!(rig.requests.try_recv().unwrap(), rig.hears);
+}
+
+/// Holding the key: words written early are used only when they are the whole
+/// request, and never before the key is let go.
+#[test]
+fn a_held_key_writes_early_but_never_asks_early_or_half() {
+    let mut rig = rig(false);
+    let dir = tempfile::tempdir().unwrap();
+    rig.desk.world().folder = Some(dir.path().to_owned());
+    rig.desk.world().knows_voices = true;
+    let model = models::chosen(&*rig.desk);
+    let file = models::file(&*rig.desk, &model).unwrap();
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, b"lmgg").unwrap();
+
+    rig.keys.send(true).unwrap();
+    rig.sound(QUIET, 20);
+    rig.hears = "Open YouTube";
+    rig.sound(SPEECH, 40);
+    rig.sound(QUIET, 16);
+    assert_eq!(rig.asked, 1, "written in the pause");
+    assert!(rig.requests.try_recv().is_err());
+
+    // Goes on, and lets go while still speaking: the early half is dropped.
+    rig.hears = "Open YouTube, no, open Gmail";
+    rig.sound(SPEECH, 40);
+    rig.keys.send(false).unwrap();
+    rig.sound(QUIET, 40);
+    assert_eq!(rig.requests.try_recv().unwrap(), rig.hears);
+    assert!(rig.requests.try_recv().is_err());
+
+    // Stopped after the early words: nothing is asked.
+    rig.keys.send(true).unwrap();
+    rig.sound(SPEECH, 40);
+    rig.sound(QUIET, 16);
+    rig.guard.stop();
+    rig.keys.send(false).unwrap();
+    rig.sound(QUIET, 60);
+    assert!(rig.requests.try_recv().is_err());
+}
+
+#[test]
 fn a_tap_with_nothing_said_ends_by_itself() {
     let mut rig = rig(false);
     rig.hears = "Thanks for watching!";

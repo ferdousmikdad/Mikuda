@@ -59,6 +59,7 @@ Settings > Voice > Speech to text, and the setup's voice step. Code: `src/voice/
 | Choice | File | Size | Note |
 |---|---|---|---|
 | English, fast | `ggml-base.en.bin` | 148 MB | As before; used until another is chosen |
+| English, better recognition | `ggml-small.en-q5_1.bin` | 190 MB | Whisper small.en; may be slower on an old PC |
 | Bangla | `SayedShaun/bengali-whisper-medium-ggml`, q8_0 | 823 MB | Whisper Medium trained on Bangla (Bengali.AI), Apache 2.0 |
 | Many languages | `ggml-large-v3-turbo-q5_0.bin` | 574 MB | Finds the language itself; weak in Bangla |
 | Cloud: Sarvam | none | | `saaras:v4`; fewest mistakes in Bangla; needs a Sarvam key |
@@ -110,6 +111,7 @@ Settings > Voice > Speech to text, and the setup's voice step. Code: `src/voice/
 - Ctrl+Space, can be changed. It needs Ctrl, Alt, Shift or Win, or that key is lost for every other program.
 - Ask Windows for the key, so the app in front does not get it too. If another program has it, say so.
 - Pressing it stops Mikuda talking. While held, the head swells with the voice.
+- **Early words:** in a pause while the key is held or after a tap, Whisper on this PC already writes down what was said. If you go on, that is thrown away. Nothing is asked or done before the request is over. Not with Sarvam: it would send the sound twice.
 
 ## 8. How to test
 

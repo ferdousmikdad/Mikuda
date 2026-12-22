@@ -204,17 +204,9 @@ struct Held {
     /// When the key went down.
     since: Duration,
     /// Tapped: when, and what tells that the user is done.
-    tapped: Option<(Duration, Splitter)>,
-}
-
-/// Knows the room from what was heard while the key was down, and is already
-/// listening if the user began to speak then.
-fn tapped_splitter(sound: &[f32]) -> Splitter {
-    let mut splitter = Splitter::default();
-    for piece in sound.chunks(crate::system::PIECE) {
-        splitter.push(piece);
-    }
-    splitter
+    tapped: Option<Duration>,
+    splitter: Splitter,
+    early: Option<(u64, Option<String>)>,
 }
 
 /// Something being said without the key.
@@ -529,7 +521,7 @@ impl Voice {
                 && held.tapped.is_none()
             {
                 if now.saturating_sub(held.since) < TAP {
-                    held.tapped = Some((now, tapped_splitter(&held.sound)));
+                    held.tapped = Some(now);
                 } else {
                     held.until = Some(now + TAIL);
                 }
@@ -556,6 +548,8 @@ impl Voice {
             until: None,
             since: now,
             tapped: None,
+            splitter: Splitter::default(),
+            early: None,
         });
         // The key is worth another try at once.
         self.again = now;
@@ -615,17 +609,35 @@ impl Voice {
         self.level = loudness(piece);
         if let Some(held) = &mut self.held {
             held.sound.extend_from_slice(piece);
-            if let Some((at, splitter)) = &mut held.tapped
+            let step = held.splitter.push(piece);
+            if let Some(at) = held.tapped
                 && held.until.is_none()
             {
-                let step = splitter.push(piece);
-                let said = splitter.talking() || step == Some(Step::End);
-                if step == Some(Step::End) || (!said && now.saturating_sub(*at) >= TAP_WAIT) {
+                let said = held.splitter.talking() || step == Some(Step::End);
+                if step == Some(Step::End) || (!said && now.saturating_sub(at) >= TAP_WAIT) {
                     held.until = Some(now);
                 }
             }
             if held.sound.len() >= LONGEST_HELD {
                 held.until.get_or_insert(now);
+            }
+            let stale = matches!(step, Some(Step::Began | Step::GoesOn | Step::Nothing))
+                || (step == Some(Step::End) && held.until.is_none());
+            if stale && let Some((id, None)) = held.early.take() {
+                self.unwanted
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(id);
+            }
+            if step == Some(Step::Pause)
+                && held.early.is_none()
+                && matches!(models::ear(&*self.system), Ok(models::Ear::Whisper { .. }))
+            {
+                let sound = held.sound.clone();
+                let id = self.write(sound);
+                if let Some(held) = &mut self.held {
+                    held.early = Some((id, None));
+                }
             }
             return;
         }
@@ -755,13 +767,19 @@ impl Voice {
             self.panel.tell(wording::HEARD_NOTHING);
             return;
         }
-        let id = self.write(held.sound);
         let how = How {
             held: true,
             began: now,
             ..How::default()
         };
-        self.waiting.push((id, how));
+        match held.early {
+            Some((id, Some(text))) => self.heard(Ok(text), how, id, now),
+            Some((id, None)) => self.waiting.push((id, how)),
+            None => {
+                let id = self.write(held.sound);
+                self.waiting.push((id, how));
+            }
+        }
     }
 
     fn text(&mut self, id: u64, text: Result<String, &'static str>, now: Duration) {
@@ -773,6 +791,13 @@ impl Voice {
         } else if let Some(at) = self.waiting.iter().position(|(other, _)| *other == id) {
             let (_, how) = self.waiting.remove(at);
             self.heard(text, how, id, now);
+        } else if let Some(held) = &mut self.held
+            && held.early.as_ref().is_some_and(|(other, _)| *other == id)
+        {
+            held.early = text
+                .ok()
+                .filter(|text| !text.trim().is_empty())
+                .map(|text| (id, Some(text)));
         } else if let Some(Speaking {
             early: Some((other, early)),
             ..
