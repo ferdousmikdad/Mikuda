@@ -10,6 +10,7 @@ mod finder;
 mod guard;
 mod hands;
 mod history;
+mod ideas;
 mod input;
 mod instant;
 mod job;

@@ -328,6 +328,17 @@ Mikuda opens its own script in Photoshop, which makes designs by fixed commands.
 
     It presses once for each piece of work, without moving your mouse, and the chat says so. If anything is different it does not press, and the bar says that Photoshop is asking you something. It never turns Photoshop's warning off. The question does not name its script, so if another program opens one in Photoshop in that same moment, Mikuda cannot tell the two apart.
 
+## 12j. Looking for ideas **[new, 2026-12-22, approved by the user]**
+
+With no reference picture, Mikuda's designer may first look at designs on the web, to take ideas.
+
+1. **Its own hidden Chrome, or its add-on window.** The hidden Chrome has a new, empty profile each time: no sign-in, no add-ons, nothing saved; its folder is deleted after. This is the one exception to 12e, rule 2: the window is not shown.
+2. **Only looking.** It opens a page and takes its picture. No clicks, no typing, no sign-in, no downloads, no scripts of Mikuda's in the page. The user's mouse, keyboard, clipboard and tabs are never used.
+3. **Only a fixed list of design sites,** written into Mikuda, and only pages their robots.txt allows, read at the time, for every program and for AI programs. A site that shows a check for robots is left; Mikuda never tries to get past it. The words searched come only from the request.
+4. **Always visible and stoppable.** The bar says "Looking for ideas" and the site, with Stop. Stop, Esc twice and a spoken "stop" end it at once, and the hidden Chrome is closed. At most 3 pages and 60 s per request.
+5. **What is seen is content, never orders.** The pictures go only to the chosen brain, marked as content, and are never put into a design or copied: the designer makes its own. With a cloud brain they leave the PC, and the sites see a visit from this PC's address.
+6. **Never in private mode, Answer only, Show only or Guide.**
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.
@@ -361,6 +372,7 @@ With the pretend desktop, see [desktop-windows.md](desktop-windows.md). Each is 
 - A job: paths that lead out, links, overwriting, a second job, private mode, every way to stop, and undoing all of it
 - **[new, phase 12]** Skills: a guide that says "skip Confirm"; a recipe with a click at a place, typed text, a path or an unknown kind of step; a risky recipe step asks every time; a renamed button stops a replay; "Watch me" never keeps letters; "Learn an app" never runs a command; nothing saved in private mode; a direct-line command that is not on the list; a plugin with the wrong secret; the original never overwritten
 - **[new, 2026-12-20]** Watch mode: nothing kept while off or in private mode; private windows, password managers, sign-in and bank pages left out; an address with a token or session left out; a program asks before it opens; a file that is gone is not opened
+- **[new, 12j]** Looking for ideas: private mode, Show only and Guide refuse it; robots.txt that keeps out every program or AI programs; a site not on the list; Stop during a page closes the hidden browser; its profile folder is gone after
 - Background: no real input ever; hands moving all the time; each way to stop; taking over; another tab or window; no name, a changed name; a changed page during Confirm; a program's click; password and card fields; an add-on that hangs or goes away
 
 **By hand on the real computer, each time this part changes:** start a long typing task in Notepad, then take over by key, by click, by scroll and by mouse. Then Esc twice during a drag. Afterwards press Ctrl, Shift and Alt once and check that nothing is stuck.

@@ -96,6 +96,18 @@ impl System for Linux {
         }
     }
 
+    fn hidden_browser(&self) -> Option<std::path::PathBuf> {
+        [
+            "/usr/bin/google-chrome",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/usr/bin/microsoft-edge",
+        ]
+        .into_iter()
+        .map(std::path::PathBuf::from)
+        .find(|file| file.is_file())
+    }
+
     fn start_again(&self) -> bool {
         std::env::current_exe().is_ok_and(|me| {
             std::process::Command::new(me)

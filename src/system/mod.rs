@@ -325,6 +325,11 @@ pub trait System: Send + Sync {
     fn start_again(&self) -> bool {
         false
     }
+    /// A browser that can run hidden and take a page's picture, for looking
+    /// for ideas (`safety.md` 12j). Never the user's own window or profile.
+    fn hidden_browser(&self) -> Option<std::path::PathBuf> {
+        None
+    }
     fn front(&self) -> Option<Front>;
     fn pointer(&self) -> (i32, i32);
     /// Send one event, marked as ours.

@@ -334,7 +334,8 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
              need. Then send the whole design as steps in one call, back to front, ending with \
              document.picture to see it. While the script is open the screen cannot be seen and \
              the mouse cannot be used. If something is left that no command can do, use finish: \
-             then look and act work again. Give read, steps or finish, only one.",
+             then look and act work again. With no picture to follow, ideas first shows design \
+             pages from the web, for ideas only. Give read, steps, finish or ideas, only one.",
             object(
                 json!({
                     "read": {
@@ -350,6 +351,10 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
                     "finish": {
                         "type": "boolean",
                         "description": "true ends the script, so the mouse can be used for the rest.",
+                    },
+                    "ideas": {
+                        "type": "string",
+                        "description": "A few words of what to make, such as \"hiring banner\", to see designs on the web first. Only when the person gave no picture to follow.",
                     },
                 }),
                 json!([]),

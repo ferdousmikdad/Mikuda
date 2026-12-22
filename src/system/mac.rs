@@ -134,6 +134,17 @@ impl System for Mac {
         screen::get_ready();
     }
 
+    fn hidden_browser(&self) -> Option<PathBuf> {
+        [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        ]
+        .into_iter()
+        .map(PathBuf::from)
+        .find(|file| file.is_file())
+    }
+
     /// Through `open`, so macOS starts the app itself, with its permissions.
     fn start_again(&self) -> bool {
         let Some(app) = std::env::current_exe().ok().and_then(|file| {

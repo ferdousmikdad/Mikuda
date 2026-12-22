@@ -97,6 +97,21 @@ impl System for Windows {
         screen::monitors()
     }
 
+    fn hidden_browser(&self) -> Option<std::path::PathBuf> {
+        let roots = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+            .map(std::path::PathBuf::from);
+        roots
+            .flat_map(|root| {
+                [
+                    root.join("Google\\Chrome\\Application\\chrome.exe"),
+                    root.join("Microsoft\\Edge\\Application\\msedge.exe"),
+                ]
+            })
+            .find(|file| file.is_file())
+    }
+
     fn start_again(&self) -> bool {
         use std::os::windows::process::CommandExt;
         /// No console window, and not ended with this one.

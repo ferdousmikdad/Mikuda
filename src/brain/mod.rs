@@ -2569,6 +2569,9 @@ fn design_work(request: &str) -> bool {
 const PHOTOSHOP_ASK: &str = "Photoshop Expert is on. Work like this:\n\
      1. Look at the picture the person means first, large: while the script is open the screen \
      cannot be seen. List every element in it (logos, photos, every text, shapes, effects).\n\
+     If the person gave no picture to follow: photoshop with ideas first, a few words of what \
+     to make. Take ideas from those designs (layout, mood, kind of type), never copy one, and \
+     make your own.\n\
      2. photoshop with read: every recipe you need, and \"commands\".\n\
      3. photoshop with steps: the whole design in one plan, ending with document.picture.\n\
      4. Check once: compare with the picture the person likes and with your list of elements \

@@ -724,3 +724,30 @@ fn the_real_script_tests_itself_makes_the_example_and_knows_it_again() {
     });
     assert!(rig.photoshop.has_design());
 }
+
+#[test]
+fn ideas_are_words_alone_and_never_looked_for_in_private_mode_or_while_designing() {
+    for bad in [
+        json!({"ideas": ""}),
+        json!({"ideas": "?!"}),
+        json!({"ideas": 5}),
+        json!({"ideas": "banner", "steps": [{"do": "x"}]}),
+    ] {
+        assert!(hands::read("photoshop", &bad).is_err(), "{bad}");
+    }
+    let rig = rig();
+    let ticket = rig.guard.begin_talking().unwrap();
+    let hands = hands(&rig);
+    let run = |input: &Value| hands.run(ticket, hands::read("photoshop", input)).unwrap();
+    // No hidden browser here: nothing is asked on the web.
+    let none = run(&json!({"ideas": "hiring banner"}));
+    assert!(
+        none.failed && none.text.contains("no Chrome or Edge"),
+        "{}",
+        none.text
+    );
+    settings::set(&*rig.desk, &[("private", Some("true".into()))]).unwrap();
+    let private = run(&json!({"ideas": "hiring banner"}));
+    assert!(private.failed && private.text.contains("Private mode"));
+    assert!(private.pictures.is_empty());
+}
