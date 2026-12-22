@@ -30,7 +30,7 @@
 - **Proposed order, not confirmed:** 1. skill leftovers (taste by voice, then steps with blanks, then a skill as a file); 2. S5, the Figma direct line; 3. phase 14, before or after the first release (the user has not chosen).
 - **Then:** test live together, upload, first release. Linux comes after the first release (decided).
 - **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 249 not tried.
-- **Only on the user's Mac:** the newest commits here and in `mikuda-skills`. Upload only when the user says so. After it: pin the newest Photoshop Expert for Get and Update (live test 264).
+- **Uploaded on 2026-12-23:** everything here and in `mikuda-skills`. Still to do: pin the newest Photoshop Expert for Get and Update (live test 264).
 
 ## 1. Rules
 
