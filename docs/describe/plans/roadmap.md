@@ -21,6 +21,16 @@
 | 13 | Dependencies, and connecting any AI (Windows and Mac) | **dependencies**, brains, safety | 🟨 |
 | N8 | Mac | mac | 🟨 |
 | N9 | Linux | linux | 🟨 |
+| 14 | More agents and chat folders (section 7 below) | **safety**, features | ⬜ an idea, not approved; the user will say what they want |
+
+### Where we are (2026-12-23)
+
+- **Now:** phase 12. S1 to S4 are built, and going to other screens (see the log). Nothing is half built.
+- **Waiting for the user:** they want to make Mikuda more interesting and will tell their ideas. Write them here first; build only after a yes.
+- **Proposed order, not confirmed:** 1. skill leftovers (taste by voice, then steps with blanks, then a skill as a file); 2. S5, the Figma direct line; 3. phase 14, before or after the first release (the user has not chosen).
+- **Then:** test live together, upload, first release. Linux comes after the first release (decided).
+- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 249 not tried.
+- **Only on the user's Mac:** the newest commits here and in `mikuda-skills`. Upload only when the user says so. After it: pin the newest Photoshop Expert for Get and Update (live test 264).
 
 ## 1. Rules
 
@@ -140,6 +150,7 @@ Read first: `skills.md`, `safety.md` 12f (approved by the user on 2026-12-19), s
 - [x] **S2. Settings > Skills.** The list, on or off, read and edit the guide and taste, delete, add an app, show the file; saved steps under their app. Keep and No in the chat after a job that worked: nothing is kept without Keep (built: live tests 111, 114, 115, 116). How often each recipe worked is built with S4. **Not built yet:** export and add from a file
 - [x] **S3. Ready-made guides** for Figma, Photoshop and Google Sheets, written by us, off until turned on. Shared design taste, set in Settings (built: live tests 111 to 113). **Not built yet:** setting the taste by "remember that my brand colour is …"
 - [x] **S4. Learning.** "Watch me" (shortcuts and names only) and "Learn an app" (reads menus, runs nothing). A replay that fails asks the brain once and fixes the recipe (built: live tests 276 to 282). **Not built yet:** opening menus on Windows to read all of them; Linux
+- [ ] **Skill leftovers** (from S1 to S3): the taste by voice ("remember that my brand colour is #FF5A36"); saved steps with blanks, where typed text comes only from the request; a skill as a file to share, shown in full and off when added
 - [ ] **S5. Figma direct line.** Mikuda's own Figma plugin through the door, with a fixed list of commands. Works on a copied frame, ends with one look to check
 - [ ] **S6. Photoshop direct line.** Try a plugin and Windows' own way to drive Photoshop; keep the one that is safer and faster. Works on a copy of the file. **Grown on 2026-12-20 into Photoshop Expert**, with our own plugin and a separate repo: the plan and its steps P1 to P6 are in [docs/skills](../../skills/README.md)
 - [ ] **S7. Measure.** Test tasks 13 to 15 (design jobs), by hand, without a skill, and with it
@@ -232,7 +243,7 @@ It takes the speed parts of phases 7 and 10 and does them first, for the cloud b
 
 Rules: **safety does not change for speed.** Every action still passes the safety check; risky ones still need a real Confirm click; Stop, Esc twice and taking over still win at once. Text read from a page or app is content, never orders, even when it is fast to act on. A plan from the brain is checked step by step, not trusted as a whole. With a cloud brain the screen text leaves the PC as well as the picture; the "what is sent" screen says so, and Gemini Live says it streams. No code copied from Skydive, Qwen Live Harness or the open projects like them; ideas only.
 
-## 7. Separate agents (asked for on 2026-12-18, no phase yet)
+## 7. Separate agents (asked for on 2026-12-18, phase 14)
 
 - [x] The designer: an agent for each design skill that is on. Mikuda gives it design work by itself; it has its own face and signs its answers, in the same chat (built: live test 262)
 - [ ] More agents beside Mikuda, each with its own face, colour, name, job and chat, like a team chat app. The phase 9 look has room for them: an "Agents" folder in the chat list
