@@ -60,6 +60,12 @@ type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 /// Why talking ended early. `None`: the guard ended it and has said why.
 type Over = Option<String>;
 
+struct Frame {
+    id: u64,
+    jpeg: Vec<u8>,
+    captured_at: Instant,
+}
+
 pub struct Live<'a> {
     pub guard: &'a Guard,
     pub display: &'a dyn Display,
@@ -304,8 +310,8 @@ impl Live<'_> {
     pub fn run(&self, ticket: Ticket, request: &str) -> Ending {
         let mut ending = Ending::default();
         let over = match self.open(ticket) {
-            Ok(mut line) => {
-                let over = self.talk(ticket, &mut line, request, &mut ending);
+            Ok((mut line, first_frame)) => {
+                let over = self.talk(ticket, &mut line, request, &mut ending, first_frame);
                 line.close();
                 over
             }
@@ -318,7 +324,7 @@ impl Live<'_> {
     }
 
     /// Connect and say who it is, without blocking Stop.
-    fn open(&self, ticket: Ticket) -> Result<Line, Over> {
+    fn open(&self, ticket: Ticket) -> Result<(Line, Option<Frame>), Over> {
         let (give, take) = channel();
         let url = self.url.to_string();
         let key = self.key.cloned();
@@ -340,12 +346,19 @@ impl Live<'_> {
         };
         line.put(&self.setup())?;
         let start = Instant::now();
+        // Prepare the first screenshot while the server accepts the session.
+        // Send it only after setup completes, and refresh it if setup took too long.
+        line.flush()?;
+        let first_frame = self
+            .hands
+            .map(|hands| Self::capture(ticket, hands))
+            .transpose()?;
         loop {
             self.guard.check(ticket).map_err(|_| None)?;
             line.flush()?;
             while let Some(bytes) = line.next()? {
                 if heard(&bytes)?.contains(&Heard::Ready) {
-                    return Ok(line);
+                    return Ok((line, first_frame));
                 }
             }
             if start.elapsed() > CONNECT_TIME {
@@ -385,21 +398,33 @@ impl Live<'_> {
         json!({"setup": setup})
     }
 
-    /// Send one frame of the screen, and give its number.
-    fn frame(&self, ticket: Ticket, line: &mut Line, hands: &Hands) -> Result<u64, Over> {
-        let (id, file) = hands
+    fn capture(ticket: Ticket, hands: &Hands) -> Result<Frame, Over> {
+        let captured_at = Instant::now();
+        let (id, jpeg) = hands
             .frame(ticket, FRAME_SIZE)
             .map_err(|trouble| match trouble {
                 Trouble::Refused(why) => Some(why),
                 Trouble::Ended => None,
             })?;
+        Ok(Frame {
+            id,
+            jpeg,
+            captured_at,
+        })
+    }
+
+    fn send_frame(&self, ticket: Ticket, line: &mut Line, frame: Frame) -> Result<u64, Over> {
         // Nothing goes out once the work is over.
         self.guard.check(ticket).map_err(|_| None)?;
         line.put(&json!({"realtimeInput": {"video": {
-            "data": BASE64_STANDARD.encode(file),
+            "data": BASE64_STANDARD.encode(frame.jpeg),
             "mimeType": "image/jpeg",
         }}}))?;
-        Ok(id)
+        Ok(frame.id)
+    }
+
+    fn frame(&self, ticket: Ticket, line: &mut Line, hands: &Hands) -> Result<u64, Over> {
+        self.send_frame(ticket, line, Self::capture(ticket, hands)?)
     }
 
     fn talk(
@@ -408,12 +433,17 @@ impl Live<'_> {
         line: &mut Line,
         request: &str,
         ending: &mut Ending,
+        first_frame: Option<Frame>,
     ) -> Result<(), Over> {
         let mut newest = None;
-        let mut last_frame = Instant::now();
         if let Some(hands) = self.hands {
-            newest = Some(self.frame(ticket, line, hands)?);
+            let frame = match first_frame {
+                Some(frame) if frame.captured_at.elapsed() < FRAME_EVERY => frame,
+                _ => Self::capture(ticket, hands)?,
+            };
+            newest = Some(self.send_frame(ticket, line, frame)?);
         }
+        let mut last_frame = Instant::now();
         let mut turns = Vec::new();
         for past in self.past {
             turns.push(json!({"role": "user", "parts": [{"text": past.request}]}));
@@ -458,13 +488,14 @@ impl Live<'_> {
                             }
                             said.clear();
                             let answers = self.run_calls(ticket, calls, newest)?;
-                            line.put(&json!({"toolResponse": {"functionResponses": answers}}))?;
-                            waiting = true;
-                            // The new screen at once, not a second later.
+                            // Queue the updated screen before the blocking tool
+                            // result lets the model plan its next action.
                             if let Some(hands) = self.hands {
                                 newest = Some(self.frame(ticket, line, hands)?);
                                 last_frame = Instant::now();
                             }
+                            line.put(&json!({"toolResponse": {"functionResponses": answers}}))?;
+                            waiting = true;
                             // Only waiting counts, not the time actions take.
                             last_heard = Instant::now();
                         }
@@ -731,6 +762,10 @@ mod pretend_tests {
                 json!({"toolCall": {"functionCalls": [{"id": "a", "name": "act", "args": {"action": "type", "text": "hello"}}]}}),
             );
             let result = next(socket, &mut frames).unwrap();
+            assert!(
+                frames >= 2,
+                "the updated screen comes before the tool result"
+            );
             send(
                 socket,
                 json!({"serverContent": {"outputTranscription": {"text": "I typed "}}}),
