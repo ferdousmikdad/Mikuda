@@ -138,6 +138,18 @@ fn ours() -> Vec<Model> {
             },
         ),
         model(
+            "english-clear",
+            "English, better recognition",
+            "Whisper small.en, quantized. A larger local English model for clearer recognition. It may take longer on a slower PC.",
+            190_098_681,
+            Language::English,
+            Kind::Download {
+                file: "ggml-small.en-q5_1.bin",
+                url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin",
+                sha256: "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30",
+            },
+        ),
+        model(
             "bangla",
             "Bangla",
             "Whisper Medium, trained on Bangla. Far fewer mistakes than plain Whisper. \

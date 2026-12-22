@@ -262,6 +262,7 @@ These are downloaded into Mikuda's data folder on the user's computer and keep t
 | llama.cpp (local model server) | MIT; its OpenMP part Apache-2.0 with LLVM exception | https://github.com/ggml-org/llama.cpp |
 | whisper.cpp (hearing) | MIT | https://github.com/ggml-org/whisper.cpp |
 | Whisper model `base.en` | MIT | https://github.com/openai/whisper |
+| Whisper model `small.en`, only if the user downloads it | MIT | https://github.com/openai/whisper |
 | Whisper model large-v3 turbo, only if the user downloads it | MIT | https://github.com/openai/whisper |
 | Bangla Whisper Medium (Bengali.AI), only if the user downloads it | Apache-2.0 | https://huggingface.co/SayedShaun/bengali-whisper-medium-ggml |
 | sherpa-onnx (speaking, Voice ID) | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx |
