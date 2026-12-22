@@ -531,6 +531,9 @@ fn about(acts: bool, main: &str) -> String {
          - To open an app, use the action app with its Start menu name, such as Calculator. \
          Never use the Run box or the Start menu's search for that. In steps, Mikuda waits for \
          the app's window before the next step.\n\
+         - A window marked \"on another screen\" is a full-screen app or on another desktop. \
+         Go there with the action window and its id, or with the action app; then look before \
+         you click. When the task is done, stay where you are: the person says when to go back.\n\
          - Short ways: open an address directly, such as https://sheets.new for a new Google Sheet, or \
          a search address such as https://www.youtube.com/results?search_query=cats. Links in \
          the list say where they go: to open several, open each address as a website in one \
@@ -717,6 +720,8 @@ struct Kept {
     /// Why the steps of a harder repeat stopped working, for the brain that
     /// looks again.
     repeat_hint: Option<String>,
+    /// The request as the user said it, when a part of it is not the task.
+    said: Option<String>,
 }
 
 /// A request that was cut off before it was finished, and what it did.
@@ -981,6 +986,7 @@ impl Worker {
             repeat_once: false,
             learned: None,
             repeat_hint: None,
+            said: None,
         };
         // Open Claude Code or Codex now, so the first message need not wait.
         let saved = Choice::saved(&*self.system);
@@ -1009,7 +1015,31 @@ impl Worker {
         }
     }
 
+    /// Do one request, and remember where the user was before it, as it may
+    /// take them to another screen. Mikuda stays there until the user says to go back,
+    /// unless this request itself ends with "and come back to this screen".
     fn one(&self, kept: &mut Kept, request: &str) {
+        let Some(instant) = self.instant.clone().filter(|_| !kept.repeat_once) else {
+            return self.one_here(kept, request);
+        };
+        let from = instant.starts();
+        let app = from.as_ref().map(|place| place.app.as_str());
+        let task = app.and_then(|app| instant::words::then_back(request, app));
+        instant.return_to(from.clone().filter(|_| task.is_some()));
+        kept.said = task.is_some().then(|| request.to_owned());
+        self.one_here(kept, task.as_deref().unwrap_or(request));
+        kept.said = None;
+        instant.ends();
+    }
+
+    /// The task is done. Go back if the request asked for it.
+    fn come_back(&self, ticket: Ticket) {
+        if let Some(instant) = &self.instant {
+            instant.come_back(ticket);
+        }
+    }
+
+    fn one_here(&self, kept: &mut Kept, request: &str) {
         if self.while_watching(request) {
             return;
         }
@@ -1030,7 +1060,9 @@ impl Worker {
         self.showing.behind.store(false, Ordering::Relaxed);
         // The first round of a harder repeat is the user's request already.
         if !kept.repeat_once {
-            self.story.add(Who::You, request, None);
+            let said = kept.said.take();
+            let said = said.as_deref().unwrap_or(request);
+            self.story.add(Who::You, said, None);
         }
         // Only for the very next request, and only if it comes soon.
         let now = self.system.now();
@@ -1463,6 +1495,7 @@ impl Worker {
             self.story.add_by(by, Who::Mikuda, said, Some(took));
         }
         let how = if ending.finished {
+            self.come_back(ticket);
             // Say it before the work ends, so that it stays on the bar.
             if !ending.answer.is_empty() {
                 display.say(&ending.answer);
@@ -1793,6 +1826,7 @@ impl Worker {
             }
         }
         let Some(why) = failed else {
+            self.come_back(ticket);
             let said = "Done, from the steps that worked before, with no brain.";
             display.say(said);
             self.guard.finish(ticket);
@@ -2270,6 +2304,7 @@ impl Worker {
                 if kept.repeat_once {
                     kept.learned = Some(hands.recorded());
                 }
+                self.come_back(ticket);
                 said = format!("Opened \"{shown}\".");
                 display.say(&said);
                 self.guard.finish(ticket);
@@ -2370,6 +2405,7 @@ impl Worker {
         let mut said = String::new();
         let how = match done {
             Ok(answer) => {
+                self.come_back(ticket);
                 // Said before the work ends, so that it stays on the bar.
                 display.say(&answer);
                 self.guard.finish(ticket);

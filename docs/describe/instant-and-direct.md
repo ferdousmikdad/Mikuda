@@ -19,9 +19,12 @@ Only whole, clear sentences. Anything else goes to the brain.
 | Type | "type hello". Only if it is clearly the text itself, not "type my address" |
 | Open | An installed app, a known site, or an address like wikipedia.org |
 | Windows | switch to, minimize, maximize, close, quit, "what is open?" |
+| Screens | "next screen", "previous screen", "go back to my screen" (see below) |
 | Search | "search for logo design", "search cats on youtube" |
 
 - **"Open X" switches to X if it is already open.**
+- **Other screens [new, 2026-12-23, asked for by the user]:** a full-screen app or another desktop is a screen of its own. "Go to Orca" goes there; "next screen" and "previous screen" press the system's own keys (Mac: Control and an arrow, Windows: Win, Ctrl and an arrow), then look whether the screen changed, and say so if not.
+- **Mikuda stays where the task ended and waits.** It goes back only when told: "go back to my screen" after it, or "... and come back to this screen" at the end of the request. "My screen" is the last place the user went to themself, not a place between two tasks. A task that was stopped, failed or taken over does not go back. "Go back" alone is still the browser's page before.
 - Misheard names are matched (1 or 2 letters, only if one app fits) **only to open**. Never to close or quit: a wrong guess could lose work.
 - Polite words are ignored. So is "I told you, ..." or "I said ...". "I need calculator" opens it, only with an exact name. "F-I-G-M-A" is put together again.
 - **"Open calculator and type 2":** the app opens at once, only with an exact name and never a website, and the brain does the rest with its window in front.

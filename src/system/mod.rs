@@ -71,6 +71,9 @@ pub struct OpenWindow {
     pub app: String,
     pub minimized: bool,
     pub front: bool,
+    /// On another of the Mac's screens (a full-screen app or another
+    /// desktop), so it is not seen now. Showing it goes there.
+    pub elsewhere: bool,
 }
 
 #[allow(dead_code)] // Some are first used by a later phase.
@@ -377,6 +380,11 @@ pub trait System: Send + Sync {
     fn windows(&self) -> Vec<OpenWindow>;
     /// False if it could not be done.
     fn window(&self, action: WindowAction, id: &str) -> bool;
+    /// The keys that go to the next or the previous screen: full-screen apps
+    /// and desktops beside each other. `None` where that is not built.
+    fn screen_keys(&self, _next: bool) -> Option<&'static str> {
+        None
+    }
     fn open(&self, launch: &Launch) -> Result<(), String>;
     /// Open Mikuda's own script in Photoshop. Never another file.
     fn open_photoshop(&self, _script: &Path) -> Result<(), String> {

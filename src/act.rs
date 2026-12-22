@@ -683,7 +683,7 @@ fn perform(
             if guard.system().window(*action, id) {
                 Ok(())
             } else {
-                refused("Windows did not let me do that to the window.")
+                refused("The system did not let me do that to the window.")
             }
         }
     }

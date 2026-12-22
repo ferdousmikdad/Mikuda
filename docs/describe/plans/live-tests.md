@@ -425,3 +425,10 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 280 | With an app in front (Photoshop, Blender, Notes), say "learn this app". Read the list in Settings, Skills, then Keep | A few seconds; no menu opens and nothing is clicked. The list has real commands with their right shortcuts, and no recent files, pages or window names | ⬜ |
 | 281 | After 280 ask for something in that app that has a shortcut, such as "group these layers" | It uses the shortcut at once. Windows: only the buttons that showed are known | ⬜ |
 | 282 | Keep steps for a job, then change the app so one name is gone (another language, or a renamed layer), and ask again | "The saved steps did not work this time", the brain finishes it, and the chat offers the fixed steps. After Keep they work with no brain | ⬜ |
+| 283 | Mac: Orca full screen, Chrome on another desktop. In Orca say "go to Chrome", wait, then "go back to my screen" | The screen slides to Chrome and stays there until you say it. Then "Back in Orca." | ⬜ |
+| 284 | In Orca full screen say "next screen", then "previous screen"; then "next screen" on the last one | It slides like a swipe and says which app is there. On the last one: "The screen did not change" with the reason | ⬜ |
+| 285 | In Orca say "open youtube.com in Chrome, search for cats and come back to this screen" | It does it in Chrome, then comes back to Orca by itself, and only then says it is done | ⬜ |
+| 286 | Two tasks one after the other in two other apps, then "go back to my screen". Again, but swipe to a third app yourself between them | First: back in Orca. Second: back in the app you swiped to | ⬜ |
+| 287 | Ask for 285 and press Stop, or move the mouse, while it works in Chrome | It stops or pauses there and does not go back by itself | ⬜ |
+| 288 | One app with two windows on two screens (two Chrome windows): "what is open?", then ask for the page in the other one | The right window comes, not the nearest one | ⬜ |
+| 289 | Windows: two desktops, "next desktop" and "previous desktop" | It changes. Windows on other desktops are not listed yet | ⬜ |

@@ -28,6 +28,7 @@ fn window(id: &str, app: &str) -> OpenWindow {
         app: app.into(),
         minimized: false,
         front: false,
+        elsewhere: false,
     }
 }
 

@@ -45,6 +45,9 @@ A listener that only reads. macOS **switches it off** if it is too slow. Treat t
 - Such a panel cannot normally take typing. Allow it only for the text box.
 - Window places count from the **bottom** left here, and from the top left elsewhere.
 - If the monitors change, draw everything again.
+- **Other screens (Spaces):** the normal window list has only the screen that shows. The full list also has hidden and closed windows, and macOS has no public way to tell them apart. Two private functions of SkyLight tell where a window is; they are looked up while running, only read, and without them the other screens are just not listed. A window under 200 x 200 points or without a title is left out.
+- To go to one: press the line with exactly its title in the app's Window menu, bring the app to the front, and wait up to 2.5 s until the window is really in the list of the screen that shows.
+- Control and an arrow only work as the system's shortcut if the arrow carries the "fn" and "number pad" marks, as a real key does. The user can switch them off in System Settings, Keyboard, Keyboard Shortcuts, Mission Control.
 
 ## 6. Needs its own Mac version
 

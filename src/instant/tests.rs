@@ -36,6 +36,7 @@ fn explorer() -> OpenWindow {
         app: "explorer".into(),
         minimized: false,
         front: true,
+        elsewhere: false,
     }
 }
 
@@ -125,6 +126,7 @@ fn keys_go_to_the_users_window_not_ours() {
             app: "notepad".into(),
             minimized: false,
             front: true,
+            elsewhere: false,
         }];
     }
     rig.run("save").unwrap();
@@ -1491,4 +1493,128 @@ fn learning_an_app_reads_its_menus_and_touches_nothing() {
     assert_eq!(waiting.guide, "## Menu: File\n- Export: Shift+Cmd+E");
     assert!(rig.inputs().is_empty() && rig.desk.world().window_acts.is_empty());
     assert_eq!(rig.guard.state(), State::Ready);
+}
+
+/// Orca in front, and Notes and Chrome on screens of their own.
+fn screens() -> Rig {
+    let rig = setup();
+    let window = |id: &str, app: &str| OpenWindow {
+        id: id.into(),
+        title: app.into(),
+        app: app.into(),
+        minimized: false,
+        front: false,
+        elsewhere: true,
+    };
+    {
+        let mut world = rig.desk.world();
+        world.open = vec![
+            window("1", "Orca"),
+            window("2", "Notes"),
+            window("3", "Chrome"),
+        ];
+        world.comes_forward = true;
+        world.go("1");
+    }
+    rig
+}
+
+impl Rig {
+    fn in_front(&self) -> String {
+        self.desk.world().front.clone().unwrap().app
+    }
+
+    fn said(&self) -> String {
+        self.screen.said.lock().unwrap().last().unwrap().clone()
+    }
+}
+
+#[test]
+fn it_stays_where_the_task_ended_until_told_to_go_back() {
+    let rig = screens();
+    worker_with(&rig, rig_instant(&rig), &["go to notes"], false);
+    assert_eq!(rig.in_front(), "Notes");
+
+    // The user's own place stays Orca, also after a second task from there.
+    let rig = screens();
+    let asked = ["go to notes", "go to chrome", "go back to my screen"];
+    worker_with(&rig, rig_instant(&rig), &asked, false);
+    assert_eq!(rig.in_front(), "Orca");
+    assert_eq!(rig.said(), "Back in Orca.");
+
+    // By its name.
+    let rig = screens();
+    let asked = ["go to notes", "go back to orca"];
+    worker_with(&rig, rig_instant(&rig), &asked, false);
+    assert_eq!(rig.in_front(), "Orca");
+}
+
+#[test]
+fn where_the_user_went_themself_is_their_screen_now() {
+    let rig = screens();
+    let instant = rig_instant(&rig);
+    instant.starts();
+    rig.desk.world().go("2");
+    instant.ends();
+    // By their own hand, to Chrome.
+    rig.desk.world().go("3");
+    instant.starts();
+    rig.desk.world().go("2");
+    instant.ends();
+    let ticket = rig.guard.begin(Source::User).unwrap();
+    let back = Order::Command(Command::Screen(Side::Back));
+    assert_eq!(instant.run(ticket, back).unwrap(), "Back in Chrome.");
+    assert_eq!(rig.in_front(), "Chrome");
+}
+
+#[test]
+fn it_comes_back_when_the_request_says_so() {
+    let rig = screens();
+    let asked = ["go to notes and come back to this screen"];
+    let (story, _) = worker_with(&rig, rig_instant(&rig), &asked, false);
+    let shown: Vec<String> = rig
+        .desk
+        .world()
+        .window_acts
+        .iter()
+        .map(|(_, id)| id.clone())
+        .collect();
+    assert_eq!(shown, ["2", "1"]);
+    assert_eq!(rig.in_front(), "Orca");
+    // The chat has the user's whole words.
+    assert!(format!("{:?}", story.since(0)).contains(asked[0]));
+
+    // The next request does not come back by itself.
+    let rig = screens();
+    let asked = ["go to notes and come back to this screen", "go to chrome"];
+    worker_with(&rig, rig_instant(&rig), &asked, false);
+    assert_eq!(rig.in_front(), "Chrome");
+}
+
+#[test]
+fn stopped_work_does_not_come_back() {
+    let rig = screens();
+    let instant = rig_instant(&rig);
+    let from = instant.starts();
+    instant.return_to(from);
+    let ticket = rig.guard.begin(Source::User).unwrap();
+    rig.desk.world().go("2");
+    rig.guard.finish(ticket);
+    instant.come_back(ticket);
+    assert_eq!(rig.in_front(), "Notes");
+}
+
+#[test]
+fn the_next_screen_says_where_it_is_or_that_there_is_none() {
+    let rig = screens();
+    rig.desk.after_inputs(1, change(|world| world.go("2")));
+    assert_eq!(rig.run("next screen").unwrap(), "Now in Notes.");
+    let keys = rig.inputs();
+    assert!(keys.contains(&Input::KeyDown(Key::Right)), "{keys:?}");
+
+    let rig = screens();
+    match rig.run("next screen") {
+        Err(Trouble::Refused(why)) => assert!(why.contains("did not change"), "{why}"),
+        other => panic!("{other:?}"),
+    }
 }

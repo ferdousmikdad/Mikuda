@@ -13,6 +13,7 @@ use std::{
 };
 
 use objc2::rc::autoreleasepool;
+use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
 use objc2_core_foundation::{
     CFArray, CFBoolean, CFNumber, CFRetained, CFString, CFType, CFURL, CGPoint, CGRect, CGSize,
 };
@@ -687,6 +688,9 @@ fn file_at(address: &str) -> Option<PathBuf> {
 /// False if it could not be done.
 pub fn act(action: WindowAction, id: &str) -> bool {
     autoreleasepool(|_| {
+        if listed(id).is_none() && !go_to(id) {
+            return false;
+        }
         let done = || -> Option<bool> {
             let listed = listed(id)?;
             let app = app(listed.pid)?;
@@ -706,6 +710,71 @@ pub fn act(action: WindowAction, id: &str) -> bool {
         };
         done().unwrap_or(false)
     })
+}
+
+/// How long macOS may take to slide to another screen.
+const SLIDE: Duration = Duration::from_millis(2500);
+
+/// Go to the screen this window is on, as a swipe or Command and Tab would.
+/// True once it can be seen.
+fn go_to(id: &str) -> bool {
+    let Some(wanted) = screen::elsewhere()
+        .into_iter()
+        .find(|window| window.number.to_string() == id)
+    else {
+        return false;
+    };
+    let Some(app) = app(wanted.pid) else {
+        return false;
+    };
+    // An app with windows on more screens has them all in its Window menu.
+    // Coming to the front alone would stay with the nearest one.
+    let picked = window_menu(&app, &wanted.title).is_some_and(|item| press(&item, "AXPress"));
+    if let Some(running) = NSRunningApplication::runningApplicationWithProcessIdentifier(wanted.pid)
+    {
+        #[allow(deprecated)]
+        running.activateWithOptions(NSApplicationActivationOptions::empty());
+    }
+    set(&app, "AXFrontmost", CFBoolean::new(true));
+    let until = Instant::now() + SLIDE;
+    let mut asked_again = picked;
+    loop {
+        if screen::listed()
+            .iter()
+            .any(|window| window.number == wanted.number)
+        {
+            return true;
+        }
+        if Instant::now() >= until {
+            return false;
+        }
+        // In front now, but on another of its screens: its menu may be ready.
+        if !asked_again && screen::front().is_some_and(|front| front.app == wanted.app) {
+            asked_again = true;
+            if let Some(item) = window_menu(&app, &wanted.title) {
+                press(&item, "AXPress");
+            }
+        }
+        thread::sleep(Duration::from_millis(40));
+    }
+}
+
+/// The line for a window in its app's Window menu, only with exactly its
+/// title. No other menu is looked at: a page in a History menu can have the
+/// same name.
+fn window_menu(app: &CFType, title: &str) -> Option<Element> {
+    let bar = get(app, "AXMenuBar")?;
+    let named = |element: &Element| get(element, "AXTitle").and_then(|name| text(&name));
+    let menu = list(&*get(&bar, "AXChildren")?)
+        .into_iter()
+        .find(|menu| named(menu).as_deref() == Some("Window"))?;
+    let inside = list(&*get(&menu, "AXChildren")?).into_iter().next()?;
+    let mut same = list(&*get(&inside, "AXChildren")?)
+        .into_iter()
+        .filter(|item| named(item).as_deref() == Some(title.trim()));
+    let item = same.next()?;
+    // Two with one title: which is meant is not known.
+    same.next().is_none().then_some(item)
 }
 
 fn came_forward(id: &str) -> bool {

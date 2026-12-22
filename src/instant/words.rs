@@ -118,6 +118,115 @@ pub enum Command {
     },
     /// Find a file by its name: see `finder`.
     Find(crate::finder::Query),
+    /// To another screen: a full-screen app or a desktop.
+    Screen(Side),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Next,
+    Previous,
+    /// The screen the user was on before Mikuda went to another.
+    Back,
+}
+
+/// The user's own place, as they call it.
+const MY_SCREEN: &[&str] = &[
+    "this screen",
+    "my screen",
+    "the screen",
+    "that screen",
+    "the same screen",
+    "this window",
+    "my window",
+    "this app",
+    "where i was",
+];
+const BACK_TO: &[&str] = &[
+    "back to ",
+    "go back to ",
+    "come back to ",
+    "bring me back to ",
+    "take me back to ",
+    "return to ",
+    "switch back to ",
+];
+
+fn side(words: &str) -> Option<Side> {
+    let there = ["go to ", "switch to ", "move to ", "swipe to ", "show "]
+        .iter()
+        .find_map(|verb| words.strip_prefix(verb))
+        .unwrap_or(words);
+    let there = ["the ", "my "]
+        .iter()
+        .find_map(|the| there.strip_prefix(the))
+        .unwrap_or(there);
+    match there {
+        "next screen"
+        | "next desktop"
+        | "next space"
+        | "screen on the right"
+        | "right screen"
+        | "next full screen"
+        | "switch screen"
+        | "change screen"
+        | "swipe left" => {
+            return Some(Side::Next);
+        }
+        "previous screen" | "previous desktop" | "previous space" | "screen on the left"
+        | "left screen" | "swipe right" => return Some(Side::Previous),
+        _ => {}
+    }
+    let mine = words == "come back"
+        || words == "come back here"
+        || BACK_TO
+            .iter()
+            .filter_map(|back| words.strip_prefix(back))
+            .any(|place| MY_SCREEN.contains(&place));
+    mine.then_some(Side::Back)
+}
+
+/// "Do this and come back to my screen": the request without its end, when
+/// it asks to come back to where the user is, in `app`.
+pub fn then_back(request: &str, app: &str) -> Option<String> {
+    if super::bangla::is_bangla(request) {
+        return super::bangla::then_back(request);
+    }
+    let spoken: Vec<&str> = request.split_whitespace().collect();
+    let plain: Vec<String> = spoken
+        .iter()
+        .map(|word| {
+            word.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase()
+        })
+        .collect();
+    let at = plain
+        .iter()
+        .rposition(|word| word == "and" || word == "then")?;
+    let end = plain[at + 1..].join(" ");
+    let end = end.strip_prefix("then ").unwrap_or(&end);
+    let end = end.strip_suffix(" please").unwrap_or(end);
+    let here = [
+        "come back",
+        "come back here",
+        "back here",
+        "go back here",
+        "return here",
+    ]
+    .contains(&end)
+        || BACK_TO
+            .iter()
+            .filter_map(|back| end.strip_prefix(back))
+            .any(|place| MY_SCREEN.contains(&place) || crate::learn::is_named(app, place));
+    // "And then": both words go.
+    let at = if at > 0 && plain[at - 1] == "and" {
+        at - 1
+    } else {
+        at
+    };
+    let task = spoken[..at].join(" ");
+    let task = task.trim_end_matches([',', '.', ';']).trim();
+    (here && !task.is_empty()).then(|| task.to_owned())
 }
 
 impl Command {
@@ -663,6 +772,9 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
     {
         return Some(listing(windows));
     }
+    if let Some(side) = side(words) {
+        return Some(Command::Screen(side));
+    }
     if let Some(command) =
         search(words, apps, windows).or_else(|| arrange(words, windows, around.main_key))
     {
@@ -683,6 +795,10 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
         "switch to ",
         // How Whisper has been heard to write it.
         "switched to ",
+        "go back to ",
+        "come back to ",
+        "switch back to ",
+        "back to ",
         "bring up ",
         "show me ",
         "show ",
@@ -704,7 +820,7 @@ pub fn done(command: &Command) -> String {
         Command::Repeat(repeat) => format!("Repeated {}.", repeat.what),
         Command::Continue => "Went on.".into(),
         Command::Reopen { label, .. } => format!("Opened {label}."),
-        Command::Find(_) => String::new(),
+        Command::Find(_) | Command::Screen(_) => String::new(),
         Command::Quit { label, .. } => format!("Closed {label}."),
         Command::Window {
             label,
@@ -875,6 +991,7 @@ mod tests {
             app: app.into(),
             minimized,
             front,
+            elsewhere: false,
         };
         vec![
             window(
@@ -952,6 +1069,54 @@ mod tests {
             parse("what is open?"),
             Some(Command::Say("You have Chrome, Figma, Notepad open.".into()))
         );
+    }
+
+    #[test]
+    fn other_screens_are_asked_for_in_words() {
+        let windows = taskbar();
+        let parse = |text: &str| read(text, &windows);
+        for (text, side) in [
+            ("next screen", Side::Next),
+            ("Go to the next screen.", Side::Next),
+            ("switch screen", Side::Next),
+            ("previous desktop", Side::Previous),
+            ("go back to my screen", Side::Back),
+            ("Back to this screen", Side::Back),
+            ("take me back to where I was", Side::Back),
+        ] {
+            assert_eq!(parse(text), Some(Command::Screen(side)), "{text}");
+        }
+        // In a browser this is the page before.
+        assert_eq!(parse("go back"), Some(Command::Keys("alt+left".into())));
+        assert!(matches!(
+            parse("go back to figma"),
+            Some(Command::Window { action: WindowAction::Show, id, .. }) if id == "2"
+        ));
+        assert_eq!(parse("what is on the next screen of this form"), None);
+    }
+
+    #[test]
+    fn coming_back_is_the_end_of_a_request_and_not_the_task() {
+        let task = |text| then_back(text, "Orca");
+        for (text, left) in [
+            (
+                "Open Chrome, search for cats and come back to this screen.",
+                "Open Chrome, search for cats",
+            ),
+            ("Export it, and then back to my screen", "Export it"),
+            ("post the Draft then come back to Orca", "post the Draft"),
+            ("do it and come back here please", "do it"),
+        ] {
+            assert_eq!(task(text).as_deref(), Some(left), "{text}");
+        }
+        for other in [
+            "open the page and go back",
+            "come back to this screen",
+            "copy it and go back to figma",
+            "write a note about a man who left and never came back",
+        ] {
+            assert_eq!(task(other), None, "{other}");
+        }
     }
 
     #[test]

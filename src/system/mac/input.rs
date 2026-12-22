@@ -78,6 +78,12 @@ fn no_event() -> String {
 
 fn key(code: u16, down: bool, flags: CGEventFlags) -> Result<(), String> {
     let event = CGEvent::new_keyboard_event(None, code, down).ok_or_else(no_event)?;
+    // A real arrow key comes with these two. Without them macOS does not take
+    // Control and an arrow for its own shortcut.
+    let flags = match code {
+        123..=126 => flags | CGEventFlags::MaskSecondaryFn | CGEventFlags::MaskNumericPad,
+        _ => flags,
+    };
     CGEvent::set_flags(Some(&event), flags);
     post(&event);
     Ok(())

@@ -5,8 +5,9 @@
 //! only at the last moment.
 
 use std::{
+    ffi::{c_char, c_void},
     ptr::NonNull,
-    sync::{Mutex, MutexGuard, mpsc},
+    sync::{Mutex, MutexGuard, OnceLock, mpsc},
     time::{Duration, Instant},
 };
 
@@ -14,7 +15,7 @@ use block2::RcBlock;
 use objc2::AnyThread;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::NSWorkspace;
-use objc2_core_foundation::{CFArray, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFArray, CFNumber, CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
     CGBitmapContextCreate, CGColorSpace, CGContext, CGDirectDisplayID, CGDisplayBounds,
     CGDisplayCopyDisplayMode, CGDisplayMirrorsDisplay, CGDisplayMode, CGEvent,
@@ -355,9 +356,86 @@ pub fn listed() -> Vec<Listed> {
     autoreleasepool(|_| list())
 }
 
+/// A smaller window on another screen is a tooltip or a part of another one.
+const WINDOW_FROM: f64 = 200.0;
+
+/// The windows on the Mac's other screens: full-screen apps and other
+/// desktops. macOS lists hidden and closed windows with them, so each is
+/// asked where it is. None if macOS does not tell.
+pub fn elsewhere() -> Vec<Listed> {
+    autoreleasepool(|_| {
+        let all = list_with(CGWindowListOption::OptionAll);
+        all.into_iter()
+            .filter(|window| {
+                window.area.size.width >= WINDOW_FROM
+                    && window.area.size.height >= WINDOW_FROM
+                    && !window.title.is_empty()
+            })
+            .filter(|window| only_elsewhere(window.number))
+            .collect()
+    })
+}
+
+type Connection = unsafe extern "C" fn() -> i32;
+type SpacesOf = unsafe extern "C" fn(i32, i32, *const c_void) -> *mut CFArray;
+
+unsafe extern "C" {
+    fn dlopen(path: *const c_char, how: i32) -> *mut c_void;
+    fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+}
+
+/// macOS has no public way to ask which screen a window is on. This one is
+/// looked up while running: if a later macOS drops it, the other screens are
+/// just not listed.
+fn space_calls() -> Option<(Connection, SpacesOf)> {
+    static CALLS: OnceLock<Option<(Connection, SpacesOf)>> = OnceLock::new();
+    *CALLS.get_or_init(|| {
+        const NOW: i32 = 2;
+        // SAFETY: fixed names; the types are those these functions have had
+        // since macOS 10.7, and a missing one gives null.
+        unsafe {
+            let library = dlopen(
+                c"/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight".as_ptr(),
+                NOW,
+            );
+            if library.is_null() {
+                return None;
+            }
+            let connection = dlsym(library, c"CGSMainConnectionID".as_ptr());
+            let spaces = dlsym(library, c"CGSCopySpacesForWindows".as_ptr());
+            if connection.is_null() || spaces.is_null() {
+                return None;
+            }
+            Some((
+                std::mem::transmute::<*mut c_void, Connection>(connection),
+                std::mem::transmute::<*mut c_void, SpacesOf>(spaces),
+            ))
+        }
+    })
+}
+
+/// Whether this window is on another screen and not on one that shows now.
+fn only_elsewhere(number: u32) -> bool {
+    const SHOWN: i32 = 5;
+    const OTHERS: i32 = 6;
+    let Some((connection, spaces)) = space_calls() else {
+        return false;
+    };
+    let window = CFArray::from_retained_objects(&[CFNumber::new_i64(i64::from(number))]);
+    let count = |which| {
+        // SAFETY: the array lives through the call; the answer is ours.
+        let found = unsafe { spaces(connection(), which, std::ptr::from_ref(&*window).cast()) };
+        NonNull::new(found).map_or(0, |found| unsafe { CFRetained::from_raw(found) }.count())
+    };
+    count(OTHERS) > 0 && count(SHOWN) == 0
+}
+
 fn list() -> Vec<Listed> {
-    let options =
-        CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+    list_with(CGWindowListOption::OptionOnScreenOnly)
+}
+
+fn list_with(which: CGWindowListOption) -> Vec<Listed> {
+    let options = which | CGWindowListOption::ExcludeDesktopElements;
     let Some(list) = CGWindowListCopyWindowInfo(options, 0) else {
         return Vec::new();
     };
@@ -509,6 +587,28 @@ pub fn notch(monitor: &Monitor) -> Option<Rect> {
 #[cfg(test)]
 mod speed {
     use super::*;
+
+    /// Only reads. Run by hand on a Mac with a full-screen app:
+    /// `cargo test real_other_screens -- --ignored --nocapture`
+    #[test]
+    #[ignore = "reads the real window list"]
+    fn real_other_screens_are_listed() {
+        assert!(space_calls().is_some());
+        let here: Vec<u32> = listed().iter().map(|window| window.number).collect();
+        // Titles are empty if the terminal has no Screen Recording permission.
+        for window in list_with(CGWindowListOption::OptionAll) {
+            let size = window.area.size;
+            let there = only_elsewhere(window.number);
+            if there && size.width >= WINDOW_FROM && size.height >= WINDOW_FROM {
+                let titled = !window.title.is_empty();
+                println!(
+                    "{} {}x{}, title: {titled}",
+                    window.app, size.width, size.height
+                );
+            }
+            assert!(!(there && here.contains(&window.number)));
+        }
+    }
 
     /// `cargo test first_look_speed -- --ignored --nocapture`, by hand: how
     /// long a first look takes cold, and after `get_ready`. Reads the screen

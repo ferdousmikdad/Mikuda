@@ -276,6 +276,7 @@ pub fn windows() -> Vec<OpenWindow> {
             minimized: numbers(x, window, x.atoms._NET_WM_STATE)
                 .contains(&x.atoms._NET_WM_STATE_HIDDEN),
             front: Some(window) == front,
+            elsewhere: false,
         })
         .filter(|window| !window.title.is_empty())
         .collect()

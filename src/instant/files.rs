@@ -366,6 +366,7 @@ mod tests {
             app: app.into(),
             minimized: false,
             front: true,
+            elsewhere: false,
         }]
     }
 

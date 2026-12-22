@@ -921,6 +921,7 @@ pub fn open_windows(guard: &Guard) -> String {
     let windows = guard.system().windows();
     for window in &windows {
         let mark = match (window.front, window.minimized) {
+            _ if window.elsewhere => ", on another screen",
             (true, _) => ", in front",
             (_, true) => ", minimized",
             _ => "",

@@ -176,6 +176,14 @@ impl System for Windows {
         open_windows::act(action, id)
     }
 
+    fn screen_keys(&self, next: bool) -> Option<&'static str> {
+        Some(if next {
+            "win+ctrl+right"
+        } else {
+            "win+ctrl+left"
+        })
+    }
+
     fn open(&self, launch: &Launch) -> Result<(), String> {
         open::open(launch)
     }

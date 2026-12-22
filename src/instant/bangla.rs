@@ -121,6 +121,25 @@ const PHRASES: &[(&[&str], &str)] = &[
     (&["জুম ইন করো"], "zoom in"),
     (&["জুম আউট করো"], "zoom out"),
     (&["ডেস্কটপ দেখাও", "ডেস্কটপে যাও"], "show desktop"),
+    (
+        &[
+            "পরের স্ক্রিনে যাও",
+            "পরের স্ক্রিন",
+            "স্ক্রিন বদলাও",
+            "অন্য স্ক্রিনে যাও",
+        ],
+        "next screen",
+    ),
+    (&["আগের স্ক্রিনে যাও", "আগের স্ক্রিন"], "previous screen"),
+    (
+        &[
+            "আমার স্ক্রিনে ফিরে যাও",
+            "আমার স্ক্রিনে ফিরে আসো",
+            "আমার স্ক্রিনে যাও",
+            "এই স্ক্রিনে ফিরে আসো",
+        ],
+        "go back to my screen",
+    ),
     (&["সব মিনিমাইজ করো", "সব ছোট করো"], "minimize all"),
     (
         &["কী কী খোলা আছে", "কি কি খোলা আছে", "কী খোলা আছে", "কি খোলা আছে"],
@@ -135,6 +154,32 @@ const PHRASES: &[(&[&str], &str)] = &[
         "how much time is left",
     ),
 ];
+
+/// "Do this and come back to this screen": the request without that end.
+pub fn then_back(request: &str) -> Option<String> {
+    const PLACES: [&str; 3] = ["এই স্ক্রিনে", "আমার স্ক্রিনে", "এখানে"];
+    const COMES: [&str; 4] = ["ফিরে আসো", "ফিরে এসো", "ফিরে যাও", "ফিরে আসবে"];
+    let mut spoken: Vec<&str> = request.split_whitespace().collect();
+    let count = |text: &str| text.split_whitespace().count();
+    let long = PLACES.iter().find_map(|place| {
+        COMES.iter().find_map(|come| {
+            let end = format!("{place} {come}");
+            let at = spoken.len().checked_sub(count(&end))?;
+            same(&plain(&spoken[at..].join(" ")), &end).then_some(at)
+        })
+    })?;
+    spoken.truncate(long);
+    if spoken.last().is_some_and(|last| {
+        ["তারপর", "এরপর", "এবং", "আর"]
+            .iter()
+            .any(|and| same(last, and))
+    }) {
+        spoken.pop();
+    }
+    let task = spoken.join(" ");
+    let task = task.trim_end_matches([',', '\u{0964}']).trim();
+    (!task.is_empty()).then(|| task.to_owned())
+}
 
 /// Ways to say "do" at the end, all written as "করো".
 const DO: [&str; 7] = [
@@ -417,6 +462,8 @@ pub fn answer(said: &str) -> String {
         .or(timer)
         .or_else(|| made(said.strip_prefix("Opened "), "খুলেছি।"))
         .or_else(|| made(said.strip_prefix("Switched to "), "এ গিয়েছি।"))
+        .or_else(|| made(said.strip_prefix("Now in "), "এ এসেছি।"))
+        .or_else(|| made(said.strip_prefix("Back in "), "এ ফিরে এসেছি।"))
         .or_else(|| made(said.strip_prefix("Closed "), "বন্ধ করেছি।"))
         .or_else(|| made(said.strip_prefix("Minimized "), "ছোট করেছি।"))
         .or_else(|| made(said.strip_prefix("Maximized "), "বড় করেছি।"))
@@ -445,6 +492,8 @@ mod tests {
             ("নিচে স্ক্রল করো", "scroll down"),
             ("উপরে যাও।", "scroll up"),
             ("কপি করে দাও", "copy"),
+            ("পরের স্ক্রিনে যাও", "next screen"),
+            ("আমার স্ক্রিনে ফিরে যাও।", "go back to my screen"),
             ("নতুন ট্যাব খোলো", "new tab"),
             ("কী কী খোলা আছে?", "what is open"),
             ("গুগলে বিড়াল খোঁজো", "search বিড়াল"),
@@ -462,6 +511,18 @@ mod tests {
             english("ক্রোমটা বড\u{09BC} করো").as_deref(),
             Some("maximize chrome")
         );
+    }
+
+    #[test]
+    fn coming_back_is_heard_in_bangla_too() {
+        let task = |said| then_back(said);
+        assert_eq!(
+            task("ক্রোম খোলো, তারপর এই স্ক্রিনে ফিরে আসো।").as_deref(),
+            Some("ক্রোম খোলো")
+        );
+        assert_eq!(task("কাজটা করে এখানে ফিরে এসো").as_deref(), Some("কাজটা করে"));
+        assert_eq!(task("এই স্ক্রিনে ফিরে আসো"), None);
+        assert_eq!(task("ক্রোম খোলো"), None);
     }
 
     #[test]

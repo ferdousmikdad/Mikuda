@@ -288,13 +288,16 @@ impl System for Mac {
     fn windows(&self) -> Vec<OpenWindow> {
         // Mikuda's own window is never listed, so the first one is the window
         // the user had before it.
+        // Those on other screens come last.
         let ours = app_window::ours().map(|(pid, _)| pid);
-        screen::listed()
-            .into_iter()
-            .filter(|window| !window.title.is_empty() && Some(window.pid) != ours)
+        let here = screen::listed().into_iter().map(|window| (false, window));
+        let there = screen::elsewhere().into_iter().map(|window| (true, window));
+        here.chain(there)
+            .filter(|(_, window)| !window.title.is_empty() && Some(window.pid) != ours)
             .enumerate()
-            .map(|(at, window)| OpenWindow {
-                front: at == 0,
+            .map(|(at, (elsewhere, window))| OpenWindow {
+                front: at == 0 && !elsewhere,
+                elsewhere,
                 id: window.number.to_string(),
                 title: window.title,
                 app: window.app,
@@ -305,6 +308,11 @@ impl System for Mac {
 
     fn window(&self, action: WindowAction, id: &str) -> bool {
         names::act(action, id)
+    }
+
+    /// macOS's own shortcuts, the same as a swipe with three fingers.
+    fn screen_keys(&self, next: bool) -> Option<&'static str> {
+        Some(if next { "ctrl+right" } else { "ctrl+left" })
     }
 
     fn open(&self, launch: &Launch) -> Result<(), String> {

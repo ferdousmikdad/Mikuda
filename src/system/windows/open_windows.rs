@@ -101,6 +101,7 @@ unsafe extern "system" fn collect(window: HWND, found: LPARAM) -> i32 {
         // SAFETY: only reads from the handle.
         minimized: unsafe { IsIconic(window) } != 0,
         front: false,
+        elsewhere: false,
     });
     1
 }

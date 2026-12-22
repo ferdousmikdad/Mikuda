@@ -61,6 +61,8 @@ pub struct World {
     pub answered: Vec<(AskBox, String)>,
     pub copied: Vec<String>,
     pub window_acts: Vec<(WindowAction, String)>,
+    /// A window that is shown really comes to the front.
+    pub comes_forward: bool,
     pub names: Vec<(Rect, String)>,
     /// Where "Watch me" gets the user's hands, while it runs.
     pub learner: Option<mpsc::SyncSender<Saw>>,
@@ -148,6 +150,18 @@ pub struct World {
 }
 
 impl World {
+    /// This window is in front now, on whichever screen it was.
+    pub fn go(&mut self, id: &str) {
+        for window in &mut self.open {
+            window.front = window.id == id;
+        }
+        let now = self.open.iter_mut().find(|window| window.front);
+        if let Some(now) = now {
+            now.elsewhere = false;
+            self.front = Some(front(id, &now.app));
+        }
+    }
+
     fn happen(&mut self, what: Happens) {
         let at = self.clock;
         let event = match what {
@@ -223,6 +237,7 @@ impl Pretend {
             sent: Vec::new(),
             opened: Vec::new(),
             copied: Vec::new(),
+            comes_forward: false,
             window_acts: Vec::new(),
             names: Vec::new(),
             learner: None,
@@ -508,8 +523,16 @@ impl System for Pretend {
         self.world().open.clone()
     }
 
+    fn screen_keys(&self, next: bool) -> Option<&'static str> {
+        Some(if next { "ctrl+right" } else { "ctrl+left" })
+    }
+
     fn window(&self, action: WindowAction, id: &str) -> bool {
-        self.world().window_acts.push((action, id.into()));
+        let mut world = self.world();
+        world.window_acts.push((action, id.into()));
+        if world.comes_forward && action == WindowAction::Show {
+            world.go(id);
+        }
         true
     }
 

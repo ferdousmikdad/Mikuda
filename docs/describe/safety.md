@@ -170,6 +170,7 @@ The question shows in a small black box beside what will be clicked, with a ring
 
 ## 8. Old information is never used
 
+- **[new, 2026-12-23]** Going to another screen is a change of the front window like any other: what was decided on the screen before is refused, so Mikuda looks again before it clicks or types. Going back at the end only shows a window, and never after Stop, Esc twice or taking over.
 - Every action says which screenshot it was decided on. If that one is too old, or the monitors changed since, refuse it.
 - **[new, 2026-12-19]** Typing and pasting go where the keyboard is, not to a place. If the model leaves out the number, Mikuda takes the newest screenshot it sent to the model, as Gemini Live already did. With none sent, it is refused. All checks are the same: another window in front since then still stops it.
 - Keep the last 16 screenshots usable.
