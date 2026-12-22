@@ -710,6 +710,17 @@ pub fn leave_own(guard: &Guard, ticket: Ticket) -> Result<(), Trouble> {
     guard.wait(ticket, Duration::from_millis(200))
 }
 
+/// For work that sends nothing to the window in front: looking, opening, and
+/// going to another window. With no window of the user's to go back to, as on
+/// the Desktop, it goes on from here. Keys and clicks need [`leave_own`].
+pub fn leave_own_if_any(guard: &Guard, ticket: Ticket) -> Result<(), Trouble> {
+    if guard.system().windows().iter().any(|window| window.front) {
+        leave_own(guard, ticket)
+    } else {
+        guard.check(ticket)
+    }
+}
+
 /// Ask about something that is not done on the screen, such as a file
 /// action, and only go on if a real hand said yes and the screen is the same.
 /// The only part that may change is the row the pointer rested on when the

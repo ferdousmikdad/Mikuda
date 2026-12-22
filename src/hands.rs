@@ -953,6 +953,10 @@ fn facts(guard: &Guard, shot: &Shot) -> String {
         text += &format!(" The pointer is at x {x:.3}, y {y:.3}.");
     }
     match &shot.front {
+        Some(front) if guard.system().is_ours(front) => {
+            text += " Only Mikuda's own window is in front, which you cannot use. Open or switch \
+                     to the window you need first.";
+        }
         Some(front) => {
             text += &format!(
                 " In front: {}, title {}.",
@@ -973,6 +977,8 @@ fn facts(guard: &Guard, shot: &Shot) -> String {
 fn things(guard: &Guard, shot: &Shot) -> Listed {
     shot.front
         .as_ref()
+        // Mikuda's own window is not for the brain.
+        .filter(|front| !guard.system().is_ours(front))
         .and_then(|front| guard.system().things(front))
         .map_or_else(Listed::default, |things| {
             list_of(shot, things, "Things in the front window, from Windows")
@@ -1387,7 +1393,7 @@ impl Hands {
         match call {
             Call::Look { which, size } => {
                 // Never Mikuda's own app window: the brain works on the user's.
-                act::leave_own(&self.guard, ticket)?;
+                act::leave_own_if_any(&self.guard, ticket)?;
                 if let Some(size) = size {
                     self.size.store(size, Ordering::Relaxed);
                 }
@@ -1610,7 +1616,11 @@ impl Hands {
         let waits = matches!(action, Action::Wait(_));
         if !waits {
             self.guard.hands_off(ticket)?;
-            act::leave_own(&self.guard, ticket)?;
+            if matches!(action, Action::Open(_) | Action::Window { .. }) {
+                act::leave_own_if_any(&self.guard, ticket)?;
+            } else {
+                act::leave_own(&self.guard, ticket)?;
+            }
             let now = self.guard.system().now();
             self.first
                 .lock()

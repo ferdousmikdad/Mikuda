@@ -956,6 +956,67 @@ fn a_question_taken_back_cannot_be_confirmed() {
     client.close();
 }
 
+/// On the Desktop, with only Mikuda's own window in front (issue 2).
+#[test]
+fn with_only_our_window_in_front_it_opens_and_looks_but_never_types() {
+    let rig = rig();
+    {
+        let mut world = rig.desk.world();
+        world.ours = vec!["1".into()];
+        // There is a window, but the user was on the Desktop.
+        world.open = vec![crate::system::OpenWindow {
+            id: "7".into(),
+            title: "Notes".into(),
+            app: "notepad".into(),
+            minimized: true,
+            front: false,
+            elsewhere: false,
+        }];
+        world.names = vec![(
+            crate::screen::Rect {
+                x: 590,
+                y: 340,
+                width: 100,
+                height: 40,
+            },
+            "Private chat".into(),
+        )];
+    }
+    let run = |tool: &str, input: Value| rig.hands.run(rig.ticket, hands::read(tool, &input));
+
+    let look = run("look", json!({})).unwrap();
+    assert!(!look.failed && !look.pictures.is_empty());
+    assert!(
+        look.text.contains("Only Mikuda's own window"),
+        "{}",
+        look.text
+    );
+    assert!(!look.text.contains("Private chat"), "{}", look.text);
+
+    // Nothing may land in Mikuda's own window.
+    for act in [
+        json!({"action": "type", "text": "hello"}),
+        json!({"action": "keys", "keys": "ctrl+a"}),
+        json!({"action": "click", "picture": 1, "x": 0.5, "y": 0.5, "name": "Private chat"}),
+    ] {
+        let refused = match run("act", act.clone()) {
+            Ok(answer) => answer.failed,
+            Err(trouble) => matches!(trouble, Trouble::Refused(_)),
+        };
+        assert!(refused, "{act}");
+    }
+    assert!(rig.desk.world().sent.is_empty());
+
+    let opened = run(
+        "act",
+        json!({"action": "website", "target": "https://youtube.com"}),
+    )
+    .unwrap();
+    assert!(!opened.failed, "{}", opened.text);
+    assert_eq!(rig.desk.world().opened.len(), 1);
+    assert!(rig.desk.world().sent.is_empty());
+}
+
 #[test]
 fn a_look_lists_the_named_things_with_their_places() {
     use crate::screen::Rect;

@@ -32,7 +32,7 @@ Only whole, clear sentences. Anything else goes to the brain.
 - The apps come from the Start menu list, read in the background at the start.
 - Only the **end** of a window title names the program. A web page about Figma is not Figma. Edge puts invisible letters in its titles; remove them.
 - **Bangla:** a clear Bangla command ("ক্রোম খোলো", "নিচে স্ক্রল করো", "৫ মিনিটের টাইমার দাও") is turned into the English one first (`src/instant/bangla.rs`), so the same checks apply. Anything not clear goes to the brain as it was said. The answer comes back in Bangla.
-- Asked from Mikuda's own app window: go back to the window before it first (Alt+Tab, wait 200 ms), or the keys land in the chat box.
+- Asked from Mikuda's own app window: go back to the window before it first (Alt+Tab, wait 200 ms), or the keys land in the chat box. With no window to go back to, as on the Desktop, looking, opening and switching go on; keys and clicks are refused, and the brain never gets the things in Mikuda's own window.
 
 ## 3. Files and pictures
 

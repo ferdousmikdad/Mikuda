@@ -133,6 +133,9 @@ impl System for Windows {
     }
 
     fn front(&self) -> Option<Front> {
+        // Asked often, so leaving the Desktop is known before Mikuda's own
+        // window comes in front.
+        open_windows::note_front();
         screen::front()
     }
 

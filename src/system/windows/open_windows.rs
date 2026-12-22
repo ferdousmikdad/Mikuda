@@ -111,7 +111,7 @@ static ON_DESKTOP: AtomicBool = AtomicBool::new(false);
 
 /// Remember whether the user is on the Desktop. Mikuda's own windows and
 /// the taskbar do not count, so it is still known after typing to Mikuda.
-fn note_front() {
+pub fn note_front() {
     let mut class = [0_u16; 64];
     let mut title = [0_u16; 64];
     // SAFETY: the buffers are as long as the lengths passed with them.
