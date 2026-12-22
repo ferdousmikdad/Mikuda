@@ -337,10 +337,9 @@ mod tests {
         ] {
             assert!(args.iter().any(|arg| arg == needed), "{needed}");
         }
-        assert!(
-            args.iter()
-                .any(|arg| arg.starts_with("--user-data-dir=/tmp/x/"))
-        );
+        // Joined as the system does: Windows puts another slash.
+        let profile = format!("--user-data-dir={}", folder.join("profile").display());
+        assert!(args.contains(&profile));
         assert!(!args.iter().any(|arg| arg.contains("remote-debugging")));
     }
 
