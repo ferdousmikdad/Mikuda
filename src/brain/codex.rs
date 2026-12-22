@@ -26,6 +26,7 @@ use crate::{
     door::{self, Service, Visit},
     guard::{Guard, Ticket},
     hands::Hands,
+    settings,
     system::System,
 };
 
@@ -197,6 +198,10 @@ fn in_words(error: &str) -> String {
         "Codex is not signed in for Mikuda. Choose it again with \"mikuda brain codex\" to see how."
     } else if has(&["limit", "quota", "429"]) {
         "The limit of your Codex plan is reached. Try again later."
+    } else if has(&["model", "reasoning", "effort"])
+        && has(&["unsupported", "not supported", "not available", "invalid", "not found"])
+    {
+        "This Codex account or model does not support the selected model or reasoning level. Change it in Brain settings."
     } else if has(&["connection", "network", "internet", "dns", "timed out"]) {
         "Codex cannot reach the internet."
     } else {
@@ -307,6 +312,69 @@ impl Link {
     }
 }
 
+pub const REASONING_LEVELS: [&str; 7] =
+    ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Preferences {
+    model: String,
+    effort: String,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            model: String::new(),
+            effort: "low".into(),
+        }
+    }
+}
+
+fn valid_model(model: &str) -> bool {
+    model.len() <= 128
+        && model
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || b"-_.".contains(&ch))
+}
+
+impl Preferences {
+    fn saved(system: &dyn System) -> Self {
+        let mut choice = Self::default();
+        if let Some(model) = settings::get(system, "codex_model").filter(|model| valid_model(model))
+        {
+            choice.model = model;
+        }
+        if let Some(effort) = settings::get(system, "codex_effort")
+            .filter(|effort| REASONING_LEVELS.contains(&effort.as_str()))
+        {
+            choice.effort = effort;
+        }
+        choice
+    }
+}
+
+pub fn preferences(system: &dyn System) -> Value {
+    let choice = Preferences::saved(system);
+    json!({"model": choice.model, "effort": choice.effort, "levels": REASONING_LEVELS})
+}
+
+pub fn save_preferences(system: &dyn System, model: &str, effort: &str) -> Result<(), String> {
+    let model = model.trim();
+    if !valid_model(model) {
+        return Err("Enter a valid Codex model ID, or leave it blank for the default.".into());
+    }
+    if !REASONING_LEVELS.contains(&effort) {
+        return Err("Choose a Codex reasoning level.".into());
+    }
+    settings::set(
+        system,
+        &[
+            ("codex_model", (!model.is_empty()).then(|| model.into())),
+            ("codex_effort", Some(effort.into())),
+        ],
+    )
+}
+
 /// Codex, open between messages.
 struct Warm {
     _running: Option<Running>,
@@ -315,6 +383,7 @@ struct Warm {
     /// What it was started with. Anything else needs a new start.
     about: String,
     acts: bool,
+    preferences: Preferences,
     turns: u32,
     _inside: Option<Visit>,
 }
@@ -339,9 +408,11 @@ impl Codex {
 
     /// Start it now if it is not open, so the next message need not wait.
     pub fn warm_up(&mut self, about: &str, acts: bool) -> Result<(), String> {
+        let preferences = Preferences::saved(&*self.system);
         if let Some(warm) = &self.warm
             && warm.about == about
             && warm.acts == acts
+            && warm.preferences == preferences
             && warm.turns < TURNS_AT_MOST
         {
             return Ok(());
@@ -394,6 +465,7 @@ impl Codex {
             thread,
             about: about.into(),
             acts,
+            preferences,
             turns: 0,
             _inside: inside,
         });
@@ -471,14 +543,15 @@ fn turn(
     ending: &mut Ending,
 ) -> Result<(), String> {
     warm.turns += 1;
-    let started = warm.link.call(
-        "turn/start",
-        json!({
-            "threadId": warm.thread,
-            "input": [{"type": "text", "text": request}],
-            "effort": "low",
-        }),
-    )?;
+    let mut params = json!({
+        "threadId": warm.thread,
+        "input": [{"type": "text", "text": request}],
+        "effort": warm.preferences.effort,
+    });
+    if !warm.preferences.model.is_empty() {
+        params["model"] = json!(warm.preferences.model);
+    }
+    let started = warm.link.call("turn/start", params)?;
     let turn_id = started["turn"]["id"]
         .as_str()
         .unwrap_or_default()
@@ -624,6 +697,7 @@ pub fn job(
         thread,
         about: about.into(),
         acts: true,
+        preferences: Preferences::saved(system),
         turns: 0,
         _inside: None,
     };
@@ -809,6 +883,7 @@ mod tests {
             thread: "thr_1".into(),
             about: String::new(),
             acts: true,
+            preferences: Preferences::default(),
             turns: 0,
             _inside: None,
         };
@@ -870,6 +945,10 @@ mod tests {
             .unwrap();
             keep.lock().unwrap().extend([start, declined]);
         });
+        warm.preferences = Preferences {
+            model: "gpt-6.1-terra".into(),
+            effort: "high".into(),
+        };
         let mut ending = Ending::default();
         turn(
             &ForRequest {
@@ -889,6 +968,8 @@ mod tests {
         assert!(screen.said.lock().unwrap().contains(&"Typed hello.".into()));
         let heard = heard.lock().unwrap();
         assert_eq!(heard[0]["method"], "turn/start");
+        assert_eq!(heard[0]["params"]["model"], "gpt-6.1-terra");
+        assert_eq!(heard[0]["params"]["effort"], "high");
         assert_eq!(heard[0]["params"]["threadId"], "thr_1");
         assert_eq!(heard[0]["params"]["input"][0]["text"], "type hello");
         assert_eq!(heard[1]["id"], 7);

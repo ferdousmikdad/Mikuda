@@ -2384,6 +2384,43 @@ const HOW = {
   claude: ["Make a key at platform.claude.com.", "claude"],
   "gemini-live": ["Make a key at aistudio.google.com.", "gemini"],
 };
+function codexPreferences() {
+  const row = el("div", "keyrow");
+  const model = el("input");
+  model.id = "codex-model";
+  model.value = setup.codex.model;
+  model.placeholder = "Codex default";
+  model.maxLength = 128;
+  model.spellcheck = false;
+  const modelLabel = el("label", null, "Model ID");
+  modelLabel.htmlFor = model.id;
+  const effort = el("select");
+  effort.id = "codex-effort";
+  const effortLabel = el("label", null, "Reasoning");
+  effortLabel.htmlFor = effort.id;
+  const labels = { none: "None", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
+  for (const level of setup.codex.levels) { effort.add(new Option(labels[level] || level, level)); }
+  effort.value = setup.codex.effort;
+  const status = el("span", "quiet small");
+  status.setAttribute("role", "status");
+  const save = smallButton("Save Codex settings", async () => {
+    save.disabled = true;
+    status.textContent = "";
+    const saved = await change("codex-preferences", JSON.stringify({ model: model.value, effort: effort.value }));
+    if (saved != null) {
+      setup.codex.model = model.value.trim();
+      setup.codex.effort = effort.value;
+      status.textContent = "Saved for the next Codex request.";
+    }
+    save.disabled = false;
+  });
+  const help = el("p", "quiet small", "Enter the exact model ID from Codex. Available models and reasoning levels depend on your account.");
+  row.append(modelLabel, model, effortLabel, effort, save, status);
+  const box = el("div", "picker");
+  box.append(row, help);
+  return box;
+}
+
 function drawBrains() {
   const box = $("brainlist");
   box.replaceChildren();
@@ -2403,6 +2440,7 @@ function drawBrains() {
       right.append(sureButton("Forget", async () => { if (await change("link-forget", brain.name) != null) { refresh(); } }));
     }
     box.append(row);
+    if (brain.name === "codex" && setup.codex) { box.append(codexPreferences()); }
     if (key) { box.append(keyRow(key)); }
   }
   if (!setup.brains.some((brain) => brain.name.startsWith("local "))) {

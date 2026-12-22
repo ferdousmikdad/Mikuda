@@ -753,6 +753,7 @@ impl Window {
             "done": settings::get(system, "setup").as_deref() == Some("done"),
             "system": system.name(),
             "brains": brains,
+            "codex": brain::codex::preferences(system),
             "chosen": chosen.as_ref().map(Choice::written),
             "keys": {
                 "claude": found(Key::Claude),
@@ -1068,6 +1069,17 @@ impl Window {
             ("resume", _) => {
                 guard.resume();
                 Answer::text(200, "")
+            }
+            ("codex-preferences", body) if self.parts.brains => {
+                let Ok(value) = serde_json::from_str::<Value>(body) else {
+                    return Answer::text(400, "Broken request.");
+                };
+                let (Some(model), Some(effort)) =
+                    (value["model"].as_str(), value["effort"].as_str())
+                else {
+                    return Answer::text(400, "Enter a model and choose a reasoning level.");
+                };
+                answered(brain::codex::save_preferences(&**system, model, effort))
             }
             ("brain", name) if self.parts.brains => {
                 let found = brain::choices(&**system)

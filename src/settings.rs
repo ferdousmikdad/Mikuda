@@ -17,8 +17,10 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 26] = [
+pub const NAMES: [&str; 28] = [
     "brain",
+    "codex_model",
+    "codex_effort",
     // Models the user connected, one a line: see `brain::link`.
     "links",
     "models_folder",

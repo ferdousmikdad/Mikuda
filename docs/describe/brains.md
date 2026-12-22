@@ -93,6 +93,8 @@ Finished code: `moved/src/local_model.rs`.
 - **Lesson:** it stopped silently when the user touched the mouse, and nobody knew why. Now a click, key or scroll stops work on the computer, and Mikuda says so aloud. An answer that needs no screen goes on. Moving the mouse between actions, or clicking Mikuda, does not stop it. During an action, the rules of [safety.md](safety.md) apply as always.
 - If it is not signed in, say how to check.
 
+**Codex's model and thinking:** Settings, Brain, under Codex: a model ID (empty: Codex's own choice) and how hard it thinks, from none to max (as before: low). It counts from the next request, and for jobs. Settings `codex_model` and `codex_effort`.
+
 **Jobs (phase 11c):** a longer job on files gets its own Claude Code or Codex, apart from the chat's, with only the file tools of `src/job/tools.rs`. The chosen brain does it if it is one of the two; if not, whichever is ready. It ends with the job and keeps nothing. The chat's brain has a `job` tool that only offers one. See [safety.md](safety.md) section 12c.
 
 ## 6. What to tell a model
