@@ -609,6 +609,7 @@ fn the_worker_refuses_a_job_where_none_may_run() {
         memory: Arc::new(crate::memory::Memory::new(&*desk)),
         controls: None,
         jobs: Some(jobs.clone()),
+        watching: Default::default(),
     };
     let refused = |request: &str| {
         let (ask, asked) = mpsc::channel();

@@ -278,6 +278,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             memory: memory.clone(),
             controls: voice.as_ref().map(|voice| voice.controls().clone()),
             jobs: Some(jobs.clone()),
+            watching: Default::default(),
         };
         let requests = requests.take();
         brain = Some(thread::spawn(move || {

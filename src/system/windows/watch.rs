@@ -3,9 +3,15 @@
 //!
 //! For keys only "Esc" or "some other key" is kept. Never which key. The one
 //! exception is Tab, and only while a question waits for it.
+//!
+//! "Watch me", which the user starts, gets a little more, and only what
+//! `saw::key` allows: shortcuts and the places of clicks, never what is typed.
 
 use std::{
-    sync::{Mutex, MutexGuard, OnceLock, mpsc},
+    sync::{
+        Mutex, MutexGuard, OnceLock,
+        mpsc::{self, SyncSender},
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -30,6 +36,7 @@ use windows_sys::Win32::{
 };
 
 use super::{MARK, Windows, input, real_pixels};
+use crate::system::saw::{self, Saw};
 use crate::system::tab::{Tabbed, tab};
 use crate::{
     guard::{Event, Hand, Inbox, Whose},
@@ -56,6 +63,49 @@ static TOUCHES: Mutex<Vec<Touch>> = Mutex::new(Vec::new());
 
 pub fn touches() -> Vec<Touch> {
     std::mem::take(&mut *TOUCHES.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// Where "Watch me" gets what the user does, while it runs.
+static LEARNER: Mutex<Option<SyncSender<Saw>>> = Mutex::new(None);
+
+pub fn watch_me(out: Option<SyncSender<Saw>>) -> bool {
+    *LEARNER.lock().unwrap_or_else(|e| e.into_inner()) = out;
+    alive()
+}
+
+/// Tell "Watch me", if it runs. Never waits.
+fn teach(saw: impl FnOnce() -> Option<Saw>) {
+    if let Some(out) = &*LEARNER.lock().unwrap_or_else(|e| e.into_inner())
+        && let Some(saw) = saw()
+    {
+        let _ = out.try_send(saw);
+    }
+}
+
+/// A click of the user's own hand that is not on Mikuda, or its end.
+fn teach_click(message: u32, info: &MSLLHOOKSTRUCT) {
+    // SAFETY: a plain query, as for `touch`.
+    let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    let at = (info.pt.x, info.pt.y);
+    let button = match message {
+        WM_LBUTTONUP | WM_RBUTTONUP => {
+            if (message == WM_RBUTTONUP) == swapped {
+                teach(|| Some(Saw::Release { at }));
+            }
+            return;
+        }
+        WM_LBUTTONDOWN | WM_RBUTTONDOWN if (message == WM_RBUTTONDOWN) == swapped => "left",
+        WM_LBUTTONDOWN | WM_RBUTTONDOWN => "right",
+        WM_MBUTTONDOWN | WM_XBUTTONDOWN => "middle",
+        _ => return,
+    };
+    teach(|| {
+        (!on_mikuda(info.pt)).then(|| Saw::Click {
+            button,
+            at,
+            held: input::held().any(),
+        })
+    });
 }
 
 fn touch(message: u32, info: &MSLLHOOKSTRUCT) {
@@ -144,6 +194,9 @@ unsafe extern "system" fn mouse(code: i32, message: WPARAM, data: LPARAM) -> LRE
             *unseen() = None;
         } else {
             touch(message as u32, info);
+            if info.flags & LLMHF_INJECTED == 0 {
+                teach_click(message as u32, info);
+            }
             let what = match message as u32 {
                 WM_MOUSEMOVE => {
                     let mut now = POINT::default();
@@ -193,6 +246,9 @@ unsafe extern "system" fn keyboard(code: i32, message: WPARAM, data: LPARAM) -> 
                 if tabbed != Tabbed::Pass {
                     return 1;
                 }
+            }
+            if !injected && matches!(message as u32, WM_KEYDOWN | WM_SYSKEYDOWN) {
+                teach(|| saw::key(input::key(info.vkCode), input::held(), false));
             }
             let what = match message as u32 {
                 WM_KEYDOWN | WM_SYSKEYDOWN if esc => Some(Hand::EscDown),

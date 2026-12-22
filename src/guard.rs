@@ -452,6 +452,8 @@ pub struct Guard {
     trial: bool,
     /// A job runs beside the work.
     beside: AtomicBool,
+    /// "Watch me" runs: the user works, and Mikuda only watches.
+    learning: AtomicBool,
 }
 
 impl Guard {
@@ -498,6 +500,7 @@ impl Guard {
                 stops: 0,
             }),
             beside: AtomicBool::new(false),
+            learning: AtomicBool::new(false),
         }
     }
 
@@ -561,10 +564,19 @@ impl Guard {
         self.with(|inner, _| inner.stops)
     }
 
-    /// Whether a job runs beside the work. It never touches the screen, but
-    /// Stop and a spoken "stop" must reach it.
+    /// Whether a job or "Watch me" runs beside the work. It never touches the
+    /// screen, but Stop and a spoken "stop" must reach it.
     pub fn beside(&self) -> bool {
-        self.beside.load(Ordering::Relaxed)
+        self.beside.load(Ordering::Relaxed) || self.learning()
+    }
+
+    /// Whether "Watch me" runs.
+    pub fn learning(&self) -> bool {
+        self.learning.load(Ordering::Relaxed)
+    }
+
+    pub fn set_learning(&self, runs: bool) {
+        self.learning.store(runs, Ordering::Relaxed);
     }
 
     pub fn set_beside(&self, runs: bool) {

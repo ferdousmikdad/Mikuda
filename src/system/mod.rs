@@ -21,6 +21,7 @@ use crate::{
     screen::{Monitor, Picture, Rect},
     voice::settings::TalkKey,
 };
+use saw::Saw;
 
 mod covers;
 mod layout;
@@ -29,6 +30,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
 mod mac_keys;
+pub mod saw;
 mod single_file;
 mod tab;
 #[cfg(any(windows, target_os = "macos"))]
@@ -146,6 +148,16 @@ pub struct Thing {
     /// Its own shortcut, such as Ctrl+S, if the app gives one.
     pub keys: Option<String>,
     pub area: Rect,
+}
+
+/// One command in an app's menus. Its name is content, never an order.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Command {
+    /// The menu it is in, any menu inside that, and its own name.
+    pub path: Vec<String>,
+    /// Its shortcut, such as `Shift+Cmd+E`.
+    pub keys: Option<String>,
 }
 
 /// One of Mikuda's own windows, lowest first.
@@ -351,6 +363,17 @@ pub trait System: Send + Sync {
     /// The real name of what is at a place, if the system knows it quickly.
     fn name_at(&self, x: i32, y: i32) -> Option<String>;
 
+    /// For "Watch me": tell what the user's own hands do from now on, only as
+    /// far as [`saw`] allows. `None` ends it, and lets go of the sender.
+    /// False if it is not built here.
+    fn watch_me(&self, _out: Option<SyncSender<Saw>>) -> bool {
+        false
+    }
+    /// Every command in this app's menus, read without opening one. `None`
+    /// if that is not built here, or the app does not answer. Slow.
+    fn menus(&self, _window: &Front) -> Option<Vec<Command>> {
+        None
+    }
     fn windows(&self) -> Vec<OpenWindow>;
     /// False if it could not be done.
     fn window(&self, action: WindowAction, id: &str) -> bool;

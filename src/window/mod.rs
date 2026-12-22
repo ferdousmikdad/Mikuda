@@ -847,6 +847,8 @@ impl Window {
                 "app": routine.app,
                 "request": routine.request,
                 "steps": routine.steps.len(),
+                "words": routine.steps.iter().map(crate::learn::in_words).collect::<Vec<_>>(),
+                "worked": routine.worked,
             })
         };
         let mut routines = self.parts.routines.all();
@@ -884,6 +886,12 @@ impl Window {
             "skills": list,
             "others": others,
             "waiting": self.parts.routines.waiting().as_ref().map(shown),
+            "learned": self.parts.skills.waiting().map(|learned| json!({
+                "name": learned.name,
+                "guide": learned.guide,
+                "count": learned.count,
+            })),
+            "watching": self.parts.guard.learning(),
         }))
     }
 
@@ -1279,6 +1287,15 @@ impl Window {
             },
             ("routine-drop", _) => {
                 self.parts.routines.drop_waiting();
+                Answer::text(200, "")
+            }
+            // The same for what was read from an app's menus.
+            ("guide-keep", _) => match self.parts.skills.keep_waiting() {
+                Ok(id) => Answer::text(200, &id),
+                Err(why) => Answer::text(409, &why),
+            },
+            ("guide-drop", _) => {
+                self.parts.skills.drop_waiting();
                 Answer::text(200, "")
             }
             ("skill-on" | "skill-save" | "skill-new", line) => {

@@ -160,6 +160,10 @@ impl System for Windows {
         watch::watch_tab(when)
     }
 
+    fn watch_me(&self, out: Option<SyncSender<super::saw::Saw>>) -> bool {
+        watch::watch_me(out)
+    }
+
     fn name_at(&self, x: i32, y: i32) -> Option<String> {
         names::at(x, y)
     }

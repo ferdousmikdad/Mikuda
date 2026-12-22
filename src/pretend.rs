@@ -14,7 +14,7 @@ use crate::{
     screen::{Monitor, Picture, Rect},
     system::{
         Abilities, AskBox, Caught, Files, Front, Launch, OpenWindow, PIECE, Place, Speaker, System,
-        Thing, Touch, WindowAction,
+        Thing, Touch, WindowAction, saw::Saw,
     },
 };
 
@@ -62,6 +62,10 @@ pub struct World {
     pub copied: Vec<String>,
     pub window_acts: Vec<(WindowAction, String)>,
     pub names: Vec<(Rect, String)>,
+    /// Where "Watch me" gets the user's hands, while it runs.
+    pub learner: Option<mpsc::SyncSender<Saw>>,
+    /// The menus of the app in front. None where they cannot be read.
+    pub menus: Option<Vec<crate::system::Command>>,
     pub watch_fails: bool,
     pub watching: bool,
     pub hands_down: bool,
@@ -221,6 +225,8 @@ impl Pretend {
             copied: Vec::new(),
             window_acts: Vec::new(),
             names: Vec::new(),
+            learner: None,
+            menus: None,
             things: Vec::new(),
             watch_fails: false,
             watching: false,
@@ -451,6 +457,15 @@ impl System for Pretend {
 
     fn touches(&self) -> Vec<Touch> {
         std::mem::take(&mut self.world().touches)
+    }
+
+    fn watch_me(&self, out: Option<mpsc::SyncSender<Saw>>) -> bool {
+        self.world().learner = out;
+        true
+    }
+
+    fn menus(&self, _window: &Front) -> Option<Vec<crate::system::Command>> {
+        self.world().menus.clone()
     }
 
     fn name_at(&self, x: i32, y: i32) -> Option<String> {

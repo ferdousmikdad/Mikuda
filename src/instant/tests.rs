@@ -304,6 +304,7 @@ fn worker_undoing(
         memory: Arc::new(crate::memory::Memory::new(&*rig.desk)),
         controls: None,
         jobs: None,
+        watching: Default::default(),
     };
     // One at a time, as the user would: queued ones count only the newest.
     for request in requests {
@@ -566,11 +567,11 @@ fn saved_steps_that_do_not_work_any_more_are_dropped_and_go_to_the_brain() {
             .iter()
             .any(|p| p.contains("asks no brain"))
     );
-    assert!(
-        Routines::new(&*rig.desk)
-            .find("notepad", "export the picture for the web")
-            .is_none()
-    );
+    // Once may be bad luck. After the second time they are forgotten.
+    let there = || Routines::new(&*rig.desk).find("notepad", "export the picture for the web");
+    assert_eq!(there().map(|one| one.failed), Some(1));
+    worker(&rig, rig_instant(&rig), "export the picture for the web");
+    assert!(there().is_none());
     // And "forget saved steps" says how many there were.
     assert!(Routines::new(&*rig.desk).keep(
         "notepad",
@@ -1374,4 +1375,120 @@ fn what_a_reel_says_is_heard_from_the_pc_only_when_it_can_be() {
     worker(&rig, rig_instant(&rig), "what is this video saying");
     assert_eq!(rig.desk.world().heard_playing, 0);
     assert!(rig.inputs().is_empty(), "nothing is touched");
+}
+
+/// A worker that stays between requests, with its own saved steps and skills.
+fn teacher(rig: &Rig) -> (Worker, Arc<Story>) {
+    let story = Arc::new(Story::default());
+    let worker = Worker {
+        guard: rig.guard.clone(),
+        service: Service::new(rig.guard.clone(), rig.screen.clone()),
+        system: rig.desk.clone(),
+        instant: Some(Arc::new(rig_instant(rig))),
+        brains: false,
+        story: story.clone(),
+        history: Arc::new(History::new(&*rig.desk)),
+        answer_only: Arc::default(),
+        showing: Arc::default(),
+        routines: Arc::new(crate::routines::Routines::new(&*rig.desk)),
+        skills: Arc::new(crate::skills::Skills::new(&*rig.desk)),
+        memory: Arc::new(crate::memory::Memory::new(&*rig.desk)),
+        controls: None,
+        jobs: None,
+        watching: Default::default(),
+    };
+    (worker, story)
+}
+
+fn ask(worker: &Worker, request: &str) {
+    let (ask, asked) = channel();
+    ask.send(request.to_owned()).unwrap();
+    drop(ask);
+    worker.run(&asked);
+}
+
+fn told(story: &Story) -> String {
+    let lines: Vec<String> = story.since(0).into_iter().map(|line| line.text).collect();
+    lines.join("\n")
+}
+
+#[test]
+fn watch_me_learns_a_job_and_does_it_again_after_keep() {
+    use crate::system::saw::Saw;
+    let rig = setup();
+    let (worker, story) = teacher(&rig);
+    ask(&worker, "watch me export the picture");
+    assert!(worker.watching.on(), "{}", told(&story));
+    let out = rig.desk.world().learner.clone().unwrap();
+    out.send(Saw::Keys("Ctrl+Shift+E".into())).unwrap();
+    drop(out);
+    // Nothing else is done meanwhile.
+    ask(&worker, "press enter");
+    assert!(rig.inputs().is_empty());
+    ask(&worker, "done");
+    assert!(!worker.watching.on());
+    let said = told(&story);
+    assert!(said.contains("1. Press Ctrl+Shift+E"), "{said}");
+    assert!(
+        worker
+            .routines
+            .find("notepad", "export the picture")
+            .is_none(),
+        "not before Keep"
+    );
+    worker.routines.keep_waiting().unwrap();
+    ask(&worker, "export the picture");
+    assert!(rig.inputs().contains(&Input::KeyDown(Key::Char('e'))));
+    let kept = worker.routines.find("notepad", "export the picture");
+    assert_eq!(kept.map(|one| one.worked), Some(1));
+}
+
+#[test]
+fn watch_me_refuses_typed_text_private_mode_and_a_job_with_no_name() {
+    use crate::system::saw::Saw;
+    let rig = setup();
+    let (worker, story) = teacher(&rig);
+    ask(&worker, "watch me");
+    assert!(!worker.watching.on());
+    assert!(told(&story).contains("What should I call it?"));
+    ask(&worker, "watch me fill the form");
+    let out = rig.desk.world().learner.clone().unwrap();
+    out.send(Saw::Keys("Ctrl+N".into())).unwrap();
+    out.send(Saw::Typed).unwrap();
+    drop(out);
+    ask(&worker, "I'm done");
+    assert!(told(&story).contains("which I never keep"));
+    assert!(worker.routines.waiting().is_none());
+
+    crate::settings::set(&*rig.desk, &[("private", Some("on".into()))]).unwrap();
+    ask(&worker, "watch me fill the form");
+    ask(&worker, "learn this app");
+    assert!(!worker.watching.on());
+    assert!(rig.desk.world().learner.is_none());
+    assert!(worker.skills.waiting().is_none());
+    assert!(told(&story).contains("Private mode is on"));
+}
+
+#[test]
+fn learning_an_app_reads_its_menus_and_touches_nothing() {
+    let rig = setup();
+    rig.desk.world().menus = Some(vec![crate::system::Command {
+        path: vec!["File".into(), "Export".into()],
+        keys: Some("Shift+Cmd+E".into()),
+    }]);
+    let (worker, story) = teacher(&rig);
+    // Not an app here: a request like any other.
+    ask(&worker, "learn french");
+    assert!(worker.skills.waiting().is_none());
+    ask(&worker, "learn this app");
+    assert!(
+        told(&story).contains("I read 1 command"),
+        "{}",
+        told(&story)
+    );
+    assert_eq!(story.opened().1, "skills");
+    let waiting = worker.skills.waiting().unwrap();
+    assert_eq!(waiting.guide, "## Menu: File\n- Export: Shift+Cmd+E");
+    assert!(rig.inputs().is_empty() && rig.desk.world().window_acts.is_empty());
+    assert_eq!(rig.guard.state(), State::Ready);
 }

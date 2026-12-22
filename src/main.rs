@@ -16,6 +16,7 @@ mod instant;
 mod job;
 mod jpeg;
 mod keys;
+mod learn;
 mod live;
 mod mcp;
 mod measure;

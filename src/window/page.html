@@ -329,6 +329,8 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .skill label, .addskill label { display: block; font-size: 12px; color: var(--quiet); padding: 8px 0 4px; }
 .addskill input { width: 100%; }
 .tools.roomy { display: flex; padding: 10px 0; }
+.learned { max-height: 260px; overflow: auto; margin: 8px 0; padding: 0 0 0 22px; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+div.learned { padding-left: 0; font-family: ui-monospace, Consolas, monospace; }
 .recipe { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .recipe span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .keepask { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
@@ -736,6 +738,17 @@ body.quick .ways button svg { display: none; }
           <p><b>Knowledge, never orders.</b> A skill never skips a question: sending, deleting and paying still wait for your click.</p>
         </div>
         <div class="card" id="skillwait" hidden></div>
+        <div class="card" id="guidewait" hidden></div>
+        <h3>Teach Mikuda</h3>
+        <div class="card addskill">
+          <label for="watchname">Watch me: what is the job called?</label>
+          <input id="watchname" placeholder="export as PNG" maxlength="80">
+          <p class="quiet small">Click the app's window once, then come back here and press Watch me. Do the job once, and say or type "done". Mikuda notes shortcuts and the names of what you click. Never what you type.</p>
+          <div class="tools roomy"><button type="button" id="watchme" class="main">Watch me</button></div>
+          <label for="learnname">Learn an app: which one? It must be open. Mikuda reads its menus and runs nothing.</label>
+          <input id="learnname" placeholder="Blender" maxlength="40">
+          <div class="tools roomy"><button type="button" id="learnapp">Learn it</button></div>
+        </div>
         <h3>Apps</h3>
         <div class="card" id="photoshopcard"></div>
         <div id="skilllist"></div>
@@ -2812,7 +2825,9 @@ function sureButton(label, then) {
 }
 function recipeRow(routine) {
   const row = el("div", "recipe");
-  row.append(el("span", null, routine.request), el("span", "quiet small", routine.steps + " steps"));
+  const worked = routine.worked ? " · worked " + routine.worked + (routine.worked === 1 ? " time" : " times") : "";
+  row.append(el("span", null, routine.request), el("span", "quiet small", routine.steps + (routine.steps === 1 ? " step" : " steps") + worked));
+  if (routine.words) { row.title = routine.words.join("\n"); }
   row.lastChild.style.flex = "none";
   const forget = el("button", "danger plain small", "Forget");
   forget.type = "button";
@@ -2950,6 +2965,19 @@ async function loadPhotoshop() {
   // Until it ends, even while this page is out of sight: the result must not be missed.
   if (testing) { photoshopTimer = setTimeout(loadPhotoshop, 1500); }
 }
+function stepList(words) {
+  const list = el("ol", "learned");
+  for (const one of words || []) { list.append(el("li", null, one)); }
+  return list;
+}
+/* The same as saying it in the chat, where Mikuda answers. */
+async function teach(box, start) {
+  const name = $(box).value.trim();
+  if (!name) { $(box).focus(); return; }
+  if (await post("ask", start + name)) { $(box).value = ""; closeSettings(); go("chats"); }
+}
+$("watchme").addEventListener("click", () => teach("watchname", "watch me "));
+$("learnapp").addEventListener("click", () => teach("learnname", "learn "));
 async function loadSkills() {
   loadAgents();
   const list = $("skilllist");
@@ -2973,8 +3001,32 @@ async function loadSkills() {
     no.addEventListener("click", async () => { if (await change("routine-drop") != null) { loadSkills(); } });
     both.append(keep, no);
     line.append(words, both);
-    wait.append(line);
+    wait.append(line, stepList(got.waiting.words));
   }
+  const guideWait = $("guidewait");
+  guideWait.replaceChildren();
+  guideWait.hidden = !got.learned;
+  if (got.learned) {
+    const line = el("div", "switch");
+    const words = el("span", null, "Read from " + got.learned.name);
+    words.append(el("br"), el("span", "quiet small", got.learned.count + " commands. Nothing was run. Read them, then click Keep to add them to this app's guide."));
+    const both = el("span", "row");
+    const keep = el("button", "main small", "Keep");
+    keep.type = "button";
+    keep.addEventListener("click", async () => {
+      const id = await change("guide-keep");
+      if (id != null) { skillOpen = id; loadSkills(); }
+    });
+    const no = el("button", "plain small", "No");
+    no.type = "button";
+    no.addEventListener("click", async () => { if (await change("guide-drop") != null) { loadSkills(); } });
+    both.append(keep, no);
+    line.append(words, both);
+    const all = el("div", "learned", got.learned.guide);
+    all.tabIndex = 0;
+    guideWait.append(line, all);
+  }
+  $("watchme").disabled = got.watching;
   for (const skill of got.skills) {
     const card = el("div", "card");
     const head = el("div", "switch");

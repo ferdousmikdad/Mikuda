@@ -14,13 +14,13 @@ use std::{
 
 use objc2::rc::autoreleasepool;
 use objc2_core_foundation::{
-    CFArray, CFBoolean, CFRetained, CFString, CFType, CFURL, CGPoint, CGRect, CGSize,
+    CFArray, CFBoolean, CFNumber, CFRetained, CFString, CFType, CFURL, CGPoint, CGRect, CGSize,
 };
 
 use super::screen::{self, Listed, Screens};
 use crate::{
     screen::Rect,
-    system::{AskBox, Front, Thing, WindowAction},
+    system::{AskBox, Command, Front, Thing, WindowAction, mac_keys, saw},
 };
 
 /// For one name.
@@ -497,6 +497,88 @@ pub fn in_window(front: &Front) -> Option<Vec<Thing>> {
     })
 }
 
+/// Reading every menu of a big app, on a thread of its own.
+const MENUS_WAIT: Duration = Duration::from_secs(12);
+const MENUS_READING: Duration = Duration::from_secs(10);
+const COMMANDS_AT_MOST: usize = 1500;
+/// A menu, a menu in it, and one more.
+const MENUS_DEEP: usize = 3;
+static MENUS: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
+
+/// A menu command's shortcut, in Mikuda's words.
+fn shortcut(item: &CFType) -> Option<String> {
+    let number = |name: &str| {
+        get(item, name)?
+            .downcast_ref::<CFNumber>()
+            .and_then(CFNumber::as_i64)
+    };
+    let signs = get(item, "AXMenuItemCmdChar").and_then(|value| text(&value));
+    let by_sign = signs.and_then(|signs| {
+        let mut signs = signs.chars();
+        let one = signs.next().filter(|_| signs.next().is_none())?;
+        one.is_ascii_graphic()
+            .then(|| crate::input::Key::Char(one.to_ascii_lowercase()))
+    });
+    let key = by_sign.or_else(|| {
+        let code = number("AXMenuItemCmdVirtualKey")?;
+        mac_keys::key(u16::try_from(code).ok()?)
+    })?;
+    // Command goes with it unless 8 is set.
+    let with = number("AXMenuItemCmdModifiers").unwrap_or(0);
+    let held = saw::Held {
+        ctrl: with & 4 != 0,
+        alt: with & 2 != 0,
+        shift: with & 1 != 0,
+        win: with & 8 == 0,
+    };
+    Some(saw::written(key, held, true))
+}
+
+fn commands(menu: &CFType, path: &[String], until: Instant, out: &mut Vec<Command>) {
+    let Some(menu) = facts(menu) else { return };
+    for item in &menu.children {
+        if out.len() >= COMMANDS_AT_MOST || Instant::now() >= until {
+            return;
+        }
+        let Some(item_facts) = facts(item) else {
+            continue;
+        };
+        // A line between two groups has no name.
+        if item_facts.name.is_empty() {
+            continue;
+        }
+        let mut path = path.to_vec();
+        path.push(item_facts.name.clone());
+        match item_facts.children.first() {
+            Some(inside) if path.len() <= MENUS_DEEP => commands(inside, &path, until, out),
+            Some(_) => {}
+            None => out.push(Command {
+                keys: shortcut(item),
+                path,
+            }),
+        }
+    }
+}
+
+/// Every command in the menus along the top of the screen. macOS gives them
+/// without opening one.
+pub fn menus(front: &Front) -> Option<Vec<Command>> {
+    let id = front.id.clone();
+    ask(&MENUS, MENUS_WAIT, move || {
+        let until = Instant::now() + MENUS_READING;
+        let app = app(listed(&id)?.pid)?;
+        let bar = facts(&*get(&app, "AXMenuBar")?)?;
+        let mut all = Vec::new();
+        // The first is the Apple menu, the same in every app.
+        for item in bar.children.iter().skip(1).filter_map(|item| facts(item)) {
+            for menu in &item.children {
+                commands(menu, std::slice::from_ref(&item.name), until, &mut all);
+            }
+        }
+        Some(all)
+    })
+}
+
 /// A box that asks something has few parts. Other windows are passed over.
 const PARTS_OF_A_BOX: usize = 40;
 
@@ -704,5 +786,39 @@ mod tests {
         });
         assert!(nothing.is_none() && start.elapsed() < Duration::from_secs(2));
         drop(hold);
+    }
+
+    /// By hand: reads the menus of the app in front, and runs nothing.
+    #[test]
+    #[ignore = "reads the menus of the real app in front"]
+    fn real_menus_are_read() {
+        // With the screen locked nothing is in front: any open app will do.
+        let front = screen::front()
+            .or_else(|| {
+                let window = screen::listed().into_iter().next()?;
+                Some(Front {
+                    id: window.number.to_string(),
+                    app: window.app,
+                    title: String::new(),
+                    area: Screens::now().rect(window.area),
+                    elevated: false,
+                })
+            })
+            .expect("an open window");
+        let start = Instant::now();
+        let all = menus(&front).expect("menus");
+        let took = start.elapsed();
+        let (guide, count) = crate::learn::guide_of(&all);
+        let keys = all.iter().filter(|one| one.keys.is_some()).count();
+        println!(
+            "{}: {} commands ({keys} with keys) in {took:?}; {count} kept, {} letters",
+            front.app,
+            all.len(),
+            guide.len()
+        );
+        for line in guide.lines().filter(|line| line.contains(": ")).take(12) {
+            println!("{line}");
+        }
+        assert!(count > 0);
     }
 }

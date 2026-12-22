@@ -3,13 +3,14 @@
 use windows_sys::Win32::UI::{
     Input::KeyboardAndMouse::{
         GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
-        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC,
-        MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN,
-        MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
-        MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MapVirtualKeyW, SendInput, VK_BACK,
-        VK_CAPITAL, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_HOME, VK_INSERT,
-        VK_LEFT, VK_LWIN, VK_MENU, VK_NEXT, VK_PACKET, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT,
-        VK_RMENU, VK_SHIFT, VK_SNAPSHOT, VK_SPACE, VK_TAB, VK_UP, VkKeyScanW,
+        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_CHAR,
+        MAPVK_VK_TO_VSC, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
+        MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT,
+        MapVirtualKeyW, SendInput, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END,
+        VK_ESCAPE, VK_F1, VK_HOME, VK_INSERT, VK_LEFT, VK_LWIN, VK_MENU, VK_NEXT, VK_PACKET,
+        VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RWIN, VK_SHIFT, VK_SNAPSHOT,
+        VK_SPACE, VK_TAB, VK_UP, VkKeyScanW,
     },
     WindowsAndMessaging::{
         GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_SWAPBUTTON, SM_XVIRTUALSCREEN,
@@ -21,7 +22,66 @@ use super::{MARK, real_pixels, watch};
 use crate::{
     input::{Button, Input, Key},
     screen::absolute,
+    system::saw::Held,
 };
+
+/// The modifiers down now.
+pub fn held() -> Held {
+    // SAFETY: a plain query.
+    let down = |code: u16| unsafe { GetAsyncKeyState(i32::from(code)) } as u16 & 0x8000 != 0;
+    Held {
+        ctrl: down(VK_CONTROL),
+        alt: down(VK_MENU),
+        shift: down(VK_SHIFT),
+        win: down(VK_LWIN) || down(VK_RWIN),
+    }
+}
+
+/// The key with this number, for "Watch me". `None` when it may write a sign
+/// we do not know.
+pub fn key(code: u32) -> Option<Key> {
+    let code = u16::try_from(code).ok()?;
+    // The left and right ones have numbers of their own.
+    match code {
+        0xA0 | 0xA1 => return Some(Key::Shift),
+        0xA2 | 0xA3 => return Some(Key::Ctrl),
+        0xA4 | 0xA5 => return Some(Key::Alt),
+        0x5B | 0x5C => return Some(Key::Win),
+        _ => {}
+    }
+    let named = [
+        Key::Enter,
+        Key::Tab,
+        Key::Space,
+        Key::Esc,
+        Key::Backspace,
+        Key::Delete,
+        Key::Insert,
+        Key::Home,
+        Key::End,
+        Key::PageUp,
+        Key::PageDown,
+        Key::Up,
+        Key::Down,
+        Key::Left,
+        Key::Right,
+        Key::CapsLock,
+        Key::PrintScreen,
+    ];
+    if let Some(key) = named
+        .into_iter()
+        .chain((1..=24).map(Key::F))
+        .find(|key| codes(*key).is_some_and(|codes| codes == [code]))
+    {
+        return Some(key);
+    }
+    // SAFETY: a plain lookup. The high bit marks a key that waits for the
+    // next one, such as an accent.
+    let sign = unsafe { MapVirtualKeyW(u32::from(code), MAPVK_VK_TO_CHAR) };
+    char::from_u32(sign)
+        .filter(char::is_ascii_graphic)
+        .map(|sign| Key::Char(sign.to_ascii_lowercase()))
+}
 
 fn keyboard(vk: u16, scan: u16, flags: u32) -> INPUT {
     INPUT {

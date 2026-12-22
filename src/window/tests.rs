@@ -697,19 +697,35 @@ fn skills_and_keep_in_the_window_need_a_real_press() {
         json!({"action": "click", "name": "Export"}),
     ];
     assert!(window.parts.routines.offer("Figma", "export it", steps));
-    assert_eq!(shown(&window)["waiting"]["request"], "export it");
+    let got = shown(&window);
+    assert_eq!(got["waiting"]["request"], "export it");
+    assert_eq!(got["waiting"]["words"][1], "Click \"Export\"");
+    assert_eq!(got["learned"], Value::Null);
+    window.parts.skills.offer(crate::skills::Learned {
+        name: "Blender".into(),
+        app: "blender".into(),
+        guide: "## Menu: File\n- Save".into(),
+        count: 1,
+    });
+    assert_eq!(shown(&window)["learned"]["name"], "Blender");
     let on = r#"{"id":"figma","on":true}"#;
     for (what, body) in [
         ("routine-keep", ""),
         ("skill-on", on),
         ("taste-save", "Poppins"),
         ("skill-delete", "figma"),
+        ("guide-keep", ""),
     ] {
         assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
     }
     assert!(window.parts.routines.find("figma", "export it").is_none());
 
+    assert!(window.parts.skills.waiting().is_some());
+
     desk.now_happens(user(Hand::Key));
+    assert_eq!(window.answer(&post(&at("guide-keep"), "")).status, 200);
+    assert_eq!(window.answer(&post(&at("guide-keep"), "")).status, 409);
+    window.parts.skills.delete("blender").unwrap();
     assert_eq!(window.answer(&post(&at("routine-keep"), "")).status, 200);
     assert_eq!(window.answer(&post(&at("routine-keep"), "")).status, 404);
     assert!(window.parts.routines.find("figma", "export it").is_some());

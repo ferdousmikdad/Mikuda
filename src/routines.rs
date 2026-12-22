@@ -20,6 +20,8 @@ use crate::{instant::direct, settings, system::System};
 const FILE: &str = "saved-steps.json";
 /// Most routines kept. The oldest goes first.
 const KEPT_AT_MOST: usize = 100;
+/// It is forgotten after this many failures in a row.
+const FAILS_AT_MOST: u32 = 2;
 /// Most steps in one routine.
 pub const STEPS_AT_MOST: usize = 30;
 /// What a saved step may do.
@@ -34,6 +36,10 @@ pub struct Routine {
     pub request: String,
     /// Each as the `steps` tool takes it.
     pub steps: Vec<Value>,
+    /// How often it worked.
+    pub worked: u32,
+    /// How often it failed since it last worked.
+    pub failed: u32,
 }
 
 /// The request's words, as a routine is found by them.
@@ -63,6 +69,8 @@ impl Routine {
             app: app.to_lowercase(),
             request: key(request),
             steps,
+            worked: 0,
+            failed: 0,
         };
         let fine = !routine.request.is_empty()
             && !routine.steps.is_empty()
@@ -72,11 +80,21 @@ impl Routine {
     }
 
     fn to_json(&self) -> Value {
-        json!({"app": self.app, "request": self.request, "steps": self.steps})
+        json!({
+            "app": self.app,
+            "request": self.request,
+            "steps": self.steps,
+            "worked": self.worked,
+            "failed": self.failed,
+        })
     }
 
     fn from_json(value: &Value) -> Option<Self> {
         let text = |name: &str| value.get(name)?.as_str().map(str::to_lowercase);
+        let count = |name: &str| {
+            let count = value.get(name).and_then(Value::as_u64).unwrap_or(0);
+            u32::try_from(count).unwrap_or(u32::MAX)
+        };
         let steps = value.get("steps")?.as_array()?.clone();
         let fine = !steps.is_empty() && steps.len() <= STEPS_AT_MOST && steps.iter().all(allowed);
         if !fine {
@@ -86,6 +104,8 @@ impl Routine {
             app: text("app")?,
             request: key(&text("request")?),
             steps,
+            worked: count("worked"),
+            failed: count("failed"),
         })
     }
 }
@@ -197,7 +217,26 @@ impl Routines {
         self.save(&list);
     }
 
-    /// It did not work any more: the app may have changed.
+    /// Note how a replay went. One that fails twice in a row is forgotten:
+    /// the app has changed, and nobody kept a better way.
+    pub fn went(&self, app: &str, request: &str, well: bool) {
+        let (app, request) = (app.to_lowercase(), key(request));
+        let mut list = self.lock();
+        for old in list.iter_mut() {
+            if old.app == app && old.request == request {
+                if well {
+                    old.worked = old.worked.saturating_add(1);
+                    old.failed = 0;
+                } else {
+                    old.failed += 1;
+                }
+            }
+        }
+        list.retain(|old| old.failed < FAILS_AT_MOST);
+        self.save(&list);
+    }
+
+    /// The user forgets it, or it is of no use any more.
     pub fn drop_one(&self, app: &str, request: &str) {
         let (app, request) = (app.to_lowercase(), key(request));
         let mut list = self.lock();
@@ -295,6 +334,23 @@ mod tests {
         );
         again.drop_one("photoshop", "export this as png");
         assert!(again.find("photoshop", "export this as png").is_none());
+    }
+
+    #[test]
+    fn it_counts_what_worked_and_forgets_after_two_failures_in_a_row() {
+        let (_dir, desk) = folder();
+        let routines = Routines::new(&desk);
+        assert!(routines.keep("figma", "export it", steps()));
+        let now = || Routines::new(&desk).find("figma", "export it");
+        routines.went("Figma", "Export it!", true);
+        routines.went("figma", "export it", false);
+        assert_eq!(now().map(|one| (one.worked, one.failed)), Some((1, 1)));
+        // It worked again, so the failure is forgiven.
+        routines.went("figma", "export it", true);
+        routines.went("figma", "export it", false);
+        assert_eq!(now().map(|one| (one.worked, one.failed)), Some((2, 1)));
+        routines.went("figma", "export it", false);
+        assert_eq!(now(), None);
     }
 
     #[test]

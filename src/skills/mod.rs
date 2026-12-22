@@ -15,7 +15,7 @@ use std::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{memory, settings, system::Front, system::System};
+use crate::{learn, memory, settings, system::Front, system::System, trail::BROWSERS};
 
 pub mod get;
 #[cfg(test)]
@@ -39,11 +39,6 @@ const PUT_DOWN: &str = "ready-made.json";
 const SENT_AT_MOST: usize = 5_000;
 /// Most of a guide or a taste kept, in characters.
 pub const KEPT_AT_MOST: usize = 12_000;
-/// Browsers, whose tabs are told apart by their title.
-const BROWSERS: [&str; 7] = [
-    "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc",
-];
-
 /// The skills that come with Mikuda, off until the user turns them on.
 struct Ready {
     id: &'static str,
@@ -165,8 +160,13 @@ impl Skill {
         if self.has_app(&app) {
             return true;
         }
+        self.fits_page(front)
+    }
+
+    /// Whether it is for the page in a browser in front.
+    fn fits_page(&self, front: &Front) -> bool {
         let title = front.title.to_lowercase();
-        BROWSERS.contains(&app.as_str())
+        BROWSERS.contains(&front.app.to_lowercase().as_str())
             && self
                 .titles
                 .iter()
@@ -194,6 +194,19 @@ pub struct Skills {
     folder: Option<PathBuf>,
     /// One change at a time.
     writing: Mutex<()>,
+    /// What was read from an app, kept only after a click on Keep.
+    waiting: Mutex<Option<Learned>>,
+}
+
+/// A guide read from an app's menus, waiting for Keep.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Learned {
+    pub name: String,
+    /// The program, in small letters.
+    pub app: String,
+    /// Only the parts that were read.
+    pub guide: String,
+    pub count: usize,
 }
 
 impl Skills {
@@ -203,6 +216,7 @@ impl Skills {
         let skills = Self {
             folder: system.data_folder().map(|folder| folder.join(FOLDER)),
             writing: Mutex::default(),
+            waiting: Mutex::default(),
         };
         skills.put_down_ready();
         skills
@@ -214,6 +228,7 @@ impl Skills {
         Self {
             folder: None,
             writing: Mutex::default(),
+            waiting: Mutex::default(),
         }
     }
 
@@ -286,7 +301,9 @@ impl Skills {
 
     /// The skill that is on for the window in front.
     pub fn for_front(&self, front: &Front) -> Option<Skill> {
-        self.best(|skill| skill.fits(front))
+        // A page's own skill goes before that of the browser it is in.
+        self.best(|skill| skill.fits_page(front))
+            .or_else(|| self.best(|skill| skill.fits(front)))
     }
 
     /// The skill that is on for this program, also when it is not in front.
@@ -530,6 +547,76 @@ impl Skills {
         Ok(id)
     }
 
+    fn waiting_lock(&self) -> MutexGuard<'_, Option<Learned>> {
+        self.waiting.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Offer what was read from an app. It waits for a click on Keep.
+    pub fn offer(&self, learned: Learned) {
+        *self.waiting_lock() = Some(learned);
+    }
+
+    pub fn waiting(&self) -> Option<Learned> {
+        self.waiting_lock().clone()
+    }
+
+    pub fn drop_waiting(&self) {
+        *self.waiting_lock() = None;
+    }
+
+    /// The user clicked Keep: what was read goes into that app's guide, or
+    /// into a new one. What the user wrote there stays as it is. Its id.
+    pub fn keep_waiting(&self) -> Result<String, String> {
+        let learned = self.waiting().ok_or("That is gone. Learn the app again.")?;
+        let folder = self.folder.as_ref().ok_or(NO_FOLDER)?;
+        check_text(&learned.guide)?;
+        let there = self.all().into_iter().find(|skill| {
+            // An expert's guide is its maker's: a new one is made beside it.
+            skill.has_app(&learned.app) && self.recipes(&skill.id).is_empty()
+        });
+        let id = if let Some(skill) = there {
+            self.change(&skill.id, |skill| {
+                skill.guide = with_menus(&skill.guide, &learned.guide)?;
+                skill.on = true;
+                Ok(())
+            })?;
+            skill.id
+        } else {
+            let _held = self.lock();
+            let base = id_of(&learned.name);
+            let base = if base.is_empty() { "app".into() } else { base };
+            let id = (1..100)
+                .map(|n| match n {
+                    1 => base.clone(),
+                    n => format!("{}-{n}", base.chars().take(36).collect::<String>()),
+                })
+                .find(|id| !folder.join(id).exists())
+                .ok_or(SAVE_FAILED)?;
+            let skill = Skill {
+                id: id.clone(),
+                name: learned.name.clone(),
+                apps: vec![learned.app.clone()],
+                titles: Vec::new(),
+                design: false,
+                on: true,
+                guide: with_menus(
+                    &format!(
+                        "{}.\n\n## Always\n- The parts called Menu list its commands, read from \
+                         its menus. Press a command's keys when it has some. If not, open its \
+                         menu by name, then click the command by name.",
+                        learned.name
+                    ),
+                    &learned.guide,
+                )?,
+                taste: String::new(),
+            };
+            write_skill(folder, &skill).map_err(|_| SAVE_FAILED.to_string())?;
+            id
+        };
+        self.drop_waiting();
+        Ok(id)
+    }
+
     /// Delete a skill's folder. A ready-made one is not put down again.
     pub fn delete(&self, id: &str) -> Result<(), String> {
         let folder = self.folder.as_ref().ok_or(NO_FOLDER)?;
@@ -662,6 +749,28 @@ fn write_skill(folder: &Path, skill: &Skill) -> std::io::Result<()> {
     } else {
         settings::write_safely(&place.join(TASTE), &skill.taste)
     }
+}
+
+/// A guide with new menu parts in place of its old ones.
+fn with_menus(guide: &str, menus: &str) -> Result<String, String> {
+    let mut own = String::new();
+    let mut in_menu = false;
+    for line in guide.lines() {
+        if line.starts_with("## ") {
+            in_menu = line.starts_with(learn::MENU);
+        }
+        if !in_menu {
+            own += line;
+            own.push('\n');
+        }
+    }
+    let text = format!("{}\n\n{menus}", own.trim());
+    if text.chars().count() > KEPT_AT_MOST {
+        return Err(
+            "Your guide for this app is too long to add its menus. Make it shorter.".into(),
+        );
+    }
+    Ok(text)
 }
 
 /// A guide or a taste the user wrote: not too long, and nothing private.

@@ -7,6 +7,9 @@
 //!
 //! For keys only "Esc" or "some other key" is kept. Never which key. The one
 //! exception is Tab, and only while a question waits for it.
+//!
+//! "Watch me", which the user starts, gets a little more, and only what
+//! `saw::key` allows: shortcuts and the places of clicks, never what is typed.
 
 use std::{
     ffi::c_void,
@@ -14,7 +17,7 @@ use std::{
     sync::{
         Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering},
-        mpsc,
+        mpsc::{self, SyncSender},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -32,6 +35,7 @@ use crate::{
     screen::Rect,
     system::{
         System, Touch, mac_keys,
+        saw::{self, Saw},
         tab::{Tabbed, tab},
     },
 };
@@ -93,6 +97,33 @@ pub fn alive() -> bool {
         && lock(&UNSEEN).is_none_or(|since| since.elapsed() < DEAF)
 }
 
+/// Where "Watch me" gets what the user does, while it runs.
+static LEARNER: Mutex<Option<SyncSender<Saw>>> = Mutex::new(None);
+
+pub fn watch_me(out: Option<SyncSender<Saw>>) -> bool {
+    *lock(&LEARNER) = out;
+    alive()
+}
+
+/// Tell "Watch me", if it runs. Never waits.
+fn teach(saw: impl FnOnce() -> Option<Saw>) {
+    if let Some(out) = &*lock(&LEARNER)
+        && let Some(saw) = saw()
+    {
+        let _ = out.try_send(saw);
+    }
+}
+
+fn held(event: &CGEvent) -> saw::Held {
+    let flags = CGEvent::flags(Some(event));
+    saw::Held {
+        ctrl: flags.contains(CGEventFlags::MaskControl),
+        alt: flags.contains(CGEventFlags::MaskAlternate),
+        shift: flags.contains(CGEventFlags::MaskShift),
+        win: flags.contains(CGEventFlags::MaskCommand),
+    }
+}
+
 fn tell(what: Hand, from: Whose) {
     if let Some(inbox) = INBOX.get() {
         inbox.push(Event::Hand {
@@ -126,6 +157,12 @@ fn heard(kind: CGEventType, event: &CGEvent) {
     let (x, y) = screens.to_pixels(place);
     let what = match kind {
         CGEventType::KeyDown => {
+            if from == Whose::User {
+                teach(|| {
+                    let code = u16::try_from(field(CGEventField::KeyboardEventKeycode)).ok()?;
+                    saw::key(mac_keys::key(code), held(event), true)
+                });
+            }
             if field(CGEventField::KeyboardEventKeycode) == i64::from(mac_keys::ESC) {
                 Hand::EscDown
             } else {
@@ -156,6 +193,19 @@ fn heard(kind: CGEventType, event: &CGEvent) {
             if kind == CGEventType::LeftMouseDown && mikuda {
                 touch(true, x, y, from);
             }
+            if from == Whose::User && !mikuda {
+                teach(|| {
+                    Some(Saw::Click {
+                        button: match kind {
+                            CGEventType::RightMouseDown => "right",
+                            CGEventType::OtherMouseDown => "middle",
+                            _ => "left",
+                        },
+                        at: (x, y),
+                        held: held(event).any(),
+                    })
+                });
+            }
             Hand::Press {
                 on_mikuda: mikuda,
                 at: (x, y),
@@ -163,6 +213,9 @@ fn heard(kind: CGEventType, event: &CGEvent) {
         }
         CGEventType::LeftMouseUp => {
             touch(false, x, y, from);
+            if from == Whose::User {
+                teach(|| Some(Saw::Release { at: (x, y) }));
+            }
             return;
         }
         CGEventType::ScrollWheel => Hand::Scroll,

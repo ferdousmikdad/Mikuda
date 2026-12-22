@@ -1,6 +1,6 @@
 # Skills: Mikuda knows an app the way an expert does
 
-**[new, phase 12]** **Status:** S1 to S3 built (skill files, Settings > Skills, ready-made guides and taste). Learning, direct lines and measuring are not built. The rules are in [safety.md](safety.md), section 12f.
+**[new, phase 12]** **Status:** S1 to S4 built (skill files, Settings > Skills, ready-made guides and taste, learning). Direct lines (but for Photoshop) and measuring are not built. The rules are in [safety.md](safety.md), section 12f.
 
 ## 1. In one minute
 
@@ -32,7 +32,7 @@ The guide and taste are written by us or by the user, never copied from another 
 3. **No recipe fits:** the brain gets the parts of the guide that match the request, the taste, and the list of things on screen. It plans the whole job in one answer.
 4. **A direct line is on:** the brain may use the app's commands instead of clicks ("make a frame 1080 by 1080", "set this text's font").
 5. **Design work ends with one look.** A large, clear picture of the result, so the brain can check it and fix what is off, as F2 says.
-6. **A step fails or the app changed** (a button was renamed or moved): the replay stops, the brain is asked once, and the recipe is fixed if the new way works. The skill notes how often each recipe worked.
+6. **A step fails or the app changed** (a button was renamed or moved): the replay stops, the brain is asked once, and the recipe is fixed if the new way works: what the old steps did and what the brain did after them is offered with Keep. A recipe that fails twice in a row, with no better one kept, is forgotten. The skill notes how often each recipe worked.
 
 Only the matching part of a skill is sent, so messages stay small and fast.
 
@@ -47,6 +47,13 @@ Only the matching part of a skill is sent, so messages stay small and fast.
 | By the user | Settings > Skills > New, or edit any file | The user |
 
 Mikuda tells the user each time it saves something. Nothing is learned in private mode.
+
+**[built, 2026-12-23]** How it works now:
+
+- **"Watch me export as PNG"** (said, typed, or in Settings > Skills), do the job once, then "done". The job's words are what the user says later. The steps are shown in the chat with Keep and No.
+- **What cannot be saved, with the reason said:** typed or pasted text, a drag, a click with a key held, a click on something with no name, going to another app, the same thing more than 3 times in a row, more than 30 steps. Recipes with blanks may later allow typed text.
+- **"Learn this app"** or "learn Blender". On a Mac the menus and their shortcuts are read without opening one. On Windows only the buttons and menus that show are read for now. The parts go into the app's guide as "Menu: File" and so on; learning again replaces only those. Menus with the user's own things (recent files, history, bookmarks, windows) are left out.
+- Not on Linux yet.
 
 ## 5. Taste
 

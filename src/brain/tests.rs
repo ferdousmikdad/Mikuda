@@ -2387,3 +2387,77 @@ fn a_banner_to_copy_is_known_as_work_for_photoshop() {
         assert!(!super::wants_a_design(said), "{said}");
     }
 }
+
+/// Saved steps that fail go to the brain once, and what worked is offered in
+/// their place. Nothing changes before Keep.
+#[test]
+fn saved_steps_that_fail_are_fixed_by_the_brain_and_offered() {
+    let (desk, screen, guard) = pretend::rig();
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut world = desk.world();
+        world.folder = Some(dir.path().to_owned());
+        // It was called "Export" when the steps were saved.
+        world.things = vec![listed("button", "Export As", 300)];
+    }
+    let says =
+        |delta: Value, why: &str| play(&[chunk(delta, json!(why)), "data: [DONE]\n\n".into()]);
+    let click = json!({"action": "steps", "steps": [
+        {"action": "click", "name": "Export As"}
+    ]});
+    let server = server(
+        false,
+        ms(5000),
+        vec![
+            says(json!({"content": "Red, blue."}), "stop"),
+            says(
+                json!({"tool_calls": [{"index": 0, "id": "a", "type": "function", "function":
+                    {"name": "act", "arguments": click.to_string()}}]}),
+                "tool_calls",
+            ),
+            says(json!({"content": "Exported."}), "stop"),
+        ],
+    );
+    let address = server.server.url.replace("/messages", "");
+    link::choose(&*desk, link::Service::Own, &address, "llava").unwrap();
+    let routines = Arc::new(crate::routines::Routines::new(&*desk));
+    let old = vec![
+        json!({"action": "keys", "keys": "Ctrl+Shift+E"}),
+        json!({"action": "click", "name": "Export the picture now"}),
+    ];
+    assert!(routines.keep("notepad", "save it for the web", old.clone()));
+    let story = Arc::new(crate::window::story::Story::default());
+    let worker = super::Worker {
+        guard: guard.clone(),
+        service: crate::door::Service::new(guard.clone(), screen.clone()),
+        system: desk.clone(),
+        instant: None,
+        brains: true,
+        story: story.clone(),
+        history: Arc::new(crate::history::History::new(&*desk)),
+        answer_only: Arc::default(),
+        showing: Arc::default(),
+        routines: routines.clone(),
+        skills: Arc::new(crate::skills::Skills::none()),
+        memory: Arc::new(crate::memory::Memory::new(&*desk)),
+        controls: None,
+        jobs: None,
+        watching: Default::default(),
+    };
+    let (ask, asked) = std::sync::mpsc::channel();
+    ask.send("save it for the web".to_owned()).unwrap();
+    drop(ask);
+    worker.run(&asked);
+    let told: Vec<String> = story.since(0).into_iter().map(|line| line.text).collect();
+    let fixed = [
+        json!({"action": "keys", "keys": "Ctrl+Shift+E"}),
+        json!({"action": "click", "name": "Export As"}),
+    ];
+    let waiting = routines.waiting().unwrap_or_else(|| panic!("{told:?}"));
+    assert_eq!(waiting.steps, fixed, "{told:?}");
+    assert!(told.iter().any(|line| line.contains("I fixed")), "{told:?}");
+    let kept = || routines.find("notepad", "save it for the web").unwrap();
+    assert_eq!((kept().steps, kept().failed), (old, 1));
+    routines.keep_waiting().unwrap();
+    assert_eq!((kept().steps, kept().failed), (fixed.to_vec(), 0));
+}

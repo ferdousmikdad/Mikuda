@@ -71,6 +71,50 @@ pub fn code(key: Key) -> Option<(u16, bool)> {
     }
 }
 
+/// The key with this number, as `code` would press it with no Shift.
+pub fn key(number: u16) -> Option<Key> {
+    const NAMED: [Key; 23] = [
+        Key::Ctrl,
+        Key::Alt,
+        Key::Shift,
+        Key::Win,
+        Key::RightCtrl,
+        Key::RightAlt,
+        Key::Enter,
+        Key::Tab,
+        Key::Space,
+        Key::Esc,
+        Key::Backspace,
+        Key::Delete,
+        Key::Home,
+        Key::End,
+        Key::PageUp,
+        Key::PageDown,
+        Key::Up,
+        Key::Down,
+        Key::Left,
+        Key::Right,
+        Key::CapsLock,
+        Key::Insert,
+        Key::PrintScreen,
+    ];
+    // The right Shift and Command have numbers of their own.
+    match number {
+        54 => return Some(Key::Win),
+        60 => return Some(Key::Shift),
+        _ => {}
+    }
+    NAMED
+        .into_iter()
+        .chain((1..=20).map(Key::F))
+        .chain(
+            (' '..='~')
+                .filter(|c| !c.is_ascii_uppercase())
+                .map(Key::Char),
+        )
+        .find(|key| code(*key) == Some((number, false)))
+}
+
 fn function(number: u8) -> Option<u16> {
     const CODES: [u16; 20] = [
         122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90,
@@ -113,6 +157,18 @@ mod tests {
         assert_eq!(code(Key::Char('?')), Some((44, true)));
         assert_eq!(code(Key::Char('~')), Some((50, true)));
         assert_eq!(code(Key::Char('é')), None);
+    }
+
+    #[test]
+    fn a_number_gives_its_key_back() {
+        for one in ('a'..='z').chain('0'..='9').map(Key::Char) {
+            assert_eq!(key(code(one).unwrap().0), Some(one));
+        }
+        for one in [Key::Enter, Key::Backspace, Key::F(5), Key::Down, Key::Space] {
+            assert_eq!(key(code(one).unwrap().0), Some(one));
+        }
+        assert_eq!(key(54), Some(Key::Win));
+        assert_eq!(key(500), None);
     }
 
     #[test]

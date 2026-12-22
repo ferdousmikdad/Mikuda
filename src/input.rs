@@ -54,6 +54,17 @@ pub enum Input {
 }
 
 impl Key {
+    /// Its name, as `named` reads it back.
+    #[allow(dead_code)] // Linux has no "Watch me" yet.
+    pub fn word(self) -> String {
+        match self {
+            Self::Char(c) => c.to_uppercase().to_string(),
+            Self::F(number) => format!("F{number}"),
+            Self::Win => "Win".into(),
+            other => format!("{other:?}"),
+        }
+    }
+
     pub fn named(name: &str) -> Option<Self> {
         let lower = name.to_lowercase();
         let mut chars = lower.chars();

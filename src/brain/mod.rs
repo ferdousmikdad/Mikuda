@@ -4,6 +4,7 @@
 pub mod chat;
 pub mod claude_code;
 pub mod codex;
+mod learning;
 pub mod link;
 pub mod live;
 pub mod local_files;
@@ -621,6 +622,8 @@ pub struct Worker {
     pub controls: Option<Arc<Controls>>,
     /// Longer jobs, beside the chat. None where jobs are not built.
     pub jobs: Option<Arc<Jobs>>,
+    /// "Watch me", while it runs.
+    pub watching: crate::learn::Watching,
 }
 
 /// "Show only" and "Guide": the brain's actions are pointed at on the screen
@@ -1007,6 +1010,9 @@ impl Worker {
     }
 
     fn one(&self, kept: &mut Kept, request: &str) {
+        if self.while_watching(request) {
+            return;
+        }
         if request == history::UNDO_MARK {
             self.undo_task();
             return;
@@ -1074,6 +1080,12 @@ impl Worker {
             self.change_setting(kept, change, request);
             return;
         }
+        if !kept.repeat_once
+            && let Some(ask) = crate::learn::asked(request)
+            && self.learn(ask)
+        {
+            return;
+        }
         if crate::video::asked(&instant::words::words(request)) {
             self.summarize_video(kept, request);
             return;
@@ -1113,13 +1125,18 @@ impl Worker {
         // The same request in the same app worked before: do it again from
         // the saved steps, with no brain. If they do not work any more, the
         // brain goes on from what they did.
+        // What the saved steps did before they failed.
+        let mut fixing = None;
         if self.may_act()
             && !kept.repeat_once
             && let Some(front) = self.system.front()
             && let Some(routine) = self.routines.find(&front.app, request)
         {
             match self.replay(kept, request, &routine) {
-                Some(cut) => unfinished = Some(cut),
+                Some((cut, steps)) => {
+                    unfinished = Some(cut);
+                    fixing = steps.map(|steps| (routine.app.clone(), steps));
+                }
                 None => return,
             }
         }
@@ -1397,6 +1414,27 @@ impl Worker {
         // kept only after a real click on Keep. Nothing is learned in
         // private mode.
         if ending.finished
+            && acts
+            && !settings::private(&*self.system)
+            && let Some((app, mut steps)) = fixing
+            && let Some((_, rest)) = hands.recorded()
+            && !rest.is_empty()
+        {
+            // The saved steps failed and the brain went on from there: both
+            // together are the new way.
+            steps.extend(rest);
+            if self.routines.offer(&app, request, steps.clone()) {
+                self.story.add(
+                    Who::Keep,
+                    &format!(
+                        "I fixed the saved steps for this in {app}:\n{}\nKeep them in place of \
+                         the old ones?",
+                        crate::learn::listed(&steps)
+                    ),
+                    None,
+                );
+            }
+        } else if ending.finished
             && acts
             && !kept.repeat_once
             && unfinished.is_none()
@@ -1720,13 +1758,14 @@ impl Worker {
     /// Do a request again from the steps that worked before, with no brain.
     /// Every action is read and checked as a brain's would be. `None` when
     /// it is over: done, stopped or taken over. Otherwise what the brain
-    /// needs to go on from where the steps stopped.
+    /// needs to go on from where the steps stopped, and the steps that were
+    /// done, to fix the saved ones.
     fn replay(
         &self,
         kept: &mut Kept,
         request: &str,
         routine: &routines::Routine,
-    ) -> Option<Unfinished> {
+    ) -> Option<(Unfinished, Option<Vec<serde_json::Value>>)> {
         let display = self.service.display();
         let ticket = self.guard.begin_talking().ok()?;
         let start = self.system.now();
@@ -1757,6 +1796,7 @@ impl Worker {
             let said = "Done, from the steps that worked before, with no brain.";
             display.say(said);
             self.guard.finish(ticket);
+            self.routines.went(&routine.app, request, true);
             self.story.add(
                 Who::Mikuda,
                 said,
@@ -1765,9 +1805,10 @@ impl Worker {
             self.replayed(kept, request, start, &hands, "finished", Some(said));
             return None;
         };
-        // The app has changed: these steps are of no use any more.
+        // The app has changed. The brain is asked once, and what works then
+        // is offered in place of these steps.
         self.guard.leave(ticket);
-        self.routines.drop_one(&routine.app, request);
+        self.routines.went(&routine.app, request, false);
         let why: String = why
             .lines()
             .next()
@@ -1776,9 +1817,9 @@ impl Worker {
             .take(300)
             .collect();
         self.story
-            .add(Who::Note, "The saved steps did not work any more.", None);
+            .add(Who::Note, "The saved steps did not work this time.", None);
         self.replayed(kept, request, start, &hands, "error", None);
-        Some(Unfinished {
+        let cut = Unfinished {
             request: request.into(),
             how: format!(
                 "it was done from steps saved earlier, which stopped ({why}); the app may have \
@@ -1787,7 +1828,8 @@ impl Worker {
             done: hands.done(),
             at: self.system.now(),
             behind: false,
-        })
+        };
+        Some((cut, hands.recorded().map(|(_, steps)| steps)))
     }
 
     /// Note a replay in the past and the task times.

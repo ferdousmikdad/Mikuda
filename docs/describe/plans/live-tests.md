@@ -418,3 +418,10 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 273 | Photoshop Expert on, Photoshop open, no picture shown: say "design a hiring banner in Photoshop" | The bar says "Looking for ideas on Dribbble" for up to a minute, no browser window opens, then Pixie makes its own design in that mood (not a copy of one) | ⬜ |
 | 274 | Same as 273, but press Stop while it says "Looking for ideas" | It stops at once; nothing is left open | ⬜ |
 | 275 | Turn private mode on, then ask for a design with no picture | No looking for ideas; it designs from its own guide | ⬜ |
+| 276 | In Preview or Photoshop, say "watch me export as PNG" (or Settings, Skills, Watch me). Open the menu, click Export, close the box with Esc, then say "done" | The bar says "Watching you" with Stop. After "done" the chat lists each step by its name, with Keep and No. Nothing is saved before Keep | ⬜ |
+| 277 | After Keep, say "export as PNG" in the same app | It does the same steps with no brain. Settings, Skills shows "worked 1 time" | ⬜ |
+| 278 | "Watch me write a note", type some words, "done" | It says it can't save it, as you typed text, and never shows the words | ⬜ |
+| 279 | "Watch me test", then press Stop; again, with Esc twice; again, and wait 5 minutes | Stop and Esc twice: "Nothing of it was kept". After 5 minutes it stops by itself and says so | ⬜ |
+| 280 | With an app in front (Photoshop, Blender, Notes), say "learn this app". Read the list in Settings, Skills, then Keep | A few seconds; no menu opens and nothing is clicked. The list has real commands with their right shortcuts, and no recent files, pages or window names | ⬜ |
+| 281 | After 280 ask for something in that app that has a shortcut, such as "group these layers" | It uses the shortcut at once. Windows: only the buttons that showed are known | ⬜ |
+| 282 | Keep steps for a job, then change the app so one name is gone (another language, or a renamed layer), and ask again | "The saved steps did not work this time", the brain finishes it, and the chat offers the fixed steps. After Keep they work with no brain | ⬜ |

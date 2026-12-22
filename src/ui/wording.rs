@@ -10,6 +10,8 @@ pub const DONE: &str = "Done";
 /// In Background, before a site is open.
 pub const BEHIND: &str = "My Chrome window";
 pub const JOB: &str = "1 job running";
+/// "Watch me" runs.
+pub const WATCHING: &str = "Watching you. Say \"done\" at the end";
 pub const PAUSED: &str = "Over to you";
 pub const STOPPED: &str = "Stopped";
 pub const ASKING: &str = "Shall I do this?";

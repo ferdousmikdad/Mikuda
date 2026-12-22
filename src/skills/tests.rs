@@ -276,3 +276,55 @@ fn an_expert_skill_is_added_from_a_folder_off_and_goes_before_the_small_one() {
     assert_eq!(names, ["label-box", "sources"]);
     assert!(skills.recipes("../photoshop-expert").is_empty());
 }
+
+#[test]
+fn what_was_read_from_an_app_is_kept_only_after_keep_and_leaves_the_users_words() {
+    let (home, desk) = folder();
+    let skills = Skills::new(&desk);
+    let learned = |guide: &str| Learned {
+        name: "Blender".into(),
+        app: "blender".into(),
+        guide: guide.into(),
+        count: 1,
+    };
+    let front = crate::pretend::front("1", "Blender");
+    assert!(skills.keep_waiting().is_err(), "nothing waits");
+    skills.offer(learned("## Menu: File\n- Save: Cmd+S"));
+    assert!(skills.for_front(&front).is_none());
+    assert!(!home.path().join("skills/blender").exists(), "not kept yet");
+    skills.drop_waiting();
+    assert!(skills.keep_waiting().is_err());
+
+    skills.offer(learned("## Menu: File\n- Save: Cmd+S"));
+    assert_eq!(skills.keep_waiting().unwrap(), "blender");
+    assert!(skills.waiting().is_none());
+    let sent = skills.in_words(&front, "save the file").unwrap();
+    assert!(sent.contains("Save: Cmd+S") && sent.contains("## Always"));
+
+    // Learned again: the old menus go, the user's own part stays.
+    let mine = "Blender.\n\n## Menu: File\n- Save: Cmd+S\n\n## Mine\n- Render at 50%.";
+    skills.write("blender", Some(mine), None).unwrap();
+    skills.offer(learned("## Menu: Render\n- Render Image: F12"));
+    assert_eq!(skills.keep_waiting().unwrap(), "blender");
+    let guide = skills.for_front(&front).unwrap().guide;
+    assert!(guide.contains("## Mine\n- Render at 50%."), "{guide}");
+    assert!(guide.contains("F12") && !guide.contains("Save"), "{guide}");
+}
+
+#[test]
+fn a_pages_skill_is_found_in_a_macs_browser_and_goes_before_the_browsers_own() {
+    let (_home, desk) = folder();
+    let skills = Skills::new(&desk);
+    skills.turn("google-sheets", true).unwrap();
+    skills.offer(Learned {
+        name: "Google Chrome".into(),
+        app: "google chrome".into(),
+        guide: "## Menu: File\n- New Tab: Cmd+T".into(),
+        count: 1,
+    });
+    skills.keep_waiting().unwrap();
+    let sheet = tab("Google Chrome", "Budget - Google Sheets - Google Chrome");
+    assert_eq!(skills.for_front(&sheet).unwrap().id, "google-sheets");
+    let page = tab("Google Chrome", "News - Google Chrome");
+    assert_eq!(skills.for_front(&page).unwrap().id, "google-chrome");
+}

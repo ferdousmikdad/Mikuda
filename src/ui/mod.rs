@@ -1301,9 +1301,13 @@ impl Ui {
             true
         } else {
             match mood {
-                // A job runs beside the chat: Stop stays in reach.
+                // A job or "Watch me" runs beside the chat: Stop stays in reach.
                 Mood::Idle if self.guard.beside() => {
-                    words.main = wording::JOB.into();
+                    words.main = if self.guard.learning() {
+                        wording::WATCHING.into()
+                    } else {
+                        wording::JOB.into()
+                    };
                     true
                 }
                 Mood::Idle => match song {

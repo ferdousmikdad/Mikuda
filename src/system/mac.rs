@@ -39,7 +39,7 @@ use std::{
 
 use super::{
     Abilities, AskBox, Caught, CloseAsked, Files, Front, Launch, LocalEngine, Media, OpenWindow,
-    Playing, Shell, Speaker, Stage, System, Thing, Touch, WindowAction, single_file,
+    Playing, Shell, Speaker, Stage, System, Thing, Touch, WindowAction, saw::Saw, single_file,
 };
 use crate::{
     guard::Inbox,
@@ -271,6 +271,14 @@ impl System for Mac {
 
     fn start_browser(&self) -> Result<(), String> {
         browser::start()
+    }
+
+    fn watch_me(&self, out: Option<SyncSender<Saw>>) -> bool {
+        watch::watch_me(out)
+    }
+
+    fn menus(&self, window: &Front) -> Option<Vec<super::Command>> {
+        names::menus(window)
     }
 
     fn things(&self, window: &Front) -> Option<Vec<Thing>> {
