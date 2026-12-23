@@ -10,7 +10,7 @@ use std::{
     net::{Ipv4Addr, Shutdown, TcpListener, TcpStream},
     path::PathBuf,
     sync::{
-        Arc, Mutex, MutexGuard,
+        Arc, Mutex, MutexGuard, Weak,
         atomic::{AtomicUsize, Ordering},
     },
     thread,
@@ -53,7 +53,9 @@ pub struct Service {
     job: Mutex<Option<(String, Arc<Job>)>>,
     /// How many actions run now.
     busy: AtomicUsize,
-    port: Mutex<u16>,
+    port: Arc<Mutex<u16>>,
+    /// Helpers that work side by side, each with a way in of its own.
+    parts: Mutex<Vec<Weak<Service>>>,
     /// The Chrome add-on, for Background.
     web: Arc<Web>,
     photoshop: Arc<Photoshop>,
@@ -106,7 +108,37 @@ impl Service {
             inside: Mutex::new(None),
             job: Mutex::new(None),
             busy: AtomicUsize::new(0),
-            port: Mutex::new(0),
+            port: Arc::default(),
+            parts: Mutex::default(),
+        })
+    }
+
+    /// The same for one of several helpers that work side by side: its brain
+    /// comes in by the same door, and gets only its own hands.
+    pub fn beside(&self, guard: Arc<Guard>, display: Arc<dyn Display>, lane: u8) -> Arc<Self> {
+        let part = Arc::new(Self {
+            web: self.web.beside(guard.clone(), lane),
+            photoshop: Photoshop::new(guard.clone()),
+            guard,
+            display,
+            inside: Mutex::new(None),
+            job: Mutex::new(None),
+            busy: AtomicUsize::new(0),
+            port: self.port.clone(),
+            parts: Mutex::default(),
+        });
+        let mut parts = self.parts.lock().unwrap_or_else(|e| e.into_inner());
+        parts.retain(|part| part.strong_count() > 0);
+        parts.push(Arc::downgrade(&part));
+        part
+    }
+
+    /// The part whose brain came in with this secret.
+    fn part(&self, said: &str) -> Option<Arc<Self>> {
+        let parts = self.parts.lock().unwrap_or_else(|e| e.into_inner());
+        parts.iter().filter_map(Weak::upgrade).find(|part| {
+            let inside = part.inside();
+            inside.as_ref().is_some_and(|inside| inside.secret == said)
         })
     }
 
@@ -298,6 +330,8 @@ fn visit(
     add_on: &str,
 ) -> io::Result<()> {
     let said = first_line(&mut stream)?;
+    let part = service.part(&said);
+    let service = part.as_ref().unwrap_or(service);
     // Anything else, such as a web page trying its luck, is simply dropped.
     let Some(visitor) = service.welcome(&said, outside, add_on) else {
         return Ok(());

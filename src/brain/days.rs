@@ -11,7 +11,7 @@ use crate::{
     job,
     life::{
         daily::{self, Place},
-        talk, tasks,
+        talk, tasks, team,
         when::Moment,
         you,
     },
@@ -20,6 +20,8 @@ use crate::{
 };
 
 const NO_CLOCK: &str = "I cannot read the clock of this computer yet.";
+const OTHER_AI: &str = "you chose another AI since. Turn the job on again in My day to agree to \
+                        it.";
 const NO_TIME: &str = "At what time? Say it like: every day at 10, check my sales page.";
 
 impl Worker {
@@ -178,7 +180,7 @@ impl Worker {
             .ended
             .is_some_and(|at| self.system.now().saturating_sub(at) < SOON);
         if !soon
-            || kept.alone
+            || kept.only_work()
             || kept.repeat_once
             || kept.do_it
             || !you::is_correction(request)
@@ -284,8 +286,23 @@ impl Worker {
         let lower = what.to_lowercase();
         let folder = job::folder_in(&*self.system, &what)
             .filter(|_| !web.iter().any(|word| lower.contains(word)));
+        let team = &self.life.team;
+        // "Every Monday at 9, Clipio: write the plan of the week."
+        let of_team = team::addressed(&what, |name| team.named(name).is_some())
+            .filter(|all| all.len() == 1)
+            .and_then(|all| {
+                let (name, task) = all.into_iter().next()?;
+                let id = match team.named(&name)? {
+                    team::Named::Helper(one) => one.id,
+                    team::Named::Branch(one) => one.id,
+                    team::Named::Group(_) => return None,
+                };
+                Some((id, name, task))
+            });
         let place = if remind {
             Place::Remind
+        } else if let Some((id, ..)) = &of_team {
+            Place::Team(id.clone())
         } else if let Some(folder) = folder {
             match job::may_use(&*self.system, &folder) {
                 Ok(folder) => Place::Folder(folder),
@@ -302,12 +319,16 @@ impl Worker {
             Place::Folder(_) => {
                 job::doer(&*self.system).map(|doer| (doer.written().into(), doer.name().into()))
             }
-            Place::Web if !self.system.abilities().browse => Err(web::setup::NOT_HERE.into()),
-            Place::Web if !self.service.web().ready() && !web::setup::asked(&*self.system) => {
+            Place::Web | Place::Team(_) if !self.system.abilities().browse => {
+                Err(web::setup::NOT_HERE.into())
+            }
+            Place::Web | Place::Team(_)
+                if !self.service.web().ready() && !web::setup::asked(&*self.system) =>
+            {
                 self.story.open("background");
                 Err(super::BACKGROUND_SETUP.into())
             }
-            Place::Web => choice
+            Place::Web | Place::Team(_) => choice
                 .ok_or_else(|| super::NO_BRAIN.to_string())
                 .map(|choice| (choice.written(), choice.title())),
         };
@@ -324,7 +345,11 @@ impl Worker {
         }
         let job = daily::Job {
             id: String::new(),
-            what: crate::memory::clean(&what),
+            what: crate::memory::clean(&match &of_team {
+                // Said with its name, so every list shows whose job it is.
+                Some((_, name, task)) => format!("{name}, {task}"),
+                None => what,
+            }),
             days,
             at,
             place,
@@ -403,13 +428,29 @@ impl Worker {
         match &job.place {
             Place::Remind => {}
             Place::Folder(folder) => self.daily_on_files(&job, folder, now, &let_go),
+            Place::Team(id) => {
+                let choice = Choice::saved(&*self.system);
+                if choice.as_ref().map(Choice::written).as_deref() != Some(job.brain.as_str()) {
+                    return let_go(OTHER_AI);
+                }
+                let task = team::addressed(&job.what, |name| self.life.team.named(name).is_some())
+                    .and_then(|all| all.into_iter().next())
+                    .map_or_else(|| job.what.clone(), |(_, task)| task);
+                let (how, report, waits) = self.team_alone(id, &task);
+                if how == "let go" {
+                    return let_go(&report);
+                }
+                // What waits is in the list of the helper or the branch.
+                let mut report = report;
+                if !waits.is_empty() {
+                    report += &format!("\nWaiting for your click: {}.", waits.join("; "));
+                }
+                went(how, &report, Vec::new());
+            }
             Place::Web => {
                 let choice = Choice::saved(&*self.system);
                 if choice.as_ref().map(Choice::written).as_deref() != Some(job.brain.as_str()) {
-                    return let_go(
-                        "you chose another AI since. Turn the job on again in My day to agree to \
-                         it.",
-                    );
+                    return let_go(OTHER_AI);
                 }
                 if choice.is_some_and(|choice| choice.cloud()) && settings::private(&*self.system) {
                     return let_go(settings::PRIVATE);

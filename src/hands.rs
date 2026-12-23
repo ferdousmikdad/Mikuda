@@ -1273,6 +1273,8 @@ pub struct Hands {
     /// A job the brain offered: its task and folder. The user is asked
     /// once the brain is done.
     offer: Mutex<Option<(String, Option<String>)>>,
+    /// The only sites a helper may use, in Background.
+    reach: Option<Arc<crate::reach::Reach>>,
 }
 
 impl Fruitless {
@@ -1314,7 +1316,14 @@ impl Hands {
             designing: AtomicBool::new(false),
             designed: AtomicBool::new(false),
             offer: Mutex::new(None),
+            reach: None,
         }
+    }
+
+    /// These hands are a helper's: only what is on its list.
+    pub fn within(mut self, reach: Arc<crate::reach::Reach>) -> Self {
+        self.reach = Some(reach);
+        self
     }
 
     /// The job the brain offered, once.

@@ -29,6 +29,8 @@
 | 19 | Knows you (approved 2026-12-23) | **safety** 12m | 🟦 |
 | 20 | Morning and evening talk (approved 2026-12-23) | **safety** 12n | 🟦 |
 | 21 | Bangla and character (approved 2026-12-23) | safety 12o | 🟦 |
+| 22 | Helpers (approved 2026-12-23) | safety 12p | 🟦 |
+| 23 | Branches (approved 2026-12-23) | safety 12q | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -244,6 +246,21 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] A free Bangla voice: the Mac's own (built: live test 339). Windows and Linux: none yet
 - [x] A way of speaking in a file, and the name the user chose (built: live test 340)
 - [x] Quiet in calls, films and while the user types (built: live test 341)
+
+### 22: Helpers
+- [x] Make a helper by talking: a job, sites and folders, then one click (built: live tests 342, 343)
+- [x] Each has its own notes and a list it cannot leave (built: live tests 344, 345)
+- [x] Side by side on web pages, at most 3, each in its own window (built: live test 346)
+- [x] Helpers give work to each other, and both chats show it (built: live test 347)
+- [x] Folders, and one chat for all in a folder (built: live test 348)
+
+### 23: Branches
+- [x] Make a branch by talking; Mikuda writes its book (built: live test 349)
+- [x] The manager gives out work and checks it against the book (built: live test 350)
+- [x] Two workers and a weekly job (built: live test 351)
+- [x] Its own list and a weekly AI limit, with what was used (built: live test 352)
+- [x] Six beginnings: shop, content, client work, study, home, empty (built: live test 349)
+- [x] One branch cannot see another (built: live test 353)
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -506,3 +523,5 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 19 | **Asked for and approved by the user.** **Built:** `src/life/you.rs` and the Book of You in Settings. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 791 tests. **Not tested:** the page was not looked at in a window, and no real brain worked with it. **Known:** a change is recognised by plain words (colours, spacing, letters, shapes, sizes, words), so some are missed |
 | 2026-12-23 | 20 | **Asked for and approved by the user.** **Built:** `src/life/talk.rs`, the list in My day, three switches there. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests. **Not tested:** nothing over a real day |
 | 2026-12-23 | 21 | **Asked for and approved by the user.** **Built:** `src/tongue.rs` with `src/bangla.tsv`, `src/life/manner.rs`, the Mac's Bangla voice. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests; the Mac voice made a sound file, which nobody heard. **Not tested:** the Bangla was not read by the user; nothing on a real screen; Linux not compiled. **Missing:** a Bangla voice for Windows, which needs a download |
+| 2026-12-23 | 22 | **Asked for and approved by the user.** **Built:** `src/reach.rs`, `src/life/team.rs`, `src/brain/team.rs`; the add-on holds four works at once (version 1.1). **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests, the add-on against a pretend Chrome, pictures of the page. **Not tested:** the new add-on in the real Chrome; Linux not compiled. **Different from the plan:** no helper gets the mouse |
+| 2026-12-23 | 23 | **Asked for and approved by the user.** **Built** with 22. **Size:** no library. **Checked:** as 22, with pretend brains. **Not tested:** a real branch at real work, and a real week |

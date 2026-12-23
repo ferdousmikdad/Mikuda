@@ -816,6 +816,9 @@ impl Hands {
         match action {
             Action::Look | Action::Wait(_) => Ok(()),
             Action::Open(Launch::Website(url)) => {
+                if let Some(why) = self.reach.as_ref().and_then(|reach| reach.why_not(url)) {
+                    return refused(why);
+                }
                 if for_reason || risk::risky_name(url) {
                     self.display.say(NEED_OK);
                     self.guard
@@ -863,6 +866,12 @@ impl Hands {
                     return refused("The page changed. Look again.");
                 }
                 let found = &seen["found"];
+                if let (Some(reach), Some(to)) = (&self.reach, found["address"].as_str())
+                    && to.starts_with("http")
+                    && let Some(why) = reach.why_not(to)
+                {
+                    return refused(why);
+                }
                 if let Some(what) = check_click(found, name, for_reason)? {
                     self.confirm_behind(ticket, behind, &what)?;
                 }
@@ -906,6 +915,12 @@ impl Hands {
                 // Enter and Space press whatever has the keyboard.
                 let control = found["field"] != true && found["top"] != true && found.is_object();
                 let named = if control && matches!(key, "Enter" | " ") {
+                    if let (Some(reach), Some(to)) = (&self.reach, found["address"].as_str())
+                        && to.starts_with("http")
+                        && let Some(why) = reach.why_not(to)
+                    {
+                        return refused(why);
+                    }
                     if names(found).is_empty() {
                         return refused(NO_NAME);
                     }
@@ -959,8 +974,12 @@ impl Hands {
         }
     }
 
-    /// Why nothing of this page may be shown or done, if it is private.
+    /// Why nothing of this page may be shown or done: it is private, or not on
+    /// a helper's list.
     fn private_page(&self, url: &str) -> Option<String> {
+        if let Some(why) = self.reach.as_ref().and_then(|reach| reach.why_not(url)) {
+            return Some(why);
+        }
         let names = private::names(self.guard.system());
         private::why("chrome", "", Some(url), &names).map(|why| {
             format!(

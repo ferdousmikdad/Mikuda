@@ -3084,3 +3084,300 @@ fn unfinished_work_waits_and_earlier_work_goes_out_only_when_allowed() {
     office.ask(&["finish that thing from yesterday"]);
     assert!(sent(&office));
 }
+
+/// What a brain says in words.
+fn tells(text: &str) -> Play {
+    play(&[
+        chunk(json!({"content": text}), json!("stop")),
+        "data: [DONE]\n\n".into(),
+    ])
+}
+
+/// A brain that opens this address or clicks this name.
+fn acts(step: Value) -> Play {
+    let input = json!({"action": "steps", "steps": [step]});
+    play(&[
+        chunk(
+            json!({"tool_calls": [{"index": 0, "id": "a", "type": "function", "function":
+                {"name": "act", "arguments": input.to_string()}}]}),
+            json!("tool_calls"),
+        ),
+        "data: [DONE]\n\n".into(),
+    ])
+}
+
+fn helper(office: &Office, name: &str, sites: &[&str]) -> crate::life::team::Helper {
+    office
+        .worker
+        .life
+        .team
+        .add_helper(crate::life::team::Helper {
+            name: name.into(),
+            job: "Look at the shop".into(),
+            keys: crate::reach::Keys {
+                sites: sites.iter().map(|one| (*one).to_owned()).collect(),
+                folders: Vec::new(),
+            },
+            ..Default::default()
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_helper_cannot_touch_what_is_not_on_its_list() {
+    use crate::web::pretend::{AddOn, part};
+    let office = Office::new(vec![
+        tells("Red, blue."),
+        acts(json!({"action": "website", "target": "https://evil.example/x"})),
+        acts(json!({"action": "click", "name": "Next"})),
+        acts(json!({"action": "website", "target": "https://shop.example/orders"})),
+        acts(json!({"action": "click", "name": "Away"})),
+        acts(json!({"action": "click", "name": "Next"})),
+        tells("There are 2 orders."),
+    ]);
+    office
+        .worker
+        .memory
+        .remember("the user likes purple")
+        .unwrap();
+    let nova = helper(&office, "Nova", &["shop.example"]);
+    let mut away = part("link", "Away", (300, 100, 100, 40));
+    away.address = Some("https://evil.example/y".into());
+    // The page that is open is not on the list.
+    let add_on = AddOn::new(
+        office.worker.service.web(),
+        vec![part("button", "Next", (100, 100, 100, 40)), away],
+    );
+    office.ask(&["Nova, look at the orders"]);
+    let done = add_on.chrome().done.clone();
+    let told = office.told();
+    assert_eq!(add_on.did(), ["open", "click"], "{told:?}");
+    assert_eq!(done[0]["url"], "https://shop.example/orders");
+    let heard = format!("{:?}", office.heard.lock().unwrap());
+    assert!(heard.contains("is not on the list of Nova"), "{heard}");
+    // Nothing of the other page, and nothing Mikuda knows about the user.
+    assert!(!heard.contains("mail.example.com/inbox"), "{heard}");
+    assert!(!heard.contains("purple"));
+    assert!(office.desk.world().sent.is_empty());
+    let lines = office.story.since(0);
+    let answer = lines
+        .iter()
+        .find(|line| line.text == "There are 2 orders.")
+        .unwrap();
+    assert_eq!(answer.chat, nova.chat());
+    assert_eq!(answer.by.as_deref(), Some("Nova"));
+}
+
+#[test]
+fn a_helper_with_no_sites_only_answers_and_hands_work_on() {
+    let office = Office::new(vec![
+        tells("Red, blue."),
+        tells("Here is the plan.\n@Rio: write the post"),
+        tells("The post is written."),
+    ]);
+    let nova = helper(&office, "Nova", &[]);
+    let rio = helper(&office, "Rio", &[]);
+    office.ask(&["@Nova plan the week"]);
+    let lines = office.story.since(0);
+    let all: Vec<String> = lines
+        .iter()
+        .map(|line| format!("{}|{}", line.chat, line.text))
+        .collect();
+    let (nova, rio) = (nova.chat(), rio.chat());
+    assert_eq!(
+        all,
+        [
+            format!("{nova}|plan the week"),
+            format!("{nova}|Here is the plan."),
+            format!("{nova}|Nova gave this to @Rio."),
+            format!("{rio}|From Nova: write the post"),
+            format!("{rio}|The post is written."),
+        ]
+    );
+    // Neither got a tool.
+    let heard = office.heard.lock().unwrap();
+    assert!(heard[1..].iter().all(|(_, asked)| asked["tools"].is_null()));
+    assert!(office.desk.world().sent.is_empty());
+}
+
+#[test]
+fn several_side_by_side_leave_the_risky_step_and_end_with_the_whole() {
+    use crate::web::pretend::{AddOn, part};
+    // Both get the same answers, in whatever order they come.
+    let office = Office::new(vec![
+        tells("Red, blue."),
+        acts(json!({"action": "click", "name": "Send"})),
+        tells("Not sent."),
+        tells("Not sent."),
+        tells("Not sent."),
+    ]);
+    helper(&office, "Nova", &["mail.example.com"]);
+    helper(&office, "Rio", &[]);
+    let add_on = AddOn::new(
+        office.worker.service.web(),
+        vec![part("button", "Send", (300, 100, 100, 40))],
+    );
+    office.ask(&["Nova and Rio, look at the mail"]);
+    let told = office.told();
+    assert!(
+        told.iter().any(|line| line.contains("Not sent.")),
+        "{told:?}"
+    );
+    // Nobody was asked, and nothing risky was done.
+    assert!(!add_on.did().contains(&"click".to_string()));
+    assert_eq!(office.worker.guard.state(), State::Ready);
+    assert!(office.desk.world().sent.is_empty());
+}
+
+#[test]
+fn a_part_ends_with_the_whole_and_can_never_use_the_computer() {
+    let (desk, screen, guard) = pretend::rig();
+    let ticket = guard.begin_talking().unwrap();
+    guard.only_behind(ticket).unwrap();
+    guard.only_alone(ticket).unwrap();
+    let part = Guard::part_of(guard.clone(), ticket, 1, screen.clone());
+    let own = part.begin_talking().unwrap();
+    assert!(own > ticket);
+    assert!(part.send_behind(own, || ()).is_ok());
+    assert!(part.hands_off(own).is_err());
+    assert!(part.only_design(own).is_err());
+    assert!(matches!(part.ask(own, "Send"), Err(Trouble::Refused(_))));
+    assert_eq!(part.take_left(), ["Send"]);
+    // The end of one is not the end of all.
+    part.leave(own);
+    assert_eq!(guard.state(), State::Running);
+    let own = part.begin_talking().unwrap();
+    guard.stop();
+    let mut sent = false;
+    assert!(part.send_behind(own, || sent = true).is_err());
+    assert!(!sent && part.check(own).is_err());
+    assert!(part.begin_talking().is_err(), "it does not begin again");
+    assert!(desk.world().sent.is_empty());
+}
+
+fn acorn(office: &Office) -> crate::life::team::Branch {
+    let team = &office.worker.life.team;
+    let keys = crate::reach::Keys::default();
+    let (branch, _) = team
+        .add_branch(
+            "Acorn",
+            keys.clone(),
+            "# Acorn\nNever say cheap.",
+            &[("Writer", "Write posts.")],
+        )
+        .unwrap();
+    team.add_branch("Birch", keys, "# Birch\nThe plan is orange.", &[])
+        .unwrap();
+    branch
+}
+
+#[test]
+fn a_manager_gives_work_checks_it_against_the_book_and_reports() {
+    let office = Office::new(vec![
+        tells("Red, blue."),
+        tells("@Nova: write one post"),
+        tells("A cheap post."),
+        tells("@Nova: say it without cheap"),
+        tells("A fair post."),
+        tells("The post is ready: A fair post."),
+    ]);
+    let branch = acorn(&office);
+    office.ask(&["Acorn, I need a post for today"]);
+    let told = office.told();
+    assert!(
+        told.contains(&"The post is ready: A fair post.".to_string()),
+        "{told:?}"
+    );
+    let heard = office.heard.lock().unwrap();
+    assert_eq!(heard.len(), 6);
+    let asked: Vec<String> = heard.iter().map(|(_, one)| one.to_string()).collect();
+    assert!(
+        asked[1..]
+            .iter()
+            .all(|one| one.contains("Never say cheap."))
+    );
+    assert!(asked[1..].iter().all(|one| !one.contains("orange")));
+    assert!(asked[3].contains("A cheap post.") && asked[5].contains("A fair post."));
+    let now = crate::life::when::Moment::now(&*office.desk).unwrap();
+    let used = office
+        .worker
+        .life
+        .team
+        .branch(&branch.id)
+        .unwrap()
+        .used(now.day);
+    assert_eq!(used.0, 5);
+}
+
+#[test]
+fn a_branch_over_its_limit_asks_no_ai() {
+    let office = Office::new(vec![tells("Red, blue.")]);
+    let branch = acorn(&office);
+    let team = &office.worker.life.team;
+    team.change_branch(&branch.id, |one| one.limit = 0).unwrap();
+    office.ask(&["Acorn, I need a post", "Nova, write a post"]);
+    let told = office.told().join("\n");
+    assert_eq!(told.matches("used its 0 AI answers").count(), 2, "{told}");
+    assert_eq!(office.heard.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_weekly_job_of_a_branch_works_by_the_clock() {
+    let office = Office::new(vec![
+        tells("Red, blue."),
+        tells("@Nova: write the plan"),
+        tells("Monday: one post."),
+        tells("The plan: Monday, one post."),
+    ]);
+    let branch = acorn(&office);
+    let now = crate::life::when::Moment::now(&*office.desk).unwrap();
+    let brain = super::Choice::saved(&*office.desk).unwrap().written();
+    let life = &office.worker.life;
+    let job = crate::life::daily::Job {
+        id: String::new(),
+        what: "Acorn, write the plan of the week".into(),
+        days: [true; 7],
+        at: now.minute() + 1,
+        place: crate::life::daily::Place::Team(branch.id.clone()),
+        brain,
+        on: true,
+        seen: 0,
+        fails: 0,
+        last: None,
+        waits: Vec::new(),
+    };
+    let id = life.daily.keep(job, now).unwrap().id;
+    office.ask(&[&format!("{}{id}", crate::life::daily::DAILY_MARK)]);
+    let last = life.daily.find(&id).unwrap().last.unwrap();
+    assert_eq!(last.how, "finished", "{:?}", office.told());
+    assert_eq!(last.report, "The plan: Monday, one post.");
+    assert!(
+        office.heard.lock().unwrap()[1]
+            .1
+            .to_string()
+            .contains("The person asks: \\\"write the plan of the week")
+    );
+}
+
+#[test]
+fn a_helper_is_made_only_by_a_real_click() {
+    let office = Office::new(Vec::new());
+    office.ask(&[
+        "make a helper called Nova",
+        "Look at my shop",
+        "shop.example",
+    ]);
+    // Nobody clicked, so there is none.
+    assert!(office.worker.life.team.helpers().is_empty());
+    let asked = office.screen.asked.lock().unwrap().clone();
+    assert!(
+        format!("{asked:?}").contains("New helper Nova: Look at my shop. May use: shop.example"),
+        "{asked:?}"
+    );
+    office.ask(&["make a helper called Nova", "cancel"]);
+    assert!(
+        office
+            .told()
+            .contains(&"Okay, nothing was made.".to_string())
+    );
+}

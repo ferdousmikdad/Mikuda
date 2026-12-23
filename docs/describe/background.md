@@ -21,6 +21,7 @@
 - The actions: begin, open, see, exact (a picture for Confirm), at and focus (what is there), hover, click, type, key, scroll, history, reload, end.
 - Every message has the number of the work. After a stop, the guard sends nothing more, and the add-on refuses the old number.
 - The add-on looks for Mikuda when Chrome starts and twice a minute after that. If it is not there, Mikuda starts Chrome without a window and waits up to 40 s.
+- **[new, 2026-12-23]** The add-on can hold four works side by side, each in a window of its own, for helpers ([safety.md](safety.md), 12p). Closing one window ends only that work.
 - When Mikuda is newer, it writes the new files at its start and tells the add-on once to read them again.
 
 ## 3. Setting it up, once

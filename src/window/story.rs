@@ -31,10 +31,11 @@ pub struct Line {
     pub used: Option<String>,
     /// The agent that said it, when it was not Mikuda.
     pub by: Option<String>,
-    /// Whose chat it is in: `MIKUDA` or `DESIGN`.
-    pub chat: &'static str,
+    /// Whose chat it is in: `MIKUDA`, `DESIGN`, or "helper:", "branch:" and
+    /// "group:" with which one.
+    pub chat: String,
     /// The chat it leads to, when clicked.
-    pub link: Option<&'static str>,
+    pub link: Option<String>,
 }
 
 /// The chats: Mikuda's own, and that of the Head of Design and its experts.
@@ -53,7 +54,7 @@ pub struct Story(
 /// Which chat this work's lines go to, and the request it started with.
 #[derive(Default)]
 struct Now {
-    chat: Option<&'static str>,
+    chat: Option<String>,
     asked: Option<String>,
 }
 
@@ -90,9 +91,9 @@ impl Story {
                     asked: Some(text.trim().into()),
                 };
             }
-            now.chat.unwrap_or(MIKUDA)
+            now.chat.clone().unwrap_or_else(|| MIKUDA.into())
         };
-        self.put(by, who, text, (took, used), chat, None);
+        self.put(by, who, text, (took, used), &chat, None);
     }
 
     /// From now on this work is the Head of Design's: Mikuda's chat says so,
@@ -100,10 +101,10 @@ impl Story {
     pub fn hand_over(&self, expert: &str) {
         let asked = {
             let mut now = self.2.lock().unwrap_or_else(|e| e.into_inner());
-            if now.chat == Some(DESIGN) {
+            if now.chat.as_deref() == Some(DESIGN) {
                 return;
             }
-            now.chat = Some(DESIGN);
+            now.chat = Some(DESIGN.into());
             now.asked.clone()
         };
         let lead = crate::skills::LEAD;
@@ -116,14 +117,34 @@ impl Story {
         self.put(None, Who::Note, &gave, (None, None), DESIGN, None);
     }
 
+    /// From now on the lines go to this chat, or with `None` to Mikuda's.
+    pub fn turn(&self, chat: Option<&str>) {
+        self.2.lock().unwrap_or_else(|e| e.into_inner()).chat = chat.map(String::from);
+    }
+
+    /// One line in this chat, whatever the work is.
+    pub fn say_in(&self, chat: &str, by: Option<&str>, who: Who, text: &str) {
+        self.put(by, who, text, (None, None), chat, None);
+    }
+
+    /// "Gave this to @Nova." in Mikuda's chat, which leads to hers.
+    pub fn lead_to(&self, chat: &str, words: &str) {
+        self.link_in(MIKUDA, words, chat);
+    }
+
+    /// The same in another chat.
+    pub fn link_in(&self, chat: &str, words: &str, to: &str) {
+        self.put(None, Who::Note, words, (None, None), chat, Some(to));
+    }
+
     fn put(
         &self,
         by: Option<&str>,
         who: Who,
         text: &str,
         (took, used): (Option<Duration>, Option<String>),
-        chat: &'static str,
-        link: Option<&'static str>,
+        chat: &str,
+        link: Option<&str>,
     ) {
         let text = text.trim();
         if text.is_empty() {
@@ -145,8 +166,8 @@ impl Story {
             took,
             used,
             by: by.map(String::from),
-            chat,
-            link,
+            chat: chat.into(),
+            link: link.map(String::from),
         });
         if story.0.len() > LINES {
             story.0.pop_front();
@@ -205,12 +226,14 @@ mod tests {
         story.add_by(Some("Pixie"), Who::Mikuda, "Ready.", None, None);
         story.add(Who::You, "what time is it", None);
         story.add(Who::Mikuda, "10:41.", None);
-        let all: Vec<(&str, String, Option<&str>)> = story
+        let all: Vec<(String, String, Option<String>)> = story
             .since(0)
             .into_iter()
             .map(|line| (line.chat, line.text, line.link))
             .collect();
-        let line = |chat, text: &str, link| (chat, text.to_string(), link);
+        let line = |chat: &str, text: &str, link: Option<&str>| {
+            (chat.to_string(), text.to_string(), link.map(String::from))
+        };
         assert_eq!(
             all,
             [

@@ -15,7 +15,7 @@ pub mod pretend;
 mod tests;
 
 use std::{
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, Weak},
     time::Duration,
 };
 
@@ -39,19 +39,26 @@ pub const NO_PAGE: &str =
 
 type Put = Arc<dyn Fn(Value) + Send + Sync>;
 
+/// The one line to the add-on, for all that work through it.
 #[derive(Default)]
-struct Inner {
+struct Line {
     /// The add-on's line and its number.
-    line: Option<(u64, Put)>,
+    now: Option<(u64, Put)>,
     lines: u64,
     number: u64,
+    /// It was told once that its files are newer now.
+    renewed: bool,
+    /// Helpers that work side by side, each in a window of its own.
+    parts: Vec<Weak<Web>>,
+}
+
+#[derive(Default)]
+struct Inner {
     /// The answer that is waited for, and the answer once it came.
     waiting: Option<u64>,
     answer: Option<Value>,
     /// The work the add-on does something for now.
     work: Option<Ticket>,
-    /// It was told once that its files are newer now.
-    renewed: bool,
 }
 
 /// What an action came to, when the work goes on.
@@ -65,6 +72,9 @@ pub enum Reply {
 
 pub struct Web {
     guard: Arc<Guard>,
+    line: Arc<Mutex<Line>>,
+    /// Which of Mikuda's Chrome windows: 0 is its usual one.
+    lane: u8,
     inner: Mutex<Inner>,
 }
 
@@ -72,8 +82,32 @@ impl Web {
     pub fn new(guard: Arc<Guard>) -> Arc<Self> {
         Arc::new(Self {
             guard,
+            line: Arc::default(),
+            lane: 0,
             inner: Mutex::default(),
         })
+    }
+
+    /// The same line for one of several helpers, with a window of its own.
+    pub fn beside(&self, guard: Arc<Guard>, lane: u8) -> Arc<Self> {
+        let part = Arc::new(Self {
+            guard,
+            line: self.line.clone(),
+            lane,
+            inner: Mutex::default(),
+        });
+        let mut line = self.line();
+        line.parts.retain(|part| part.strong_count() > 0);
+        line.parts.push(Arc::downgrade(&part));
+        part
+    }
+
+    fn line(&self) -> MutexGuard<'_, Line> {
+        self.line.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn parts(&self) -> Vec<Arc<Self>> {
+        self.line().parts.iter().filter_map(Weak::upgrade).collect()
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -83,30 +117,33 @@ impl Web {
     /// The add-on came in. `send` must not wait. None when one is in
     /// already, such as from another Chrome profile.
     pub fn join(&self, send: impl Fn(Value) + Send + Sync + 'static) -> Option<u64> {
-        let mut inner = self.lock();
-        if inner.line.is_some() {
+        let mut line = self.line();
+        if line.now.is_some() {
             return None;
         }
-        inner.lines += 1;
-        let number = inner.lines;
-        inner.line = Some((number, Arc::new(send)));
+        line.lines += 1;
+        let number = line.lines;
+        line.now = Some((number, Arc::new(send)));
         Some(number)
     }
 
     /// The add-on is gone.
     pub fn leave(&self, line: u64) {
-        let work = {
-            let mut inner = self.lock();
-            if inner
-                .line
-                .as_ref()
-                .is_none_or(|(number, _)| *number != line)
-            {
+        {
+            let mut now = self.line();
+            if now.now.as_ref().is_none_or(|(number, _)| *number != line) {
                 return;
             }
-            inner.line = None;
-            inner.work.take()
-        };
+            now.now = None;
+        }
+        self.lost();
+        for part in self.parts() {
+            part.lost();
+        }
+    }
+
+    fn lost(&self) {
+        let work = self.lock().work.take();
         if let Some(work) = work {
             self.guard.browser(work, Browser::Lost);
         }
@@ -116,7 +153,7 @@ impl Web {
     pub fn heard(&self, said: Value) {
         if let Some(version) = said["hello"].as_str() {
             // Its files were renewed at the start: let Chrome read them again.
-            if version != setup::version() && !std::mem::replace(&mut self.lock().renewed, true) {
+            if version != setup::version() && !std::mem::replace(&mut self.line().renewed, true) {
                 self.put(json!({"do": "renew"}));
             }
             return;
@@ -128,34 +165,52 @@ impl Web {
                 "cancelled" => Browser::Cancelled,
                 _ => return,
             };
-            // Only for the work it was said about.
-            let work = self.lock().work;
-            if let Some(work) = work.filter(|work| said["work"].as_u64() == Some(*work)) {
-                self.guard.browser(work, what);
+            self.news(&said, what);
+            for part in self.parts() {
+                part.news(&said, what);
             }
             return;
         }
-        let mut inner = self.lock();
-        if inner.waiting.is_some() && said["number"].as_u64() == inner.waiting {
-            inner.waiting = None;
-            inner.answer = Some(said);
+        for part in self.parts() {
+            if part.answered(&said) {
+                return;
+            }
+        }
+        self.answered(&said);
+    }
+
+    /// Only for the work it was said about.
+    fn news(&self, said: &Value, what: Browser) {
+        let work = self.lock().work;
+        if let Some(work) = work.filter(|work| said["work"].as_u64() == Some(*work)) {
+            self.guard.browser(work, what);
         }
     }
 
+    /// Whether this was the answer that is waited for here.
+    fn answered(&self, said: &Value) -> bool {
+        let mut inner = self.lock();
+        let ours = inner.waiting.is_some() && said["number"].as_u64() == inner.waiting;
+        if ours {
+            inner.waiting = None;
+            inner.answer = Some(said.clone());
+        }
+        ours
+    }
+
     pub fn ready(&self) -> bool {
-        self.lock().line.is_some()
+        self.line().now.is_some()
     }
 
     fn put(&self, message: Value) {
-        let line = self.lock().line.clone();
+        let line = self.line().now.clone();
         if let Some((_, send)) = line {
             send(message);
         }
     }
 
-    /// Wait for the add-on, starting Chrome if it does not run, and begin
-    /// this work in its window. True if a page is open there already.
-    pub fn begin(&self, ticket: Ticket) -> Result<bool, Trouble> {
+    /// Wait for the add-on, starting Chrome if it does not run.
+    pub fn reach(&self, ticket: Ticket) -> Result<(), Trouble> {
         let system = self.guard.system();
         if !self.ready() {
             let _ = system.start_browser();
@@ -168,8 +223,15 @@ impl Web {
                 self.guard.wait(ticket, Duration::from_millis(100))?;
             }
         }
+        Ok(())
+    }
+
+    /// Wait for the add-on, starting Chrome if it does not run, and begin
+    /// this work in its window. True if a page is open there already.
+    pub fn begin(&self, ticket: Ticket) -> Result<bool, Trouble> {
+        self.reach(ticket)?;
         self.lock().work = Some(ticket);
-        let why = match self.ask(ticket, "begin", json!({}))? {
+        let why = match self.ask(ticket, "begin", json!({"lane": self.lane}))? {
             Reply::Ok(now) if now["front"] != true => return Ok(now["open"] == true),
             Reply::Ok(_) => YOURS,
             _ => NOT_REACHED,
@@ -191,11 +253,15 @@ impl Web {
     /// work is over, and the waiting ends with the work.
     pub fn ask(&self, ticket: Ticket, what: &str, mut parts: Value) -> Result<Reply, Trouble> {
         let number = {
+            let number = {
+                let mut line = self.line();
+                line.number += 1;
+                line.number
+            };
             let mut inner = self.lock();
-            inner.number += 1;
-            inner.waiting = Some(inner.number);
+            inner.waiting = Some(number);
             inner.answer = None;
-            inner.number
+            number
         };
         parts["do"] = what.into();
         parts["number"] = number.into();

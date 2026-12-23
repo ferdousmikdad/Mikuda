@@ -502,6 +502,8 @@ pub struct Guard {
     learning: AtomicBool,
     /// What a brain may see: see `sight`.
     pub eyes: Eyes,
+    /// The work this one is a part of, when helpers work side by side.
+    whole: Option<(Arc<Guard>, Ticket)>,
 }
 
 impl Guard {
@@ -511,6 +513,7 @@ impl Guard {
             display,
             trial: false,
             eyes: Eyes::default(),
+            whole: None,
             inbox: Inbox::default(),
             inner: Mutex::new(Inner {
                 state: State::Ready,
@@ -556,6 +559,25 @@ impl Guard {
         }
     }
 
+    /// A guard for one of up to 255 helpers that work side by side, as a part
+    /// of this work of `whole`. It can only ever work in a Chrome window of its
+    /// own, nobody can say yes to it, and it ends when the whole ends.
+    pub fn part_of(whole: Arc<Guard>, ticket: Ticket, lane: u8, display: Arc<dyn Display>) -> Self {
+        let mut part = Self::new(whole.system.clone(), display);
+        part.trial = whole.trial;
+        // Its numbers are its own: the add-on knows work by them.
+        part.lock().run = ((ticket << 8) | u64::from(lane)) << 20;
+        part.whole = Some((whole, ticket));
+        part
+    }
+
+    /// Whether the work this is a part of has ended.
+    fn whole_over(&self) -> bool {
+        self.whole
+            .as_ref()
+            .is_some_and(|(whole, ticket)| whole.is_over(*ticket))
+    }
+
     /// For the `try` commands only. The watchers are still needed.
     pub fn for_trial(mut self) -> Self {
         self.trial = true;
@@ -577,10 +599,18 @@ impl Guard {
 
     /// Read the inbox, then run `then`, under one lock.
     fn with<T>(&self, then: impl FnOnce(&mut Inner, &mut Tell) -> T) -> T {
+        self.with_whole(self.whole_over(), then)
+    }
+
+    /// The same, when it is known whether the whole work is over.
+    fn with_whole<T>(&self, over: bool, then: impl FnOnce(&mut Inner, &mut Tell) -> T) -> T {
         let mut tell = Tell::default();
         let result = {
             let mut inner = self.lock();
             self.read(&mut inner, &mut tell);
+            if over && matches!(inner.state, State::Running | State::Asking) {
+                self.end(&mut inner, &mut tell, State::Stopped);
+            }
             let result = then(&mut inner, &mut tell);
             // However a question ended, Tab is the user's own again.
             let tab = Self::tab_time(&inner);
@@ -927,6 +957,9 @@ impl Guard {
 
     fn start(&self, source: Source, care: Care, words_only: bool) -> Result<Ticket, String> {
         self.with(|inner, tell| {
+            if self.whole.is_some() && inner.state == State::Stopped {
+                return Err("The whole work was stopped.".into());
+            }
             if !words_only && !self.may_act() {
                 return Err("Mikuda cannot control this computer yet.".into());
             }
@@ -965,9 +998,11 @@ impl Guard {
             inner.care = care;
             inner.words_only = words_only;
             inner.pointing = false;
-            inner.behind = false;
+            // One of several side by side never uses the computer, and nobody
+            // is asked.
+            inner.behind = self.whole.is_some();
             inner.everything = false;
-            inner.alone = false;
+            inner.alone = self.whole.is_some();
             inner.designing = false;
             inner.design_runs = false;
             inner.touched = None;
@@ -1062,6 +1097,9 @@ impl Guard {
 
     /// The brain has used the screen and is thinking again.
     pub fn between_actions(&self, ticket: Ticket) -> Result<(), Trouble> {
+        if let Some((whole, whole_ticket)) = &self.whole {
+            whole.between_actions(*whole_ticket)?;
+        }
         self.with(|inner, tell| {
             Self::alive(inner, ticket)?;
             self.wound_down(inner, tell)?;
@@ -1138,7 +1176,28 @@ impl Guard {
     /// runs under the lock, so nothing can be sent after a stop. It must not
     /// wait.
     pub fn send_behind(&self, ticket: Ticket, send: impl FnOnce()) -> Result<(), Trouble> {
-        self.with(|inner, _| {
+        let Some((whole, whole_ticket)) = &self.whole else {
+            return self.send_now(ticket, false, send);
+        };
+        // Under both locks, so a stop of the whole stops this too.
+        let mut sent = Err(Trouble::Ended);
+        let mut send = Some(send);
+        let mut now: Box<dyn FnMut() + '_> = Box::new(|| {
+            if let Some(send) = send.take() {
+                sent = self.send_now(ticket, false, send);
+            }
+        });
+        whole.send_whole(*whole_ticket, &mut *now)?;
+        drop(now);
+        sent
+    }
+
+    fn send_whole(&self, ticket: Ticket, send: &mut dyn FnMut()) -> Result<(), Trouble> {
+        self.send_now(ticket, false, send)
+    }
+
+    fn send_now(&self, ticket: Ticket, over: bool, send: impl FnOnce()) -> Result<(), Trouble> {
+        self.with_whole(over, |inner, _| {
             Self::alive(inner, ticket)?;
             if !inner.behind || inner.designing {
                 return Err(Trouble::Refused(NOT_BEHIND.into()));
@@ -1156,6 +1215,9 @@ impl Guard {
         // With no bar there is no Stop button, so nothing runs.
         if !self.display.can_ask() {
             return Err(Trouble::Refused(NO_BAR.into()));
+        }
+        if self.whole.is_some() {
+            return Err(Trouble::Refused(ONLY_BEHIND.into()));
         }
         self.with(|inner, _| {
             Self::alive(inner, ticket)?;

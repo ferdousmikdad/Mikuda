@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mikuda",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Lets Mikuda work in its own Chrome window while your mouse and keyboard stay free.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqtvJK2amWP0fIHzTkQTBmy5G2EtXIcxShDvfOLWndchIWMVlWHCUm/axKnmnQZ0U1ysY/pryflFKZSTj5EsIEVXqqOSF6gYxLWD+Eho5/1k0kWV8W3HWhW1ZsRNNuwyNL0tKHIWO9AcF5P5APXrNDG54JZfOUNC2/gyNx/eULYZzk5XtYYODDFvD4UTzjDnIEMIW0VPE90WIBOgixBa/zCBbw0fhK7BRvxDijSxIIeLUQhyIOA2dUJHh+zyEJa0SyHHlY1uvPw1xNBq8zJ3uE2bQnLSoVGlnwB6OVycOqZcXPmdfP/YzvxsC9UlhFFp44cKTzkN4pq79dl/8NCc2zwIDAQAB",
   "minimum_chrome_version": "118",

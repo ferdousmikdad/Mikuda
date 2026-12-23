@@ -1119,3 +1119,106 @@ fn the_language_and_the_name_change_only_by_a_real_press() {
     assert_eq!(window.answer(&post(&at("my-name"), "Boss")).status, 200);
     assert_eq!(words()["name"], "Boss");
 }
+
+#[test]
+fn a_helpers_list_changes_only_by_a_real_press() {
+    let (desk, _, window, _) = window();
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let form = r#"{"id": "x", "job": "a", "sites": "a.example"}"#;
+    for (what, body) in [("team-save", form), ("team-drop", "x"), ("team-seen", "x")] {
+        assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
+    }
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(window.answer(&post(&at("team-save"), form)).status, 409);
+    let agents = window.answer(&get(&at("agents")));
+    let agents: Value = serde_json::from_slice(&agents.body).unwrap();
+    assert_eq!(
+        (&agents["helpers"], &agents["branches"]),
+        (&json!([]), &json!([]))
+    );
+}
+
+/// The real page of a pretend Mikuda with things in every list, for looking
+/// at. `/tmp/mikuda-look` gets its address; it ends when that file is gone.
+#[test]
+#[ignore = "for looking at the page"]
+fn a_page_to_look_at() {
+    use crate::{life::team::Helper, reach::Keys};
+    let dir = tempfile::tempdir().unwrap();
+    let (desk, _, mut window, _) = window();
+    desk.world().folder = Some(dir.path().to_owned());
+    settings::set(&*desk, &[("setup", Some("done".into()))]).unwrap();
+    if let Ok(language) = std::env::var("LOOK_LANGUAGE") {
+        settings::set(&*desk, &[("language", Some(language))]).unwrap();
+    }
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    let life = Arc::new(crate::life::Life::new(&*desk, timers));
+    let keys = Keys {
+        sites: vec!["admin.shop.example".into(), "mail.example.com".into()],
+        folders: vec!["/Users/me/Documents/Bills".into()],
+    };
+    let team = &life.team;
+    for (name, job, group) in [
+        ("Orla", "Check new orders and say what needs me.", "Shop"),
+        ("Finn", "Write short posts for the shop.", "Shop"),
+        ("Dot", "Look up prices.", ""),
+    ] {
+        let helper = Helper {
+            name: name.into(),
+            job: job.into(),
+            keys: keys.clone(),
+            group: group.into(),
+            ..Default::default()
+        };
+        team.add_helper(helper).unwrap();
+    }
+    let workers = [("Orders", "Look at orders."), ("Writer", "Write posts.")];
+    let (branch, _) = team
+        .add_branch(
+            "Acorn",
+            keys,
+            "# Acorn\n\n## What this is\nA small shop.",
+            &workers,
+        )
+        .unwrap();
+    team.asked(&branch.id, 20_000, 12, 48_000);
+    let waits = ["Publish the post".to_string()];
+    team.left(&team.named("Acorn").unwrap(), &waits);
+    let now = Moment::now(&*desk).unwrap();
+    let ask = crate::life::tasks::understand("add: finish the banner by Friday", now.day).unwrap();
+    let _ = life.tasks.handle(ask, now, &Default::default());
+    window.parts.life = life;
+    let story = window.story.clone();
+    story.add(Who::You, "Orla, are there new orders?", None);
+    story.lead_to(&team_chat(&window, "Orla"), "Gave this to @Orla.");
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::fs::write("/tmp/mikuda-look", format!("{port} {}", window.secret)).unwrap();
+    let until = std::time::Instant::now() + Duration::from_secs(90);
+    listener.set_nonblocking(true).unwrap();
+    while std::path::Path::new("/tmp/mikuda-look").exists() && std::time::Instant::now() < until {
+        let Ok((mut stream, _)) = listener.accept() else {
+            std::thread::sleep(Duration::from_millis(10));
+            continue;
+        };
+        stream.set_nonblocking(false).unwrap();
+        let mut asked = [0; 4096];
+        let count = std::io::Read::read(&mut stream, &mut asked).unwrap_or(0);
+        let answer = window.answer(&asked[..count]);
+        let head = format!(
+            "HTTP/1.1 {} OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            answer.status,
+            answer.kind,
+            answer.body.len()
+        );
+        let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+        let _ = std::io::Write::write_all(&mut stream, &answer.body);
+    }
+}
+
+fn team_chat(window: &Window, name: &str) -> String {
+    match window.parts.life.team.named(name).unwrap() {
+        crate::life::team::Named::Helper(one) => one.chat(),
+        _ => String::new(),
+    }
+}

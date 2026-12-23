@@ -26,6 +26,7 @@ mod memory;
 mod notes;
 mod photoshop;
 mod private;
+mod reach;
 mod risk;
 mod routines;
 mod screen;

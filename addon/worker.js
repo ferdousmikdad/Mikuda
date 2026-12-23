@@ -22,7 +22,7 @@ function connect() {
     void chrome.runtime.lastError;
     if (port === line) { port = null; }
     // Mikuda is gone: let go at once, and try again by the alarm.
-    over();
+    for (let lane = 0; lane < LANES; lane += 1) { over(lane); }
   });
   line.postMessage({ hello: chrome.runtime.getManifest().version });
 }
@@ -38,71 +38,89 @@ chrome.alarms.onAlarm.addListener(connect);
 chrome.alarms.create("line", { periodInMinutes: 0.5 });
 connect();
 
-/* Mikuda's own window: one tab in it. Kept while Chrome runs. */
+/* Mikuda's own windows, one tab in each: lane 0 is its usual one, the others
+   are for helpers that work side by side. Kept while Chrome runs. */
 
-let own = null;
-const kept = chrome.storage.session.get("own").then((got) => { own = own || got.own || null; });
+const LANES = 4;
+const owns = Array(LANES).fill(null);
+const kept = chrome.storage.session.get("owns").then((got) => {
+  (got.owns || []).slice(0, LANES).forEach((one, lane) => { owns[lane] = owns[lane] || one; });
+});
 
-function keep(now) {
-  own = now;
-  return chrome.storage.session.set({ own: now });
+function keep(lane, now) {
+  owns[lane] = now;
+  return chrome.storage.session.set({ owns });
 }
+const laneOf = (test) => owns.findIndex((own) => own && test(own));
 
-/** The tab, only if it is still ours and in front in its own window. */
-async function mine() {
+/** The tab of this lane, only if it is still ours in its own window. */
+async function mine(lane) {
   await kept;
+  const own = owns[lane];
   if (!own) { return null; }
   const tab = await chrome.tabs.get(own.tab).catch(() => null);
-  if (!tab || tab.windowId !== own.window) { await keep(null); return null; }
+  if (!tab || tab.windowId !== own.window) { await keep(lane, null); return null; }
   return tab;
 }
 
-/* One piece of work at a time, by its number. */
+/* One piece of work at a time in each lane, known by its number. */
 
-let work = null; // { number, attached, main, world, said }
+const works = Array(LANES).fill(null); // { number, lane, attached, frame, said }
+const alive = (work) => works[work.lane] === work;
 
-function news(what) {
-  if (work) { tell({ news: what, work: work.number }); }
+function news(lane, what) {
+  if (works[lane]) { tell({ news: what, work: works[lane].number }); }
 }
 
 let letGo = 0; // when the last page was let go of
 
-async function over() {
-  const was = work;
-  work = null;
+async function over(lane) {
+  const was = works[lane];
+  works[lane] = null;
   if (was && was.attached) { letGo = Date.now(); await chrome.debugger.detach({ tabId: was.attached }).catch(() => {}); }
 }
 
+/** The user has it, or it is gone. */
+function lost(lane) {
+  if (lane < 0) { return; }
+  news(lane, "closed");
+  over(lane);
+  keep(lane, null);
+}
+
 chrome.windows.onFocusChanged.addListener((id) => {
-  if (own && id === own.window) { news("front"); }
+  const lane = laneOf((own) => own.window === id);
+  if (lane >= 0) { news(lane, "front"); }
 });
-chrome.windows.onRemoved.addListener((id) => {
-  if (own && id === own.window) { news("closed"); over(); keep(null); }
-});
-chrome.tabs.onRemoved.addListener((id) => {
-  if (own && id === own.tab) { news("closed"); over(); keep(null); }
-});
+chrome.windows.onRemoved.addListener((id) => lost(laneOf((own) => own.window === id)));
+chrome.tabs.onRemoved.addListener((id) => lost(laneOf((own) => own.tab === id)));
 // The user opened another tab in this window: it is theirs now.
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (own && windowId === own.window && tabId !== own.tab) { news("front"); }
+  const lane = laneOf((own) => own.window === windowId);
+  if (lane >= 0 && tabId !== owns[lane].tab) { news(lane, "front"); }
 });
 // A page opened a tab or window of its own: go there in our tab instead.
 chrome.tabs.onCreated.addListener(async (tab) => {
-  if (!work || !own || tab.openerTabId !== own.tab) { return; }
+  const lane = laneOf((own) => own.tab === tab.openerTabId);
+  if (lane < 0 || !works[lane]) { return; }
   const address = tab.pendingUrl || tab.url;
   await chrome.tabs.remove(tab.id).catch(() => {});
-  if (work && own && web(address)) { chrome.tabs.update(own.tab, { url: address }).catch(() => {}); }
+  if (works[lane] && owns[lane] && web(address)) { chrome.tabs.update(owns[lane].tab, { url: address }).catch(() => {}); }
 });
 
+const workOn = (tab) => works.find((work) => work && work.attached && work.attached === tab);
+
 chrome.debugger.onDetach.addListener((from, why) => {
-  if (!work || from.tabId !== work.attached) { return; }
+  const work = workOn(from.tabId);
+  if (!work) { return; }
   work.attached = null;
-  news(why === "canceled_by_user" ? "cancelled" : "closed");
-  over();
+  news(work.lane, why === "canceled_by_user" ? "cancelled" : "closed");
+  over(work.lane);
 });
 
 chrome.debugger.onEvent.addListener((from, what, parts) => {
-  if (!work || from.tabId !== work.attached) { return; }
+  const work = workOn(from.tabId);
+  if (!work) { return; }
   const said = (kind, words) => {
     work.said.push({ kind: String(kind).slice(0, 20), words: String(words || "").slice(0, 300) });
     work.said = work.said.slice(-5);
@@ -141,11 +159,10 @@ function isFile({ responseHeaders, responseStatusCode }) {
 }
 
 /** One call to Chrome's own tools, for the tab of this work only. */
-function tool(method, parts) {
-  const now = work;
-  if (!now || !now.attached) { throw new Error("over"); }
+function tool(work, method, parts) {
+  if (!alive(work) || !work.attached) { throw new Error("over"); }
   return Promise.race([
-    chrome.debugger.sendCommand({ tabId: now.attached }, method, parts || {}).catch((error) => {
+    chrome.debugger.sendCommand({ tabId: work.attached }, method, parts || {}).catch((error) => {
       // Chrome wraps its reason in JSON.
       let why = String((error && error.message) || error);
       try { why = JSON.parse(why).message || why; } catch {}
@@ -197,67 +214,67 @@ const TAME = `(() => {
   };
 })()`;
 
-async function attach(tab) {
+async function attach(work, tab) {
   if (work.attached === tab) { return; }
-  const now = work;
+  const alone = !works.some((one) => one && one.attached);
   await chrome.debugger.attach({ tabId: tab }, "1.3");
-  if (work !== now) { await chrome.debugger.detach({ tabId: tab }).catch(() => {}); throw new Error("over"); }
-  now.attached = tab;
+  if (!alive(work)) { await chrome.debugger.detach({ tabId: tab }).catch(() => {}); throw new Error("over"); }
+  work.attached = tab;
   // Chrome's bar stays for a while after the last work.
-  if (Date.now() - letGo > 4000) {
-    now.bar = { since: Date.now(), height: (await chrome.tabs.get(tab)).height };
+  if (alone && Date.now() - letGo > 4000) {
+    work.bar = { since: Date.now(), height: (await chrome.tabs.get(tab)).height };
   }
-  await tool("Page.enable");
-  now.frame = (await tool("Page.getFrameTree")).frameTree.frame.id;
-  await tool("Runtime.enable");
-  await tool("Runtime.addBinding", { name: "mikudaHeard" });
-  await tool("Page.addScriptToEvaluateOnNewDocument", { source: TAME });
-  await tool("Runtime.evaluate", { expression: TAME }).catch(() => {});
+  await tool(work, "Page.enable");
+  work.frame = (await tool(work, "Page.getFrameTree")).frameTree.frame.id;
+  await tool(work, "Runtime.enable");
+  await tool(work, "Runtime.addBinding", { name: "mikudaHeard" });
+  await tool(work, "Page.addScriptToEvaluateOnNewDocument", { source: TAME });
+  await tool(work, "Runtime.evaluate", { expression: TAME }).catch(() => {});
   // No downloads, no file pickers, and the page believes it is in front.
-  await tool("Fetch.enable", { patterns: [{ resourceType: "Document", requestStage: "Response" }] });
-  await tool("Page.setInterceptFileChooserDialog", { enabled: true });
-  await tool("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await tool(work, "Fetch.enable", { patterns: [{ resourceType: "Document", requestStage: "Response" }] });
+  await tool(work, "Page.setInterceptFileChooserDialog", { enabled: true });
+  await tool(work, "Emulation.setFocusEmulationEnabled", { enabled: true });
 }
 
 /** Chrome's own bar slides in when the work begins, and moves the page. */
-async function bar() {
-  const now = work;
-  while (now && now.bar) {
-    const tab = await chrome.tabs.get(now.attached).catch(() => null);
-    if (!tab || tab.height !== now.bar.height || Date.now() - now.bar.since > 600) { now.bar = null; }
+async function bar(work) {
+  while (alive(work) && work.bar) {
+    const tab = await chrome.tabs.get(work.attached).catch(() => null);
+    if (!tab || tab.height !== work.bar.height || Date.now() - work.bar.since > 600) { work.bar = null; }
     await nap(40);
   }
 }
 
 /** Wait until the page is loaded and has had a moment to draw. */
-async function settle(first) {
+async function settle(work, first) {
   await nap(first);
   const until = Date.now() + LOAD_AT_MOST;
   while (Date.now() < until) {
+    const own = owns[work.lane];
     const tab = own && await chrome.tabs.get(own.tab).catch(() => null);
-    if (!tab || (tab.status === "complete" && !(work && work.going))) { break; }
+    if (!tab || (tab.status === "complete" && !(alive(work) && work.going))) { break; }
     await nap(50);
   }
-  await bar();
+  await bar(work);
   await nap(80);
 }
 
 /** The tab of this work, ready to be used. Says why when it is not. */
-async function page() {
-  const tab = await mine();
+async function page(work) {
+  const tab = await mine(work.lane);
   if (!tab) { throw new Error("none"); }
   if (!tab.active) { throw new Error("other tab"); }
   if (!web(tab.url)) { throw new Error("not web"); }
-  await attach(tab.id);
-  await bar();
+  await attach(work, tab.id);
+  await bar(work);
   return tab;
 }
 
 /** A place apart from the page's own scripts, so they cannot fool us. */
-async function apart(expression) {
-  const { frameTree } = await tool("Page.getFrameTree");
-  const { executionContextId } = await tool("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "mikuda" });
-  const { result, exceptionDetails } = await tool("Runtime.evaluate", { expression, contextId: executionContextId });
+async function apart(work, expression) {
+  const { frameTree } = await tool(work, "Page.getFrameTree");
+  const { executionContextId } = await tool(work, "Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "mikuda" });
+  const { result, exceptionDetails } = await tool(work, "Runtime.evaluate", { expression, contextId: executionContextId });
   if (exceptionDetails) { throw new Error("unreadable"); }
   return result;
 }
@@ -280,10 +297,10 @@ const addressOf = (node) => {
 };
 
 /** What can be seen and used in the page now. Never what a field holds. */
-async function list(width, height) {
+async function list(work, width, height) {
   const [{ nodes }, shot] = await Promise.all([
-    tool("Accessibility.getFullAXTree"),
-    tool("DOMSnapshot.captureSnapshot", { computedStyles: [] }),
+    tool(work, "Accessibility.getFullAXTree"),
+    tool(work, "DOMSnapshot.captureSnapshot", { computedStyles: [] }),
   ]);
   const main = shot.documents[0];
   const places = new Map();
@@ -315,8 +332,8 @@ async function list(width, height) {
   return things;
 }
 
-async function sizes() {
-  const { cssLayoutViewport: view } = await tool("Page.getLayoutMetrics");
+async function sizes(work) {
+  const { cssLayoutViewport: view } = await tool(work, "Page.getLayoutMetrics");
   return { width: view.clientWidth, height: view.clientHeight };
 }
 
@@ -340,12 +357,12 @@ const FACTS = `function () {
 }`;
 
 /** The real names of one element: its own, and the button or link it is in. */
-async function about(found) {
+async function about(work, found) {
   if (!found || !found.objectId) { return null; }
-  const { result } = await tool("Runtime.callFunctionOn", { objectId: found.objectId, functionDeclaration: FACTS, returnByValue: true });
+  const { result } = await tool(work, "Runtime.callFunctionOn", { objectId: found.objectId, functionDeclaration: FACTS, returnByValue: true });
   const facts = result.value;
   if (!facts) { return null; }
-  const { nodes } = await tool("Accessibility.getPartialAXTree", { objectId: found.objectId, fetchRelatives: true });
+  const { nodes } = await tool(work, "Accessibility.getPartialAXTree", { objectId: found.objectId, fetchRelatives: true });
   const all = new Map(nodes.map((node) => [node.nodeId, node]));
   const names = [];
   const add = (name) => { if (name && !names.includes(name)) { names.push(name); } };
@@ -365,14 +382,14 @@ async function about(found) {
   return { names, kind, address, frame: facts.frame, field: facts.field, file: facts.file, top: facts.top, hints: facts.hints };
 }
 
-const at = async (x, y) => about(await apart(under(Number(x), Number(y))));
-const focus = async () => about(await apart(FOCUSED));
+const at = async (work, x, y) => about(work, await apart(work, under(Number(x), Number(y))));
+const focus = async (work) => about(work, await apart(work, FOCUSED));
 // Mikuda sends the fields back in another order.
 const flat = (one) => JSON.stringify(Object.entries(JSON.parse(JSON.stringify(one || {}))).sort());
 const same = (a, b) => flat(a) === flat(b);
 
-async function mouse(type, x, y, rest) {
-  await tool("Input.dispatchMouseEvent", { type, x, y, button: "none", ...rest });
+async function mouse(work, type, x, y, rest) {
+  await tool(work, "Input.dispatchMouseEvent", { type, x, y, button: "none", ...rest });
 }
 
 const KEYS = {
@@ -383,87 +400,87 @@ const KEYS = {
 
 /* Everything Mikuda can ask for. Anything else is refused. */
 const DO = {
-  async begin(asked) {
-    await over();
-    work = { number: asked.work, attached: null, said: [] };
-    const tab = await mine();
+  async begin(asked, _, lane) {
+    await over(lane);
+    works[lane] = { number: asked.work, lane, attached: null, said: [] };
+    const tab = await mine(lane);
     if (!tab) { return { open: false, front: false }; }
     // With another tab in front there, the user has taken the window.
-    if (!tab.active) { await keep(null); return { open: false, front: false }; }
-    const { focused } = await chrome.windows.get(own.window);
+    if (!tab.active) { await keep(lane, null); return { open: false, front: false }; }
+    const { focused } = await chrome.windows.get(owns[lane].window);
     return { open: web(tab.url), front: focused };
   },
-  async open({ url }) {
+  async open({ url }, work) {
     if (!web(url)) { throw new Error("not web"); }
-    let tab = await mine();
+    let tab = await mine(work.lane);
     if (tab && !tab.active) { throw new Error("other tab"); }
     if (!tab) {
       // Never in front. An empty page first, so ours is ready before the site.
-      const made = await chrome.windows.create({ url: "about:blank", focused: false, width: 1280, height: 900 });
+      const made = await chrome.windows.create({ url: "about:blank", focused: false, width: 1280, height: 900, left: 60 + 40 * work.lane, top: 60 + 40 * work.lane });
       tab = made.tabs[0];
-      await keep({ window: made.id, tab: tab.id });
+      await keep(work.lane, { window: made.id, tab: tab.id });
     }
-    await attach(tab.id);
-    const { errorText } = await tool("Page.navigate", { url }).catch((error) => { if (error.message === "silent") { return {}; } throw error; });
+    await attach(work, tab.id);
+    const { errorText } = await tool(work, "Page.navigate", { url }).catch((error) => { if (error.message === "silent") { return {}; } throw error; });
     if (errorText && errorText !== "net::ERR_ABORTED") { throw new Error("not opened: " + errorText); }
-    await settle(150);
+    await settle(work, 150);
     return {};
   },
-  async see({ longest, things }) {
-    const tab = await page();
-    const { width, height } = await sizes();
+  async see({ longest, things }, work) {
+    const tab = await page(work);
+    const { width, height } = await sizes(work);
     const seen = { url: tab.url, title: tab.title || "", width, height, said: work.said };
     if (longest) {
-      const { pageX, pageY } = (await tool("Page.getLayoutMetrics")).cssVisualViewport;
+      const { pageX, pageY } = (await tool(work, "Page.getLayoutMetrics")).cssVisualViewport;
       const scale = Math.min(1, longest / Math.max(width, height));
-      const { data } = await tool("Page.captureScreenshot", { format: "jpeg", quality: 85, clip: { x: pageX, y: pageY, width, height, scale } });
+      const { data } = await tool(work, "Page.captureScreenshot", { format: "jpeg", quality: 85, clip: { x: pageX, y: pageY, width, height, scale } });
       seen.picture = data;
     }
-    if (things) { seen.things = await list(width, height); }
+    if (things) { seen.things = await list(work, width, height); }
     work.said = [];
     return seen;
   },
   // For Confirm: every pixel as it is.
-  async exact() {
-    const tab = await page();
-    return { url: tab.url, picture: (await tool("Page.captureScreenshot", { format: "png" })).data };
+  async exact(_, work) {
+    const tab = await page(work);
+    return { url: tab.url, picture: (await tool(work, "Page.captureScreenshot", { format: "png" })).data };
   },
-  async at({ x, y }) {
-    const tab = await page();
-    return { url: tab.url, found: await at(x, y) };
+  async at({ x, y }, work) {
+    const tab = await page(work);
+    return { url: tab.url, found: await at(work, x, y) };
   },
-  async focus() {
-    const tab = await page();
-    return { url: tab.url, found: await focus() };
+  async focus(_, work) {
+    const tab = await page(work);
+    return { url: tab.url, found: await focus(work) };
   },
-  async hover({ x, y }) {
-    await page();
-    await mouse("mouseMoved", x, y);
-    await settle(150);
+  async hover({ x, y }, work) {
+    await page(work);
+    await mouse(work, "mouseMoved", x, y);
+    await settle(work, 150);
     return {};
   },
-  async click({ x, y, button, times, url, found }) {
-    const tab = await page();
+  async click({ x, y, button, times, url, found }, work) {
+    const tab = await page(work);
     // Read again just before: it must be what was checked.
-    if (tab.url !== url || !same(await at(x, y), found)) { throw new Error("changed"); }
-    await mouse("mouseMoved", x, y);
+    if (tab.url !== url || !same(await at(work, x, y), found)) { throw new Error("changed"); }
+    await mouse(work, "mouseMoved", x, y);
     for (let count = 1; count <= times; count += 1) {
-      await mouse("mousePressed", x, y, { button, clickCount: count });
-      await mouse("mouseReleased", x, y, { button, clickCount: count });
+      await mouse(work, "mousePressed", x, y, { button, clickCount: count });
+      await mouse(work, "mouseReleased", x, y, { button, clickCount: count });
     }
-    await settle(150);
+    await settle(work, 150);
     return {};
   },
-  async type({ text, url, found }) {
-    const tab = await page();
-    if (tab.url !== url || !same(await focus(), found)) { throw new Error("changed"); }
-    await tool("Input.insertText", { text });
-    await settle(120);
+  async type({ text, url, found }, work) {
+    const tab = await page(work);
+    if (tab.url !== url || !same(await focus(work), found)) { throw new Error("changed"); }
+    await tool(work, "Input.insertText", { text });
+    await settle(work, 120);
     return {};
   },
-  async key({ key, modifiers, url, found }) {
-    const tab = await page();
-    if (tab.url !== url || !same(await focus(), found)) { throw new Error("changed"); }
+  async key({ key, modifiers, url, found }, work) {
+    const tab = await page(work);
+    if (tab.url !== url || !same(await focus(work), found)) { throw new Error("changed"); }
     const letter = /^[a-z0-9]$/.test(key);
     if (!letter && !KEYS[key]) { throw new Error("unknown"); }
     const [code, number, words] = letter
@@ -472,50 +489,56 @@ const DO = {
     const shown = letter && modifiers === 8 ? key.toUpperCase() : key;
     const typed = modifiers & ~8 ? undefined : letter ? shown : words;
     const parts = { key: shown, code, windowsVirtualKeyCode: number, modifiers };
-    await tool("Input.dispatchKeyEvent", { type: typed ? "keyDown" : "rawKeyDown", text: typed, unmodifiedText: typed, ...parts });
-    await tool("Input.dispatchKeyEvent", { type: "keyUp", ...parts });
-    await settle(150);
+    await tool(work, "Input.dispatchKeyEvent", { type: typed ? "keyDown" : "rawKeyDown", text: typed, unmodifiedText: typed, ...parts });
+    await tool(work, "Input.dispatchKeyEvent", { type: "keyUp", ...parts });
+    await settle(work, 150);
     return {};
   },
-  async scroll({ x, y, steps }) {
-    await page();
-    await mouse("mouseWheel", x, y, { deltaX: 0, deltaY: -steps * 100 });
-    await settle(250);
+  async scroll({ x, y, steps }, work) {
+    await page(work);
+    await mouse(work, "mouseWheel", x, y, { deltaX: 0, deltaY: -steps * 100 });
+    await settle(work, 250);
     return {};
   },
-  async history({ by }) {
-    await page();
-    const { currentIndex, entries } = await tool("Page.getNavigationHistory");
+  async history({ by }, work) {
+    await page(work);
+    const { currentIndex, entries } = await tool(work, "Page.getNavigationHistory");
     const entry = entries[currentIndex + (by < 0 ? -1 : 1)];
     if (!entry || !web(entry.url)) { throw new Error("no page"); }
-    await tool("Page.navigateToHistoryEntry", { entryId: entry.id }).catch(() => {});
-    await settle(200);
+    await tool(work, "Page.navigateToHistoryEntry", { entryId: entry.id }).catch(() => {});
+    await settle(work, 200);
     return {};
   },
-  async reload() {
-    await page();
-    await tool("Page.reload").catch(() => {});
-    await settle(200);
+  async reload(_, work) {
+    await page(work);
+    await tool(work, "Page.reload").catch(() => {});
+    await settle(work, 200);
     return {};
   },
 };
 
-/* One thing after the other. The end never waits for the rest. */
-let queue = Promise.resolve();
+/* One thing after the other in each lane. The end never waits for the rest. */
+const queues = Array(LANES).fill(Promise.resolve());
 
 function hear(asked) {
   if (asked.do === "end") {
-    if (!work || work.number === asked.work) { over(); }
+    const lane = works.findIndex((work) => work && work.number === asked.work);
+    if (lane >= 0) { over(lane); }
     return;
   }
   // Mikuda has newer files for this add-on.
   if (asked.do === "renew") { chrome.runtime.reload(); return; }
-  queue = queue.then(async () => {
+  const lane = asked.do === "begin" ? Number(asked.lane) || 0 : works.findIndex((work) => work && work.number === asked.work);
+  if (lane >= LANES) { tell({ number: asked.number, no: "unknown" }); return; }
+  // Work that is over is told so in the first queue.
+  const line = Math.max(lane, 0);
+  queues[line] = queues[line].then(async () => {
     const answer = { number: asked.number };
     try {
+      const work = works[line];
       if (!Object.hasOwn(DO, asked.do)) { throw new Error("unknown"); }
       if (asked.do !== "begin" && (!work || work.number !== asked.work)) { throw new Error("over"); }
-      answer.ok = await DO[asked.do](asked);
+      answer.ok = await DO[asked.do](asked, work, line);
     } catch (error) {
       answer.no = String((error && error.message) || error).slice(0, 200);
     }

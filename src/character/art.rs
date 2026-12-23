@@ -192,7 +192,7 @@ fn triangle_depth(x: f32, y: f32) -> f32 {
 /// left as the cream head is.
 fn coral(x: f32, y: f32, d: f32, whose: Head) -> Rgb {
     let [top, low, edge] = match whose {
-        Head::Expert(kind) => EXPERT_COLOURS[usize::from(kind).min(EXPERT_COLOURS.len() - 1)],
+        Head::Expert(kind) => EXPERT_COLOURS[usize::from(kind) % EXPERT_COLOURS.len()],
         _ => [[255., 138., 92.], [240., 74., 98.], [206., 48., 92.]],
     };
     let (u, v) = ((x - 700.) / 390., (y - 715.) / 400.);

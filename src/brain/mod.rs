@@ -14,6 +14,7 @@ pub mod messages;
 pub mod quick;
 pub mod sizes;
 pub mod teach;
+pub mod team;
 pub mod times;
 pub mod work;
 
@@ -758,6 +759,24 @@ struct Kept {
     why: Option<(String, Duration)>,
     /// When the last request ended.
     ended: Option<Duration>,
+    /// As which helper this is done. None is Mikuda.
+    role: Option<Arc<team::Role>>,
+    /// What a helper hands on to others, by name.
+    gives: Vec<(String, String)>,
+    /// AI answers and tokens of this conversation.
+    spent: (u32, times::Used),
+    /// A helper or branch that is being made, and since when.
+    draft: Option<(crate::life::team::Draft, Duration)>,
+    /// The chats with helpers and managers, by their id.
+    pasts: std::collections::HashMap<String, Vec<Past>>,
+}
+
+impl Kept {
+    /// Nothing but one piece of work for a brain: its words change no
+    /// setting, forget nothing, and are no command.
+    fn only_work(&self) -> bool {
+        self.alone || self.role.is_some()
+    }
 }
 
 /// A request that was cut off before it was finished, and what it did.
@@ -798,6 +817,12 @@ impl Unfinished {
 /// Quoted, so a request cannot break out of its line.
 fn quoted(text: &str) -> String {
     let short: String = text.chars().take(300).collect();
+    serde_json::Value::from(short).to_string()
+}
+
+/// The same for work that is passed on, which may be longer.
+fn quoted_long(text: &str) -> String {
+    let short: String = text.chars().take(4000).collect();
     serde_json::Value::from(short).to_string()
 }
 
@@ -1035,6 +1060,11 @@ impl Worker {
             alone: false,
             why: None,
             ended: None,
+            role: None,
+            gives: Vec::new(),
+            spent: Default::default(),
+            draft: None,
+            pasts: Default::default(),
         }
     }
 
@@ -1159,18 +1189,22 @@ impl Worker {
             return;
         }
         let display = self.service.display();
-        if !kept.do_it && !kept.repeat_once && !kept.alone && self.after_showing(kept, request) {
+        if !kept.do_it
+            && !kept.repeat_once
+            && !kept.only_work()
+            && (self.after_showing(kept, request) || self.team_asked(kept, request))
+        {
             return;
         }
-        let once = !kept.alone && self.showing.once.swap(false, Ordering::Relaxed);
-        let lesson = self.is_lesson(kept, request);
+        let once = !kept.only_work() && self.showing.once.swap(false, Ordering::Relaxed);
+        let lesson = !kept.only_work() && self.is_lesson(kept, request);
         let show = !kept.do_it && (once || lesson || self.showing.always.load(Ordering::Relaxed));
         self.showing.now.store(show, Ordering::Relaxed);
         let guide = !show && !kept.do_it && self.showing.guide.load(Ordering::Relaxed);
         self.showing.guiding.store(guide, Ordering::Relaxed);
         self.showing.behind.store(false, Ordering::Relaxed);
         // The first round of a harder repeat is the user's request already.
-        if !kept.repeat_once && !kept.do_it && !kept.alone {
+        if !kept.repeat_once && !kept.do_it && !kept.only_work() {
             let said = kept.said.take();
             let said = said.as_deref().unwrap_or(request);
             self.story.add(Who::You, said, None);
@@ -1191,8 +1225,11 @@ impl Worker {
             display.problem(BACKGROUND_CLICK);
             return;
         }
+        let words_only = kept.role.as_ref().is_some_and(|role| !role.web);
         let behind = kept.alone
+            || (kept.role.is_some() && !words_only)
             || !show
+                && kept.role.is_none()
                 && (way == "background" || (way == "do" && (asked_behind.is_some() || goes_on)));
         self.showing.behind.store(behind, Ordering::Relaxed);
         if unfinished.as_ref().is_some_and(|cut| cut.behind != behind) {
@@ -1201,7 +1238,7 @@ impl Worker {
         let request = asked_behind.as_deref().unwrap_or(request);
         // A daily job is nothing but work for the brain: its words change no
         // setting and forget nothing.
-        if !kept.alone && self.before_work(kept, request, unfinished.is_some()) {
+        if !kept.only_work() && self.before_work(kept, request, unfinished.is_some()) {
             return;
         }
         // A change of what was just made says what the user likes.
@@ -1213,7 +1250,7 @@ impl Worker {
         let brain_points =
             (pointing.is_some() || behind) && self.brains && Choice::saved(&*self.system).is_some();
         if !kept.repeat_once
-            && !kept.alone
+            && !kept.only_work()
             && let Some(instant) = &self.instant
             && let Some(order) = instant.understand(request)
             && !(brain_points && order.acts())
@@ -1224,7 +1261,7 @@ impl Worker {
         // "Like this reel and go to the next one every 20 seconds": the
         // brain does it once, then its steps are repeated with no brain.
         if !kept.repeat_once
-            && !kept.alone
+            && !kept.only_work()
             && let Some(read) = instant::repeat::harder(&instant::words::words(
                 &instant::bangla::english(request).unwrap_or_else(|| request.to_owned()),
             ))
@@ -1232,7 +1269,9 @@ impl Worker {
             self.repeat_harder(kept, request, read);
             return;
         }
-        if self.may_act()
+        // A helper never uses the mouse and keyboard.
+        let may_act = self.may_act() && kept.role.is_none();
+        if may_act
             && let Some(query) = direct::wanted(&instant::words::words(
                 &instant::bangla::english(request).unwrap_or_else(|| request.to_owned()),
             ))
@@ -1245,7 +1284,7 @@ impl Worker {
         // brain goes on from what they did.
         // What the saved steps did before they failed.
         let mut fixing = None;
-        if self.may_act()
+        if may_act
             && !kept.repeat_once
             && let Some(front) = self.system.front()
             && let Some(routine) = self.saved_for(&front.app, request)
@@ -1288,7 +1327,7 @@ impl Worker {
             kept.code = ClaudeCode::new(self.system.clone(), self.service.clone());
             kept.codex = Codex::new(self.system.clone(), self.service.clone());
         }
-        let acts = self.may_act();
+        let acts = may_act;
         // Acting, or pointing at the screen: either way the brain sees it.
         let screen = acts || pointing.is_some() || behind;
         let begun = if screen {
@@ -1367,6 +1406,9 @@ impl Worker {
         if behind {
             hands = hands.behind(self.service.web().clone());
         }
+        if let Some(role) = &kept.role {
+            hands = hands.within(role.reach.clone());
+        }
         if let Some((skill, script)) = &expert {
             hands = hands.with_photoshop(crate::hands::Design {
                 agent: agent_name(skill),
@@ -1387,17 +1429,26 @@ impl Worker {
             asked += "\n\n";
             asked += &notes;
         }
-        if let Some(facts) = self.memory.in_words() {
+        // A helper knows only its own.
+        if let Some(role) = &kept.role {
+            asked += "\n\n";
+            asked += &role.words;
+        }
+        if kept.role.is_none()
+            && let Some(facts) = self.memory.in_words()
+        {
             asked += "\n\n";
             asked += &facts;
         }
-        if !kept.alone
+        if !kept.only_work()
             && let Some(earlier) = self.earlier(request)
         {
             asked += "\n\n";
             asked += &earlier;
         }
-        if let Some(likes) = self.life.you.in_words() {
+        if kept.role.is_none()
+            && let Some(likes) = self.life.you.in_words()
+        {
             asked += "\n\n";
             asked += &likes;
         }
@@ -1551,7 +1602,7 @@ impl Worker {
             asked += "\n\n";
             asked += &glance.text;
         }
-        let ending = self
+        let mut ending = self
             .ask(
                 kept,
                 &choice,
@@ -1565,6 +1616,12 @@ impl Worker {
                 Ending::default()
             });
         hands.let_go();
+        kept.spent.0 += ending.replies;
+        kept.spent.1.add(ending.used.read, ending.used.written);
+        if kept.role.is_some() {
+            let known = |name: &str| self.life.team.named(name).is_some();
+            (ending.answer, kept.gives) = crate::life::team::gives(&ending.answer, known);
+        }
         // The first round of a harder repeat: its steps are repeated next.
         if kept.repeat_once && ending.finished && acts {
             kept.learned = Some(hands.recorded());
@@ -1632,7 +1689,8 @@ impl Worker {
             } else {
                 &ending.answer
             };
-            let by = hands.designed_by();
+            let role = kept.role.as_ref().map(|role| role.name.as_str());
+            let by = hands.designed_by().or(role);
             let used = ending.used.in_words(ending.replies);
             self.story.answered(by, said, took, used);
         }
@@ -1690,7 +1748,7 @@ impl Worker {
             request: request.into(),
             answer: answer.clone(),
         });
-        if !kept.alone
+        if !kept.only_work()
             && !settings::private(&*self.system)
             && let Some(now) = Moment::now(&*self.system)
         {
@@ -1731,7 +1789,10 @@ impl Worker {
                         _ => "",
                     }
                 ),
-                request,
+                request: &match &kept.role {
+                    Some(role) => format!("{}: {request}", role.name),
+                    None => request.to_owned(),
+                },
                 first: hands.first_action().map(|at| at.saturating_sub(start)),
                 all: self.system.now().saturating_sub(start),
                 replies: ending.replies,
@@ -1744,7 +1805,7 @@ impl Worker {
             hands.done(),
         );
         // The brain offered a job: now the user is asked.
-        if !kept.alone
+        if !kept.only_work()
             && let Some((task, folder)) = hands.offered_job()
             && how == "finished"
         {
@@ -2484,6 +2545,7 @@ impl Worker {
         }
         kept.notes.clear();
         kept.past.clear();
+        kept.pasts.clear();
         kept.code = ClaudeCode::new(self.system.clone(), self.service.clone());
         kept.codex = Codex::new(self.system.clone(), self.service.clone());
         let Ok(ticket) = self.guard.begin_words() else {

@@ -548,7 +548,35 @@ impl Window {
                         })
                     })
                     .collect();
-                Answer::json(&json!({"lead": crate::skills::LEAD, "experts": experts}))
+                let day = Moment::now(&*self.parts.system).map_or(0, |now| now.day);
+                let team = &self.parts.life.team;
+                let helpers: Vec<Value> = team
+                    .helpers()
+                    .iter()
+                    .map(|one| {
+                        let mut view = one.to_json();
+                        view["chat"] = one.chat().into();
+                        view
+                    })
+                    .collect();
+                let branches: Vec<Value> = team
+                    .branches()
+                    .iter()
+                    .map(|one| {
+                        let mut view = one.to_json();
+                        view["chat"] = one.chat().into();
+                        view["book"] = team.book(&one.id).into();
+                        (view["asks"], view["tokens"]) = {
+                            let (asks, tokens) = one.used(day);
+                            (asks.into(), tokens.into())
+                        };
+                        view
+                    })
+                    .collect();
+                Answer::json(&json!({
+                    "lead": crate::skills::LEAD, "experts": experts,
+                    "helpers": helpers, "branches": branches,
+                }))
             }
             ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
@@ -1428,6 +1456,12 @@ impl Window {
                 | "you-clear",
                 body,
             ) => self.change_you(what, body),
+            ("team-save", form) => match serde_json::from_str::<Value>(form) {
+                Ok(form) => answered(self.parts.life.team.set(&**system, &form)),
+                Err(_) => Answer::text(400, "Broken request."),
+            },
+            ("team-seen", id) => answered(self.parts.life.team.seen(id)),
+            ("team-drop", id) => answered(self.parts.life.team.drop_one(id)),
             // The user's own words, asked again.
             ("unfinished-go", id) => {
                 let Some(one) = self.parts.life.talks.find(id) else {

@@ -40,6 +40,9 @@ pub enum Place {
     Web,
     /// Files in this folder, as a job (12c).
     Folder(PathBuf),
+    /// A helper or a branch, by its id. It works as it always does: on web
+    /// pages from its list.
+    Team(String),
     /// Only a reminder: nothing is done.
     Remind,
 }
@@ -82,6 +85,7 @@ impl Job {
         let place = match value["place"].as_str()? {
             "web" => Place::Web,
             "remind" => Place::Remind,
+            "team" => Place::Team(value["folder"].as_str()?.into()),
             "folder" => Place::Folder(value["folder"].as_str()?.into()),
             _ => return None,
         };
@@ -122,6 +126,7 @@ impl Job {
         let (place, folder) = match &self.place {
             Place::Web => ("web", None),
             Place::Remind => ("remind", None),
+            Place::Team(id) => ("team", Some(id.as_str())),
             Place::Folder(folder) => ("folder", folder.to_str()),
         };
         json!({
@@ -143,6 +148,7 @@ impl Job {
         match &self.place {
             Place::Web => "web pages in my own Chrome window".into(),
             Place::Remind => "only a reminder".into(),
+            Place::Team(_) => "the sites on its list".into(),
             Place::Folder(folder) => format!("files in {}", folder.display()),
         }
     }

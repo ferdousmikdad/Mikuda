@@ -484,3 +484,15 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 339 | On a Mac without a Sarvam key, ask something in Bangla | The Mac says the answer in Bangla | ⬜ |
 | 340 | Type your name in Settings; change way-of-speaking.md | Mikuda uses the name now and then, and speaks as the file says | ⬜ |
 | 341 | Set a reminder for one minute, and play a film in full screen | It is shown, and not said out loud | ⬜ |
+| 342 | Say "make a helper" and answer its questions | One question at the end shows the name, the job and the list; after your click it is in Agents | ⬜ |
+| 343 | Say "make a helper" and then "stop" | Nothing is made | ⬜ |
+| 344 | Give a helper a job on a site that is not on its list | It says the site is not on its list. Nothing there is read | ⬜ |
+| 345 | Take a site off its list in "List and notes", and ask again | It no longer goes there | ⬜ |
+| 346 | Give two helpers web work at once; press Stop in the middle | Two windows work side by side; both end at once | ⬜ |
+| 347 | Ask one helper for something another one does | It hands it on, and both chats say so | ⬜ |
+| 348 | Put two helpers in one folder and ask "All in" that folder | Both answer, each in its part | ⬜ |
+| 349 | Say "make a branch" and choose shop | Five questions, one click, then a book, a manager and two workers | ⬜ |
+| 350 | Ask the manager for a small job | It gives it to a worker, checks it against the book, and reports | ⬜ |
+| 351 | "Every Monday at 9, [branch], write the plan for the week" | A question first; on Monday the report is in its chat, and a risky step waits for you | ⬜ |
+| 352 | Set the limit of a branch to 1 and ask twice | The second time it says the limit is reached | ⬜ |
+| 353 | With two branches, ask one about the other | It does not know it | ⬜ |

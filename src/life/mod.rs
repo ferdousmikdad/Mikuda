@@ -6,6 +6,7 @@ pub mod daily;
 pub mod manner;
 pub mod talk;
 pub mod tasks;
+pub mod team;
 pub mod when;
 pub mod you;
 
@@ -21,6 +22,7 @@ pub struct Life {
     pub daily: daily::Daily,
     pub you: you::You,
     pub talks: talk::Talks,
+    pub team: team::Team,
 
     pub timers: Arc<Timers>,
 }
@@ -32,6 +34,7 @@ impl Life {
             daily: daily::Daily::new(system),
             you: you::You::new(system),
             talks: talk::Talks::new(system),
+            team: team::Team::new(system),
             timers,
         }
     }
@@ -41,7 +44,7 @@ impl Life {
         let job = self.daily.find(id).ok_or("That job is gone.")?;
         let brain = match &job.place {
             daily::Place::Remind => String::new(),
-            daily::Place::Web => crate::brain::Choice::saved(system)
+            daily::Place::Web | daily::Place::Team(_) => crate::brain::Choice::saved(system)
                 .ok_or("Choose an AI first.")?
                 .written(),
             daily::Place::Folder(_) => crate::job::doer(system)?.written().into(),
@@ -94,6 +97,16 @@ impl Life {
                     &job.id,
                     format!("{}: turned off after failures", job.what),
                 );
+            }
+        }
+        for one in self.team.helpers() {
+            for wait in &one.waits {
+                add("helper", &one.id, format!("{}: {wait}", one.name));
+            }
+        }
+        for one in self.team.branches() {
+            for wait in &one.waits {
+                add("branch", &one.id, format!("{}: {wait}", one.name));
             }
         }
         if jobs.is_some_and(crate::job::Jobs::has_wishes) {

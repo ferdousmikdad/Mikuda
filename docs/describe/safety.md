@@ -396,6 +396,25 @@ What Mikuda believes about the user: the Book of You, in Settings.
 4. **Quiet:** while a call, a film or music plays, an app fills the screen, or the user typed in the last 10 seconds, Mikuda says nothing out loud by itself. A reminder is still shown. An answer to the user is always said.
 5. **The Mac's own Bangla voice** works on the Mac: nothing is sent.
 
+## 12p. Helpers **[new, 2026-12-23, approved by the user]**
+
+1. **Made by the user.** A helper has a name, one job, and a list of sites and folders. It is made with a real click on a question that shows all of it. Only the user changes the list, by hand, in Agents.
+2. **The list is checked in our code,** before a page is opened, and again before it is read, clicked or typed in. An address that could be read in two ways is on no list. A page that sends the browser elsewhere may load once, but it is not read and not used. A helper with an empty list only answers in words.
+3. **Never the mouse.** Helpers work on web pages in Mikuda's own Chrome window, and in folders as a job (12c, which asks first). Only Mikuda itself has the real mouse and keyboard.
+4. **Every rule holds for a helper.** Its name, its notes or another helper can open nothing.
+5. **It knows only its own notes.** It gets nothing of the user's memory, of "Knows you", or of another helper's notes.
+6. **Giving work on** is only words, to a name that exists, at most 3 at a time. The one who gets it keeps its own list. Both chats show it.
+7. **Side by side:** at most 3, each with its own window and its own checks. Stop and Esc twice end all of them. A risky step is not asked then: it is left undone and shown under "Waiting for you".
+
+## 12q. Branches **[new, 2026-12-23, approved by the user]**
+
+1. **A closed room.** A branch has a book, a list, a manager and workers. Nobody in it reads another branch's book, notes, chats or list, and no work goes from one branch to another.
+2. **The manager has no tools.** It reads its book, gives out work in words and checks what comes back, with at most one second try. It cannot say yes for the user.
+3. **A worker may never do more than its branch:** both lists must allow a site or folder.
+4. **For the branch's own work** a risky step is never done. It waits for the user. When the user speaks to a worker directly, Confirm asks as always.
+5. **A limit for each week,** 200 AI answers at first. At the limit the branch stops and says so.
+6. **A weekly job** follows 12l: set with a real click, never the mouse, missed when late.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.
