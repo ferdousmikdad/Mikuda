@@ -21,11 +21,11 @@ use crate::{
 const ID: &str = "photoshop-expert";
 /// The address names a commit, so what is there can never change.
 const PACK: &str = "https://raw.githubusercontent.com/ferdousmikdad/mikuda-skills/\
-                    264eb54956574087d8d811e56f8c54af90caaccc/packs/photoshop-expert.json";
-const SIZE: u64 = 110_701;
-const SHA256: &str = "a0bbc871e640bd52367f3dc74ce98db3d0cad3970f0f79a20a20a926a1cf32e5";
+                    dcae665593e6ba6917df6053d1a31c32a0dd0dfd/packs/photoshop-expert.json";
+const SIZE: u64 = 128_516;
+const SHA256: &str = "022b35ac5f9d059a5ef99d15465f3208e388dc24882fa1f053693e3459f57a88";
 /// The version of that pack.
-const VERSION: &str = "0.2.0";
+const VERSION: &str = "0.3.0";
 /// Kept in the skill's folder: the version it came as, so a newer pinned pack
 /// is offered as an update, and an older one never is.
 const MARK: &str = "version.txt";
@@ -266,7 +266,7 @@ mod tests {
         let (desk, skills, home) = rig();
         let from = home.path().join("repo");
         fs::create_dir_all(&from).unwrap();
-        let about = r#"{"name":"Photoshop Expert","apps":["photoshop"],"version":"0.3.0"}"#;
+        let about = r#"{"name":"Photoshop Expert","apps":["photoshop"],"version":"0.4.0"}"#;
         fs::write(from.join(ABOUT), about).unwrap();
         fs::write(from.join(SCRIPT), "newest").unwrap();
         assert_eq!(
