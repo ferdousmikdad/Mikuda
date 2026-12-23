@@ -3023,7 +3023,7 @@ function drawSmall() {
     if (small.on) { box.append(el("p", "quiet small", "No notes yet. Ask Mikuda something, then look here.")); }
     return;
   }
-  box.append(el("p", "quiet small", small.count + " notes. " + small.alone + " it would have done alone. You marked " + small.right + " right and " + small.wrong + " wrong."));
+  box.append(el("p", "quiet small", small.count + (small.count === 1 ? " note. " : " notes. ") + small.alone + " it would have done alone. You marked " + small.right + " right and " + small.wrong + " wrong."));
   const list = el("div", "smallnotes");
   for (const note of small.notes) {
     const row = el("div", "switch"), words = el("span", "grow"), marks = el("div", "row");
