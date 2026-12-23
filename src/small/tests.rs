@@ -13,6 +13,8 @@ fn a_no_is_never_an_act() {
         "don't delete this",
         "dont send it",
         "never close Figma",
+        "nevre send it",
+        "dno't send it",
         "should i send it",
         "when he replies send it",
         "eta delete koro na",
@@ -29,6 +31,68 @@ fn a_no_is_never_an_act() {
     {
         assert!(!careful::held_back(text, "delete"), "{text}");
     }
+}
+
+/// `cargo test the_fixed_words_say_the_same -- --ignored --nocapture`
+#[test]
+#[ignore = "needs the mikuda-small-brain repository and its model"]
+fn the_fixed_words_say_the_same_as_where_it_was_trained() {
+    let place =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../mikuda-small-brain/models/mikuda");
+    let careful: Vec<(String, bool, bool, bool)> =
+        serde_json::from_str(&fs::read_to_string(place.join("careful.json")).unwrap()).unwrap();
+    for (text, zip, delete, record) in &careful {
+        for (action, held) in [("zip", zip), ("delete", delete), ("record_screen", record)] {
+            assert_eq!(careful::held_back(text, action), *held, "{action}: {text}");
+        }
+    }
+    println!("{} sentences: the fixed words say the same", careful.len());
+}
+
+#[test]
+fn a_no_about_a_harmless_job_is_never_an_act() {
+    for text in [
+        "don't zip it",
+        "please do not open this",
+        "should i zip this",
+        "how do i zip this",
+        "zip it when he replies",
+        "after that zip it",
+        "i don't want a zip",
+        "i already zipped it",
+        "zip koro na",
+        "zip na koro",
+        "zip korbo",
+        "zip korbo naki",
+        "zip korechi",
+        "mail er por zip koro",
+        "o asle zip koro",
+        "zip koro na ami kaj korbo",
+        "জিপ করো না",
+        "জিপ করব কি",
+        "জিপ করেছি",
+        "মেইলের পর জিপ করো",
+    ] {
+        assert!(careful::held_back(text, "zip"), "{text}");
+    }
+}
+
+#[test]
+fn a_reason_is_not_a_no_but_only_for_harmless_jobs() {
+    for text in [
+        "zip banao mail korbo",
+        "word khule na, pdf koro",
+        "folder boro mail e jabe na zip koro",
+        "he can't open it so zip it",
+        "নতুন ট্যাব খোলো",
+        "সব জিপ করো",
+        "জিপ করে দাও মেইল করব",
+    ] {
+        assert!(!careful::held_back(text, "zip"), "{text}");
+    }
+    assert!(careful::held_back("lagbe na delete koro", "delete"));
+    assert!(careful::held_back("he can't open it so send it", "send"));
+    assert!(!careful::held_back("ট্যাব বন্ধ করো", "close"));
 }
 
 #[test]

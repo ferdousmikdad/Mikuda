@@ -123,7 +123,7 @@ pub fn plain(text: &str) -> String {
 }
 
 /// Letters to change, add, drop or swap.
-fn distance(a: &[u8], b: &[u8]) -> usize {
+pub fn distance(a: &[u8], b: &[u8]) -> usize {
     let mut before: Vec<usize> = Vec::new();
     let mut line: Vec<usize> = (0..=b.len()).collect();
     for i in 1..=a.len() {
