@@ -20,7 +20,7 @@ use crate::{
     act::{self, Action},
     guard::{Shot, Ticket, Trouble},
     input::{Button, Key, combination},
-    jpeg, live, risk,
+    jpeg, live, private, risk,
     screen::{Monitor, Picture, Rect, same_inside},
     system::{Front, Launch, Thing},
     web::{NO_PAGE, Reply, Web},
@@ -322,6 +322,15 @@ impl Hands {
         };
         let url = text(&seen["url"]);
         self.display.site(&site(&url));
+        // A private page shows nothing, as on the screen.
+        let hidden = self.private_page(&url);
+        if hidden.is_some() {
+            seen["things"] = json!([]);
+            seen["picture"] = Value::Null;
+            seen["said"] = Value::Null;
+            seen["title"] = json!("");
+            self.say_hidden();
+        }
         let area = Rect {
             x: 0,
             y: 0,
@@ -346,6 +355,7 @@ impl Hands {
                 area,
                 elevated: false,
             }),
+            hidden,
         };
         pages.shots.push_back((shot.clone(), url.clone()));
         if pages.shots.len() > PAGES {
@@ -392,6 +402,9 @@ impl Hands {
             return Answer::said(format!("{before}{NO_PAGE}"));
         };
         let title = page.shot.front.as_ref().map_or("", |front| &front.title);
+        if let Some(why) = &page.shot.hidden {
+            return Answer::said(format!("{before}{why}"));
+        }
         let id = page.shot.id;
         let mut answer = Answer::said(format!(
             "{before}Picture {id} shows Mikuda's own Chrome window: {}, title {}.{}{}",
@@ -401,8 +414,9 @@ impl Hands {
             page.listed.text
         ));
         match page.picture {
-            Some(file) => answer.pictures.push(file),
+            Some(file) => self.add_picture(&mut answer, Some(file)),
             None => {
+                self.guard.eyes.sent_words(self.guard.system());
                 answer.text += &format!(
                     "\nPicture {id} itself was not sent. Act on the list with picture {id}; look \
                      only when you need to see."
@@ -432,6 +446,7 @@ impl Hands {
             && let Some(page) = self.web_page(ticket, behind, Some(size), false)?
             && let Some(file) = page.picture
         {
+            self.guard.eyes.sent_picture(self.guard.system(), &file);
             return Ok((page.shot.id, file));
         }
         let blank = Picture {
@@ -729,6 +744,9 @@ impl Hands {
             Action::Open(_) | Action::Window { .. } | Action::Drag { .. } => refused(NOT_HERE),
             Action::Move(at) | Action::Scroll { at, .. } => {
                 let (shot, _) = behind.shot(picture)?;
+                if let Some(why) = shot.hidden {
+                    return refused(why);
+                }
                 let (x, y) = shot.monitor.place(at.0, at.1);
                 if for_reason {
                     let what = act::short(reason);
@@ -753,6 +771,9 @@ impl Hands {
                 ..
             } => {
                 let (shot, url) = behind.shot(picture)?;
+                if let Some(why) = shot.hidden {
+                    return refused(why);
+                }
                 let (x, y) = shot.monitor.place(at.0, at.1);
                 let seen = self.web_read(ticket, behind, "at", json!({"x": x, "y": y}))?;
                 if seen["url"].as_str() != Some(&url) {
@@ -784,6 +805,12 @@ impl Hands {
                     Press::Key { key, modifiers } => (key.as_str(), *modifiers),
                     _ => ("", 0),
                 };
+                // Going back or loading again only leaves the page.
+                if !key.is_empty()
+                    && let Some(why) = self.private_page(&text(&seen["url"]))
+                {
+                    return refused(why);
+                }
                 let moves_on = matches!(key, "" | "Tab" | "Escape");
                 if !moves_on {
                     if found["frame"] == true {
@@ -825,6 +852,9 @@ impl Hands {
             // The clipboard is the user's, so pasting is typing here.
             Action::Type(words) | Action::Paste(words) => {
                 let seen = self.web_read(ticket, behind, "focus", json!({}))?;
+                if let Some(why) = self.private_page(&text(&seen["url"])) {
+                    return refused(why);
+                }
                 let found = &seen["found"];
                 if found["frame"] == true {
                     return refused(FRAME);
@@ -844,6 +874,17 @@ impl Hands {
                 self.web_do(ticket, behind, "type", parts)
             }
         }
+    }
+
+    /// Why nothing of this page may be shown or done, if it is private.
+    fn private_page(&self, url: &str) -> Option<String> {
+        let names = private::names(self.guard.system());
+        private::why("chrome", "", Some(url), &names).map(|why| {
+            format!(
+                "This page is private ({why}), so nothing of it was sent, and I do nothing in \
+                 it. Opening another page still works."
+            )
+        })
     }
 
     /// Whether the page is for chat or mail, by its title and address.

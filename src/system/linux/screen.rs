@@ -7,7 +7,7 @@ use x11rb::{
         randr::ConnectionExt as _,
         xproto::{
             AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, ImageFormat, ImageOrder,
-            Window,
+            MapState, Window, WindowClass,
         },
     },
 };
@@ -15,6 +15,7 @@ use x11rb::{
 use super::xorg::{self, Xorg};
 use crate::{
     screen::{Monitor, Picture, Rect},
+    sight::Layer,
     system::{Front, OpenWindow, WindowAction},
 };
 
@@ -260,6 +261,70 @@ fn listed(x: &Xorg) -> Vec<Window> {
             .any(|kind| skip.contains(kind))
     });
     all
+}
+
+/// The listed window inside a frame of the window manager.
+fn inside(x: &Xorg, frame: Window, clients: &[Window], deep: usize) -> Option<Window> {
+    if clients.contains(&frame) {
+        return Some(frame);
+    }
+    if deep == 0 {
+        return None;
+    }
+    let tree = x.conn.query_tree(frame).ok()?.reply().ok()?;
+    tree.children
+        .into_iter()
+        .find_map(|child| inside(x, child, clients, deep - 1))
+}
+
+/// All that shows, front to back. `None` if X11 does not answer.
+pub fn layers() -> Option<Vec<Layer>> {
+    let x = xorg::get()?;
+    let clients = numbers(x, x.root, x.atoms._NET_CLIENT_LIST_STACKING);
+    let tree = x.conn.query_tree(x.root).ok()?.reply().ok()?;
+    let mut found = Vec::new();
+    // X11 lists the lowest first.
+    for top in tree.children.into_iter().rev() {
+        let Some(state) = x
+            .conn
+            .get_window_attributes(top)
+            .ok()
+            .and_then(|cookie| cookie.reply().ok())
+        else {
+            continue;
+        };
+        if state.map_state != MapState::VIEWABLE || state.class == WindowClass::INPUT_ONLY {
+            continue;
+        }
+        let Some(area) = area(x, top).filter(|area| area.width > 1 && area.height > 1) else {
+            continue;
+        };
+        let client = inside(x, top, &clients, 3);
+        let window = client.unwrap_or(top);
+        let program = numbers(x, window, x.atoms._NET_WM_PID)
+            .first()
+            .copied()
+            .unwrap_or_default();
+        if program == std::process::id() {
+            continue;
+        }
+        // The window manager says which window a box was opened from.
+        let owner = numbers(x, window, AtomEnum::WM_TRANSIENT_FOR.into())
+            .first()
+            .copied()
+            .filter(|owner| *owner != 0 && *owner != x.root);
+        found.push(Layer {
+            id: window.to_string(),
+            program,
+            app: app(x, window),
+            title: title(x, window),
+            area,
+            // Without a program it cannot be told whose menu it is.
+            part: client.is_none() && program != 0,
+            owner: owner.map(|owner| owner.to_string()),
+        });
+    }
+    Some(found)
 }
 
 pub fn windows() -> Vec<OpenWindow> {

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mikuda</title>
 <style nonce="{{NONCE}}">
+.saw{display:block;width:100%;border-radius:10px;margin:8px 0}
 :root {
   --back: #fff; --deep: rgb(249, 249, 250); --panel: rgb(248, 248, 249); --card: #fff; --line: rgb(232, 234, 238);
   --ink: rgb(2, 8, 24); --onink: #fff; --field2: rgb(245, 245, 246); --pick: rgb(229, 231, 235);
@@ -796,6 +797,8 @@ body.quick .ways button svg { display: none; }
       <section class="part" id="part-privacy">
         <h2>Privacy</h2>
         <div class="card" id="setprivate"></div>
+        <h3>What the AI saw</h3>
+        <div class="card" id="setsight"></div>
         <h3>Watch mode</h3>
         <div class="card" id="setwatch"></div>
         <h3>Memory</h3>
@@ -2034,7 +2037,7 @@ function sentStep() {
   const share = el("div", "picks");
   const whole = el("div", "choice");
   whole.setAttribute("aria-checked", setup.shared ? "true" : "false");
-  whole.append(el("b", null, "The whole screen"), el("span", "data", "The brain sees what you see, so it can help in any app."));
+  whole.append(el("b", null, "The window in front"), el("span", "data", "The brain sees the window in front of you, so it can help in any app. Never the windows beside it."));
   const one = el("div", "choice");
   one.setAttribute("aria-disabled", "true");
   one.append(el("b", null, "One app only"), el("span", "data", "Only that app's window is seen."), stateMark("off", "Coming later"));
@@ -2732,7 +2735,48 @@ function fillSettings() {
   privacy.replaceChildren(privateRow());
   loadMemory();
   loadWatch();
+  loadSight();
   loadVideoTool();
+}
+
+/* What the AI saw: the last picture it got, and the user's own private names. */
+async function loadSight() {
+  const box = $("setsight");
+  const typing = box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+  if (typing) { return; }
+  const got = await get("sight");
+  box.replaceChildren();
+  if (!got) { box.append(el("p", null, "Mikuda does not answer.")); return; }
+  box.append(el("p", null, "The AI sees only the window in front, never the rest of your screen. Banks, password managers and private browser windows are never shown to it. If a job needs the whole screen, it asks you each time."));
+  const row = el("div", "switch");
+  const words = el("span", "grow");
+  const lines = [];
+  if (got.picture) { lines.push("Last picture: " + when(got.picture)); }
+  if (got.words && got.words >= (got.picture || 0)) { lines.push("Last look: only words, " + when(got.words)); }
+  words.append(el("b", null, "Last look"), el("br"), el("span", "quiet small", lines.join(" · ") || "Nothing was sent since Mikuda started."));
+  row.append(words);
+  const place = el("div");
+  if (got.picture) {
+    row.append(smallButton("Show it", () => {
+      const picture = el("img");
+      picture.alt = "The last picture the AI got";
+      picture.className = "saw";
+      picture.src = base + "sight-picture?" + got.picture;
+      place.replaceChildren(picture, el("p", "quiet small", "Kept only while Mikuda runs, never in a file."));
+    }));
+  }
+  box.append(row, place);
+  const names = el("div", "switch");
+  const input = el("input");
+  input.type = "text";
+  input.maxLength = 1000;
+  input.value = got.names;
+  input.placeholder = "my diary, mybank.com";
+  input.setAttribute("aria-label", "More private windows");
+  const about = el("span", "grow");
+  about.append(el("b", null, "More private windows"), el("br"), el("span", "quiet small", "Names of apps, titles or sites, with commas. Mikuda can miss a private window it does not know, so add yours here."), el("br"), input);
+  names.append(about, smallButton("Save", async () => { if (await change("private-names", input.value) != null) { input.blur(); loadSight(); } }));
+  box.append(names);
 }
 
 /* yt-dlp: gets a video's transcript or sound for "summarize this video". */

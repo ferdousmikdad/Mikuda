@@ -12,6 +12,7 @@ use crate::{
     guard::{Asked, Display, Drawing, Event, Guard, Hand, Inbox, Press, Source, Ticket, Whose},
     input::Input,
     screen::{Monitor, Picture, Rect},
+    sight::Layer,
     system::{
         Abilities, AskBox, Caught, Files, Front, Launch, OpenWindow, PIECE, Place, Speaker, System,
         Thing, Touch, WindowAction, saw::Saw,
@@ -28,8 +29,10 @@ pub enum Happens {
     Click(Whose, Press),
     Lost,
     Resume(Source),
-    Change(Box<dyn FnOnce(&mut World) + Send>),
+    Change(Change),
 }
+
+pub type Change = Box<dyn FnOnce(&mut World) + Send>;
 
 pub fn user(hand: Hand) -> Happens {
     Happens::Hand(Whose::User, hand)
@@ -48,6 +51,17 @@ pub struct World {
     /// Flat areas of one colour (red, green, blue) on the screen.
     pub paint: Vec<(Rect, [u8; 3])>,
     pub front: Option<Front>,
+    /// All that shows, front to back. None: only the window in front, on all
+    /// of its monitor.
+    pub layers: Option<Vec<Layer>>,
+    /// The system does not say which windows there are.
+    pub no_layers: bool,
+    /// Happens during the next capture.
+    pub during_capture: Option<Change>,
+    /// The page of the browser in front.
+    pub page: Option<String>,
+    /// What a window calls itself, where that says more.
+    pub own_title: Option<String>,
     pub pointer: (i32, i32),
     /// Every input, in order.
     pub sent: Vec<(Duration, Input)>,
@@ -233,6 +247,11 @@ impl Pretend {
             shade: 100,
             paint: Vec::new(),
             front: Some(front("1", "notepad")),
+            layers: None,
+            no_layers: false,
+            during_capture: None,
+            page: None,
+            own_title: None,
             pointer: (10, 10),
             sent: Vec::new(),
             opened: Vec::new(),
@@ -404,7 +423,7 @@ impl System for Pretend {
         if let Some(wait) = hang {
             let _ = wait.recv();
         }
-        let world = self.world();
+        let mut world = self.world();
         if world.capture_fails {
             return Err("The screen could not be captured.".into());
         }
@@ -417,7 +436,48 @@ impl System for Pretend {
                 }
             }
         }
+        if let Some(change) = world.during_capture.take() {
+            change(&mut world);
+        }
         Ok(picture)
+    }
+
+    fn layers(&self) -> Option<Vec<Layer>> {
+        let world = self.world();
+        if world.no_layers {
+            return None;
+        }
+        Some(world.layers.clone().unwrap_or_else(|| {
+            world
+                .front
+                .iter()
+                .flat_map(|front| {
+                    world.monitors.iter().map(|monitor| Layer {
+                        id: front.id.clone(),
+                        program: 1,
+                        app: front.app.clone(),
+                        title: front.title.clone(),
+                        area: monitor.area,
+                        part: false,
+                        owner: None,
+                    })
+                })
+                .collect()
+        }))
+    }
+
+    fn own_title(&self, _id: &str) -> Option<String> {
+        self.world().own_title.clone()
+    }
+
+    fn page(&self, window: &Front) -> Option<String> {
+        let page = self.world().page.clone();
+        page.or_else(|| {
+            self.things(window)?
+                .into_iter()
+                .filter(|thing| thing.kind == "field")
+                .find_map(|thing| thing.address)
+        })
     }
 
     fn front(&self) -> Option<Front> {

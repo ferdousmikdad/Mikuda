@@ -19,6 +19,7 @@ use crate::{
     guard::{Inbox, Whose},
     input::Input,
     screen::{Monitor, Picture, Rect},
+    sight::Layer,
     voice::settings::TalkKey,
 };
 use saw::Saw;
@@ -332,6 +333,30 @@ pub trait System: Send + Sync {
     fn monitors(&self) -> Result<Vec<Monitor>, String>;
     /// A picture of one monitor, without Mikuda's own windows.
     fn capture(&self, monitor: &Monitor) -> Result<Picture, String>;
+    /// A picture of one monitor with only these windows in it, by their ids:
+    /// nothing else ever is in it. `None` where the system cannot do that.
+    fn capture_only(
+        &self,
+        _monitor: &Monitor,
+        _windows: &[String],
+    ) -> Option<Result<Picture, String>> {
+        None
+    }
+    /// All that shows on the screen now, front to back, without Mikuda's own.
+    /// `None` if the system does not say.
+    fn layers(&self) -> Option<Vec<Layer>>;
+    /// The address of the page in a browser's window, if the system says it.
+    fn page(&self, window: &Front) -> Option<String> {
+        self.things(window)?
+            .into_iter()
+            .filter(|thing| thing.kind == "field")
+            .find_map(|thing| thing.address)
+    }
+    /// The title a window has for its own app, where it says more than the
+    /// list of windows: a browser marks a private window there.
+    fn own_title(&self, _id: &str) -> Option<String> {
+        None
+    }
     /// A request may come soon: get ready to capture quickly, beside, without
     /// waiting. Never a picture: only what a capture needs to start.
     fn ready_screen(&self) {}

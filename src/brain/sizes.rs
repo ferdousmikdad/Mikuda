@@ -19,7 +19,7 @@ use super::{
 use crate::{
     jpeg,
     screen::{Monitor, Picture, Rect},
-    settings,
+    settings, sight,
     system::{System, Thing},
 };
 
@@ -360,7 +360,17 @@ pub fn run(system: &dyn System) -> Result<(), String> {
             targets.len()
         ));
     }
-    let picture = system.capture(&monitor)?;
+    let view = sight::see(
+        system,
+        &sight::Eyes::default(),
+        &monitor,
+        Some(&front),
+        false,
+    )?;
+    if let Some(why) = view.hidden {
+        return Err(why);
+    }
+    let picture = view.picture;
     println!(
         "Measuring with {} things in {}: {}",
         targets.len(),

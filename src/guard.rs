@@ -18,6 +18,7 @@ use crate::{
     character::fun::Fun,
     input::{Button, Input, Key},
     screen::{Monitor, Rect},
+    sight::Eyes,
     system::{Front, System},
 };
 
@@ -286,6 +287,8 @@ pub struct Shot {
     pub monitor: Monitor,
     pub monitors: Vec<Monitor>,
     pub front: Option<Front>,
+    /// Why nothing of the screen may be shown, if it may not.
+    pub hidden: Option<String>,
 }
 
 /// Why something was not done.
@@ -418,7 +421,9 @@ struct Inner {
     /// Background: this work happens in Mikuda's own Chrome window. Nothing
     /// is ever sent to the computer, and the user's hands are free.
     behind: bool,
-    /// The same, but in Photoshop through Mikuda's script. `behind` is true
+    /// The user let the brain see the whole screen, for this work only.
+    everything: bool,
+    /// The same as `behind`, but in Photoshop through Mikuda's script. `behind` is true
     /// too. Only a touch in Photoshop pauses it.
     designing: bool,
     /// The first and the last time the user pressed or scrolled somewhere
@@ -454,6 +459,8 @@ pub struct Guard {
     beside: AtomicBool,
     /// "Watch me" runs: the user works, and Mikuda only watches.
     learning: AtomicBool,
+    /// What a brain may see: see `sight`.
+    pub eyes: Eyes,
 }
 
 impl Guard {
@@ -462,6 +469,7 @@ impl Guard {
             system,
             display,
             trial: false,
+            eyes: Eyes::default(),
             inbox: Inbox::default(),
             inner: Mutex::new(Inner {
                 state: State::Ready,
@@ -493,6 +501,7 @@ impl Guard {
                 changed: None,
                 pointing: false,
                 behind: false,
+                everything: false,
                 designing: false,
                 touched: None,
                 design_runs: false,
@@ -914,6 +923,7 @@ impl Guard {
             inner.words_only = words_only;
             inner.pointing = false;
             inner.behind = false;
+            inner.everything = false;
             inner.designing = false;
             inner.design_runs = false;
             inner.touched = None;
@@ -1444,6 +1454,27 @@ impl Guard {
             }
             Ok(shot)
         })
+    }
+
+    /// Ask with a real click whether this work may see the whole screen. Yes
+    /// counts until the work ends. Private windows stay hidden.
+    pub fn ask_everything(&self, ticket: Ticket) -> Result<(), Trouble> {
+        if self.sees_everything() {
+            return Ok(());
+        }
+        self.ask(
+            ticket,
+            "Let the AI see your whole screen for this task? Private windows stay hidden.",
+        )?;
+        self.with(|inner, _| {
+            Self::alive(inner, ticket)?;
+            inner.everything = true;
+            Ok(())
+        })
+    }
+
+    pub fn sees_everything(&self) -> bool {
+        self.with(|inner, _| inner.everything)
     }
 
     pub fn shot(&self, ticket: Ticket, id: u64) -> Result<Shot, Trouble> {

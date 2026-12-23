@@ -8,6 +8,7 @@ use crate::{
     input::{Button, Input, Key, combination},
     risk,
     screen::{Monitor, Picture, Rect, on_a_screen, same_inside, same_picture},
+    sight::{self, View},
     system::{Launch, WindowAction},
 };
 
@@ -185,7 +186,14 @@ pub fn look_at(guard: &Guard, ticket: Ticket, which: Option<usize>) -> Result<Se
     }
     .ok_or_else(|| Trouble::Refused("There is no such monitor.".into()))?
     .clone();
-    let picture = system.capture(&monitor).or_else(refused)?;
+    let View { picture, hidden } = sight::see(
+        system,
+        &guard.eyes,
+        &monitor,
+        front.as_ref(),
+        guard.sees_everything(),
+    )
+    .or_else(refused)?;
     let shot = guard.keep_shot(
         ticket,
         Shot {
@@ -193,6 +201,7 @@ pub fn look_at(guard: &Guard, ticket: Ticket, which: Option<usize>) -> Result<Se
             monitor,
             monitors,
             front,
+            hidden,
         },
     )?;
     Ok(Seen { shot, picture })
@@ -308,8 +317,17 @@ fn still_there(guard: &Guard, shot: &Shot, action: &Action) -> Result<(), Troubl
     if front.as_ref().map(|f| &f.id) != shot.front.as_ref().map(|f| &f.id) {
         return refused("The screen changed. Look again.");
     }
-    if front.is_some_and(|front| front.elevated) {
+    if front.as_ref().is_some_and(|front| front.elevated) {
         return refused("That window runs as administrator, so I cannot use it.");
+    }
+    // Going to the screen beside this one does nothing in the window.
+    let leaves = matches!(action, Action::Keys(keys)
+        if [true, false].iter().any(|next| system.screen_keys(*next) == Some(keys.as_str())));
+    if !leaves
+        && let Some(front) = &front
+        && let Some(why) = guard.eyes.private(system, front)
+    {
+        return refused(sight::private_in_front(why));
     }
     Ok(())
 }
@@ -588,10 +606,14 @@ fn perform(
     let monitors = &shot.monitors;
     // Stop typing if another window jumps in front.
     let same_front = || {
-        if guard.system().front().map(|f| f.id) == shot.front.as_ref().map(|f| f.id.clone()) {
-            Ok(())
-        } else {
-            refused("Another window came to the front, so I stopped there.")
+        let front = guard.system().front();
+        if front.as_ref().map(|f| &f.id) != shot.front.as_ref().map(|f| &f.id) {
+            return refused("Another window came to the front, so I stopped there.");
+        }
+        // The same browser window can go to a private page meanwhile.
+        match front.and_then(|front| guard.eyes.private_by_title(guard.system(), &front)) {
+            Some(why) => refused(sight::private_in_front(why)),
+            None => Ok(()),
         }
     };
     match action {

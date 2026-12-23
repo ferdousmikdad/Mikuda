@@ -676,6 +676,28 @@ pub fn open_file() -> Option<PathBuf> {
     })
 }
 
+/// The title a window gives to Accessibility. The window list leaves out
+/// what a browser adds for a private window.
+pub fn own_title(id: &str) -> Option<String> {
+    let id = id.to_owned();
+    ask(&LISTS, LIST_WAIT, move || {
+        let listed = listed(&id)?;
+        let app = app(listed.pid)?;
+        text(&*get(&*window(&app, &listed)?, "AXTitle")?)
+    })
+}
+
+/// The address of the page a browser's window shows.
+pub fn page(front: &Front) -> Option<String> {
+    let id = front.id.clone();
+    ask(&LISTS, LIST_WAIT, move || {
+        let listed = listed(&id)?;
+        let app = app(listed.pid)?;
+        let window = window(&app, &listed)?;
+        text(&*get(&window, "AXDocument")?).filter(|address| !address.is_empty())
+    })
+}
+
 /// The path of an address that begins with `file:`. A page has another one.
 fn file_at(address: &str) -> Option<PathBuf> {
     if !address.starts_with("file:") {

@@ -252,6 +252,11 @@ impl Worker {
 
     /// Read the app's menus and offer them as its guide. Nothing is clicked.
     fn learn_app(&self, front: &Front) {
+        if let Some(why) = self.guard.eyes.private(&*self.system, front) {
+            return self.tell(&format!(
+                "This window is private ({why}), so I learn nothing in it."
+            ));
+        }
         let display = self.service.display();
         let ticket = match self.guard.begin_talking() {
             Ok(ticket) => ticket,

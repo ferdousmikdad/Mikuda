@@ -22,6 +22,7 @@
 | N8 | Mac | mac | 🟨 |
 | N9 | Linux | linux | 🟨 |
 | 14 | More agents and chat folders (section 7 below) | **safety**, features | ⬜ an idea, not approved; the user will say what they want |
+| 15 | Only the front window: what a brain may see (approved 2026-12-23) | **safety** 12k | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -29,7 +30,7 @@
 - **Waiting for the user:** they want to make Mikuda more interesting and will tell their ideas. Write them here first; build only after a yes.
 - **Proposed order, not confirmed:** 1. skill leftovers (taste by voice, then steps with blanks, then a skill as a file); 2. S5, the Figma direct line; 3. phase 14, before or after the first release (the user has not chosen).
 - **Then:** test live together, upload, first release. Linux comes after the first release (decided).
-- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 255 not tried.
+- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 264 not tried.
 - **Uploaded on 2026-12-23:** everything here and in `mikuda-skills`. Still to do: pin the newest Photoshop Expert for Get and Update (live test 264).
 
 ## 1. Rules
@@ -184,6 +185,19 @@ Windows and Mac are built together. Read first: `dependencies.md`.
 - [ ] Mac: what it still lacks, and the order to try it, is in [mac-alert.md](mac-alert.md) (written 2026-12-20; the user builds it on a real Mac; all its rows are built, live tests 243 to 251 are ⬜)
 
 **Done when:** someone with that computer has tried it.
+
+### 15: Only the front window
+Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
+
+- [x] Every window that shows, front to back, with its place: Windows, Mac, Linux on X11 (built: live tests 296, 297)
+- [x] Only the front window with its menus and boxes; the rest is grey. On a Mac the other windows are never captured at all (built: live tests 296 to 298)
+- [x] Private windows: one list for the pictures, the actions and the diary; nothing shown, clicked or typed there; the user's own names in Settings, Privacy (built: live tests 299, 300)
+- [x] Words before pictures after an action, when the window names enough (built: live test 301)
+- [x] The whole screen for one task, by a real click (built: live test 302)
+- [x] The same in Background, Gemini Live, measuring and for other assistants (built: live test 303)
+- [x] "What the AI saw" in Settings, Privacy (built: live test 304)
+
+**Done when:** a private window beside the front window never reaches a brain, seen on the real screen.
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -438,3 +452,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 12, S4 | **The user decided:** finish building first, then test together; Linux after the first release. **Built, learning:** "watch me export as PNG", do it once, "done": the shortcuts and the names of what was clicked become steps, shown in the chat with Keep. What was typed is never known, only that something was: such a job is refused with the reason, as are drags, clicks with no name, another app and private names. It ends on "done", Stop, Esc twice or after 5 minutes; Stop keeps nothing. "Learn this app" or "learn Blender" reads the menus and their shortcuts (Mac: without opening any; Windows: only what shows now) and offers them as the app's guide, in Settings, Skills. Saved steps that fail go to the brain once, and the old steps that worked plus the brain's are offered in their place; two failures in a row and they are forgotten (before: after one). Settings shows the steps to read, how often they worked, and has Watch me and Learn it. **Found and fixed:** on a Mac no skill for a browser tab was ever used (Google Sheets, Figma in Chrome), as the browsers were known by their Windows names only. **Safety:** 12f was not loosened; what was built is stricter, noted there. **Size:** no library. **Checked:** fmt, clippy, all tests, clippy for Windows. **Not tested:** nothing of it on a real screen. The hand-run `real_menus_are_read` found no menus, as the Mac's screen was locked. The Windows part was only compiled. Not installed: the running app is still the one of 2026-12-22. **Not tested live:** 276 to 282 |
 | 2026-12-23 | Mac, screens | **Asked for and decided by the user:** Mikuda can go to other screens (full-screen apps, other desktops) at any time; after a task it stays there and waits; it goes back only when told, after the task or in the same request. **Built:** the windows on other screens are in the list, marked for the brain; showing one goes there; "next screen", "previous screen" and "go back to my screen" with no brain, also in Bangla; "... and come back to this screen" at the end of a request. Tests: live 283 to 289. **Not tested:** nothing live, so no real screen was switched. On Windows only the keys are built (windows on other desktops are not listed); on Linux nothing yet, and it was not compiled here. No new library |
 | 2026-12-23 | Issue 2, pull request 1 | **Fixed (issue 2, found and explained by ZoneDK-sudo):** on Windows, with the Desktop last in use and Mikuda's own window in front, everything was refused with "Click the window you mean first". Now looking, opening and switching go on; keys and clicks are still refused. The brain gets no list of what is in Mikuda's own window. Windows also notes sooner that the user left the Desktop. **Taken from pull request 1 (AmeyaP25), as the user chose:** Codex's model and how hard it thinks, a better English hearing model (190 MB, size and SHA-256 checked at its source), "You Tube" and "G mail", words written during a pause while the key is held, and Gemini Live's new screen before the tool's answer. **Not taken:** the new name, the smaller character and bar, the tray icon, the faster cursor, and opening a site before the user is done speaking. **Also fixed:** a test in `ideas.rs` that could not pass on Windows. **Checked:** fmt, clippy, 691 tests, clippy for Windows. No new library. **Not tested:** live tests 290 to 295; nothing was run on a real Windows PC or with real Codex or Gemini |
+| 2026-12-23 | 15 | **Asked for and approved by the user:** a brain sees only the window in front. **Built:** `sight.rs` (what may be seen, and painting the rest), `private.rs` (one list of private windows, shared with Watch mode), `System::layers`, `capture_only`, `page` and `own_title` (a Mac browser marks a private window only there). All pictures for a brain go through `act::look_at`, so there is one place to check. The windows are listed before and after each picture; if they differ it is taken again, at most 5 times, and then nothing is sent. On a Mac ScreenCaptureKit is given only the allowed windows. After an action that went well, a window with 12 or more named things is told in words only, but never a design app. `look` has a new part, `whole`, which asks the user. **Found and fixed:** in a full-screen app the Mac lists the app's hidden toolbar first, and Mikuda took it for the front window. **Changed on purpose:** with only Mikuda's own window in front no picture is sent any more. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 718 tests (22 ignored; a Gemini Live test that depends on time failed once while the Mac was very busy, then passed 16 times). **Not tested:** no real picture was taken yet, as the program that ran the test has no Screen Recording permission; only the list of windows was read on a real Mac. Windows was only compiled; Linux was not compiled here. Whether words only makes work slower or worse is not measured |

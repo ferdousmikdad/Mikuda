@@ -985,7 +985,8 @@ fn with_only_our_window_in_front_it_opens_and_looks_but_never_types() {
     let run = |tool: &str, input: Value| rig.hands.run(rig.ticket, hands::read(tool, &input));
 
     let look = run("look", json!({})).unwrap();
-    assert!(!look.failed && !look.pictures.is_empty());
+    // Nothing of the user's is in front, so nothing is shown.
+    assert!(!look.failed && look.pictures.is_empty());
     assert!(
         look.text.contains("Only Mikuda's own window"),
         "{}",
@@ -2521,4 +2522,115 @@ fn saved_steps_that_fail_are_fixed_by_the_brain_and_offered() {
     assert_eq!((kept().steps, kept().failed), (old, 1));
     routines.keep_waiting().unwrap();
     assert_eq!((kept().steps, kept().failed), (fixed.to_vec(), 0));
+}
+
+/// The things of a window, as buttons with these names.
+fn buttons(names: &[&str]) -> Vec<(crate::screen::Rect, String)> {
+    names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let area = crate::screen::Rect {
+                x: 110 + (i as i32 % 8) * 90,
+                y: 110 + (i as i32 / 8) * 60,
+                width: 80,
+                height: 40,
+            };
+            (area, name.to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn after_an_action_words_go_when_they_say_enough() {
+    let rig = rig();
+    let run = |tool: &str, input: Value| {
+        rig.hands
+            .run(rig.ticket, hands::read(tool, &input))
+            .unwrap()
+    };
+    rig.desk.world().names = buttons(&["Save", "Open"]);
+    let few = run("act", json!({"action": "keys", "keys": "ctrl+a"}));
+    assert_eq!(few.pictures.len(), 1, "{}", few.text);
+
+    let many: Vec<String> = (0..16).map(|n| format!("Button {n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    rig.desk.world().names = buttons(&many);
+    let enough = run("act", json!({"action": "keys", "keys": "ctrl+b"}));
+    assert!(enough.pictures.is_empty() && enough.text.contains("Button 15"));
+    let sent = rig.guard.eyes.sent();
+    assert!(sent.picture.is_some() && sent.words.is_some());
+    // Asked for, a picture always comes.
+    assert_eq!(run("look", json!({})).pictures.len(), 1);
+    // A design is judged by how it looks.
+    rig.desk.world().front.as_mut().unwrap().app = "Figma".into();
+    let design = run("act", json!({"action": "keys", "keys": "ctrl+d"}));
+    assert_eq!(design.pictures.len(), 1);
+}
+
+#[test]
+fn a_brain_gets_nothing_of_a_private_window() {
+    let rig = rig();
+    {
+        let mut world = rig.desk.world();
+        let front = world.front.as_mut().unwrap();
+        front.app = "1Password".into();
+        front.title = "Family vault".into();
+        world.names = buttons(&["Netflix login", "Copy password"]);
+    }
+    for (tool, input) in [
+        ("look", json!({})),
+        ("act", json!({"action": "keys", "keys": "ctrl+a"})),
+        (
+            "act",
+            json!({"action": "steps", "steps": [{"action": "click", "name": "Copy password"}]}),
+        ),
+    ] {
+        let answer = rig
+            .hands
+            .run(rig.ticket, hands::read(tool, &input))
+            .unwrap();
+        assert!(answer.pictures.is_empty());
+        assert!(answer.text.contains("private"), "{}", answer.text);
+        for secret in ["Family", "Netflix"] {
+            assert!(!answer.text.contains(secret), "{}", answer.text);
+        }
+    }
+    let glance = rig.hands.glance(rig.ticket).unwrap();
+    assert!(glance.found.is_empty() && !glance.text.contains("Family"));
+    // Video gets a grey frame, and it is not kept as something sent.
+    rig.hands.frame(rig.ticket, 256).unwrap();
+    assert!(rig.guard.eyes.sent().picture.is_none());
+    assert!(rig.desk.world().sent.is_empty());
+}
+
+#[test]
+fn a_page_that_turns_private_while_looking_is_not_sent() {
+    let rig = rig();
+    {
+        let mut world = rig.desk.world();
+        let front = world.front.as_mut().unwrap();
+        front.app = "chrome".into();
+        front.title = "Welcome".into();
+        world.page = Some("https://shop.example".into());
+        // The list, read after the picture, says another address.
+        world.things = vec![crate::system::Thing {
+            kind: "field",
+            name: "Address and search bar".into(),
+            address: Some("https://www.paypal.com/pay".into()),
+            keys: None,
+            area: crate::screen::Rect {
+                x: 200,
+                y: 120,
+                width: 300,
+                height: 30,
+            },
+        }];
+    }
+    let answer = rig
+        .hands
+        .run(rig.ticket, hands::read("look", &json!({})))
+        .unwrap();
+    assert!(answer.pictures.is_empty());
+    assert!(!answer.text.contains("paypal"), "{}", answer.text);
 }

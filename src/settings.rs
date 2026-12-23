@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 28] = [
+pub const NAMES: [&str; 29] = [
     "brain",
     "codex_model",
     "codex_effort",
@@ -40,6 +40,8 @@ pub const NAMES: [&str; 28] = [
     // "mouse" for the notch on the screen the mouse is on; else the main one.
     "notch_screen",
     "private",
+    // More windows no brain may see, with commas: see `private`.
+    "private_names",
     // "true" while Watch mode notes what the user works on: see `trail`.
     "watch",
     "way",

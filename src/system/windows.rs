@@ -171,6 +171,10 @@ impl System for Windows {
         names::at(x, y)
     }
 
+    fn layers(&self) -> Option<Vec<crate::sight::Layer>> {
+        Some(open_windows::layers())
+    }
+
     fn windows(&self) -> Vec<OpenWindow> {
         open_windows::list()
     }

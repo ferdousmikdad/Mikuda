@@ -267,25 +267,29 @@ impl Link {
 
     pub fn data(&self) -> &'static str {
         match self.service {
-            Service::Gemini => "Your request, and pictures and text of your screen, go to Google.",
-            Service::OpenAi => "Your request, and pictures and text of your screen, go to OpenAI.",
+            Service::Gemini => {
+                "Your request, and pictures and text of the window in front, go to Google."
+            }
+            Service::OpenAi => {
+                "Your request, and pictures and text of the window in front, go to OpenAI."
+            }
             Service::OpenRouter => {
-                "Your request, and pictures and text of your screen, go to OpenRouter and to the \
+                "Your request, and pictures and text of the window in front, go to OpenRouter and to the \
                  company that runs the model."
             }
             Service::CommandCode => {
-                "Your request, and pictures and text of your screen, go to Command Code and to \
+                "Your request, and pictures and text of the window in front, go to Command Code and to \
                  the company that runs the model."
             }
             Service::DeepSeek => {
-                "Your request, and pictures and text of your screen, go to DeepSeek in China."
+                "Your request, and pictures and text of the window in front, go to DeepSeek in China."
             }
             Service::Own if !self.leaves() => {
-                "Your request, and pictures and text of your screen, go to the server on this \
+                "Your request, and pictures and text of the window in front, go to the server on this \
                  computer. Where that server sends them is up to it."
             }
             Service::Own => {
-                "Your request, and pictures and text of your screen, go to the server at the \
+                "Your request, and pictures and text of the window in front, go to the server at the \
                  address you gave."
             }
         }

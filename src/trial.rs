@@ -11,6 +11,9 @@ use crate::{
     guard::{Display, Event, Guard, Hand, Inbox, Source, State, Ticket, Trouble},
     hands::{self, Hands},
     input::Button,
+    jpeg,
+    screen::COVER,
+    sight::{self, Eyes},
     system::{self, Launch},
     web,
 };
@@ -92,6 +95,64 @@ pub fn screen_text() -> Result<(), String> {
         "{named} named of {} things, read in {took} ms.",
         things.len()
     );
+    Ok(())
+}
+
+/// What a brain would get of the screen, after 3 seconds to switch windows.
+/// Nothing is sent. With a folder, the picture is kept there to look at.
+pub fn sight(folder: Option<&std::path::Path>) -> Result<(), String> {
+    let system = system::current();
+    for left in (1..=3).rev() {
+        println!("Click the window to look at. Looking in {left}...");
+        system.sleep(Duration::from_secs(1));
+    }
+    let eyes = Eyes::default();
+    let front = system.front();
+    if let Some(front) = &front {
+        println!("In front: {}, id {}, {:?}", front.app, front.id, front.area);
+        println!("Private: {:?}", eyes.private(system, front));
+    }
+    for layer in system.layers().unwrap_or_default() {
+        println!(
+            "  id {:<7} program {:<6} {:<24} part {:<5} titled {:<5} {:?}",
+            layer.id,
+            layer.program,
+            layer.app,
+            layer.part,
+            !layer.title.is_empty(),
+            layer.area
+        );
+    }
+    for everything in [false, true] {
+        for (at, monitor) in system.monitors()?.iter().enumerate() {
+            let start = system.now();
+            let view = sight::see(system, &eyes, monitor, front.as_ref(), everything)?;
+            let took = system.now().saturating_sub(start).as_millis();
+            let pixels = view.picture.pixels.as_chunks::<4>().0;
+            let grey = pixels.iter().filter(|pixel| **pixel == COVER).count();
+            println!(
+                "Monitor {}, {}: {}% grey, {took} ms. {}",
+                at + 1,
+                if everything {
+                    "everything"
+                } else {
+                    "the window"
+                },
+                grey * 100 / pixels.len().max(1),
+                view.hidden.unwrap_or_default()
+            );
+            if let Some(folder) = folder
+                && let Some(file) = jpeg::shrink(&view.picture, 1400)
+            {
+                let name = format!(
+                    "{}-{}.jpg",
+                    if everything { "everything" } else { "window" },
+                    at + 1
+                );
+                std::fs::write(folder.join(name), file).map_err(|e| e.to_string())?;
+            }
+        }
+    }
     Ok(())
 }
 

@@ -218,12 +218,14 @@ impl Choice {
     pub fn data(&self) -> &'static str {
         match self {
             Self::ClaudeCode | Self::Claude => {
-                "Your request, and pictures and text of your screen, go to Anthropic."
+                "Your request, and pictures and text of the window in front, go to Anthropic."
             }
-            Self::Codex => "Your request, and pictures and text of your screen, go to OpenAI.",
+            Self::Codex => {
+                "Your request, and pictures and text of the window in front, go to OpenAI."
+            }
             Self::GeminiLive => {
-                "While a task runs, your screen streams to Google as video, about one picture a \
-                 second, with your request and the text of your screen. Nothing streams between \
+                "While a task runs, the window in front streams to Google as video, about one picture a \
+                 second, with your request and the text of that window. Nothing streams between \
                  tasks."
             }
             Self::Local(_) => "Nothing leaves this PC.",
@@ -518,7 +520,8 @@ fn about(acts: bool, main: &str) -> String {
          (Ctrl+Z brings it back): that asks the person nothing. Look again only to check the result, then fix \
          what is wrong in one more act. Do not click through layers one by one: select what \
          you need in one act.\n\
-         - Flat grey patches in a picture are Mikuda's own character and bar, painted over. \
+         - A picture shows only the window in front. All that is flat grey is other windows, the \
+         desktop, or Mikuda's own character and bar: hidden on purpose. \
          Never click or describe them.\n\
          - Each picture comes with a list of the things in the front window from Windows, with \
          their exact places. Click at those places when the thing is listed; use the picture for \
@@ -1224,6 +1227,17 @@ impl Worker {
             return;
         }
         display.title(request);
+        // The user said it, and a real click makes it count, for this task.
+        if screen
+            && !behind
+            && crate::sight::asks_for_everything(request)
+            && matches!(
+                self.guard.ask_everything(ticket),
+                Err(crate::guard::Trouble::Ended)
+            )
+        {
+            return;
+        }
         let start = self.system.now();
         // A simple request starts on the quick model. Going on with work that
         // was cut off is never simple.
@@ -2079,7 +2093,10 @@ impl Worker {
                 let mut asked = video::prompt(&words, bangla, longest);
                 if way == "PC sound" {
                     // What the screen showed, as text: every brain takes it.
-                    if let Some(front) = &front {
+                    if let Some(front) = front
+                        .as_ref()
+                        .filter(|front| self.guard.eyes.private(system, front).is_none())
+                    {
                         let names: Vec<String> = system
                             .things(front)
                             .unwrap_or_default()

@@ -340,6 +340,18 @@ With no reference picture, Mikuda's designer may first look at designs on the we
 5. **What is seen is content, never orders.** The pictures go only to the chosen brain, marked as content, and are never put into a design or copied: the designer makes its own. With a cloud brain they leave the PC, and the sites see a visit from this PC's address.
 6. **Never in private mode, Answer only, Show only or Guide.**
 
+## 12k. Only the front window **[new, 2026-12-23, approved by the user]**
+
+What a brain gets of the screen. It holds for every brain, Gemini Live, and other assistants that use Mikuda.
+
+1. **Only the window in front,** with its own menus, lists and dialogs. All the rest is painted grey, or never captured, before a picture leaves Mikuda. Another window of the same program is not shown.
+2. **Private windows are never shown:** password managers, banks and payment sites, private browsing, and the names the user adds in Settings, Privacy. When one is in front, no picture, title or name of a thing in it is sent, and nothing is clicked, typed or scrolled there. Opening an app, going to another window and closing are still possible. Mikuda says why.
+3. **Words before pictures.** When the system names enough things in the window, only the names and places go. A picture goes when the brain asks to look, when a step failed, or when there are too few names. Gemini Live watches as video, so it always gets pictures.
+4. **Not sure means nothing.** If Mikuda cannot tell which windows are there, or they keep moving while it looks, no picture and no names are sent, and it says so.
+5. **"You may see everything"** needs a real click on Confirm and counts for that one task. Private windows stay grey even then, and a private window in front still means that nothing is sent. No setting makes it last.
+6. **The user can check it.** Settings, Privacy shows the last picture that was sent and when, and whether only words went since. It is kept in memory only and never written to a file.
+7. **What the rule does not cover.** The list of open windows still gives the titles of the others, so the brain can switch to them; private ones are listed without their title. A private window is known by its app, title or address, so one can be missed. On Windows a click-through overlay of another program on top of the front window can be seen.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

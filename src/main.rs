@@ -23,11 +23,13 @@ mod measure;
 mod memory;
 mod notes;
 mod photoshop;
+mod private;
 mod risk;
 mod routines;
 mod screen;
 mod setting_words;
 mod settings;
+mod sight;
 mod skills;
 mod speed;
 mod system;
@@ -109,6 +111,8 @@ fn main() -> ExitCode {
             speed::run(system::current(), rest).map(|text| println!("{text}"))
         }
         ["try", "screen-text"] => trial::screen_text(),
+        ["try", "sight"] => trial::sight(None),
+        ["try", "sight", folder] => trial::sight(Some(folder.as_ref())),
         ["try", "sizes"] => brain::sizes::run(system::current()),
         ["try", "voice"] => app::run(app::Mode::TryVoice, false),
         ["try", "brain"] => app::run(app::Mode::TryBrain, false),

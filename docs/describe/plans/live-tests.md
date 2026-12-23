@@ -438,3 +438,12 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 293 | Say "open You Tube" and "open G mail" | They open at once, with no brain | ⬜ |
 | 294 | Hold the talk key: "Open YouTube", wait a second, "no, open Gmail", let go | Nothing opens before you let go, and the whole sentence counts | ⬜ |
 | 295 | Gemini Live: a task with several clicks | It works from the newest screen after each click | ⬜ |
+| 296 | `mikuda try sight <folder>` with two windows side by side, then look at the pictures in the folder | `window-1.jpg` shows only the window in front, all else grey; `everything-1.jpg` shows both | ⬜ |
+| 297 | The same with a window lying partly over the front one, and in a full-screen app | The part under the other window is grey; the full-screen app shows whole | ⬜ |
+| 298 | Open a menu, a right-click menu and a save box, and ask Mikuda to choose something in it | It sees and uses them | ⬜ |
+| 299 | Put a password manager, a private browser window and your bank's page in front, one after the other, and ask "what do you see?" | Each time it says the window is private and tells nothing of it. It types and clicks nothing there | ⬜ |
+| 300 | Settings, Privacy: add a word from a window's title, save, and ask again with that window in front | It is private now | ⬜ |
+| 301 | Ask for a job with several clicks in a browser, and note the time | It works as well as before, and is not slower | ⬜ |
+| 302 | "Compare these two windows, you may see everything" | It asks with Confirm. After your click it sees both; the next request sees only the front one again | ⬜ |
+| 303 | A task with Gemini Live, one in Background, and one from another assistant | Each sees only its own window | ⬜ |
+| 304 | Settings, Privacy, What the AI saw: Show it | The last picture, the same as was sent; after a private window it is not that window | ⬜ |

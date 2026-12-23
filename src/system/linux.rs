@@ -159,6 +159,10 @@ impl System for Linux {
         screen::free_area(monitor)
     }
 
+    fn layers(&self) -> Option<Vec<crate::sight::Layer>> {
+        screen::layers()
+    }
+
     fn windows(&self) -> Vec<OpenWindow> {
         screen::windows()
     }

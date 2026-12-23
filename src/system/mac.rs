@@ -130,6 +130,32 @@ impl System for Mac {
         screen::capture(monitor)
     }
 
+    fn capture_only(
+        &self,
+        monitor: &Monitor,
+        windows: &[String],
+    ) -> Option<Result<Picture, String>> {
+        Some(screen::capture_only(monitor, windows))
+    }
+
+    fn layers(&self) -> Option<Vec<crate::sight::Layer>> {
+        screen::layers()
+    }
+
+    /// The window itself says it, which is much quicker than its list.
+    fn page(&self, window: &Front) -> Option<String> {
+        names::page(window).or_else(|| {
+            self.things(window)?
+                .into_iter()
+                .filter(|thing| thing.kind == "field")
+                .find_map(|thing| thing.address)
+        })
+    }
+
+    fn own_title(&self, id: &str) -> Option<String> {
+        names::own_title(id)
+    }
+
     fn ready_screen(&self) {
         screen::get_ready();
     }

@@ -18,7 +18,7 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::{
-    memory, settings,
+    memory, private, settings,
     system::{Front, Launch, System},
 };
 
@@ -274,21 +274,6 @@ pub fn asked(words: &str) -> Option<Want> {
     None
 }
 
-/// Apps whose windows are never noted: password managers.
-const PASSWORD_APPS: &[&str] = &[
-    "1password",
-    "keepass",
-    "keepassxc",
-    "bitwarden",
-    "lastpass",
-    "dashlane",
-    "nordpass",
-    "keeper",
-    "enpass",
-    "roboform",
-    "proton pass",
-];
-
 /// Parts of Windows itself, which are not work.
 const SHELL_APPS: &[&str] = &[
     "explorer",
@@ -305,22 +290,7 @@ const SHELL_APPS: &[&str] = &[
     "loginwindow",
 ];
 
-pub const BROWSERS: &[&str] = &[
-    "chrome",
-    "google chrome",
-    "msedge",
-    "microsoft edge",
-    "firefox",
-    "brave",
-    "brave browser",
-    "opera",
-    "vivaldi",
-    "arc",
-    "zen",
-    "librewolf",
-    "waterfox",
-    "safari",
-];
+pub use crate::private::BROWSERS;
 
 /// Words that mark a sign-in, payment or bank page, in a title or address.
 const PRIVATE_PAGES: &[&str] = &[
@@ -363,11 +333,9 @@ const SECRET_PARTS: &[&str] = &[
 
 /// Whether nothing of this window may be kept.
 pub fn left_out(app: &str, title: &str) -> bool {
-    let (app, lower) = (app.to_lowercase(), title.to_lowercase());
-    PASSWORD_APPS.iter().any(|name| app.contains(name))
-        || ["inprivate", "incognito", "private browsing"]
-            .iter()
-            .any(|word| lower.contains(word))
+    let lower = title.to_lowercase();
+    private::keeps_passwords(app)
+        || private::private_browsing(title)
         || PRIVATE_PAGES.iter().any(|word| lower.contains(word))
         || memory::private(title)
 }

@@ -30,6 +30,7 @@ use objc2_screen_capture_kit::{
 
 use crate::{
     screen::{Monitor, Picture, Rect},
+    sight::Layer,
     system::{
         Front,
         layout::{self, Points},
@@ -188,6 +189,14 @@ pub fn get_ready() {
         return;
     }
     std::thread::spawn(|| {
+        autoreleasepool(|_| {
+            if let Ok(all) = content() {
+                *CONTENT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Content {
+                    all,
+                    at: Instant::now(),
+                });
+            }
+        });
         if let Ok(monitors) = monitors() {
             for monitor in monitors {
                 // A fresh one, so it lasts the whole time it is kept.
@@ -251,6 +260,69 @@ pub fn capture(monitor: &Monitor) -> Result<Picture, String> {
             }
             done => done,
         }
+    })
+}
+
+/// What macOS last said can be captured. Asking takes longer than a picture.
+struct Content {
+    all: Retained<SCShareableContent>,
+    at: Instant,
+}
+
+// SAFETY: it is never changed after macOS gave it.
+unsafe impl Send for Content {}
+
+static CONTENT: Mutex<Option<Content>> = Mutex::new(None);
+
+/// A picture with only these windows in it. macOS leaves out all others.
+pub fn capture_only(monitor: &Monitor, windows: &[String]) -> Result<Picture, String> {
+    autoreleasepool(|_| {
+        let mut kept = CONTENT.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(content) = kept.as_ref().filter(|kept| kept.at.elapsed() < KEPT)
+            && let Some(filter) = only(&content.all, monitor, windows)
+            && let Ok(picture) = picture(monitor, &filter)
+        {
+            return Ok(picture);
+        }
+        let all = content()?;
+        let filter = only(&all, monitor, windows);
+        *kept = Some(Content {
+            all,
+            at: Instant::now(),
+        });
+        drop(kept);
+        let filter = filter.ok_or("The window went away. Look again.")?;
+        picture(monitor, &filter)
+    })
+}
+
+/// `None` if the screen or one of the windows is not known yet.
+fn only(
+    content: &SCShareableContent,
+    monitor: &Monitor,
+    windows: &[String],
+) -> Option<Retained<SCContentFilter>> {
+    // SAFETY: plain questions to objects the system gave.
+    let display = unsafe { content.displays() }
+        .to_vec()
+        .into_iter()
+        .find(|display| unsafe { display.displayID() }.to_string() == monitor.id)?;
+    let all = unsafe { content.windows() }.to_vec();
+    let wanted: Vec<Retained<SCWindow>> = windows
+        .iter()
+        .map(|id| {
+            all.iter()
+                .find(|window| unsafe { window.windowID() }.to_string() == *id)
+                .cloned()
+        })
+        .collect::<Option<_>>()?;
+    // SAFETY: a new object from objects the system gave.
+    Some(unsafe {
+        SCContentFilter::initWithDisplay_includingWindows(
+            SCContentFilter::alloc(),
+            &display,
+            &NSArray::from_retained_slice(&wanted),
+        )
     })
 }
 
@@ -431,45 +503,114 @@ fn only_elsewhere(number: u32) -> bool {
 }
 
 fn list() -> Vec<Listed> {
+    let screens = Screens::now();
     list_with(CGWindowListOption::OptionOnScreenOnly)
+        .into_iter()
+        .filter(|window| on_a_screen(&screens, window.area))
+        .collect()
 }
 
-fn list_with(which: CGWindowListOption) -> Vec<Listed> {
-    let options = which | CGWindowListOption::ExcludeDesktopElements;
-    let Some(list) = CGWindowListCopyWindowInfo(options, 0) else {
-        return Vec::new();
-    };
+/// A full-screen app keeps its toolbar just outside the screen, in front of
+/// its real window.
+fn on_a_screen(screens: &Screens, area: CGRect) -> bool {
+    screens.points.iter().any(|screen| {
+        area.origin.x < screen.x + screen.width
+            && screen.x < area.origin.x + area.size.width
+            && area.origin.y < screen.y + screen.height
+            && screen.y < area.origin.y + area.size.height
+    })
+}
+
+/// So see-through that nobody sees it.
+const UNSEEN: f64 = 0.05;
+
+/// All that shows, front to back, without Mikuda's own. macOS keeps some
+/// empty sheets over the whole screen for the Dock and the like: they are
+/// left out, as a picture never holds them (see `capture_only`).
+pub fn layers() -> Option<Vec<Layer>> {
+    autoreleasepool(|_| {
+        let options =
+            CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+        let screens = Screens::now();
+        let largest = screens
+            .points
+            .iter()
+            .map(|screen| screen.width * screen.height)
+            .fold(0.0, f64::max);
+        let mut found = Vec::new();
+        for entry in entries(options)? {
+            let level = number(&entry, "kCGWindowLayer").unwrap_or(0.0);
+            let seen = number(&entry, "kCGWindowAlpha").unwrap_or(1.0);
+            let Some(window) = listed_from(&entry) else {
+                continue;
+            };
+            let size = window.area.size.width * window.area.size.height;
+            let sheet = level != 0.0 && size > largest / 2.0;
+            if window.pid as u32 == std::process::id()
+                || seen < UNSEEN
+                || level < 0.0
+                || sheet
+                || !on_a_screen(&screens, window.area)
+            {
+                continue;
+            }
+            found.push(Layer {
+                id: window.number.to_string(),
+                program: window.pid as u32,
+                app: window.app,
+                title: window.title,
+                area: screens.rect(window.area),
+                part: level != 0.0,
+                owner: None,
+            });
+        }
+        Some(found)
+    })
+}
+
+type Entry = Retained<NSDictionary<NSString, objc2::runtime::AnyObject>>;
+
+fn entries(options: CGWindowListOption) -> Option<Vec<Entry>> {
+    let list = CGWindowListCopyWindowInfo(options, 0)?;
     // SAFETY: a CFArray of CFDictionary is the same object as an NSArray of
     // NSDictionary.
     let list: &NSArray<NSDictionary<NSString, objc2::runtime::AnyObject>> =
         unsafe { &*(std::ptr::from_ref::<CFArray>(&list).cast()) };
-    list.to_vec()
-        .into_iter()
+    Some(list.to_vec())
+}
+
+fn list_with(which: CGWindowListOption) -> Vec<Listed> {
+    entries(which | CGWindowListOption::ExcludeDesktopElements)
+        .unwrap_or_default()
+        .iter()
         .filter(|entry| number(entry, "kCGWindowLayer") == Some(0.0))
-        .filter_map(|entry| {
-            let bounds = entry.objectForKey(&NSString::from_str("kCGWindowBounds"))?;
-            let bounds = bounds.downcast::<NSDictionary>().ok()?;
-            // SAFETY: the bounds hold numbers under these names.
-            let bounds: &NSDictionary<NSString, objc2::runtime::AnyObject> =
-                unsafe { &*(std::ptr::from_ref(&*bounds).cast()) };
-            Some(Listed {
-                number: number(&entry, "kCGWindowNumber")? as u32,
-                pid: number(&entry, "kCGWindowOwnerPID")? as i32,
-                app: text(&entry, "kCGWindowOwnerName").unwrap_or_default(),
-                title: text(&entry, "kCGWindowName").unwrap_or_default(),
-                area: CGRect {
-                    origin: CGPoint {
-                        x: number(bounds, "X")?,
-                        y: number(bounds, "Y")?,
-                    },
-                    size: CGSize {
-                        width: number(bounds, "Width")?,
-                        height: number(bounds, "Height")?,
-                    },
-                },
-            })
-        })
+        .filter(|entry| number(entry, "kCGWindowAlpha").is_none_or(|seen| seen >= UNSEEN))
+        .filter_map(|entry| listed_from(entry))
         .collect()
+}
+
+fn listed_from(entry: &NSDictionary<NSString, objc2::runtime::AnyObject>) -> Option<Listed> {
+    let bounds = entry.objectForKey(&NSString::from_str("kCGWindowBounds"))?;
+    let bounds = bounds.downcast::<NSDictionary>().ok()?;
+    // SAFETY: the bounds hold numbers under these names.
+    let bounds: &NSDictionary<NSString, objc2::runtime::AnyObject> =
+        unsafe { &*(std::ptr::from_ref(&*bounds).cast()) };
+    Some(Listed {
+        number: number(entry, "kCGWindowNumber")? as u32,
+        pid: number(entry, "kCGWindowOwnerPID")? as i32,
+        app: text(entry, "kCGWindowOwnerName").unwrap_or_default(),
+        title: text(entry, "kCGWindowName").unwrap_or_default(),
+        area: CGRect {
+            origin: CGPoint {
+                x: number(bounds, "X")?,
+                y: number(bounds, "Y")?,
+            },
+            size: CGSize {
+                width: number(bounds, "Width")?,
+                height: number(bounds, "Height")?,
+            },
+        },
+    })
 }
 
 pub fn front() -> Option<Front> {

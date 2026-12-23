@@ -538,6 +538,16 @@ impl Window {
             ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
             ("GET", "watch") => self.watch(),
+            ("GET", "sight") => self.sight(),
+            ("GET", "sight-picture") => match self.parts.guard.eyes.sent().picture {
+                Some((body, _)) => Answer {
+                    status: 200,
+                    kind: "image/jpeg",
+                    body,
+                    nonce: None,
+                },
+                None => Answer::text(404, "No picture was sent."),
+            },
             ("GET", "video") => self.video_tool(),
             ("GET", "setup") => self.setup(),
             ("GET", "screen") => self.screen(),
@@ -938,7 +948,18 @@ impl Window {
         }))
     }
 
-    /// A picture of the monitor the front window is on, taken now.
+    /// What the AI last got of the screen, and the user's own private names.
+    fn sight(&self) -> Answer {
+        let sent = self.parts.guard.eyes.sent();
+        Answer::json(&json!({
+            "picture": sent.picture.map(|(_, at)| at),
+            "words": sent.words,
+            "names": crate::private::names(&*self.parts.system).join(", "),
+        }))
+    }
+
+    /// A picture of the monitor the front window is on, taken now. Only for
+    /// this window, on this computer: it goes to no brain.
     fn screen(&self) -> Answer {
         let system = &self.parts.system;
         let Ok(monitors) = system.monitors() else {
@@ -1242,6 +1263,13 @@ impl Window {
                     };
                     self.story.add(Who::Note, note, None);
                 }
+                answered(changed)
+            }
+            ("private-names", names) if names.chars().count() <= 1000 => {
+                let names = crate::private::split(names).join(", ");
+                let value = (!names.is_empty()).then_some(names);
+                let changed = settings::set(&**system, &[(crate::private::SETTING, value)]);
+                self.parts.guard.eyes.forget_names();
                 answered(changed)
             }
             ("watch-forget", from) => match from.parse::<u64>() {

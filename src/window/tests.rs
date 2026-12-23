@@ -1015,3 +1015,26 @@ fn photoshop_is_tested_and_gets_pictures_only_after_a_real_press() {
         assert_eq!(gone.status, status, "{name}");
     }
 }
+
+#[test]
+fn the_window_shows_what_the_ai_saw_and_keeps_the_users_private_names() {
+    let (desk, _, window, _) = window();
+    let folder = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(folder.path().into());
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let sight =
+        || -> Value { serde_json::from_slice(&window.answer(&get(&at("sight"))).body).unwrap() };
+    assert!(sight()["picture"].is_null());
+    assert_eq!(window.answer(&get(&at("sight-picture"))).status, 404);
+    window.parts.guard.eyes.sent_picture(&*desk, &[1, 2, 3]);
+    assert!(sight()["picture"].is_u64());
+    let picture = window.answer(&get(&at("sight-picture?1")));
+    assert_eq!((picture.status, picture.body), (200, vec![1, 2, 3]));
+
+    // Only by the user's own press.
+    let names = post(&at("private-names"), "My Diary, x, acme.example");
+    assert_eq!(window.answer(&names).status, 403);
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(window.answer(&names).status, 200);
+    assert_eq!(sight()["names"], "my diary, acme.example");
+}

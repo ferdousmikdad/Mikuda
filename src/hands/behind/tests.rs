@@ -534,3 +534,32 @@ fn a_thing_that_moved_while_the_page_loaded_is_looked_up_again() {
     let y = rig.add_on.chrome().done[0]["y"].as_i64().unwrap();
     assert!((500..540).contains(&y), "{y}");
 }
+
+#[test]
+fn a_private_page_shows_nothing_and_nothing_is_done_in_it() {
+    let rig = rig(page());
+    rig.add_on.chrome().url = "https://www.paypal.com/send".into();
+    let look = rig
+        .hands
+        .run(rig.ticket, hands::read("look", &json!({})))
+        .unwrap();
+    assert!(look.pictures.is_empty() && look.text.contains("private"));
+    assert!(!look.text.contains("Message"), "{}", look.text);
+    for act in [
+        json!({"action": "scroll", "x": 0.5, "y": 0.5, "steps": -1}),
+        json!({"action": "type", "text": "100"}),
+        json!({"action": "keys", "keys": "enter"}),
+        json!({"action": "click", "x": 0.15, "y": 0.15, "name": "Next"}),
+    ] {
+        let answer = rig.act(act).unwrap();
+        assert!(
+            answer.failed && answer.text.contains("private"),
+            "{}",
+            answer.text
+        );
+    }
+    // Going on to another page works.
+    let open = json!({"action": "website", "target": "https://example.com/"});
+    assert!(!rig.act(open).unwrap().failed);
+    rig.nothing_real();
+}
