@@ -303,7 +303,7 @@ impl System for Mac {
         watch::watch_me(out)
     }
 
-    fn menus(&self, window: &Front) -> Option<Vec<super::Command>> {
+    fn menus(&self, window: &Front, _stop: &dyn Fn() -> bool) -> Option<Vec<super::Command>> {
         names::menus(window)
     }
 

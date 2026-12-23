@@ -269,7 +269,11 @@ impl Worker {
         };
         display.title(&format!("Learn {}", front.app));
         display.step(&format!("Reading the menus of {}", front.app));
-        let commands = self.system.menus(front).unwrap_or_else(|| {
+        let stop = || self.guard.check(ticket).is_err();
+        let commands = self.system.menus(front, &stop).unwrap_or_else(|| {
+            if stop() {
+                return Vec::new();
+            }
             let things = self.system.things(front).unwrap_or_default();
             learn::from_things(&front.app, &things)
         });

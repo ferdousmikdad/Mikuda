@@ -9,6 +9,7 @@ mod input;
 mod job;
 mod library;
 mod media;
+mod menus;
 mod names;
 mod native_window;
 mod open;
@@ -217,6 +218,10 @@ impl System for Windows {
 
     fn things(&self, window: &Front) -> Option<Vec<Thing>> {
         things::in_window(&window.id)
+    }
+
+    fn menus(&self, window: &Front, stop: &dyn Fn() -> bool) -> Option<Vec<super::Command>> {
+        menus::read(window, stop)
     }
 
     fn font(&self) -> Option<&'static str> {

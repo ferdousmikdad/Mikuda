@@ -560,8 +560,13 @@ impl System for Pretend {
         true
     }
 
-    fn menus(&self, _window: &Front) -> Option<Vec<crate::system::Command>> {
-        self.world().menus.clone()
+    fn menus(
+        &self,
+        _window: &Front,
+        stop: &dyn Fn() -> bool,
+    ) -> Option<Vec<crate::system::Command>> {
+        let menus = self.world().menus.clone();
+        menus.filter(|_| !stop())
     }
 
     fn name_at(&self, x: i32, y: i32) -> Option<String> {

@@ -397,9 +397,11 @@ pub trait System: Send + Sync {
     fn watch_me(&self, _out: Option<SyncSender<Saw>>) -> bool {
         false
     }
-    /// Every command in this app's menus, read without opening one. `None`
-    /// if that is not built here, or the app does not answer. Slow.
-    fn menus(&self, _window: &Front) -> Option<Vec<Command>> {
+    /// Every command in this app's menus. None is ever chosen; on Windows
+    /// each menu opens and closes, on a Mac none does. `None` if that is not
+    /// built here, or the app does not answer. Slow, so it ends when `stop`
+    /// says so.
+    fn menus(&self, _window: &Front, _stop: &dyn Fn() -> bool) -> Option<Vec<Command>> {
         None
     }
     fn windows(&self) -> Vec<OpenWindow>;
