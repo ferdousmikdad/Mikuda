@@ -7,6 +7,7 @@ mod control_check;
 mod craft;
 mod doctor;
 mod door;
+mod figma;
 mod finder;
 mod guard;
 mod hands;

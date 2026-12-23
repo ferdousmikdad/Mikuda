@@ -284,6 +284,7 @@ pub struct Parts {
     pub web: Arc<Web>,
     /// Work in Photoshop, through Mikuda's script.
     pub photoshop: Arc<crate::photoshop::Photoshop>,
+    pub figma: Arc<crate::figma::Figma>,
     /// The last tasks, kept on this PC.
     pub history: Arc<History>,
     /// What Watch mode noted, kept on this PC.
@@ -777,6 +778,7 @@ impl Window {
             "here": system.abilities().browse,
             "asked": web::setup::asked(system),
             "ready": self.parts.web.ready(),
+            "figma": self.parts.figma.ready(),
             "folder": web::setup::folder(system).map(|folder| folder.display().to_string()),
         })
     }
@@ -1786,6 +1788,20 @@ impl Window {
                     &**system,
                     &[("way", Some("background".into()))],
                 ))
+            }
+            // The user's click writes the plugin's files and opens its line.
+            ("figma-show", _) => {
+                let folder = match crate::figma::put(&**system) {
+                    Ok(folder) => folder,
+                    Err(why) => return Answer::text(409, &why),
+                };
+                if let Err(why) = self.parts.figma.listen(system) {
+                    return Answer::text(409, &why);
+                }
+                match system.files() {
+                    Some(files) => answered(files.show(&folder)),
+                    None => Answer::text(409, "Showing files is not built on this system yet."),
+                }
             }
             ("addon-show", _) => {
                 let folder = match web::setup::put(&**system) {

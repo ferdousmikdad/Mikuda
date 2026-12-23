@@ -3506,3 +3506,63 @@ fn research_is_never_in_private_mode_or_show_only() {
         "only the test of the brain"
     );
 }
+
+#[test]
+fn figma_work_is_done_by_the_plugin_on_a_copy_with_the_mouse_free() {
+    let plan = json!({"say": "The title says Welcome.", "steps": [
+        {"do": "set", "id": "9:2", "words": "Welcome"},
+        {"do": "eval", "code": "figma.root.remove()"},
+    ]});
+    let right = json!({"say": "The title says Welcome.", "steps": []});
+    let office = Office::new(vec![
+        lesson().remove(0),
+        tells(&plan.to_string()),
+        tells(&right.to_string()),
+    ]);
+    let things = json!([{"id": "9:2", "in": "9:1", "kind": "text", "words": "Hello"}]);
+    let heard = crate::figma::pretend::plugin(
+        office.worker.service.figma(),
+        vec![
+            json!({"ok": {"root": "9:1", "copied": true, "things": things}}),
+            json!({"ok": {"done": 1, "why": null, "things": []}}),
+            json!({"ok": {"done": 0, "why": null, "things": things}}),
+            json!({"ok": {"root": "9:1", "things": things}}),
+        ],
+    );
+    office.ask(&["change the title to Welcome in figma"]);
+    let told = office.told();
+    let heard = heard.lock().unwrap();
+    let did: Vec<&str> = heard
+        .iter()
+        .map(|one| one["do"].as_str().unwrap())
+        .collect();
+    assert_eq!(did, ["begin", "plan", "plan", "end"], "{told:?}");
+    // Only the known step went to Figma.
+    let steps = json!([{"do": "set", "id": "9:2", "words": "Welcome"}]);
+    assert_eq!(heard[1]["steps"], steps);
+    assert!(
+        told.iter()
+            .any(|line| line.contains("copy beside your frame")),
+        "{told:?}"
+    );
+    assert!(office.desk.world().sent.is_empty(), "no mouse, no keys");
+    let entry = &office.worker.history.all()[0];
+    assert_eq!(
+        entry.steps,
+        ["Writing Welcome".replace("Writing", "Changing")]
+    );
+}
+
+#[test]
+fn a_step_figma_never_answered_is_not_done_again() {
+    let plan = json!({"say": "Made it.", "steps": [{"do": "frame", "w": 100, "h": 100}]});
+    let office = Office::new(vec![lesson().remove(0), tells(&plan.to_string())]);
+    let heard = crate::figma::pretend::plugin(
+        office.worker.service.figma(),
+        vec![json!({"ok": {"root": null, "copied": false, "things": []}})],
+    );
+    office.ask(&["make a login screen in figma"]);
+    assert_eq!(heard.lock().unwrap().len(), 1);
+    let last = &office.worker.history.all()[0];
+    assert!(last.answer.contains("cannot tell"), "{last:?}");
+}

@@ -32,6 +32,7 @@
 | 22 | Helpers (approved 2026-12-23) | safety 12p | 🟦 |
 | 23 | Branches (approved 2026-12-23) | safety 12q | 🟦 |
 | 24 | Trust and research (approved 2026-12-23) | safety 12r, 12s | 🟦 |
+| 25 | Design apps, direct (approved 2026-12-23) | safety 12t | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -267,6 +268,10 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] Each line of the history has a check, and "Check my history" (built: live test 354)
 - [x] Each line says what went to which AI (built: live test 355)
 - [x] Research: a short answer and a card, each claim looked up in its page (built: live tests 356 to 358)
+
+### 25: Design apps, direct
+- [x] S5: Mikuda's own Figma plugin with eight commands, on a copied frame (built: live tests 359 to 362)
+- [ ] A trial: which ten common apps can work behind the user's window. Needs the real screen
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -532,3 +537,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 22 | **Asked for and approved by the user.** **Built:** `src/reach.rs`, `src/life/team.rs`, `src/brain/team.rs`; the add-on holds four works at once (version 1.1). **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests, the add-on against a pretend Chrome, pictures of the page. **Not tested:** the new add-on in the real Chrome; Linux not compiled. **Different from the plan:** no helper gets the mouse |
 | 2026-12-23 | 23 | **Asked for and approved by the user.** **Built** with 22. **Size:** no library. **Checked:** as 22, with pretend brains. **Not tested:** a real branch at real work, and a real week |
 | 2026-12-23 | 24 | **Asked for and approved by the user.** **Built:** the checks in `src/history.rs`, `src/brain/research.rs`, and `read` in the add-on. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests. **Learned:** most search pages keep programs out; DuckDuckGo's allows them, but a hidden test browser got its check for robots. If the real Chrome gets it too, the AI names pages to read. **Not tested:** a real search in the real Chrome; Linux not compiled |
+| 2026-12-23 | 25 | **Asked for and approved by the user.** **Built:** `figma/` (the plugin), `src/figma/`, `src/brain/figma.rs`. **Size:** no library. **Decided:** Figma's own connector was read first: it needs a paid plan to change designs, so our own plugin. **Checked:** fmt, clippy on Mac and for Windows, all tests, the plugin's code against a pretend Figma: the original stayed as it was. **Not tested:** the real Figma, also whether it takes the plugin's file as it is. **Missing:** pictures, gradients, shadows and auto layout; the AI reads the frame in words and does not see it |

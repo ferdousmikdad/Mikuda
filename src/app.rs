@@ -269,6 +269,9 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let mut _door = None;
     if mode.works() || mode == Mode::Try(trial::BACKGROUND.into()) {
         web::setup::refresh(&*system);
+        if let Err(why) = service.figma().listen(&system) {
+            eprintln!("{why}");
+        }
         _door = Some(door::open(&service, system.data_folder())?);
     }
     let mut ringer = None;
@@ -367,6 +370,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             jobs: mode.works().then(|| jobs.clone()),
             web: service.web().clone(),
             photoshop: service.photoshop().clone(),
+            figma: service.figma().clone(),
             history: history.clone(),
             trail: trail.clone(),
             routines: routines.clone(),

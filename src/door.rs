@@ -59,6 +59,8 @@ pub struct Service {
     /// The Chrome add-on, for Background.
     web: Arc<Web>,
     photoshop: Arc<Photoshop>,
+    /// Mikuda's plugin in Figma.
+    figma: Arc<crate::figma::Figma>,
 }
 
 /// The chosen brain may come in while this lives.
@@ -101,6 +103,7 @@ fn secret() -> Result<String, String> {
 impl Service {
     pub fn new(guard: Arc<Guard>, display: Arc<dyn Display>) -> Arc<Self> {
         Arc::new(Self {
+            figma: Arc::default(),
             web: Web::new(guard.clone()),
             photoshop: Photoshop::new(guard.clone()),
             guard,
@@ -117,6 +120,7 @@ impl Service {
     /// comes in by the same door, and gets only its own hands.
     pub fn beside(&self, guard: Arc<Guard>, display: Arc<dyn Display>, lane: u8) -> Arc<Self> {
         let part = Arc::new(Self {
+            figma: Arc::default(),
             web: self.web.beside(guard.clone(), lane),
             photoshop: Photoshop::new(guard.clone()),
             guard,
@@ -144,6 +148,10 @@ impl Service {
 
     fn inside(&self) -> MutexGuard<'_, Option<Inside>> {
         self.inside.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn figma(&self) -> &Arc<crate::figma::Figma> {
+        &self.figma
     }
 
     pub fn guard(&self) -> &Arc<Guard> {

@@ -501,3 +501,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 356 | "Find out which laptop is best for Blender under 1000 dollars" | A short answer aloud, and a card where each claim has a page and its words, or is marked as a guess | ⬜ |
 | 357 | Open two sources of the card and look for the words | They are there | ⬜ |
 | 358 | Click Keep it | The chat says where the file is, and it opens | ⬜ |
+| 359 | Settings, Skills, Figma: Show the folder. Import it in Figma's desktop app and run it | The plugin and Settings both say connected | ⬜ |
+| 360 | Select a frame and say "change the title to Welcome" | A copy beside it has the new title; your frame is as it was; your mouse stays free | ⬜ |
+| 361 | With nothing selected: "make a login screen in Figma" | A new frame with a login screen | ⬜ |
+| 362 | Say stop in the middle of a big design | It stops; what was done is only in the copy | ⬜ |

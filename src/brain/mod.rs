@@ -5,6 +5,7 @@ pub mod chat;
 pub mod claude_code;
 pub mod codex;
 mod days;
+mod figma;
 mod learning;
 pub mod link;
 pub mod live;
@@ -1288,6 +1289,14 @@ impl Worker {
             ))
         {
             self.repeat_harder(kept, request, read);
+            return;
+        }
+        if !kept.repeat_once
+            && !kept.only_work()
+            && !kept.do_it
+            && pointing.is_none()
+            && self.figma_asked(kept, request)
+        {
             return;
         }
         // A helper never uses the mouse and keyboard.

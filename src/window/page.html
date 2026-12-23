@@ -791,6 +791,9 @@ body.quick .ways button svg { display: none; }
         </div>
         <h3>Apps</h3>
         <div class="card" id="photoshopcard"></div>
+        <div class="card">
+          <div class="switch"><span><b id="figmastate">The Figma plugin is not open.</b><br><span class="quiet small">With it, Mikuda designs in Figma while your mouse stays free, only on copies. In Figma's desktop app: Plugins, Development, Import plugin from manifest, and choose manifest.json in this folder. Then run "Mikuda for Figma" in your file.</span></span><button type="button" id="figmashow">Show the folder</button></div>
+        </div>
         <div id="skilllist"></div>
         <h3>Your design taste</h3>
         <div class="card skill">
@@ -1877,6 +1880,7 @@ function show(now) {
   $("addonstate").textContent = !addOn.here ? "Background is not on this system yet."
     : addOn.ready ? "The add-on is connected. Background is ready."
     : addOn.asked ? "The add-on is not connected. Is Chrome open, and the add-on added?" : "The add-on is not added yet.";
+  $("figmastate").textContent = addOn.figma ? "The Figma plugin is connected." : "The Figma plugin is not open.";
   if (addOn.asked && addOn.folder) { $("addonfolder").textContent = addOn.folder; }
   $("privatetag").hidden = !now.private;
   if (!quick && !setupSeen) {
@@ -2048,6 +2052,7 @@ $("showonly").addEventListener("click", () => post("way", "show"));
 $("guide").addEventListener("click", () => post("way", "guide"));
 $("background").addEventListener("click", goBehind);
 $("answeronly").addEventListener("click", () => post("way", "answer"));
+$("figmashow").addEventListener("click", () => post("figma-show"));
 $("addonshow").addEventListener("click", () => post("addon-show"));
 for (const id of ["wake", "speak"]) {
   $(id).addEventListener("click", () => {

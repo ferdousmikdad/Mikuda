@@ -1,0 +1,13 @@
+<style>
+  body { font: 12px/1.5 Inter, system-ui, sans-serif; margin: 14px; color: var(--figma-color-text); background: var(--figma-color-bg); }
+  b { display: block; font-size: 13px; }
+</style>
+<b id="state">Looking for Mikuda…</b>
+<span id="more">Leave this open while Mikuda works. It changes only copies.</span>
+<script>
+  onmessage = (event) => {
+    const said = event.data.pluginMessage;
+    document.getElementById("state").textContent = said.state;
+    if (said.more) { document.getElementById("more").textContent = said.more; }
+  };
+</script>

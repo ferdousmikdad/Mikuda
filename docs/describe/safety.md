@@ -432,6 +432,16 @@ What Mikuda believes about the user: the Book of You, in Settings.
 6. **At most 2 minutes,** with Stop on the bar. Never in private mode, Answer only, Show only or Guide.
 7. **"Keep it" is a real click** and saves the card as a file on this computer.
 
+## 12t. Working in Figma by Mikuda's plugin **[new, 2026-12-23, approved by the user]**
+
+1. **The user adds it.** A click in Settings writes the plugin's files; only the user can import it in Figma and run it. Closed, it does nothing, and Mikuda works in Figma as before.
+2. **Always on a copy.** The plugin copies the frame that is selected and changes only the copy, or a new frame. Each frame it makes gets a mark, and every step is refused outside a marked one. A later request goes on in the same copy when it is selected, or when nothing is.
+3. **A fixed list:** frame, box, oval, text, set, copy, order, remove. "Remove" takes out only parts of Mikuda's own frame, never the whole. Nothing is exported, shared, published or commented. A brain can send no code: Mikuda checks each step and its values, and the plugin knows no others.
+4. **The brain has no tools here.** What is in the frame, in words, goes to the chosen brain as content. No picture is sent. In private mode only a local brain is used.
+5. **The mouse and keyboard stay the user's,** and are refused to this work by the guard. Stop and Esc twice end it; at most 20 steps that were already sent are still done.
+6. **A step that was not answered is never done again.** Mikuda stops and says so.
+7. **The way in:** one port that only this computer can reach, open only after the click in 1. Who comes in must know a random code that is written only into the plugin's files. A web page that tries is refused.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.
