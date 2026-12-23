@@ -598,7 +598,7 @@ impl Worker {
             skills: self.skills.clone(),
             memory: self.memory.clone(),
             life: self.life.clone(),
-            controls: None,
+            controls: Default::default(),
             jobs: None,
             watching: Default::default(),
         };

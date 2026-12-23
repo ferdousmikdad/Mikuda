@@ -305,7 +305,7 @@ fn the_worker_changes_settings_with_no_brain() {
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::new(&*desk)),
         life: crate::life::Life::for_test(),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         watching: Default::default(),
     };
@@ -413,7 +413,7 @@ fn the_worker_plays_a_fun_face_with_no_brain_and_does_nothing_else() {
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::new(&*desk)),
         life: crate::life::Life::for_test(),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         watching: Default::default(),
     };

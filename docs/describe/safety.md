@@ -442,6 +442,15 @@ What Mikuda believes about the user: the Book of You, in Settings.
 6. **A step that was not answered is never done again.** Mikuda stops and says so.
 7. **The way in:** one port that only this computer can reach, open only after the click in 1. Who comes in must know a random code that is written only into the plugin's files. A web page that tries is refused.
 
+## 12u. A new version **[new, 2026-12-23, approved by the user]**
+
+1. **What is asked:** the number of the newest release, from Mikuda's own page on GitHub, at most once a day. Nothing about the user is sent; GitHub sees the internet address, as any site does.
+2. **When:** only after the first setup, which shows the switch. Never in private mode, never while Mikuda works, never when it is switched off.
+3. **Clicks:** Mikuda tells of a version once. "Get it" fetches the file, "Install" opens it and Mikuda closes. Nothing is fetched or opened by itself.
+4. **The file** must come from Mikuda's own releases, with a known size and SHA-256. Both are checked when it arrives, and the SHA-256 once more just before it is opened. A wrong file is deleted.
+5. **What this does not stop:** the check number comes from GitHub too. It protects from a broken or changed file, not from someone who took over the GitHub account. Only signed files would, and signing waits (roadmap).
+6. **"See it work"** in the setup is only a drawing in Mikuda's own window. It uses no AI, no mouse, no screen, and sends nothing.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

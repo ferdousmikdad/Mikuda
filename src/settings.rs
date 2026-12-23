@@ -17,7 +17,11 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 35] = [
+pub const NAMES: [&str; 38] = [
+    // A new version: see `news`.
+    "new_version",
+    "version_day",
+    "version_told",
     "figma_code",
     "brain",
     "codex_model",

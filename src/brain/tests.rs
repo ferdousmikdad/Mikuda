@@ -2532,7 +2532,7 @@ fn saved_steps_that_fail_are_fixed_by_the_brain_and_offered() {
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::new(&*desk)),
         life: crate::life::Life::for_test(),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         watching: Default::default(),
     };
@@ -2705,7 +2705,7 @@ impl Office {
                 &*desk,
                 Arc::new(crate::instant::timers::Timers::new(desk.clone())),
             )),
-            controls: None,
+            controls: Default::default(),
             jobs: None,
             watching: Default::default(),
         };

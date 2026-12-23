@@ -85,6 +85,9 @@ impl System for Mac {
         all
     }
 
+    fn update_file(&self) -> Option<&'static str> {
+        Some("Mikuda.dmg")
+    }
     fn name(&self) -> &'static str {
         "Mac"
     }

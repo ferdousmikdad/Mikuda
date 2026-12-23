@@ -1022,6 +1022,21 @@ impl Voice {
     }
 }
 
+/// The voice switches. They come when the voice starts, which can be after
+/// Mikuda did: its files may have just arrived.
+#[derive(Clone, Default)]
+pub struct Late(Arc<std::sync::OnceLock<Arc<Controls>>>);
+
+impl Late {
+    pub fn get(&self) -> Option<Arc<Controls>> {
+        self.0.get().cloned()
+    }
+
+    pub fn put(&self, controls: &Arc<Controls>) {
+        let _ = self.0.set(controls.clone());
+    }
+}
+
 /// Voice, running beside everything else.
 pub struct Running {
     over: Arc<AtomicBool>,

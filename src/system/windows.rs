@@ -70,6 +70,9 @@ fn wide(text: &str) -> Vec<u16> {
 pub struct Windows;
 
 impl System for Windows {
+    fn update_file(&self) -> Option<&'static str> {
+        Some("Mikuda-Setup.exe")
+    }
     fn name(&self) -> &'static str {
         "Windows"
     }

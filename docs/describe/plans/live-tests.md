@@ -505,3 +505,9 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 360 | Select a frame and say "change the title to Welcome" | A copy beside it has the new title; your frame is as it was; your mouse stays free | ⬜ |
 | 361 | With nothing selected: "make a login screen in Figma" | A new frame with a login screen | ⬜ |
 | 362 | Say stop in the middle of a big design | It stops; what was done is only in the copy | ⬜ |
+| 363 | Setup, step 1: See it work | A drawing writes a mail and asks before it sends; your mouse does not move | ⬜ |
+| 364 | With no voice files: get them in the setup and wait | Mikuda says it can hear you, with no restart; the talk key works | ⬜ |
+| 365 | Setup, last step: tap the talk key and say "what time is it" | The words it heard, and the answer | ⬜ |
+| 366 | With a newer release on GitHub: start Mikuda, wait | It tells you once; Settings, About shows Get it, then Install; Install closes Mikuda and opens the installer | ⬜ |
+| 367 | The same with the switch off, then in private mode | It does not ask and does not tell | ⬜ |
+| 368 | Click Install while Mikuda works | It refuses until the work is done | ⬜ |

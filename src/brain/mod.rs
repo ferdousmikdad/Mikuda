@@ -51,7 +51,6 @@ use crate::{
     setting_words, settings,
     skills::Skills,
     system::System,
-    voice::Controls,
     web,
     window::story::{Story, Who},
 };
@@ -659,7 +658,7 @@ pub struct Worker {
     /// The user's tasks and the jobs that come back.
     pub life: Arc<crate::life::Life>,
     /// The voice switches, when the voice runs.
-    pub controls: Option<Arc<Controls>>,
+    pub controls: crate::voice::Late,
     /// Longer jobs, beside the chat. None where jobs are not built.
     pub jobs: Option<Arc<Jobs>>,
     /// "Watch me", while it runs.
@@ -1848,11 +1847,12 @@ impl Worker {
     /// others the window opens the place to click.
     fn change_setting(&self, kept: &mut Kept, change: setting_words::Change, request: &str) {
         let start = self.system.now();
+        let controls = self.controls.get();
         let done = setting_words::apply(
             change,
             &setting_words::Here {
                 system: &*self.system,
-                controls: self.controls.as_deref(),
+                controls: controls.as_deref(),
                 answer_only: &self.answer_only,
                 showing: &self.showing,
                 story: &self.story,
@@ -2500,7 +2500,7 @@ impl Worker {
             ));
         };
         // A spoken "stop" now ends the hearing only: see `voice`.
-        let controls = self.controls.clone();
+        let controls = self.controls.get();
         let flag = |on: bool| {
             if let Some(controls) = &controls {
                 controls.enough.store(false, Ordering::Relaxed);

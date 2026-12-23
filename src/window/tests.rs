@@ -7,6 +7,7 @@ use super::*;
 use crate::{
     guard::Hand,
     pretend::{Pretend, ms, rig, user},
+    voice::Controls,
 };
 
 const PORT: u16 = 4000;
@@ -20,11 +21,12 @@ fn window() -> (Arc<Pretend>, Arc<Guard>, Window, Receiver<String>) {
         system,
         guard: guard.clone(),
         ask: Mutex::new(Some(ask)),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         web: crate::web::Web::new(guard.clone()),
         photoshop: crate::photoshop::Photoshop::new(guard.clone()),
         figma: Default::default(),
+        news: Default::default(),
         brains: false,
         history: Arc::new(History::none()),
         trail: Arc::new(crate::trail::Trail::none()),
@@ -259,11 +261,12 @@ fn a_real_server_answers_only_on_this_pc() {
         system,
         guard: guard.clone(),
         ask: Mutex::new(Some(ask)),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         web: crate::web::Web::new(guard.clone()),
         photoshop: crate::photoshop::Photoshop::new(guard.clone()),
         figma: Default::default(),
+        news: Default::default(),
         brains: false,
         history: Arc::new(History::none()),
         trail: Arc::new(crate::trail::Trail::none()),
@@ -357,11 +360,12 @@ fn pictures_of_the_page() {
             system,
             guard: guard.clone(),
             ask: Mutex::new(Some(ask)),
-            controls: None,
+            controls: Default::default(),
             jobs: Some(jobs.clone()),
             web: crate::web::Web::new(guard.clone()),
             photoshop: crate::photoshop::Photoshop::new(guard.clone()),
             figma: Default::default(),
+            news: Default::default(),
             brains: true,
             history,
             trail: Arc::new(crate::trail::Trail::none()),
@@ -796,16 +800,19 @@ fn voice_id_is_changed_only_after_a_real_press() {
     let _dir = crate::voice::who::tests::install(&desk);
     let system: Arc<dyn System> = desk.clone();
     let controls = Arc::new(Controls::for_tests(system.clone(), true, true));
+    let late = crate::voice::Late::default();
+    late.put(&controls);
     let parts = Parts {
         panel: Panel::new(system.clone()),
         system,
         guard: guard.clone(),
         ask: Mutex::new(None),
-        controls: Some(controls.clone()),
+        controls: late,
         jobs: None,
         web: crate::web::Web::new(guard.clone()),
         photoshop: crate::photoshop::Photoshop::new(guard.clone()),
         figma: Default::default(),
+        news: Default::default(),
         brains: false,
         history: Arc::new(History::none()),
         trail: Arc::new(crate::trail::Trail::none()),

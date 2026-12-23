@@ -305,7 +305,7 @@ fn worker_undoing(
         skills: Arc::new(crate::skills::Skills::new(&*rig.desk)),
         memory: Arc::new(crate::memory::Memory::new(&*rig.desk)),
         life: crate::life::Life::for_test(),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         watching: Default::default(),
     };
@@ -1433,7 +1433,7 @@ fn teacher(rig: &Rig) -> (Worker, Arc<Story>) {
         skills: Arc::new(crate::skills::Skills::new(&*rig.desk)),
         memory: Arc::new(crate::memory::Memory::new(&*rig.desk)),
         life: crate::life::Life::for_test(),
-        controls: None,
+        controls: Default::default(),
         jobs: None,
         watching: Default::default(),
     };

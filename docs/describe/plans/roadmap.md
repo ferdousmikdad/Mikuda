@@ -33,14 +33,15 @@
 | 23 | Branches (approved 2026-12-23) | safety 12q | 🟦 |
 | 24 | Trust and research (approved 2026-12-23) | safety 12r, 12s | 🟦 |
 | 25 | Design apps, direct (approved 2026-12-23) | safety 12t | 🟦 |
+| 26 | An easy start (approved 2026-12-23) | safety 12u | 🟦 |
 
 ### Where we are (2026-12-23)
 
-- **Now:** phases 15 and 16 and the skill leftovers of phase 12 are built. Nothing is half built. None of it was seen on a real screen yet.
-- **Waiting for the user:** they want to make Mikuda more interesting and will tell their ideas. Write them here first; build only after a yes.
-- **Proposed order, not confirmed:** 1. S5, the Figma direct line; 2. phase 14, before or after the first release (the user has not chosen).
-- **Then:** test live together, upload, first release. Linux comes after the first release (decided).
-- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 277 not tried.
+- **Now:** everything up to 26 is built, except the small brain and what needs a real screen. Nothing is half built. None of the new parts was seen on a real screen yet.
+- **Next:** test live together, starting with Stop, Esc, taking over and Confirm.
+- **Careful:** a push to main also builds the website and makes a public release when the version is new. So upload only after the live tests, or with a yes that knows this.
+- **Then:** the first release. Linux comes after it (decided).
+- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 328 not tried.
 - **Uploaded on 2026-12-23:** everything here and in `mikuda-skills`. Since then only committed here, not uploaded. The newest Photoshop Expert (0.3.0) is pinned for Get and Update.
 
 ## 1. Rules
@@ -272,6 +273,13 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 ### 25: Design apps, direct
 - [x] S5: Mikuda's own Figma plugin with eight commands, on a copied frame (built: live tests 359 to 362)
 - [ ] A trial: which ten common apps can work behind the user's window. Needs the real screen
+
+### 26: An easy start
+- [x] "See it work": a drawing of a small job, with no AI and no key (built: live test 363)
+- [x] The voice starts by itself when its files arrive, with no restart (built: live test 364)
+- [x] The first sentence, tried in the setup (built: live test 365)
+- [x] It tells of a new version; clicks get and install it (built: live tests 366 to 368)
+- [ ] The small brain's file comes in the setup. Waits for the small brain
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -538,3 +546,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 23 | **Asked for and approved by the user.** **Built** with 22. **Size:** no library. **Checked:** as 22, with pretend brains. **Not tested:** a real branch at real work, and a real week |
 | 2026-12-23 | 24 | **Asked for and approved by the user.** **Built:** the checks in `src/history.rs`, `src/brain/research.rs`, and `read` in the add-on. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests. **Learned:** most search pages keep programs out; DuckDuckGo's allows them, but a hidden test browser got its check for robots. If the real Chrome gets it too, the AI names pages to read. **Not tested:** a real search in the real Chrome; Linux not compiled |
 | 2026-12-23 | 25 | **Asked for and approved by the user.** **Built:** `figma/` (the plugin), `src/figma/`, `src/brain/figma.rs`. **Size:** no library. **Decided:** Figma's own connector was read first: it needs a paid plan to change designs, so our own plugin. **Checked:** fmt, clippy on Mac and for Windows, all tests, the plugin's code against a pretend Figma: the original stayed as it was. **Not tested:** the real Figma, also whether it takes the plugin's file as it is. **Missing:** pictures, gradients, shadows and auto layout; the AI reads the frame in words and does not see it |
+| 2026-12-23 | 26 | **Asked for and approved by the user.** **Built:** `src/news.rs`, `voice::Late`, the setup's first and last step, Settings > About. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests, pictures of the page. **Not tested:** the voice starting late with a real microphone, and a real release: there is none on GitHub yet. **Changed:** "Start with Windows" is now "Start with the computer", as it also shows on a Mac |

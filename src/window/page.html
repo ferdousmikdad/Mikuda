@@ -396,6 +396,17 @@ div.learned { padding-left: 0; font-family: ui-monospace, Consolas, monospace; }
 .facts2 { display: grid; grid-template-columns: 90px 1fr; gap: 8px 14px; padding: 12px 0; }
 .facts2 dt { color: var(--quiet); font-weight: 600; }
 .facts2 dd { margin: 0; }
+.stage { position: relative; height: 270px; border: 1px solid var(--line); border-radius: 14px; background: var(--well); overflow: hidden; margin-bottom: 12px; }
+.stage [hidden] { display: none; }
+.stagebar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: var(--blue); color: #fff; border-radius: 99px; padding: 6px 16px; font-size: 12.5px; white-space: nowrap; }
+.stagemail { position: absolute; left: 12%; right: 12%; top: 54px; bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+.stagefield { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 31px; }
+.stagefield.tall { flex: 1; }
+.stagesend { align-self: flex-start; background: var(--blue); color: #fff; border-radius: 8px; padding: 6px 18px; }
+.stagehand { position: absolute; left: 50%; top: 40%; width: 0; height: 0; border-left: 14px solid var(--ink, #fff); border-bottom: 14px solid transparent; filter: drop-shadow(0 1px 2px #000); transition: left 700ms ease, top 700ms ease; }
+.stageask { position: absolute; right: 14%; bottom: 24px; width: 260px; background: var(--card); border: 2px solid var(--blue); border-radius: 12px; padding: 10px 14px; font-size: 13px; }
+.stageask p { margin: 0 0 8px; }
+.stageask button { margin-right: 8px; }
 .trysaid { white-space: pre-wrap; padding: 12px 0; }
 .talkkey { display: flex; gap: 6px; }
 .talkkey input { width: 140px; }
@@ -719,7 +730,7 @@ body.quick .ways button svg { display: none; }
           </div>
           <form class="switch" id="nameform"><label for="myname">What Mikuda calls you</label><span class="row"><input id="myname" maxlength="40" placeholder="Your name"><button type="submit" class="small">Save</button></span></form>
           <div class="switch"><span>How Mikuda speaks<br><span class="quiet small">A warm brother in short words. Change way-of-speaking.md as you like; it changes no rule.</span></span><button type="button" id="wayshow">Show the file</button></div>
-          <div class="switch"><span>Start with Windows<br><span class="quiet small" id="startupwhy">Mikuda opens when you sign in.</span></span><button type="button" id="startup" role="switch" aria-checked="false" aria-label="Start with Windows" disabled></button></div>
+          <div class="switch"><span>Start with the computer<br><span class="quiet small" id="startupwhy">Mikuda opens when you sign in.</span></span><button type="button" id="startup" role="switch" aria-checked="false" aria-label="Start with the computer" disabled></button></div>
           <div class="switch"><span>First setup<br><span class="quiet small">The six short steps from the first start.</span></span><button type="button" id="setupagain">Run it again</button></div>
         </div>
         <div class="card"><div class="switch"><span>Quit Mikuda<br><span class="quiet small">Closes everything. The tray icon goes too.</span></span><button type="button" id="quit" class="danger">Quit</button></div></div>
@@ -878,6 +889,8 @@ body.quick .ways button svg { display: none; }
           <p>Made by <button type="button" class="linkish" id="aboutsite">Ferdous Mikdad</button> · ferdousmikdad.com</p>
           <div class="switch"><span>Open source on GitHub<br><span class="quiet small" id="aboutstars">If Mikuda helps you, give it a star.</span></span><button type="button" id="aboutgithub" class="main">★ Star on GitHub</button></div>
         </div>
+        <h3>New versions</h3>
+        <div class="card" id="setnews"></div>
       </section>
 
       <section class="part" id="part-how">
@@ -1144,6 +1157,7 @@ function closeFold(whose, took) {
   fold.head.textContent = (took >= 1000 ? "Worked for " + seconds(took) + " · " : "") + many + (fold.bad ? " · " + fold.bad + " not done" : "");
 }
 function add(line, chat) {
+  if (line.who === "you" && line.number > tryFrom && $("heardwords") && $("setup").classList.contains("shown")) { trying = true; $("heardwords").textContent = "I heard: \"" + line.text + "\""; }
   if (trying && line.number > tryFrom && line.who === "mikuda" && $("trysaid")) { $("trysaid").textContent = line.text; }
   const whose = line.chat || "mikuda";
   stamp(chat);
@@ -2468,7 +2482,7 @@ function drawFiles(box) {
   const words = el("span", "grow");
   const right = el("div", "row");
   if (!files) {
-    words.append(el("b", null, "The voice files are here"), el("br"), el("span", "quiet small", "Restart Mikuda once to talk with it. Then Wake word and Speak answers can be turned on."));
+    words.append(el("b", null, "The voice files are here"), el("br"), el("span", "quiet small", "The voice starts by itself in a moment. If it does not, restart Mikuda once."));
     right.append(smallButton("Restart now", () => post("restart"), "main"));
   } else {
     words.append(el("b", null, "Get the voice"), " ", el("span", "quiet small", files.size), el("br"),
@@ -2891,8 +2905,106 @@ function wayStep() {
   return box;
 }
 
+/* "See it work": a small show drawn here. No AI, no key, nothing real. */
+let showOver = null;
+function seeIt() {
+  const box = $("setupbody");
+  let over = false;
+  showOver = () => { over = true; showOver = null; };
+  const wait = (time) => new Promise((done) => setTimeout(done, time));
+  const stage = el("div", "stage");
+  const bar = el("div", "stagebar", "Mikuda: Looking at the window");
+  const mail = el("div", "stagemail");
+  const to = el("div", "stagefield"), words = el("div", "stagefield tall"), send = el("div", "stagesend", "Send");
+  mail.append(el("b", null, "New mail"), to, words, send);
+  const hand = el("div", "stagehand");
+  const ask = el("div", "stageask");
+  ask.hidden = true;
+  stage.append(bar, mail, hand, ask);
+  const foot = el("div", "row");
+  const end = async (said) => {
+    if (showOver) { showOver(); }
+    bar.textContent = said;
+    hand.hidden = ask.hidden = true;
+    foot.replaceChildren(smallButton("See it again", seeIt), smallButton("Now choose your AI", () => goStep(1), "main"));
+  };
+  foot.append(smallButton("Stop", () => end("Stopped. Esc twice does the same, at any moment.")), el("span", "quiet small", "This is a drawing. Nothing on your computer is used, and nothing is sent."));
+  box.replaceChildren(stage, foot);
+  const go = async (thing, said) => {
+    bar.textContent = "Mikuda: " + said;
+    const area = stage.getBoundingClientRect(), at = thing.getBoundingClientRect();
+    hand.style.left = at.left - area.left + Math.min(40, at.width / 2) + "px";
+    hand.style.top = at.top - area.top + at.height / 2 + "px";
+    await wait(800);
+  };
+  const type = async (field, text) => {
+    for (const letter of text) { if (over) { return; } field.textContent += letter; await wait(35); }
+  };
+  (async () => {
+    await wait(900);
+    if (over) { return; }
+    await go(to, "Clicking To");
+    await type(to, "rina@example.com");
+    if (over) { return; }
+    await go(words, "Writing the mail");
+    await type(words, "Hi Rina, the banner is ready. Shall we talk at 4?");
+    if (over) { return; }
+    await go(send, "Waiting for your click");
+    if (over) { return; }
+    ask.hidden = false;
+    ask.replaceChildren(el("p", null, "Send this mail? Mikuda always asks before it sends, pays or deletes."),
+      smallButton("Confirm", () => end("Sent, in this drawing only. That is how Mikuda works."), "main"),
+      smallButton("No", () => end("Not sent. Mikuda does it only after your click.")));
+  })();
+}
+
+/* The first sentence, said or typed. */
+function sayRow() {
+  const card = el("div", "card");
+  card.append(el("p", null, setup.voice.ready
+    ? "Tap " + setup.voice.key + ", and say: \"What time is it?\" Then try \"Open calculator\". Bangla works too: \"কয়টা বাজে\"."
+    : "The voice is not here yet. Get it in the step Your voice; it starts by itself when it has arrived. You can go on without it."));
+  if (setup.voice.ready) {
+    const heard = el("p", "quiet", "What I hear appears here.");
+    heard.id = "heardwords";
+    tryFrom = after;
+    card.append(heard);
+  }
+  return card;
+}
+
+function newsRow() {
+  const news = setup.news;
+  return switchRow("Tell me about a new version", "Once a day Mikuda asks GitHub for the newest number. Nothing about you is sent. It installs only when you click. Not in private mode.", news.on, false, async (on) => {
+    if (await change("news-on", on ? "on" : "off") != null) { refresh(); }
+  });
+}
+let newsPoll = null;
+function drawNews() {
+  const box = $("setnews"), news = setup.news;
+  box.replaceChildren(el("p", null, "This is Mikuda " + news.here + "."));
+  if (!news.offered) { return; }
+  box.append(newsRow());
+  clearTimeout(newsPoll);
+  if (!news.new) { return; }
+  const row = el("div", "switch"), words = el("span", "grow"), right = el("div", "row"), down = news.new.download;
+  words.append(el("b", null, "Mikuda " + news.new.version), " ", el("span", "quiet small", news.new.size), el("br"),
+    el("span", "quiet small", "From GitHub, and checked. Mikuda closes, and the installer opens."));
+  if (news.new.ready) { right.append(smallButton("Install", () => change("news-install"), "main")); }
+  else if (down && !down.problem) {
+    right.append(el("span", "quiet small", "Downloading " + (down.total ? Math.floor(down.got * 100 / down.total) : 0) + "%"), smallButton("Stop", () => change("news-stop")));
+    newsPoll = setTimeout(refresh, 1000);
+  } else {
+    if (down) { words.append(el("br"), el("span", "state no", down.problem)); }
+    right.append(smallButton("Get it", async () => { if (await change("news-get") != null) { refresh(); } }, "main"));
+  }
+  row.append(words, right);
+  box.append(row);
+}
+
 function tryStep() {
   const box = el("div");
+  box.append(sayRow());
   const brain = chosenBrain();
   const ready = brain && !brain.problem;
   const card = el("div", "card");
@@ -2915,18 +3027,30 @@ function tryStep() {
   box.append(card);
   if (setup.startup !== null) {
     const start = el("div", "card");
-    start.append(switchRow("Start with Windows", "Mikuda opens when you sign in.", setup.startup, false, async (on) => {
+    start.append(switchRow("Start with the computer", "Mikuda opens when you sign in.", setup.startup, false, async (on) => {
       if (await change("startup", on ? "on" : "off") != null) { refresh(); }
     }));
     box.append(start);
   }
+  if (setup.news.offered) { const news = el("div", "card"); news.append(newsRow()); box.append(news); }
   box.append(el("p", "quiet small", "Every answer here can be changed later in Settings."));
   return box;
 }
 
-const BUILDERS = [allowStep, brainCards, sentStep, voiceStep, wayStep, tryStep];
+function firstStep() {
+  const box = el("div"), card = el("div", "card"), row = el("div", "switch"), words = el("span", "grow");
+  words.append(el("b", null, "New here?"), el("br"), el("span", "quiet small", "Watch Mikuda do a small job in a drawing. No AI, no key, nothing is sent."));
+  row.append(words, smallButton("See it work", seeIt, "main"));
+  card.append(row);
+  box.append(card, allowStep());
+  return box;
+}
+
+const BUILDERS = [firstStep, brainCards, sentStep, voiceStep, wayStep, tryStep];
 
 function drawStep() {
+  // A show that runs is not drawn over.
+  if (showOver && step === 0) { return; }
   const [title, line, face, prop] = STEPS[step];
   $("stepcount").textContent = "Step " + (step + 1) + " of " + STEPS.length;
   $("steptitle").textContent = title;
@@ -2949,6 +3073,7 @@ function drawStep() {
 function goStep(to) {
   // Never past "what is sent" with a cloud brain and no yes.
   if (to > SENT && step <= SENT && setup && mustAgree()) { to = SENT; }
+  if (showOver) { showOver(); }
   step = Math.max(0, Math.min(STEPS.length - 1, to));
   $("setupnote").textContent = "";
   $("setupbody").scrollTop = 0;
@@ -2957,13 +3082,14 @@ function goStep(to) {
 
 async function openSetup() {
   closeSettings();
+  if (showOver) { showOver(); }
   step = 0;
   trying = false;
   $("setup").classList.add("shown");
   $("setupsheet").focus();
   await refresh();
 }
-function closeSetup() { $("setup").classList.remove("shown"); trying = false; }
+function closeSetup() { if (showOver) { showOver(); } $("setup").classList.remove("shown"); trying = false; }
 $("setupback").addEventListener("click", () => goStep(step - 1));
 $("setupskip").addEventListener("click", () => goStep(step + 1));
 $("setupnext").addEventListener("click", async () => {
@@ -2979,6 +3105,7 @@ function fillSettings() {
   startup.disabled = setup.startup === null;
   startup.setAttribute("aria-checked", setup.startup ? "true" : "false");
   $("startupwhy").textContent = setup.startup === null ? "Not on this system yet." : "Mikuda opens when you sign in.";
+  drawNews();
   drawBrains();
   drawLinks();
   const voice = $("setvoice");

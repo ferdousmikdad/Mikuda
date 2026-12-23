@@ -155,6 +155,9 @@ fn ring(
 /// Between two looks at the jobs that come back.
 const LOOKS: Duration = Duration::from_secs(5);
 
+/// How often to look whether the voice files have come.
+const VOICE_LOOKS: Duration = Duration::from_secs(2);
+
 /// Set by the Restart button: once all is closed, Mikuda starts again.
 pub static RESTART: AtomicBool = AtomicBool::new(false);
 
@@ -232,12 +235,24 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let mut requests = Some(requests);
     // Dropped before the rest, so the microphone closes first.
     let mut voice = None;
+    // The voice's switches, also when its files come later.
+    let controls = crate::voice::Late::default();
+    let mut voice_tried = !mode.voice();
+    let mut voice_looked = Duration::ZERO;
     if mode.voice()
         && let Some(sender) = &ask
     {
         match crate::voice::start(&system, &guard, &panel, sender.clone()) {
-            Ok(running) => voice = Some(running),
-            Err(why) => eprintln!("{why} Mikuda runs without it."),
+            Ok(running) => {
+                controls.put(running.controls());
+                voice = Some(running);
+                voice_tried = true;
+            }
+            Err(why) => {
+                // With the files here, trying again would help nothing.
+                voice_tried |= crate::voice::cannot_hear(&*system).is_none();
+                eprintln!("{why} Mikuda runs without it.");
+            }
         }
     }
     let service = Service::new(guard.clone(), Arc::new(panel.clone()));
@@ -316,7 +331,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             skills: skills.clone(),
             memory: memory.clone(),
             life: life.clone(),
-            controls: voice.as_ref().map(|voice| voice.controls().clone()),
+            controls: controls.clone(),
             jobs: Some(jobs.clone()),
             watching: Default::default(),
         };
@@ -353,6 +368,30 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             gone.store(true, Ordering::Relaxed);
         });
     }
+    let news = Arc::new(crate::news::News::default());
+    if mode.window() {
+        // A new version: asked for at most once a day, and never during work.
+        let (system, guard, panel, news, over) = (
+            system.clone(),
+            guard.clone(),
+            panel.clone(),
+            news.clone(),
+            over.clone(),
+        );
+        thread::spawn(move || {
+            while !over.load(Ordering::Relaxed) {
+                if guard.state() == State::Ready
+                    && !guard.beside()
+                    && let Some(now) = Moment::now(&*system)
+                    && let Some(said) = news.look(&*system, now.day)
+                {
+                    panel.story().add(Who::Note, &said, None);
+                    panel.announce_if(&said, false);
+                }
+                system.sleep(LOOKS);
+            }
+        });
+    }
     let mut window = None;
     // Mikuda's own window, with the tray icon, stays until Mikuda closes.
     let mut native = false;
@@ -365,7 +404,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             guard: guard.clone(),
             panel: panel.clone(),
             ask: Mutex::new(Some(sender.clone())),
-            controls: voice.as_ref().map(|voice| voice.controls().clone()),
+            controls: controls.clone(),
             brains: true,
             jobs: mode.works().then(|| jobs.clone()),
             web: service.web().clone(),
@@ -380,6 +419,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             answer_only: answer_only.clone(),
             showing: showing.clone(),
             quit: gone.clone(),
+            news: news.clone(),
         };
         match window::Window::open(parts) {
             Ok((ours, first)) => {
@@ -407,6 +447,28 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             match asked {
                 Shell::Stop => guard.stop(),
                 Shell::Quit => break,
+            }
+        }
+        // The voice files arrived: it starts now, with no restart.
+        if !voice_tried
+            && system.now().saturating_sub(voice_looked) >= VOICE_LOOKS
+            && let Some(sender) = &ask
+        {
+            voice_looked = system.now();
+            if crate::voice::missing(&*system).is_none() {
+                voice_tried = true;
+                match crate::voice::start(&system, &guard, &panel, sender.clone()) {
+                    Ok(running) => {
+                        controls.put(running.controls());
+                        voice = Some(running);
+                        panel.story().add(
+                            Who::Note,
+                            "I can hear you now. Tap the talk key and speak.",
+                            None,
+                        );
+                    }
+                    Err(why) => eprintln!("{why} Mikuda runs without it."),
+                }
             }
         }
         if native && ui.take_quick() {

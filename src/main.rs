@@ -24,6 +24,7 @@ mod live;
 mod mcp;
 mod measure;
 mod memory;
+mod news;
 mod notes;
 mod photoshop;
 mod private;

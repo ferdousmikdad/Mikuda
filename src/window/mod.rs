@@ -51,7 +51,7 @@ use crate::{
     tongue,
     ui::Panel,
     voice::{
-        self, Controls,
+        self,
         models::{self, Kind},
         pack,
         settings::TalkKey,
@@ -275,7 +275,8 @@ pub struct Parts {
     pub panel: Panel,
     /// Where typed requests go. Let go when Mikuda closes.
     pub ask: Mutex<Option<Sender<String>>>,
-    pub controls: Option<Arc<Controls>>,
+    pub controls: voice::Late,
+    pub news: Arc<crate::news::News>,
     /// Whether requests can go to a brain, or only instant commands work.
     pub brains: bool,
     /// Longer jobs, shown with a Stop button.
@@ -661,6 +662,7 @@ impl Window {
             controls,
             ..
         } = &self.parts;
+        let controls = &controls.get();
         let state = guard.state();
         let (question, problem, words) = panel.now();
         let lines: Vec<Value> = self
@@ -840,7 +842,7 @@ impl Window {
             "controlTest": system.control_checked(),
             "acts": self.parts.guard.may_act(),
             "voice": {
-                "ready": self.parts.controls.is_some(),
+                "ready": self.parts.controls.get().is_some(),
                 "speaks": system.speaks(),
                 "here": voice::can_say(system),
                 "key": voice.key,
@@ -856,6 +858,7 @@ impl Window {
             "way": self.way(),
             "private": settings::private(system),
             "startup": system.starts_with_system(),
+            "news": self.parts.news.view(system),
         }))
     }
 
@@ -1246,6 +1249,7 @@ impl Window {
             controls,
             ..
         } = &self.parts;
+        let controls = &controls.get();
         // Stop always works, and letting go of the talk button too.
         match (what, body) {
             ("stop", _) => {
@@ -1754,6 +1758,26 @@ impl Window {
                 self.parts.quit.store(true, Ordering::Relaxed);
                 Answer::text(200, "")
             }
+            ("news-on", word @ ("on" | "off")) => answered(settings::set(
+                &**system,
+                &[(crate::news::ON, Some(word.into()))],
+            )),
+            ("news-get", _) => answered(self.parts.news.get(system)),
+            ("news-stop", _) => {
+                self.parts.news.stop();
+                Answer::text(200, "")
+            }
+            // Never during work; Mikuda closes so that it can be replaced.
+            ("news-install", _) => {
+                if !matches!(guard.state(), State::Ready | State::Stopped) || guard.beside() {
+                    return Answer::text(409, "I am busy. Stop me first, or wait.");
+                }
+                if let Err(why) = self.parts.news.install(&**system) {
+                    return Answer::text(409, &why);
+                }
+                self.parts.quit.store(true, Ordering::Relaxed);
+                Answer::text(200, "")
+            }
             ("restart", _) => {
                 guard.stop();
                 crate::app::RESTART.store(true, Ordering::Relaxed);
@@ -1861,7 +1885,7 @@ impl Window {
             ("microphone", id) => {
                 let chosen = voice::settings::Settings::choose_microphone(&**system, id);
                 if chosen.is_ok()
-                    && let Some(controls) = &self.parts.controls
+                    && let Some(controls) = self.parts.controls.get()
                 {
                     controls.reopen.store(true, Ordering::Relaxed);
                 }

@@ -408,6 +408,9 @@ impl Speaker for Loud {
 }
 
 impl System for Pretend {
+    fn update_file(&self) -> Option<&'static str> {
+        Some("Mikuda-Setup.exe")
+    }
     fn name(&self) -> &'static str {
         "a pretend desktop"
     }

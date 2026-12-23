@@ -608,7 +608,7 @@ fn the_worker_refuses_a_job_where_none_may_run() {
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::new(&*desk)),
         life: crate::life::Life::for_test(),
-        controls: None,
+        controls: Default::default(),
         jobs: Some(jobs.clone()),
         watching: Default::default(),
     };

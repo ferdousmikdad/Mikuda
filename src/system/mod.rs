@@ -321,6 +321,10 @@ pub struct AskBox {
 
 pub trait System: Send + Sync {
     fn name(&self) -> &'static str;
+    /// The release file for this system, for a new version.
+    fn update_file(&self) -> Option<&'static str> {
+        None
+    }
 
     /// What is possible here, right now.
     fn abilities(&self) -> Abilities;
