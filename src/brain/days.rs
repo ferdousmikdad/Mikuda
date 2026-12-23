@@ -12,6 +12,7 @@ use crate::{
         daily::{self, Place},
         tasks,
         when::{self, Moment},
+        you,
     },
     settings, web,
     window::story::Who,
@@ -69,6 +70,52 @@ impl Worker {
             reminders,
             jobs: self.life.daily.on_day(day),
         }
+    }
+
+    /// "Because it was too dark", after Mikuda asked why; and "don't learn
+    /// from this one". True when it was one of them.
+    pub(super) fn why_said(&self, kept: &mut Kept, request: &str) -> bool {
+        const FOR: std::time::Duration = std::time::Duration::from_secs(180);
+        let now = self.system.now();
+        let why = kept
+            .why
+            .take()
+            .filter(|(_, at)| now.saturating_sub(*at) < FOR);
+        if you::not_this_one(request) && self.life.you.drop_last() {
+            self.answer("learning", request, Ok("Okay, I forget that one.".into()));
+            return true;
+        }
+        let Some((id, _)) = why.filter(|_| you::is_reason(request)) else {
+            return false;
+        };
+        let said = if self.life.you.because(&id, request) {
+            "Thank you. I wrote it in the Book of You, and you decide there if it stays."
+        } else {
+            "Okay."
+        };
+        self.answer("learning", request, Ok(said.into()));
+        true
+    }
+
+    /// Note a change of what was just made. Gives its id when Mikuda may ask
+    /// why. Nothing is learned in private mode.
+    pub(super) fn learn_you(&self, kept: &Kept, request: &str) -> Option<String> {
+        const SOON: std::time::Duration = std::time::Duration::from_secs(600);
+        let soon = kept
+            .ended
+            .is_some_and(|at| self.system.now().saturating_sub(at) < SOON);
+        if !soon
+            || kept.alone
+            || kept.repeat_once
+            || kept.do_it
+            || !you::is_correction(request)
+            || settings::private(&*self.system)
+        {
+            return None;
+        }
+        let day = Moment::now(&*self.system)?.day;
+        let about = &kept.past.last()?.request;
+        self.life.you.corrected(about, request, day)
     }
 
     /// Tasks and the day plan. True when the request was about them.

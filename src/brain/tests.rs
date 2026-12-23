@@ -3009,3 +3009,35 @@ fn a_daily_job_works_on_a_page_and_leaves_the_risky_step() {
     assert!(office.screen.asked.lock().unwrap().is_empty());
     assert!(office.desk.world().sent.is_empty());
 }
+
+#[test]
+fn it_learns_from_changes_but_never_in_private_mode() {
+    let answers = || {
+        let says =
+            |delta: Value, why: &str| play(&[chunk(delta, json!(why)), "data: [DONE]\n\n".into()]);
+        (0..6).map(move |_| says(json!({"content": "Red, blue."}), "stop"))
+    };
+    let office = Office::new(answers().collect());
+    let you = &office.worker.life.you;
+    office.ask(&[
+        "make a nice card about cows",
+        "no, make it green",
+        "no, a green one for all of it",
+        "because blue looks cold",
+    ]);
+    let book = you.book();
+    assert_eq!(book.stories.len(), 2, "{:?}", office.told());
+    let why = book.stories[1].why.as_deref();
+    assert_eq!(why, Some("because blue looks cold"));
+    assert!(book.lines.iter().all(|line| line.waits));
+    // Nothing was kept yet, so no brain heard of it.
+    let heard = office.heard.lock().unwrap().clone();
+    assert!(
+        !heard
+            .iter()
+            .any(|(_, body)| body.to_string().contains("they often ask"))
+    );
+    crate::settings::set(&*office.desk, &[("private", Some("on".into()))]).unwrap();
+    office.ask(&["make a nice card about cows", "no, make it red"]);
+    assert_eq!(you.book().stories.len(), 2);
+}

@@ -660,6 +660,7 @@ body.quick .ways button svg { display: none; }
       <button type="button" data-part="brains"><svg viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z"/><path d="M8.5 12h7M12 8.5v7"/></svg>Brain</button>
       <button type="button" data-part="dependencies"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 16v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V16"/></svg>Dependencies</button>
       <button type="button" data-part="skills"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>Skills</button>
+      <button type="button" data-part="you"><svg viewBox="0 0 24 24"><path d="M5 5.5A2 2 0 0 1 7 3.5h12v14H7a2 2 0 0 0-2 2zM5 19.5a2 2 0 0 0 2 1.5h12"/><path d="M9.5 9.5c.8-1.4 2.5-.9 2.5.4 0-1.3 1.7-1.8 2.5-.4.7 1.3-2.5 3.5-2.5 3.5s-3.2-2.2-2.5-3.5z"/></svg>Book of You</button>
       <button type="button" data-part="background"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6.5 6.8v.1M9 6.8v.1"/></svg>Background</button>
       <button type="button" data-part="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Privacy</button>
       <button type="button" data-part="about"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>About</button>
@@ -787,6 +788,11 @@ body.quick .ways button svg { display: none; }
         </div>
         <h3>Saved steps in other apps</h3>
         <div class="card" id="skillothers"></div>
+      </section>
+
+      <section class="part" id="part-you">
+        <h2>The Book of You</h2>
+        <div class="card" id="setyou"></div>
       </section>
 
       <section class="part" id="part-background">
@@ -1906,6 +1912,7 @@ function part(name) {
     button.setAttribute("aria-current", button.dataset.part === name ? "true" : "false");
   }
   if (name === "about") { loadAbout(); }
+  if (name === "you") { loadYou(); }
   for (const section of document.querySelectorAll(".part")) { section.classList.toggle("shown", section.id === "part-" + name); }
   if (name === "skills") { loadSkills(); loadPhotoshop(); }
 }
@@ -2954,6 +2961,100 @@ async function loadMemory() {
   });
   row.append(show, clear);
   box.append(row);
+}
+/* The Book of You: all that Mikuda believes about the user. */
+const STEPS_OF_TRUST = ["", "It watches", "It guesses", "It suggests", "It acts and tells"];
+const LOOKS = [
+  [{ back: "#16181d", ink: "#f4f2ec", mark: "#7aa2ff" }, { back: "#ffffff", ink: "#1b1d22", mark: "#3b6cf0" }],
+  [{ back: "#fff3e6", ink: "#43210c", mark: "#e8622c" }, { back: "#e8f2fb", ink: "#0f2a43", mark: "#2b7fc4" }],
+  [{ back: "#ffde3b", ink: "#1c1c1c", mark: "#ff2f6d" }, { back: "#eceae4", ink: "#4a4a44", mark: "#8b9a86" }],
+  [{ pad: 34 }, { pad: 8, full: true }],
+  [{ round: 22 }, { round: 0 }],
+  [{ face: "Helvetica, Arial, sans-serif" }, { face: "Georgia, 'Times New Roman', serif" }],
+  [{ shade: "0 8px 22px rgba(0,0,0,.28)" }, { shade: "none", line: true }],
+];
+function tasteCard(look, name, pick) {
+  const card = el("button", null);
+  card.type = "button";
+  card.setAttribute("aria-label", name);
+  card.style.cssText = "flex:1;min-width:0;height:170px;border:1px solid var(--line);text-align:left;overflow:hidden;";
+  card.style.background = look.back || "#f5f4f0";
+  card.style.color = look.ink || "#22242a";
+  card.style.padding = (look.pad == null ? 18 : look.pad) + "px";
+  card.style.fontFamily = look.face || "Helvetica, Arial, sans-serif";
+  const title = el("div", null, "Fresh from the field");
+  title.style.cssText = "font-size:19px;font-weight:700;line-height:1.15;";
+  const text = el("div", null, "Rice, eggs and milk, every morning." + (look.full ? " Call us, order now, visit the shop, see all prices and the new offers of this week, only until Friday." : ""));
+  text.style.cssText = "font-size:12px;margin:8px 0;";
+  const mark = el("div", null, "Order");
+  mark.style.cssText = "display:inline-block;color:#fff;padding:6px 14px;font-size:12px;";
+  mark.style.background = look.mark || "#3f7d54";
+  mark.style.borderRadius = (look.round == null ? 8 : look.round) + "px";
+  mark.style.boxShadow = look.shade || "none";
+  if (look.line) { mark.style.border = "1px solid #22242a"; }
+  card.append(title, text, mark);
+  card.addEventListener("click", pick);
+  return card;
+}
+let youSaid = "";
+async function loadYou() {
+  const box = $("setyou");
+  const got = await get("you");
+  box.replaceChildren();
+  if (!got) { box.append(el("p", null, "Mikuda does not answer.")); return; }
+  const again = async (what, body) => { const said = await change(what, body); if (said != null) { youSaid = said; loadYou(); } };
+  const button = (label, what, body, danger) => {
+    const made = el("button", danger ? "danger plain small" : "small", label);
+    made.type = "button";
+    made.addEventListener("click", () => again(what, body()));
+    return made;
+  };
+  box.append(el("p", null, "Mikuda only suggests a line. You keep it, change it or delete it. The AI is told only the lines you kept. All of it stays on this computer, in you.json."));
+  box.append(el("h3", null, "Lines"));
+  for (const line of got.lines) {
+    const row = el("div", "switch");
+    const words = document.createElement("input");
+    words.value = line.text; words.maxLength = 200; words.className = "grow";
+    words.setAttribute("aria-label", "A line about you");
+    words.title = line.from;
+    row.append(words, button(line.waits ? "Keep" : "Save", "you-keep", () => line.id + "\n" + words.value), button("Delete", "you-drop", () => line.id, true));
+    box.append(row);
+    if (line.waits) { box.append(el("p", "quiet small", "Suggested, not used yet. " + line.from)); }
+  }
+  if (!got.lines.length) { box.append(el("p", "quiet", "No lines yet.")); }
+  if (got.memory.length || got.taste.trim()) {
+    box.append(el("h3", null, "What you told it"));
+    for (const fact of got.memory) { box.append(el("p", null, fact)); }
+    for (const line of got.taste.split("\n")) { if (line.trim()) { box.append(el("p", null, line)); } }
+    box.append(el("p", "quiet small", "Change these in Privacy, Memory, and in Skills, Your design taste."));
+  }
+  box.append(el("h3", null, "This or this?"));
+  const pair = el("div", "row");
+  pair.style.gap = "12px";
+  const looks = LOOKS[got.test.number];
+  // The sides change places, so a hand that always takes the left says nothing.
+  const sides = [["first", looks[0], got.test.first], ["second", looks[1], got.test.second]];
+  if (got.test.made % 2) { sides.reverse(); }
+  for (const [side, look, name] of sides) { pair.append(tasteCard(look, name, () => again("you-pick", got.test.number + "\n" + side))); }
+  box.append(pair, el("p", "quiet small", (youSaid ? youSaid + " " : "") + got.test.made + " picked. Ten teach it more than a long talk."));
+  if (got.known.length) { box.append(el("h3", null, "How well it knows you")); }
+  for (const known of got.known) {
+    const row = el("div", "switch");
+    row.append(el("span", null, known.kind + ": step " + known.step + ", " + STEPS_OF_TRUST[known.step] + (known.guesses ? " · " + known.right + " of " + known.guesses + " guessed right" : "")));
+    if (known.ready) { row.append(button("Let it go one step up", "you-up", () => known.kind)); }
+    if (known.step > 1) { row.append(button("Step down", "you-down", () => known.kind, true)); }
+    box.append(row);
+  }
+  box.append(el("p", "quiet small", "Paying, sending, publishing and deleting always need your click, at every step."));
+  if (got.stories.length) { box.append(el("h3", null, "What you changed")); }
+  for (const story of got.stories.slice(0, 30)) {
+    const row = el("div", "switch");
+    row.append(el("span", null, "\u201c" + story.said + "\u201d, after: " + story.about + (story.why ? " · " + story.why : "")), button("Forget", "you-story", () => story.id, true));
+    box.append(row);
+  }
+  if (got.lines.length || got.stories.length || got.known.length) {
+    box.append(sureButton("Delete the whole book", () => again("you-clear", "")));
+  }
 }
 /* Skills: what Mikuda knows about each app, in files on this PC. */
 function flash(button) {

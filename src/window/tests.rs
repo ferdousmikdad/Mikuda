@@ -618,7 +618,7 @@ fn every_place_and_settings_section_has_its_own_part() {
         assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
     }
     let parts = named("data-part=\"");
-    assert_eq!(parts.len(), 9);
+    assert_eq!(parts.len(), 10);
     for part in parts {
         assert!(PAGE.contains(&format!("id=\"part-{part}\"")), "{part}");
     }
@@ -1066,4 +1066,35 @@ fn the_window_shows_what_the_ai_saw_and_keeps_the_users_private_names() {
     desk.now_happens(user(Hand::Key));
     assert_eq!(window.answer(&names).status, 200);
     assert_eq!(sight()["names"], "my diary, acme.example");
+}
+
+#[test]
+fn my_day_and_the_book_of_you_change_only_by_a_real_press() {
+    let (desk, _, window, _) = window();
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let posts = [
+        ("task-add", "finish the banner by Friday"),
+        ("daily-on", "x"),
+        ("daily-forget", "x"),
+        ("you-pick", "0\nfirst"),
+        ("you-keep", "x\nI like green"),
+        ("you-up", "colours"),
+        ("you-clear", ""),
+    ];
+    for (what, body) in posts {
+        assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
+    }
+    assert!(window.parts.life.you.book().known.is_empty());
+    desk.now_happens(user(Hand::Key));
+    // The clock and the step up have their own rules after the press.
+    assert_eq!(window.answer(&post(&at("daily-on"), "x")).status, 409);
+    assert_eq!(window.answer(&post(&at("you-up"), "colours")).status, 409);
+    let day = window.answer(&get(&at("day")));
+    assert_eq!(day.status, 200);
+    let you = window.answer(&get(&at("you")));
+    assert!(
+        String::from_utf8(you.body)
+            .unwrap()
+            .contains("dark backgrounds")
+    );
 }

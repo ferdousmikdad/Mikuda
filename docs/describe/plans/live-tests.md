@@ -471,3 +471,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 326 | A daily job that would send something | It does the rest and says that this waits for your click. Nothing is sent | ⬜ |
 | 327 | Close Mikuda over the time of a job, and open it the next day | My day says it was missed. It is not done late | ⬜ |
 | 328 | "Add: finish the banner by Friday", "what is my plan today?", "move it to tomorrow", "done with the banner" | It says each thing back right, and My day shows the same | ⬜ |
+| 329 | Ask for a design, then "no, make it green", and the same another day | The Book of You has a suggested line about green, not used yet. After Keep the next design uses it | ⬜ |
+| 330 | When it asks why, say "because …"; another time "don't learn from this one" | The reason is in the suggestion; the other one is gone | ⬜ |
+| 331 | Settings, Book of You: pick ten times in "This or this?" | The cards are clearly different, it says whether it guessed, and suggests lines | ⬜ |
+| 332 | When a kind is ready, let it go one step up, and ask for a design | It does as the step says. After you change it, the step goes down | ⬜ |

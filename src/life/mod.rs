@@ -5,6 +5,7 @@
 pub mod daily;
 pub mod tasks;
 pub mod when;
+pub mod you;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -16,6 +17,7 @@ use crate::{instant::timers::Timers, settings, system::System};
 pub struct Life {
     pub tasks: tasks::Tasks,
     pub daily: daily::Daily,
+    pub you: you::You,
 
     pub timers: Arc<Timers>,
 }
@@ -25,6 +27,7 @@ impl Life {
         Self {
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
+            you: you::You::new(system),
             timers,
         }
     }

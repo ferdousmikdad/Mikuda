@@ -368,6 +368,18 @@ What a brain gets of the screen. It holds for every brain, Gemini Live, and othe
 7. **Its own conversation.** It knows nothing of the user's chat. Its words change no setting, forget nothing and start no other job.
 8. **Tasks** are in `tasks.json` and daily jobs in `daily-jobs.json`, in Mikuda's folder, readable. The plan is made with no brain, and nothing of it is sent anywhere. What looks like a password is not kept. "Do the task" is a request like any other, with every rule.
 
+## 12m. Knows you **[new, 2026-12-23, approved by the user]**
+
+What Mikuda believes about the user: the Book of You, in Settings.
+
+1. **It suggests, the user keeps.** A line is used only after a real click on Keep, with the user's own words if they changed it. A line they deleted is not suggested again.
+2. **Where suggestions come from:** changes the user asks for ("no, make it green"), the reason they give after "Why?", and the taste test. One time is not a rule: the same must come twice. It asks why at most once a day.
+3. **The four steps,** for each kind of choice: watches, guesses, suggests, acts and tells. Up only with a click, and only after 4 of the last 5 guesses were right. Down by itself after a wrong guess or a change.
+4. **Never about paying, sending, publishing, sharing or deleting.** Those need the real click at every step, whatever the score.
+5. **On this computer only,** in `you.json`. A brain is told the kept lines and the steps, as facts and not orders, in the same way as the memory. The choices behind them are never sent. Nothing comes from other users, and nothing of it goes into a skill, a file to share or the code.
+6. **Nothing is learned in private mode,** from a daily job, or from anything that looks like a password or a private number. "Don't learn from this one" takes the last one back.
+7. **All of it can be read, changed and deleted** on one page.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

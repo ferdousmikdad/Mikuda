@@ -26,6 +26,7 @@
 | 16 | Sure clicks and speed (approved 2026-12-23) | speed, action-loop, tool-server | 🟦 |
 | 17 | Teach and show (approved 2026-12-23) | **safety** 12a | 🟦 |
 | 18 | Daily jobs and day plan (approved 2026-12-23) | **safety** 12l | 🟦 |
+| 19 | Knows you (approved 2026-12-23) | **safety** 12m | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -222,6 +223,12 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] "Every day / weekday / Monday at …" in English and Bangla, with no brain (built: live tests 323, 324)
 - [x] The job runs in Background or on files, once a day, at a quiet moment, with a report (built: live tests 325 to 327)
 - [x] Tasks by voice and in the window, and the plan of a day (built: live test 328)
+
+### 19: Knows you
+- [x] Mikuda suggests a line, the user keeps, changes or deletes it (built: live test 329)
+- [x] "Why?" after some changes, at most once a day (built: live test 330)
+- [x] The taste test, with a guess and a score for each kind (built: live test 331)
+- [x] The four steps: up only by a click, down by itself (built: live test 332)
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -481,3 +488,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 12, leftovers | **Asked for by the user:** finish the skills. **Built:** taste by voice; saved steps with blanks (`blanks.rs`), so steps saved for one size work for another, with no typed text kept; a skill as one file, made and added in Settings, Skills; on Windows each menu is opened, read and closed for "learn this app"; Photoshop Expert 0.3.0 pinned. **Found and fixed:** saved steps that stopped halfway because another window came up were called done; now the brain goes on from there. **Safety:** 12f says how each part was built; nothing was loosened. **Size:** no library, only one more part of `windows` switched on. **Checked:** fmt, clippy on Mac and for Windows, 757 tests. **Not tested:** nothing on a real screen or in a real app; the Windows menus were only compiled, never run; Linux not compiled; Get and Update were not run against GitHub |
 | 2026-12-23 | 17 | **Asked for and approved by the user.** **Built:** lessons, "let me try", "now do it" (bar and chat), and name tags. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 768 tests. **Not tested:** nothing on a real screen, no real voice in a lesson; Windows only compiled, Linux not compiled |
 | 2026-12-23 | 18 | **Asked for and approved by the user.** **Built:** `src/life/` (days and times in both languages, tasks, daily jobs), My day in the window. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 785 tests, among them a pretend week, sleep, summer time, two jobs at once, and one whole job on a pretend page. **Not tested:** nothing in the real Chrome or with a real clock over days; Windows only compiled, Linux not compiled. **Known:** answers about tasks are in English also when asked in Bangla |
+| 2026-12-23 | 19 | **Asked for and approved by the user.** **Built:** `src/life/you.rs` and the Book of You in Settings. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 791 tests. **Not tested:** the page was not looked at in a window, and no real brain worked with it. **Known:** a change is recognised by plain words (colours, spacing, letters, shapes, sizes, words), so some are missed |

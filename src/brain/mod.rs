@@ -91,6 +91,9 @@ const SHOW_ONLY_WORDS: &str = "Show only is on: you cannot act. In a few short, 
                                plain words, say what you would do on the screen for this \
                                request. Then stop.";
 /// Asked of the brain while "show only" is on.
+/// Asked at most once a day, after a change.
+const WHY: &str = "Why did you want it that way? Say \"because …\" if you like, and I learn it. \
+                   Or say \"don't learn from this one\".";
 /// Added for a job that comes back.
 const ALONE_ASK: &str = "\n\nThis is a daily job and the person may be away. Do it now, without \
     asking them anything. In your answer say in a few short sentences what you saw and on which \
@@ -751,6 +754,10 @@ struct Kept {
     do_it: bool,
     /// A daily job: only in Background, with nobody there to say yes.
     alone: bool,
+    /// Mikuda asked why, about this change, at this time.
+    why: Option<(String, Duration)>,
+    /// When the last request ended.
+    ended: Option<Duration>,
 }
 
 /// A request that was cut off before it was finished, and what it did.
@@ -1021,6 +1028,8 @@ impl Worker {
             named: None,
             do_it: false,
             alone: false,
+            why: None,
+            ended: None,
         }
     }
 
@@ -1094,6 +1103,9 @@ impl Worker {
         }
         if routines::forget_all(request) {
             self.forget_routines();
+            return true;
+        }
+        if self.why_said(kept, request) {
             return true;
         }
         if !kept.repeat_once && (self.daily_asked(request) || self.day_asked(kept, request)) {
@@ -1187,6 +1199,8 @@ impl Worker {
         if !kept.alone && self.before_work(kept, request) {
             return;
         }
+        // A change of what was just made says what the user likes.
+        let ask_why = self.learn_you(kept, request);
         // An instant command that acts is shown or guided by the brain, when
         // there is one.
         let pointing = self.points();
@@ -1371,6 +1385,10 @@ impl Worker {
         if let Some(facts) = self.memory.in_words() {
             asked += "\n\n";
             asked += &facts;
+        }
+        if let Some(likes) = self.life.you.in_words() {
+            asked += "\n\n";
+            asked += &likes;
         }
         if kept.repeat_once {
             asked += "\n\n";
@@ -1661,6 +1679,11 @@ impl Worker {
             request: request.into(),
             answer: answer.clone(),
         });
+        kept.ended = Some(self.system.now());
+        if let Some(id) = ask_why.filter(|_| how == "finished") {
+            kept.why = Some((id, self.system.now()));
+            self.story.add(Who::Note, WHY, None);
+        }
         if kept.past.len() > PAST_AT_MOST {
             kept.past.remove(0);
         }

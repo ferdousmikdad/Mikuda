@@ -548,6 +548,7 @@ impl Window {
             ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
             ("GET", "day") => self.day(),
+            ("GET", "you") => self.you(),
             ("GET", "watch") => self.watch(),
             ("GET", "sight") => self.sight(),
             ("GET", "sight-picture") => match self.parts.guard.eyes.sent().picture {
@@ -908,6 +909,61 @@ impl Window {
             .collect();
         let brain = crate::brain::Choice::saved(system).map(|choice| choice.title());
         Answer::json(&json!({"tasks": tasks, "jobs": jobs, "brain": brain}))
+    }
+
+    /// The Book of You: all that Mikuda believes about the user.
+    fn you(&self) -> Answer {
+        let you = &self.parts.life.you;
+        let book = you.book();
+        let test = you.test();
+        Answer::json(&json!({
+            "lines": book.lines.iter().map(|line| json!({
+                "id": line.id, "kind": line.kind, "text": line.text, "from": line.from,
+                "waits": line.waits,
+            })).collect::<Vec<_>>(),
+            "stories": book.stories.iter().rev().map(|story| json!({
+                "id": story.id, "said": story.said, "about": story.about, "why": story.why,
+            })).collect::<Vec<_>>(),
+            "known": book.known.iter().map(|known| json!({
+                "kind": known.kind, "step": known.step, "ready": known.ready(),
+                "right": known.guesses.iter().filter(|right| **right).count(),
+                "guesses": known.guesses.len(),
+            })).collect::<Vec<_>>(),
+            "memory": self.parts.memory.all(),
+            "taste": self.parts.skills.taste(),
+            "test": {"number": test.number, "first": test.first, "second": test.second,
+                     "made": test.made},
+        }))
+    }
+
+    /// A click in the Book of You.
+    fn change_you(&self, what: &str, body: &str) -> Answer {
+        let you = &self.parts.life.you;
+        let (first, rest) = body.split_once('\n').unwrap_or((body, ""));
+        if what == "you-pick" {
+            let Ok(number) = first.parse() else {
+                return Answer::text(400, "Broken request.");
+            };
+            return match you.picked(number, rest == "first") {
+                Ok(guess) => Answer::text(
+                    200,
+                    match guess {
+                        None => "",
+                        Some(guess) if guess == (rest == "first") => "I guessed that.",
+                        Some(_) => "I guessed the other one.",
+                    },
+                ),
+                Err(why) => Answer::text(409, &why),
+            };
+        }
+        answered(match what {
+            "you-keep" => you.keep(first, rest),
+            "you-drop" => you.drop_line(first),
+            "you-story" => you.drop_story(first),
+            "you-up" => you.up(first),
+            "you-down" => you.down(first),
+            _ => you.clear(),
+        })
     }
 
     /// A click in My day.
@@ -1329,6 +1385,11 @@ impl Window {
                 | "daily-forget",
                 body,
             ) => self.change_day(what, body),
+            (
+                "you-pick" | "you-keep" | "you-drop" | "you-story" | "you-up" | "you-down"
+                | "you-clear",
+                body,
+            ) => self.change_you(what, body),
             ("job-recycle", _) => {
                 if !matches!(guard.state(), State::Ready | State::Stopped) {
                     return Answer::text(409, "I am busy. Stop me first, or wait.");
