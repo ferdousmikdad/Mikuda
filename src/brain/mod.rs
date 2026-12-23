@@ -4,6 +4,7 @@
 pub mod chat;
 pub mod claude_code;
 pub mod codex;
+mod days;
 mod learning;
 pub mod link;
 pub mod live;
@@ -40,6 +41,7 @@ use crate::{
     instant::{self, Instant, Order, direct},
     job::{self, Job, Jobs},
     keys::{self, Key},
+    life::daily,
     memory::{self, Memory},
     notes::Notes,
     routines::{self, Routines},
@@ -89,6 +91,10 @@ const SHOW_ONLY_WORDS: &str = "Show only is on: you cannot act. In a few short, 
                                plain words, say what you would do on the screen for this \
                                request. Then stop.";
 /// Asked of the brain while "show only" is on.
+/// Added for a job that comes back.
+const ALONE_ASK: &str = "\n\nThis is a daily job and the person may be away. Do it now, without \
+    asking them anything. In your answer say in a few short sentences what you saw and on which \
+    page, and what you could not do.";
 const SHOW_ONLY_ASK: &str = "Show only is on: nothing you do with the tools is really done. Each \
                              action is only shown to the person, with Mikuda pointing at it on \
                              the screen, and the screen does not change. Plan the whole request \
@@ -634,6 +640,8 @@ pub struct Worker {
     pub skills: Arc<Skills>,
     /// What the user asked Mikuda to remember, kept on this PC.
     pub memory: Arc<Memory>,
+    /// The user's tasks and the jobs that come back.
+    pub life: Arc<crate::life::Life>,
     /// The voice switches, when the voice runs.
     pub controls: Option<Arc<Controls>>,
     /// Longer jobs, beside the chat. None where jobs are not built.
@@ -741,6 +749,8 @@ struct Kept {
     named: Option<teach::Named>,
     /// The user clicked "Now do it" for this one request.
     do_it: bool,
+    /// A daily job: only in Background, with nobody there to say yes.
+    alone: bool,
 }
 
 /// A request that was cut off before it was finished, and what it did.
@@ -1010,6 +1020,7 @@ impl Worker {
             shown: None,
             named: None,
             do_it: false,
+            alone: false,
         }
     }
 
@@ -1036,8 +1047,11 @@ impl Worker {
         }
         while let Ok(mut request) = requests.recv() {
             // Only the newest counts.
+            // Only a clock's own mark gives way.
             while let Ok(newer) = requests.try_recv() {
-                request = newer;
+                if !newer.starts_with(daily::DAILY_MARK) {
+                    request = newer;
+                }
             }
             self.one(&mut kept, &request);
         }
@@ -1067,6 +1081,50 @@ impl Worker {
         }
     }
 
+    /// What needs no work on the screen: jobs, memory, tasks, settings,
+    /// learning. True when the request was one of these.
+    fn before_work(&self, kept: &mut Kept, request: &str) -> bool {
+        if let Some(task) = job::asked(request) {
+            self.start_job(request, &task, None);
+            return true;
+        }
+        if forget(request) {
+            self.forget(kept, history::forget_everything(request));
+            return true;
+        }
+        if routines::forget_all(request) {
+            self.forget_routines();
+            return true;
+        }
+        if !kept.repeat_once && (self.daily_asked(request) || self.day_asked(kept, request)) {
+            return true;
+        }
+        if let Some(ask) = memory::understand(request)
+            && self.remembered(ask, request)
+        {
+            return true;
+        }
+        if let Some((fun, said)) = crate::character::fun::asked(request) {
+            self.play_fun(fun, said, request);
+            return true;
+        }
+        if let Some(change) = setting_words::read(request) {
+            self.change_setting(kept, change, request);
+            return true;
+        }
+        if !kept.repeat_once
+            && let Some(ask) = crate::learn::asked(request)
+            && self.learn(ask)
+        {
+            return true;
+        }
+        if crate::video::asked(&instant::words::words(request)) {
+            self.summarize_video(kept, request);
+            return true;
+        }
+        false
+    }
+
     fn one_here(&self, kept: &mut Kept, request: &str) {
         if self.while_watching(request) {
             return;
@@ -1079,11 +1137,15 @@ impl Worker {
             self.recycle_for_job();
             return;
         }
-        let display = self.service.display();
-        if !kept.do_it && !kept.repeat_once && self.after_showing(kept, request) {
+        if let Some(id) = request.strip_prefix(daily::DAILY_MARK) {
+            self.run_daily(id);
             return;
         }
-        let once = self.showing.once.swap(false, Ordering::Relaxed);
+        let display = self.service.display();
+        if !kept.do_it && !kept.repeat_once && !kept.alone && self.after_showing(kept, request) {
+            return;
+        }
+        let once = !kept.alone && self.showing.once.swap(false, Ordering::Relaxed);
         let lesson = self.is_lesson(kept, request);
         let show = !kept.do_it && (once || lesson || self.showing.always.load(Ordering::Relaxed));
         self.showing.now.store(show, Ordering::Relaxed);
@@ -1091,7 +1153,7 @@ impl Worker {
         self.showing.guiding.store(guide, Ordering::Relaxed);
         self.showing.behind.store(false, Ordering::Relaxed);
         // The first round of a harder repeat is the user's request already.
-        if !kept.repeat_once && !kept.do_it {
+        if !kept.repeat_once && !kept.do_it && !kept.alone {
             let said = kept.said.take();
             let said = said.as_deref().unwrap_or(request);
             self.story.add(Who::You, said, None);
@@ -1112,46 +1174,17 @@ impl Worker {
             display.problem(BACKGROUND_CLICK);
             return;
         }
-        let behind =
-            !show && (way == "background" || (way == "do" && (asked_behind.is_some() || goes_on)));
+        let behind = kept.alone
+            || !show
+                && (way == "background" || (way == "do" && (asked_behind.is_some() || goes_on)));
         self.showing.behind.store(behind, Ordering::Relaxed);
         if unfinished.as_ref().is_some_and(|cut| cut.behind != behind) {
             unfinished = None;
         }
         let request = asked_behind.as_deref().unwrap_or(request);
-        if let Some(task) = job::asked(request) {
-            self.start_job(request, &task, None);
-            return;
-        }
-        if forget(request) {
-            self.forget(kept, history::forget_everything(request));
-            return;
-        }
-        if routines::forget_all(request) {
-            self.forget_routines();
-            return;
-        }
-        if let Some(ask) = memory::understand(request)
-            && self.remembered(ask, request)
-        {
-            return;
-        }
-        if let Some((fun, said)) = crate::character::fun::asked(request) {
-            self.play_fun(fun, said, request);
-            return;
-        }
-        if let Some(change) = setting_words::read(request) {
-            self.change_setting(kept, change, request);
-            return;
-        }
-        if !kept.repeat_once
-            && let Some(ask) = crate::learn::asked(request)
-            && self.learn(ask)
-        {
-            return;
-        }
-        if crate::video::asked(&instant::words::words(request)) {
-            self.summarize_video(kept, request);
+        // A daily job is nothing but work for the brain: its words change no
+        // setting and forget nothing.
+        if !kept.alone && self.before_work(kept, request) {
             return;
         }
         // An instant command that acts is shown or guided by the brain, when
@@ -1161,6 +1194,7 @@ impl Worker {
         let brain_points =
             (pointing.is_some() || behind) && self.brains && Choice::saved(&*self.system).is_some();
         if !kept.repeat_once
+            && !kept.alone
             && let Some(instant) = &self.instant
             && let Some(order) = instant.understand(request)
             && !(brain_points && order.acts())
@@ -1171,6 +1205,7 @@ impl Worker {
         // "Like this reel and go to the next one every 20 seconds": the
         // brain does it once, then its steps are repeated with no brain.
         if !kept.repeat_once
+            && !kept.alone
             && let Some(read) = instant::repeat::harder(&instant::words::words(
                 &instant::bangla::english(request).unwrap_or_else(|| request.to_owned()),
             ))
@@ -1253,6 +1288,11 @@ impl Worker {
             return;
         }
         if behind && self.guard.only_behind(ticket).is_err() {
+            return;
+        }
+        if kept.alone && (!behind || self.guard.only_alone(ticket).is_err()) {
+            self.guard
+                .give_up(ticket, "A daily job works only in my own Chrome window.");
             return;
         }
         display.title(request);
@@ -1443,6 +1483,9 @@ impl Worker {
             None if behind => {
                 asked += "\n\n";
                 asked += BACKGROUND_ASK;
+                if kept.alone {
+                    asked += ALONE_ASK;
+                }
             }
             None => {}
         }
@@ -1652,7 +1695,8 @@ impl Worker {
             hands.done(),
         );
         // The brain offered a job: now the user is asked.
-        if let Some((task, folder)) = hands.offered_job()
+        if !kept.alone
+            && let Some((task, folder)) = hands.offered_job()
             && how == "finished"
         {
             self.start_job(&task, &task, folder.as_deref());

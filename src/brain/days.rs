@@ -1,0 +1,363 @@
+//! The worker's part of the user's days: tasks by voice, and jobs that come
+//! back. See `safety.md` 12l.
+
+use std::sync::atomic::Ordering;
+
+use super::{Choice, Kept, NO_AI, Worker, times};
+use crate::{
+    act,
+    guard::Trouble,
+    job,
+    life::{
+        daily::{self, Place},
+        tasks,
+        when::{self, Moment},
+    },
+    settings, web,
+    window::story::Who,
+};
+
+const NO_CLOCK: &str = "I cannot read the clock of this computer yet.";
+const NO_TIME: &str = "At what time? Say it like: every day at 10, check my sales page.";
+
+impl Worker {
+    /// Say one answer that needed no brain.
+    pub(super) fn answer(&self, what: &str, request: &str, said: Result<String, String>) {
+        let start = self.system.now();
+        let Ok(ticket) = self.guard.begin_words() else {
+            return;
+        };
+        let (said, how) = match said {
+            Ok(said) => {
+                self.service.display().say(&said);
+                self.guard.finish(ticket);
+                let took = self.system.now().saturating_sub(start);
+                self.story.answered(None, &said, took, NO_AI.into());
+                (said, "finished")
+            }
+            Err(why) => {
+                self.guard.give_up(ticket, &why);
+                (why, "refused")
+            }
+        };
+        let took = self.system.now().saturating_sub(start);
+        let task = times::Task::plain(what, request, took, how);
+        self.record(&task, &said, Vec::new());
+    }
+
+    /// What else is on this day: reminders and Mikuda's own jobs.
+    pub(super) fn others(&self, day: i64, now: Moment) -> tasks::Others {
+        let calendar = self.system.calendar();
+        let start = calendar.saturating_sub(u64::from(now.secs));
+        let reminders = self
+            .life
+            .timers
+            .waiting()
+            .into_iter()
+            .filter(|(due, _)| {
+                *due >= start && (*due - start) / 86_400 == day.abs_diff(now.day) && day >= now.day
+            })
+            .map(|(due, message)| {
+                let minute = ((due - start) % 86_400 / 60) as u32;
+                let message = message
+                    .trim_start_matches("Reminder: ")
+                    .trim_end_matches('.');
+                format!("{message} at {}", when::say_time(minute))
+            })
+            .collect();
+        tasks::Others {
+            reminders,
+            jobs: self.life.daily.on_day(day),
+        }
+    }
+
+    /// Tasks and the day plan. True when the request was about them.
+    pub(super) fn day_asked(&self, kept: &mut Kept, request: &str) -> bool {
+        let Some(now) = Moment::now(&*self.system) else {
+            return false;
+        };
+        let Some(ask) = tasks::understand(request, now.day) else {
+            return false;
+        };
+        let day = match ask {
+            tasks::Ask::Plan(day) => day,
+            _ => now.day,
+        };
+        match self.life.tasks.handle(ask, now, &self.others(day, now)) {
+            None => false,
+            Some(Ok(tasks::Said::Do(what))) => {
+                // A task is the user's own words: a request like any other.
+                self.one_here(kept, &what);
+                true
+            }
+            Some(Ok(tasks::Said::Words(said))) => {
+                self.answer("tasks", request, Ok(said));
+                true
+            }
+            Some(Err(why)) => {
+                self.answer("tasks", request, Err(why));
+                true
+            }
+        }
+    }
+
+    /// Jobs that come back. True when the request was about them.
+    pub(super) fn daily_asked(&self, request: &str) -> bool {
+        let Some(ask) = daily::understand(request) else {
+            return false;
+        };
+        let Some(now) = Moment::now(&*self.system) else {
+            self.answer("daily", request, Err(NO_CLOCK.into()));
+            return true;
+        };
+        let said = match ask {
+            daily::Ask::NoTime => Err(NO_TIME.into()),
+            daily::Ask::List => {
+                let all = self.life.daily.all();
+                Ok(if all.is_empty() {
+                    "There are no daily jobs yet.".into()
+                } else {
+                    let said: Vec<String> = all
+                        .iter()
+                        .map(|job| format!("{}: {}", job.what, job.next_said(now)))
+                        .collect();
+                    format!("{}.", said.join("; "))
+                })
+            }
+            daily::Ask::Off(which) => match self.life.daily.with(&which).as_slice() {
+                [] => Err("I know no daily job with those words.".into()),
+                [one] => self
+                    .life
+                    .daily
+                    .turn(&one.id, false, now)
+                    .map(|()| format!("I turned off: {}.", one.what)),
+                _ => Err("More than one fits. Turn it off in My day.".into()),
+            },
+            daily::Ask::New {
+                what,
+                days,
+                at,
+                remind,
+            } => return self.new_daily(request, what, days, at, remind, now),
+        };
+        self.answer("daily", request, said);
+        true
+    }
+
+    /// A new one, after a real click that names what, when, where and which
+    /// AI. A reminder does nothing, so it needs no click.
+    fn new_daily(
+        &self,
+        request: &str,
+        what: String,
+        days: [bool; 7],
+        at: u32,
+        remind: bool,
+        now: Moment,
+    ) -> bool {
+        let choice = Choice::saved(&*self.system);
+        let web = ["page", "site", "website", "web", "online", ".com", "http"];
+        let lower = what.to_lowercase();
+        let folder = job::folder_in(&*self.system, &what)
+            .filter(|_| !web.iter().any(|word| lower.contains(word)));
+        let place = if remind {
+            Place::Remind
+        } else if let Some(folder) = folder {
+            match job::may_use(&*self.system, &folder) {
+                Ok(folder) => Place::Folder(folder),
+                Err(why) => {
+                    self.answer("daily", request, Err(why));
+                    return true;
+                }
+            }
+        } else {
+            Place::Web
+        };
+        let brain = match &place {
+            Place::Remind => Ok((String::new(), String::new())),
+            Place::Folder(_) => {
+                job::doer(&*self.system).map(|doer| (doer.written().into(), doer.name().into()))
+            }
+            Place::Web if !self.system.abilities().browse => Err(web::setup::NOT_HERE.into()),
+            Place::Web if !self.service.web().ready() && !web::setup::asked(&*self.system) => {
+                self.story.open("background");
+                Err(super::BACKGROUND_SETUP.into())
+            }
+            Place::Web => choice
+                .ok_or_else(|| super::NO_BRAIN.to_string())
+                .map(|choice| (choice.written(), choice.title())),
+        };
+        let (brain, name) = match brain {
+            Ok(brain) => brain,
+            Err(why) => {
+                self.answer("daily", request, Err(why));
+                return true;
+            }
+        };
+        if crate::memory::private(&what) {
+            self.answer("daily", request, Err(crate::memory::PRIVATE.into()));
+            return true;
+        }
+        let job = daily::Job {
+            id: String::new(),
+            what: crate::memory::clean(&what),
+            days,
+            at,
+            place,
+            brain,
+            on: true,
+            seen: 0,
+            fails: 0,
+            last: None,
+            waits: Vec::new(),
+        };
+        if job.place != Place::Remind {
+            let when = job.when();
+            let short: String = job.what.chars().take(140).collect();
+            let question = format!(
+                "New daily job, {when}, on {}, with {name}: {short}",
+                job.place_said()
+            );
+            let Ok(ticket) = self.guard.begin_talking() else {
+                return true;
+            };
+            match act::confirm(&self.guard, ticket, &question) {
+                Ok(()) => {
+                    self.guard.leave(ticket);
+                }
+                Err(Trouble::Refused(why)) => {
+                    self.guard.give_up(ticket, &why);
+                    return true;
+                }
+                Err(Trouble::Ended) => {
+                    self.story
+                        .add(Who::Note, "The daily job was not made.", None);
+                    return true;
+                }
+            }
+        }
+        let said = self.life.daily.keep(job, now).map(|job| {
+            format!(
+                "Okay, {}: {}. The first time is {}.",
+                job.when(),
+                job.what,
+                job.next_said(now)
+            )
+        });
+        self.answer("daily", request, said);
+        true
+    }
+
+    /// The clock says a job is due. It never uses the mouse, and nobody is
+    /// there to say yes: what is risky is left.
+    pub(super) fn run_daily(&self, id: &str) {
+        let Some(now) = Moment::now(&*self.system) else {
+            return;
+        };
+        let Some(job) = self.life.daily.begins(id, now) else {
+            return;
+        };
+        let went = |how: &str, report: &str, waits: Vec<String>| {
+            if let Some(stopped) = self.life.daily.went(id, now.day, how, report, waits) {
+                self.story.add(Who::Mikuda, &stopped, None);
+                self.service.display().problem(&stopped);
+            }
+        };
+        let let_go = |why: &str| {
+            self.story.add(
+                Who::Note,
+                &format!("Daily job not done, {}: {why}", job.what),
+                None,
+            );
+            went("let go", why, Vec::new());
+        };
+        // The way the user chose is a wish for all work, also for this.
+        let way = self.showing.way(&self.answer_only);
+        if !matches!(way, "do" | "background") {
+            return let_go("you chose a way of working in which I do nothing by myself.");
+        }
+        match &job.place {
+            Place::Remind => {}
+            Place::Folder(folder) => self.daily_on_files(&job, folder, now, &let_go),
+            Place::Web => {
+                let choice = Choice::saved(&*self.system);
+                if choice.as_ref().map(Choice::written).as_deref() != Some(job.brain.as_str()) {
+                    return let_go(
+                        "you chose another AI since. Turn the job on again in My day to agree to \
+                         it.",
+                    );
+                }
+                if choice.is_some_and(|choice| choice.cloud()) && settings::private(&*self.system) {
+                    return let_go(settings::PRIVATE);
+                }
+                self.story
+                    .add(Who::Note, &format!("Daily job: {}", job.what), None);
+                // Its own conversation: it knows nothing of the user's chat.
+                let mut own = self.fresh();
+                own.alone = true;
+                self.one_here(&mut own, &job.what);
+                self.showing.behind.store(false, Ordering::Relaxed);
+                let waits = self.guard.take_left();
+                let answer = own.past.last().map(|past| past.answer.clone());
+                match (answer, own.unfinished) {
+                    (Some(answer), None) => {
+                        let mut report = answer;
+                        if !waits.is_empty() {
+                            report += &format!("\nWaiting for your click: {}.", waits.join("; "));
+                        }
+                        went("finished", &report, waits);
+                    }
+                    (_, Some(cut)) if cut.how.starts_with("the user") => {
+                        went("stopped", "You stopped it.", waits);
+                    }
+                    _ => went("error", "It ended with a problem.", waits),
+                }
+            }
+        }
+    }
+
+    fn daily_on_files(
+        &self,
+        job: &daily::Job,
+        folder: &std::path::Path,
+        now: Moment,
+        let_go: &dyn Fn(&str),
+    ) {
+        let Some(jobs) = &self.jobs else {
+            return let_go("jobs are not built here.");
+        };
+        if settings::private(&*self.system) {
+            return let_go(settings::PRIVATE);
+        }
+        let doer = match job::doer(&*self.system) {
+            Ok(doer) if doer.written() == job.brain => doer,
+            Ok(_) => return let_go("another AI would do it now. Turn it on again to agree."),
+            Err(why) => return let_go(&why),
+        };
+        let folder = match job::may_use(&*self.system, folder) {
+            Ok(folder) => folder,
+            Err(why) => return let_go(&why),
+        };
+        let work = job::Job::new(&*self.system, &job.what, folder, doer);
+        match jobs.start(work, &self.service) {
+            Err(why) => let_go(&why),
+            Ok(work) => {
+                self.story.add(
+                    Who::Note,
+                    &format!("Daily job on files: {}", job.what),
+                    None,
+                );
+                let (life, id) = (self.life.clone(), job.id.clone());
+                // Its report is known when it ends. It never runs longer
+                // than `job::LONGEST`.
+                std::thread::spawn(move || {
+                    while work.progress().phase == job::Phase::Running {
+                        std::thread::sleep(std::time::Duration::from_millis(300));
+                    }
+                    let (how, report, waits) = work.outcome();
+                    let _ = life.daily.went(&id, now.day, how, &report, waits);
+                });
+            }
+        }
+    }
+}

@@ -196,6 +196,22 @@ impl Job {
         self.progress().phase == Phase::Running && !self.stopped()
     }
 
+    /// How it ended, its last words, and what waits for the user.
+    pub fn outcome(&self) -> (&'static str, String, Vec<String>) {
+        let progress = self.progress();
+        let how = match progress.phase {
+            Phase::Running | Phase::Failed => "error",
+            Phase::Done => "finished",
+            Phase::Stopped => "stopped",
+        };
+        let waits = match progress.wishes.len() {
+            0 => Vec::new(),
+            1 => vec!["1 thing to recycle".to_string()],
+            n => vec![format!("{n} things to recycle")],
+        };
+        (how, progress.answer.clone(), waits)
+    }
+
     pub fn set_busy(&self, busy: bool) {
         self.busy.store(busy, Ordering::Relaxed);
     }

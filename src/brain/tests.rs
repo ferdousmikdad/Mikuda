@@ -2531,6 +2531,7 @@ fn saved_steps_that_fail_are_fixed_by_the_brain_and_offered() {
         routines: routines.clone(),
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::new(&*desk)),
+        life: crate::life::Life::for_test(),
         controls: None,
         jobs: None,
         watching: Default::default(),
@@ -2700,6 +2701,10 @@ impl Office {
             routines: Arc::new(crate::routines::Routines::new(&*desk)),
             skills: Arc::new(crate::skills::Skills::none()),
             memory: Arc::new(crate::memory::Memory::new(&*desk)),
+            life: Arc::new(crate::life::Life::new(
+                &*desk,
+                Arc::new(crate::instant::timers::Timers::new(desk.clone())),
+            )),
             controls: None,
             jobs: None,
             watching: Default::default(),
@@ -2849,4 +2854,158 @@ fn a_name_is_not_pressed_in_a_changed_window() {
         problems.iter().any(|one| one.contains("has changed")),
         "{problems:?}"
     );
+}
+
+#[test]
+fn a_risky_step_with_nobody_there_is_left_and_noted() {
+    let (desk, screen, guard) = pretend::rig();
+    let ticket = guard.begin_talking().unwrap();
+    guard.only_behind(ticket).unwrap();
+    guard.only_alone(ticket).unwrap();
+    let Err(Trouble::Refused(why)) = guard.ask(ticket, "Send the mail") else {
+        panic!("it asked");
+    };
+    assert!(why.contains("not here"));
+    assert!(screen.asked.lock().unwrap().is_empty());
+    assert_eq!(guard.take_left(), ["Send the mail"]);
+    // The work itself goes on, and the next work may ask again.
+    assert!(guard.check(ticket).is_ok());
+    guard.finish(ticket);
+    let next = guard.begin_talking().unwrap();
+    let _ = guard.ask(next, "Send the mail");
+    assert_eq!(screen.asked.lock().unwrap().len(), 1);
+    assert!(desk.world().sent.is_empty());
+}
+
+#[test]
+fn a_daily_job_needs_the_click_and_a_spoken_plan_needs_no_brain() {
+    let office = Office::new(Vec::new());
+    office.ask(&[
+        "add: finish the banner by tomorrow",
+        "what's my plan tomorrow?",
+        "every day at 11 remind me to drink water",
+    ]);
+    let said = office.screen.said.lock().unwrap().clone();
+    assert!(said[0].starts_with("Added: finish the banner"), "{said:?}");
+    assert_eq!(said[1], "Tomorrow: finish the banner.");
+    assert!(said[2].contains("every day at 11:00 AM"), "{said:?}");
+    assert_eq!(office.worker.life.daily.all().len(), 1);
+    // This one works by itself, so it is not made without a click.
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("Bills");
+    std::fs::create_dir(&folder).unwrap();
+    office.ask(&[&format!("every day at 9 sort {}", folder.display())]);
+    assert_eq!(office.worker.life.daily.all().len(), 1);
+    assert!(office.heard.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_daily_job_with_another_ai_or_another_way_is_let_go() {
+    let office = Office::new(vec![lesson().remove(0)]);
+    let now = crate::life::when::Moment::now(&*office.desk).unwrap();
+    let make = |brain: &str| {
+        let life = &office.worker.life;
+        let job = crate::life::daily::Job {
+            id: String::new(),
+            what: "check the page".into(),
+            days: [true; 7],
+            at: now.minute() + 1,
+            place: crate::life::daily::Place::Web,
+            brain: brain.into(),
+            on: true,
+            seen: 0,
+            fails: 0,
+            last: None,
+            waits: Vec::new(),
+        };
+        life.daily.keep(job, now).unwrap().id
+    };
+    let mark = |id: &str| format!("{}{id}", crate::life::daily::DAILY_MARK);
+    let how = |id: &str| office.worker.life.daily.find(id).unwrap().last.unwrap();
+    let other = make("claude");
+    office.ask(&[&mark(&other)]);
+    assert!(how(&other).report.contains("another AI"));
+    let mine = super::Choice::saved(&*office.desk).unwrap().written();
+    let id = make(&mine);
+    office
+        .worker
+        .showing
+        .choose(&office.worker.answer_only, "answer");
+    office.ask(&[&mark(&id)]);
+    assert_eq!(how(&id).how, "let go");
+    // Once a day, whatever happened.
+    office.ask(&[&mark(&id)]);
+    // Only the check when the AI was chosen.
+    assert_eq!(office.heard.lock().unwrap().len(), 1);
+    assert!(!office.told().iter().any(|line| line.contains('\u{1}')));
+}
+
+/// From the clock to the report: it works on the page, leaves Send for the
+/// user, and never touches the computer.
+#[test]
+fn a_daily_job_works_on_a_page_and_leaves_the_risky_step() {
+    use crate::web::pretend::{AddOn, part};
+    let says =
+        |delta: Value, why: &str| play(&[chunk(delta, json!(why)), "data: [DONE]\n\n".into()]);
+    let steps = |name: &str| {
+        let input = json!({"action": "steps", "steps": [{"action": "click", "name": name}]});
+        says(
+            json!({"tool_calls": [{"index": 0, "id": "a", "type": "function", "function":
+                {"name": "act", "arguments": input.to_string()}}]}),
+            "tool_calls",
+        )
+    };
+    let office = Office::new(vec![
+        says(json!({"content": "Red, blue."}), "stop"),
+        steps("Next"),
+        steps("Send"),
+        says(
+            json!({"content": "You sold 3 today. The mail is not sent."}),
+            "stop",
+        ),
+    ]);
+    let add_on = AddOn::new(
+        office.worker.service.web(),
+        vec![
+            part("button", "Next", (100, 100, 100, 40)),
+            part("button", "Send", (300, 100, 100, 40)),
+        ],
+    );
+    let now = crate::life::when::Moment::now(&*office.desk).unwrap();
+    let life = &office.worker.life;
+    let brain = super::Choice::saved(&*office.desk).unwrap().written();
+    let id = life
+        .daily
+        .keep(
+            crate::life::daily::Job {
+                id: String::new(),
+                what: "check my sales page and send the numbers".into(),
+                days: [true; 7],
+                at: now.minute() + 1,
+                place: crate::life::daily::Place::Web,
+                brain,
+                on: true,
+                seen: 0,
+                fails: 0,
+                last: None,
+                waits: Vec::new(),
+            },
+            now,
+        )
+        .unwrap()
+        .id;
+    office.ask(&[&format!("{}{id}", crate::life::daily::DAILY_MARK)]);
+    let job = life.daily.find(&id).unwrap();
+    let last = job.last.unwrap();
+    assert_eq!(last.how, "finished", "{last:?} {:?}", office.told());
+    assert!(last.report.starts_with("You sold 3 today."), "{last:?}");
+    assert_eq!(job.waits.len(), 1, "{last:?}");
+    let did = add_on.did();
+    assert_eq!(
+        did.iter().filter(|one| one.contains("click")).count(),
+        1,
+        "{did:?}"
+    );
+    assert!(office.screen.asked.lock().unwrap().is_empty());
+    assert!(office.desk.world().sent.is_empty());
 }

@@ -38,6 +38,7 @@ use crate::{
     history::History,
     jpeg,
     keys::{self, Found, Key},
+    life::when::{Moment, say_day},
     memory::Memory,
     routines::Routines,
     settings,
@@ -287,6 +288,8 @@ pub struct Parts {
     pub skills: Arc<Skills>,
     /// What the user asked Mikuda to remember.
     pub memory: Arc<Memory>,
+    /// The user's tasks and the jobs that come back.
+    pub life: Arc<crate::life::Life>,
     /// Answer in words only, never act.
     pub answer_only: Arc<AtomicBool>,
     /// Say what it would do, and do nothing.
@@ -544,6 +547,7 @@ impl Window {
             }
             ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
+            ("GET", "day") => self.day(),
             ("GET", "watch") => self.watch(),
             ("GET", "sight") => self.sight(),
             ("GET", "sight-picture") => match self.parts.guard.eyes.sent().picture {
@@ -858,6 +862,72 @@ impl Window {
             })
             .collect();
         Answer::json(&json!({"routines": all}))
+    }
+
+    /// The user's tasks, and the jobs that come back.
+    fn day(&self) -> Answer {
+        let system = &*self.parts.system;
+        let Some(now) = Moment::now(system) else {
+            return Answer::text(409, "I cannot read the clock of this computer yet.");
+        };
+        let life = &self.parts.life;
+        let mut tasks = life.tasks.open();
+        tasks.extend(life.tasks.done_on(now.day));
+        let tasks: Vec<Value> = tasks
+            .iter()
+            .map(|task| {
+                json!({
+                    "id": task.id,
+                    "what": task.what,
+                    "when": task.when(now.day),
+                    "late": task.done.is_none() && task.day.is_some_and(|day| day < now.day),
+                    "done": task.done.is_some(),
+                })
+            })
+            .collect();
+        let jobs: Vec<Value> = life
+            .daily
+            .all()
+            .iter()
+            .map(|job| {
+                json!({
+                    "id": job.id,
+                    "what": job.what,
+                    "when": job.when(),
+                    "place": job.place_said(),
+                    "on": job.on,
+                    "next": job.next_said(now),
+                    "last": job.last.as_ref().map(|last| json!({
+                        "day": say_day(last.day, now.day),
+                        "how": last.how,
+                        "report": last.report,
+                    })),
+                    "waits": job.waits,
+                })
+            })
+            .collect();
+        let brain = crate::brain::Choice::saved(system).map(|choice| choice.title());
+        Answer::json(&json!({"tasks": tasks, "jobs": jobs, "brain": brain}))
+    }
+
+    /// A click in My day.
+    fn change_day(&self, what: &str, body: &str) -> Answer {
+        let system = &*self.parts.system;
+        let Some(now) = Moment::now(system) else {
+            return Answer::text(409, "I cannot read the clock of this computer yet.");
+        };
+        let life = &self.parts.life;
+        answered(match what {
+            "task-add" => life.tasks.add_line(body, now).map(|_| ()),
+            "task-done" => life.tasks.change(body, |task| task.done = Some(now.day)),
+            "task-back" => life.tasks.change(body, |task| task.done = None),
+            "task-forget" => life.tasks.drop_one(body),
+            "daily-off" => life.daily.turn(body, false, now),
+            // A click here agrees to the AI that is chosen now, which the
+            // button names.
+            "daily-on" => life.agree(system, body, now),
+            _ => life.daily.drop_one(body),
+        })
     }
 
     /// The skills, each with the saved steps of its apps; the saved steps of
@@ -1254,6 +1324,11 @@ impl Window {
                 let _ = ask.send(crate::brain::teach::DO_MARK.into());
                 Answer::text(200, "")
             }
+            (
+                "task-add" | "task-done" | "task-back" | "task-forget" | "daily-off" | "daily-on"
+                | "daily-forget",
+                body,
+            ) => self.change_day(what, body),
             ("job-recycle", _) => {
                 if !matches!(guard.state(), State::Ready | State::Stopped) {
                     return Answer::text(409, "I am busy. Stop me first, or wait.");

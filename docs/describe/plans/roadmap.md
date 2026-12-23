@@ -25,6 +25,7 @@
 | 15 | Only the front window: what a brain may see (approved 2026-12-23) | **safety** 12k | 🟦 |
 | 16 | Sure clicks and speed (approved 2026-12-23) | speed, action-loop, tool-server | 🟦 |
 | 17 | Teach and show (approved 2026-12-23) | **safety** 12a | 🟦 |
+| 18 | Daily jobs and day plan (approved 2026-12-23) | **safety** 12l | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -216,6 +217,11 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] "Let me try": the same steps, and it waits for each (built: live test 319)
 - [x] "Now do it": one real click does what was shown (built: live tests 320, 321)
 - [x] "Show me the names" and "press 2", with no brain (built: live test 322)
+
+### 18: Daily jobs and day plan
+- [x] "Every day / weekday / Monday at …" in English and Bangla, with no brain (built: live tests 323, 324)
+- [x] The job runs in Background or on files, once a day, at a quiet moment, with a report (built: live tests 325 to 327)
+- [x] Tasks by voice and in the window, and the plan of a day (built: live test 328)
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -474,3 +480,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 16 | **Asked for and approved by the user.** **Built:** the part of the window around a click, compared before and after (up to 0.9 s for slow apps; a blinking cursor counts as nothing, and copy, save and drawing areas as "cannot tell"); dead clicks are not repeated; a click that lands just beside a small thing with the right name goes to its middle; `look` with `closer`; `mikuda try speed`; time and AI use beside each answer and in History. **Not built on purpose:** reading a field's state, as comparing the picture covers it. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 736 tests. **Not tested:** nothing on a real screen; Windows only compiled, Linux not compiled; the counts of Codex, as it is not installed here; `try speed` was not run for real |
 | 2026-12-23 | 12, leftovers | **Asked for by the user:** finish the skills. **Built:** taste by voice; saved steps with blanks (`blanks.rs`), so steps saved for one size work for another, with no typed text kept; a skill as one file, made and added in Settings, Skills; on Windows each menu is opened, read and closed for "learn this app"; Photoshop Expert 0.3.0 pinned. **Found and fixed:** saved steps that stopped halfway because another window came up were called done; now the brain goes on from there. **Safety:** 12f says how each part was built; nothing was loosened. **Size:** no library, only one more part of `windows` switched on. **Checked:** fmt, clippy on Mac and for Windows, 757 tests. **Not tested:** nothing on a real screen or in a real app; the Windows menus were only compiled, never run; Linux not compiled; Get and Update were not run against GitHub |
 | 2026-12-23 | 17 | **Asked for and approved by the user.** **Built:** lessons, "let me try", "now do it" (bar and chat), and name tags. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 768 tests. **Not tested:** nothing on a real screen, no real voice in a lesson; Windows only compiled, Linux not compiled |
+| 2026-12-23 | 18 | **Asked for and approved by the user.** **Built:** `src/life/` (days and times in both languages, tasks, daily jobs), My day in the window. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 785 tests, among them a pretend week, sleep, summer time, two jobs at once, and one whole job on a pretend page. **Not tested:** nothing in the real Chrome or with a real clock over days; Windows only compiled, Linux not compiled. **Known:** answers about tasks are in English also when asked in Bangla |

@@ -5,7 +5,7 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
-        mpsc::channel,
+        mpsc::{Sender, channel},
     },
     thread,
     time::Duration,
@@ -18,6 +18,7 @@ use crate::{
     history::History,
     instant::{Instant, timers::Timers},
     job::Jobs,
+    life::{Life, daily, when::Moment},
     mcp,
     memory::Memory,
     routines::Routines,
@@ -102,15 +103,17 @@ fn ring(
     system: &Arc<dyn System>,
     guard: &Guard,
     panel: &Panel,
-    timers: &Timers,
+    life: &Life,
+    ask: &Option<Sender<String>>,
     over: &AtomicBool,
 ) {
     let mut waiting = VecDeque::new();
+    let mut looked = Duration::ZERO;
     while !over.load(Ordering::Relaxed) {
         let free = matches!(guard.state(), State::Ready | State::Paused | State::Stopped);
         if free && !panel.ringing() {
             if waiting.is_empty() {
-                waiting.extend(timers.due());
+                waiting.extend(life.timers.due());
             }
             if let Some(message) = waiting.pop_front() {
                 system.beep();
@@ -118,9 +121,30 @@ fn ring(
                 panel.announce(&message);
             }
         }
+        // The jobs that come back, some seconds apart.
+        let tick = system.now();
+        if tick.saturating_sub(looked) >= LOOKS
+            && let Some(now) = Moment::now(&**system)
+        {
+            looked = tick;
+            let rests = free && guard.rested(daily::RESTED) && !guard.beside();
+            for event in life.daily.look(now, tick, rests) {
+                match event {
+                    daily::Event::Say(message) => waiting.push_back(message),
+                    daily::Event::Start(id) => {
+                        if let Some(ask) = ask {
+                            let _ = ask.send(format!("{}{id}", daily::DAILY_MARK));
+                        }
+                    }
+                }
+            }
+        }
         system.sleep(Duration::from_millis(250));
     }
 }
+
+/// Between two looks at the jobs that come back.
+const LOOKS: Duration = Duration::from_secs(5);
 
 /// Set by the Restart button: once all is closed, Mikuda starts again.
 pub static RESTART: AtomicBool = AtomicBool::new(false);
@@ -219,6 +243,8 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let routines = Arc::new(Routines::new(&*system));
     let skills = Arc::new(Skills::new(&*system));
     let memory = Arc::new(Memory::new(&*system));
+    let timers = Arc::new(Timers::new(system.clone()));
+    let life = Arc::new(Life::new(&*system, timers.clone()));
     // A job's end is told in the chat, and out loud when nothing else runs.
     let jobs = Arc::new(Jobs::new(system.clone(), guard.clone(), history.clone(), {
         let (panel, guard) = (panel.clone(), guard.clone());
@@ -238,7 +264,6 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let mut ringer = None;
     if mode.works() {
         ui.answers = true;
-        let timers = Arc::new(Timers::new(system.clone()));
         panel.timers_with(timers.clone());
         let instant = Arc::new(
             Instant::new(guard.clone(), system.clone(), timers.clone())
@@ -259,8 +284,9 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
         {
             let (system, guard, panel, over) =
                 (system.clone(), guard.clone(), panel.clone(), over.clone());
+            let (life, ask) = (life.clone(), ask.clone());
             ringer = Some(thread::spawn(move || {
-                ring(&system, &guard, &panel, &timers, &over);
+                ring(&system, &guard, &panel, &life, &ask, &over);
             }));
         }
         let worker = Worker {
@@ -276,6 +302,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             routines: routines.clone(),
             skills: skills.clone(),
             memory: memory.clone(),
+            life: life.clone(),
             controls: voice.as_ref().map(|voice| voice.controls().clone()),
             jobs: Some(jobs.clone()),
             watching: Default::default(),
@@ -335,6 +362,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             routines: routines.clone(),
             skills: skills.clone(),
             memory: memory.clone(),
+            life: life.clone(),
             answer_only: answer_only.clone(),
             showing: showing.clone(),
             quit: gone.clone(),

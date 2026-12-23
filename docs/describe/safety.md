@@ -355,6 +355,19 @@ What a brain gets of the screen. It holds for every brain, Gemini Live, and othe
 6. **The user can check it.** Settings, Privacy shows the last picture that was sent and when, and whether only words went since. It is kept in memory only and never written to a file.
 7. **What the rule does not cover.** The list of open windows still gives the titles of the others, so the brain can switch to them; private ones are listed without their title. A private window is known by its app, title or address, so one can be missed. On Windows a click-through overlay of another program on top of the front window can be seen.
 
+## 12l. Daily jobs and tasks **[new, 2026-12-23, approved by the user]**
+
+"Every day at 10, check my sales page and tell me", and "add: finish the banner by Friday".
+
+1. **Never the mouse.** A daily job works only on web pages in Mikuda's own Chrome window (12e), or on files in one folder as a job (12c). It never uses the user's mouse, keyboard or screen.
+2. **A real click sets it up.** The question names what, when, where and which AI. Turning it on again needs a click too. If the user chose another AI since, it does not run until they agree again. A reminder only speaks, so it needs no click.
+3. **Nobody there means no.** Whatever would ask for Confirm is refused at once, with no question on the screen that a stray click could answer. It is noted as "waits for your click" in the report. No setting turns this off.
+4. **Only at a quiet moment:** Mikuda runs, nothing else runs, and the user's hands have rested for 30 seconds. More than 2 hours late, or the computer was off: it is marked as missed, never done by surprise. At most once a day.
+5. **The way of working counts.** In Show only, Guide, Answer only, or private mode with a cloud AI, it is let go and the report says why.
+6. **Three failures in a row** turn it off, and Mikuda says so.
+7. **Its own conversation.** It knows nothing of the user's chat. Its words change no setting, forget nothing and start no other job.
+8. **Tasks** are in `tasks.json` and daily jobs in `daily-jobs.json`, in Mikuda's folder, readable. The plan is made with no brain, and nothing of it is sent anywhere. What looks like a password is not kept. "Do the task" is a request like any other, with every rule.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

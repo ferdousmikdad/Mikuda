@@ -18,6 +18,7 @@ mod job;
 mod jpeg;
 mod keys;
 mod learn;
+mod life;
 mod live;
 mod mcp;
 mod measure;

@@ -384,6 +384,9 @@ const NO_BAR: &str = "Mikuda's bar cannot be shown, so nothing runs in Photoshop
 const NOT_DESIGN: &str = "Only work in Photoshop may use its script.";
 /// After a touch, how long until the window it brought up is in front.
 const TOUCH_SETTLES: Duration = Duration::from_millis(80);
+const NOBODY: &str = "The person is not here now, so this risky step is not done. Leave it, do the \
+                      rest, and say in your answer what waits for them.";
+const LEFT_AT_MOST: usize = 20;
 const NOT_BEHIND: &str = "Only Background works in Mikuda's own Chrome window.";
 /// Most of the user's hands kept while pointing.
 const SEEN_AT_MOST: usize = 256;
@@ -455,6 +458,10 @@ struct Inner {
     /// Background: this work happens in Mikuda's own Chrome window. Nothing
     /// is ever sent to the computer, and the user's hands are free.
     behind: bool,
+    /// Nobody is there to say yes: every question is a no, at once.
+    alone: bool,
+    /// What such work would have asked.
+    left: Vec<String>,
     /// The user let the brain see the whole screen, for this work only.
     everything: bool,
     /// The same as `behind`, but in Photoshop through Mikuda's script. `behind` is true
@@ -535,6 +542,8 @@ impl Guard {
                 changed: None,
                 pointing: false,
                 behind: false,
+                alone: false,
+                left: Vec::new(),
                 everything: false,
                 designing: false,
                 touched: None,
@@ -958,6 +967,7 @@ impl Guard {
             inner.pointing = false;
             inner.behind = false;
             inner.everything = false;
+            inner.alone = false;
             inner.designing = false;
             inner.design_runs = false;
             inner.touched = None;
@@ -1086,6 +1096,31 @@ impl Guard {
             inner.behind = true;
             inner.care = Care::Talking;
             Ok(())
+        })
+    }
+
+    /// A daily job: the user may be away. Whatever would ask them is refused
+    /// at once and noted, and no yes can come for it.
+    pub fn only_alone(&self, ticket: Ticket) -> Result<(), Trouble> {
+        self.with(|inner, _| {
+            Self::alive(inner, ticket)?;
+            inner.alone = true;
+            inner.left.clear();
+            Ok(())
+        })
+    }
+
+    /// What work with nobody there left for the user, once.
+    pub fn take_left(&self) -> Vec<String> {
+        self.with(|inner, _| std::mem::take(&mut inner.left))
+    }
+
+    /// Whether the user's hands have been still for this long.
+    pub fn rested(&self, long: Duration) -> bool {
+        let now = self.system.now();
+        self.with(|inner, _| {
+            let last = inner.last_hand.max(inner.last_press);
+            last.is_none_or(|at| now.saturating_sub(at) >= long)
         })
     }
 
@@ -1595,6 +1630,12 @@ impl Guard {
         let can_watch = tab && self.system.watch_tab(None);
         let (number, tab) = self.with(|inner, _| {
             Self::alive(inner, ticket)?;
+            if inner.alone {
+                if inner.left.len() < LEFT_AT_MOST {
+                    inner.left.push(what.chars().take(160).collect());
+                }
+                return Err(Trouble::Refused(NOBODY.into()));
+            }
             let tab = can_watch && !inner.behind;
             inner.tab_told = None;
             inner.questions += 1;

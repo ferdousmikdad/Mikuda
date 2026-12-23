@@ -167,6 +167,12 @@ fn clock(text: &str) -> Option<Clock> {
     })
 }
 
+/// Hour, minute, and whether it is after noon if that was said.
+pub fn clock_parts(text: &str) -> Option<(u32, u32, Option<bool>)> {
+    let clock = clock(text).filter(|clock| !clock.tomorrow)?;
+    Some((clock.hour, clock.minute, clock.pm))
+}
+
 /// How long from `now`, in seconds since midnight, and the time it will be.
 fn until(clock: Clock, now: u32) -> (Duration, String) {
     const DAY: u32 = 86_400;

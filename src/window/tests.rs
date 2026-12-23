@@ -30,6 +30,7 @@ fn window() -> (Arc<Pretend>, Arc<Guard>, Window, Receiver<String>) {
         routines: Arc::new(Routines::none()),
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::none()),
+        life: crate::life::Life::for_test(),
         answer_only: Arc::default(),
         showing: Arc::default(),
         quit: Arc::default(),
@@ -267,6 +268,7 @@ fn a_real_server_answers_only_on_this_pc() {
         routines: Arc::new(Routines::none()),
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::none()),
+        life: crate::life::Life::for_test(),
         answer_only: Arc::default(),
         showing: Arc::default(),
         quit: Arc::default(),
@@ -363,6 +365,7 @@ fn pictures_of_the_page() {
             routines: Arc::new(Routines::none()),
             skills: Arc::new(crate::skills::Skills::none()),
             memory: Arc::new(crate::memory::Memory::none()),
+            life: crate::life::Life::for_test(),
             answer_only: Arc::default(),
             showing: Arc::default(),
             quit: Arc::default(),
@@ -607,7 +610,10 @@ fn every_place_and_settings_section_has_its_own_part() {
             .collect()
     };
     let places = named("data-place=\"");
-    assert_eq!(places, ["agents", "chats", "past", "saved", "screen"]);
+    assert_eq!(
+        places,
+        ["agents", "chats", "day", "past", "saved", "screen"]
+    );
     for place in places {
         assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
     }
@@ -802,6 +808,7 @@ fn voice_id_is_changed_only_after_a_real_press() {
         routines: Arc::new(Routines::none()),
         skills: Arc::new(crate::skills::Skills::none()),
         memory: Arc::new(crate::memory::Memory::none()),
+        life: crate::life::Life::for_test(),
         answer_only: Arc::default(),
         showing: Arc::default(),
         quit: Arc::default(),

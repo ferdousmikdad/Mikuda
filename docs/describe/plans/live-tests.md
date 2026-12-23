@@ -465,3 +465,9 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 320 | After 318 click "Now do it" on the bar; then ask something else in Show only | It does exactly that, once; the next request only shows again | ⬜ |
 | 321 | After a lesson say "now do it" | It asks for a click first | ⬜ |
 | 322 | "Show me the names", then "press" and a name or number; also in a browser with a full page | Readable tags that cover nothing important; the right thing is pressed; they go when you click or scroll | ⬜ |
+| 323 | "Every day at (in 3 minutes), open example.com and tell me what it says", click Confirm, and take your hands off | The question names what, when, where and which AI. It runs by itself, and tells you | ⬜ |
+| 324 | The same in Bangla: "প্রতিদিন সকাল ১০টায় …" | It understands the day and the time | ⬜ |
+| 325 | Keep using the mouse at the time of the job, then rest | It waits until your hands rest, then begins | ⬜ |
+| 326 | A daily job that would send something | It does the rest and says that this waits for your click. Nothing is sent | ⬜ |
+| 327 | Close Mikuda over the time of a job, and open it the next day | My day says it was missed. It is not done late | ⬜ |
+| 328 | "Add: finish the banner by Friday", "what is my plan today?", "move it to tomorrow", "done with the banner" | It says each thing back right, and My day shows the same | ⬜ |

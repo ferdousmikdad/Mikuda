@@ -479,6 +479,9 @@ body.quick .ways button svg { display: none; }
     <button type="button" class="icon" data-place="chats" aria-current="page" title="Chat" aria-label="Chat">
       <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h-.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 10v.1M12 10v.1M15.5 10v.1"/></svg>
     </button>
+    <button type="button" class="icon" data-place="day" title="My day" aria-label="My day">
+      <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.8l2 2 4-4"/></svg>
+    </button>
     <button type="button" class="icon" data-place="past" title="History" aria-label="History">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
       <span class="badge" id="pastcount"></span>
@@ -539,6 +542,14 @@ body.quick .ways button svg { display: none; }
       </button>
       <h3 class="cap"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>Saved</h3>
       <div id="savedtop"></div>
+    </div>
+
+    <div class="pane" id="pane-day">
+      <form class="row" id="newtask"><input id="newtaskwords" class="grow" placeholder="New task, by Friday" aria-label="New task"><button type="submit" class="small">Add</button></form>
+      <div class="list" id="daylist"></div>
+      <h3 class="cap">Daily jobs</h3>
+      <div class="list" id="joblist"></div>
+      <p class="blurb">Say "every day at 10, check my sales page and tell me". A job works in Mikuda's own Chrome window or on files, never with your mouse, and leaves risky steps for you.</p>
     </div>
 
     <div class="pane" id="pane-past">
@@ -1260,7 +1271,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themed);
 function view(name) {
   for (const section of document.querySelectorAll(".view")) { section.classList.toggle("shown", section.id === name); }
 }
-const TITLES = { agents: "Agents", chats: "Chat", past: "History", saved: "Saved steps", screen: "Screen" };
+const TITLES = { agents: "Agents", chats: "Chat", day: "My day", past: "History", saved: "Saved steps", screen: "Screen" };
 function go(name) {
   place = name;
   $("listtitle").textContent = TITLES[name];
@@ -1274,6 +1285,7 @@ function go(name) {
   else { view("chatview"); }
   if (name === "agents") { loadAgents(); }
   if (name === "past") { loadTasks(); }
+  if (name === "day") { loadDay(); }
   if (name === "saved") { loadSaved(); }
 }
 for (const button of document.querySelectorAll("#rail [data-place]")) {
@@ -1474,6 +1486,47 @@ async function loadSaved() {
   const got = await get("routines");
   if (got) { saved = got.routines; showSaved(); }
 }
+
+/* My day: the user's tasks, and the jobs that come back. */
+function dayItem(title, subs, buttons) {
+  const item = el("div", "item");
+  item.append(el("span", "what", title), ...buttons);
+  for (const sub of subs) { if (sub) { item.append(el("span", "sub", sub)); } }
+  return item;
+}
+function dayButton(label, what, id, danger) {
+  const button = el("button", danger ? "danger plain small" : "small", label);
+  button.type = "button";
+  button.addEventListener("click", async () => { if (await post(what, id)) { loadDay(); } });
+  return button;
+}
+async function loadDay() {
+  const got = await get("day");
+  if (!got) { return; }
+  const list = $("daylist");
+  list.replaceChildren();
+  for (const task of got.tasks) {
+    const item = dayItem(task.what, [task.done ? "Done today" : (task.late ? "Late: " : "") + (task.when || "No day")],
+      task.done ? [dayButton("Not done", "task-back", task.id)] : [dayButton("Done", "task-done", task.id), dayButton("Delete", "task-forget", task.id, true)]);
+    list.append(item);
+  }
+  if (!got.tasks.length) { empty(list, "Nothing on your list."); }
+  const jobs = $("joblist");
+  jobs.replaceChildren();
+  for (const job of got.jobs) {
+    const last = job.last ? "Last, " + job.last.day + ": " + job.last.how + ". " + job.last.report : "Not done yet.";
+    const on = job.place === "only a reminder" ? "Turn on" : "Turn on" + (got.brain && job.place.startsWith("web") ? " with " + got.brain : "");
+    jobs.append(dayItem(job.what, [job.when + " · " + job.place, job.on ? "Next: " + job.next : "Off", last,
+      job.waits.length ? "Waits for your click: " + job.waits.join("; ") : ""],
+      [job.on ? dayButton("Turn off", "daily-off", job.id) : dayButton(on, "daily-on", job.id), dayButton("Delete", "daily-forget", job.id, true)]));
+  }
+  if (!got.jobs.length) { empty(jobs, "No daily jobs yet."); }
+}
+$("newtask").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const words = $("newtaskwords").value.trim();
+  if (words && await post("task-add", words)) { $("newtaskwords").value = ""; loadDay(); }
+});
 
 $("search").addEventListener("input", () => {
   showTasks();
