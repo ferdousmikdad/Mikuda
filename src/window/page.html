@@ -161,6 +161,8 @@ details.steps.going summary { animation: soft 1.6s ease-in-out infinite; }
 @keyframes soft { 50% { opacity: .55; } }
 details.steps .inside { margin-top: 6px; border: 1px solid var(--edge); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
 details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130, 110)); }
+.sourcecard { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--well); border: 1px solid var(--edge); border-radius: 14px; padding: 14px 16px; font-size: 12.5px; line-height: 1.5; max-width: 640px; user-select: text; }
+.sourcecard .cardask { display: block; margin-top: 10px; }
 .note .goto { border: 0; background: transparent; color: var(--blue); font: inherit; font-weight: 600; padding: 0; cursor: pointer; }
 .aboutme { display: flex; flex-direction: column; gap: 10px; }
 .aboutme .linkish { border: 0; background: transparent; color: var(--blue); font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }
@@ -850,6 +852,10 @@ body.quick .ways button svg { display: none; }
         <div class="card" id="setsight"></div>
         <h3>Watch mode</h3>
         <div class="card" id="setwatch"></div>
+        <h3>History</h3>
+        <div class="card">
+          <div class="switch"><span>Is every line as Mikuda wrote it?<br><span class="quiet small" id="checksaid">A program with your rights could still write the whole file anew.</span></span><button type="button" id="checkhistory">Check my history</button></div>
+        </div>
         <h3>Memory</h3>
         <div class="card" id="setmemory"></div>
         <div class="card">
@@ -1193,6 +1199,18 @@ function add(line, chat) {
     no.addEventListener("click", answer("routine-drop", "Not kept."));
     ask.append(keep, no);
     bubble.append(ask);
+    put(chat, line, bubble);
+    lastBy[whose] = "note";
+    return;
+  }
+  if (line.who === "card") {
+    // Only the last card can be kept.
+    for (const old of document.querySelectorAll(".cardask")) { old.remove(); }
+    bubble.className = "sourcecard";
+    const keep = el("button", "cardask", "Keep it");
+    keep.type = "button";
+    keep.addEventListener("click", async () => { if (await post("card-keep")) { keep.remove(); } });
+    bubble.append(keep);
     put(chat, line, bubble);
     lastBy[whose] = "note";
     return;
@@ -1692,6 +1710,11 @@ $("taskform").addEventListener("submit", async (event) => {
   if (words && await post("task-add", words)) { $("newtaskwords").value = ""; loadDay(); }
 });
 
+$("checkhistory").addEventListener("click", async () => {
+  const got = await get("history-check");
+  if (got) { $("checksaid").textContent = got.said; }
+});
+
 $("search").addEventListener("input", () => {
   showTasks();
   showSaved();
@@ -1713,7 +1736,7 @@ function openTask(index) {
   answer.textContent = task.answer || "(none)";
   const facts = document.createElement("dl");
   facts.className = "facts";
-  for (const [name, value] of [["When", when(task.at)], ["Brain", task.brain], ["Ended", task.how], ["Took", seconds(task.took_ms)], ["AI used", task.used || "not counted"]]) {
+  for (const [name, value] of [["When", when(task.at)], ["Brain", task.brain], ["Ended", task.how], ["Took", seconds(task.took_ms)], ["AI used", task.used || "not counted"], ["Sent to an AI", task.sent || "not noted"]]) {
     const dt = document.createElement("dt");
     dt.textContent = name;
     const dd = document.createElement("dd");

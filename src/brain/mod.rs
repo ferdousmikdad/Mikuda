@@ -12,6 +12,7 @@ pub mod local_files;
 pub mod local_model;
 pub mod messages;
 pub mod quick;
+pub mod research;
 pub mod sizes;
 pub mod teach;
 pub mod team;
@@ -246,6 +247,16 @@ impl Choice {
     }
 
     /// Whether anything goes over the internet.
+    /// Who reads what is sent, for the history.
+    pub fn reader(&self) -> String {
+        let here = if self.cloud() {
+            ""
+        } else {
+            ", on this computer or your own server"
+        };
+        format!("{}{here}", self.title())
+    }
+
     pub fn cloud(&self) -> bool {
         match self {
             Self::Local(_) => false,
@@ -869,6 +880,7 @@ impl Worker {
         self.history.add(
             Entry::new(task.request, answer, task.brain, task.how, took)
                 .with_used(task.ai_in_words())
+                .with_sent(&self.guard.eyes.take_told())
                 .with_steps(steps)
                 .with_undo(undo),
         );
@@ -1101,6 +1113,7 @@ impl Worker {
     /// take them to another screen. Mikuda stays there until the user says to go back,
     /// unless this request itself ends with "and come back to this screen".
     fn one(&self, kept: &mut Kept, request: &str) {
+        let _ = self.guard.eyes.take_told();
         let Some(instant) = self.instant.clone().filter(|_| !kept.repeat_once) else {
             return self.one_here(kept, request);
         };
@@ -1136,6 +1149,11 @@ impl Worker {
             self.forget_routines();
             return true;
         }
+        if history::check_asked(request) {
+            let said = self.history.check().in_words();
+            self.answer("history", request, Ok(said));
+            return true;
+        }
         if self.why_said(kept, request) {
             return true;
         }
@@ -1163,6 +1181,9 @@ impl Worker {
             && let Some(ask) = crate::learn::asked(request)
             && self.learn(ask)
         {
+            return true;
+        }
+        if !kept.repeat_once && self.research_asked(kept, request) {
             return true;
         }
         if crate::video::asked(&instant::words::words(request)) {
@@ -2312,6 +2333,7 @@ impl Worker {
         let mut summary = None;
         if let (Some(watch), Some(key)) = (&youtube, gemini) {
             display.step("Gemini is watching the video…");
+            self.guard.eyes.asked("Gemini");
             let (send, got) = std::sync::mpsc::channel();
             let watch = watch.clone();
             std::thread::spawn(move || {
@@ -2775,6 +2797,7 @@ impl Worker {
         request: &str,
         quick: bool,
     ) -> Result<Ending, String> {
+        self.guard.eyes.asked(&choice.reader());
         let (server, model) = match choice {
             Choice::ClaudeCode => {
                 let about = self.introduce(hands.is_some());

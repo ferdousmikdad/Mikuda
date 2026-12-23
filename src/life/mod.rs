@@ -23,7 +23,8 @@ pub struct Life {
     pub you: you::You,
     pub talks: talk::Talks,
     pub team: team::Team,
-
+    /// The last card of research.
+    pub cards: crate::brain::research::Cards,
     pub timers: Arc<Timers>,
 }
 
@@ -35,6 +36,7 @@ impl Life {
             you: you::You::new(system),
             talks: talk::Talks::new(system),
             team: team::Team::new(system),
+            cards: Default::default(),
             timers,
         }
     }

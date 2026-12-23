@@ -19,6 +19,8 @@ pub enum Who {
     Keep,
     /// Something was only shown, with "Now do it".
     Shown,
+    /// What research found, with its sources and "Keep it".
+    Card,
 }
 
 #[derive(Clone, Debug, PartialEq)]

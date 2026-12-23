@@ -341,6 +341,17 @@ const DEEPEST = `let e = START; while (e && e.shadowRoot && e.shadowRoot.NEXT) {
 const under = (x, y) => `(() => { ${DEEPEST.replace("START", `document.elementFromPoint(${x}, ${y})`).replaceAll("NEXT", `elementFromPoint(${x}, ${y})`)} })()`;
 const FOCUSED = `(() => { ${DEEPEST.replace("START", "document.activeElement").replaceAll("NEXT", "activeElement")} })()`;
 
+const READ = `JSON.stringify((() => {
+  const main = document.querySelector("main, article, [role=main]");
+  const all = document.body ? document.body.innerText : "";
+  const own = main ? main.innerText : "";
+  const results = [...document.querySelectorAll('a[data-testid="result-title-a"]')];
+  return {
+    words: (own.length > 600 ? own : all).slice(0, 30000),
+    results: results.slice(0, 20).map((a) => a.href),
+  };
+})())`;
+
 /** Real facts about one element, read apart from the page. */
 const FACTS = `function () {
   const e = this, tag = (e.tagName || "").toLowerCase();
@@ -439,6 +450,12 @@ const DO = {
     if (things) { seen.things = await list(work, width, height); }
     work.said = [];
     return seen;
+  },
+  // For research: the words that can be read, never what a field holds.
+  async read(_, work) {
+    const tab = await page(work);
+    const { value } = await apart(work, READ);
+    return { url: tab.url, title: tab.title || "", ...JSON.parse(value) };
   },
   // For Confirm: every pixel as it is.
   async exact(_, work) {

@@ -681,6 +681,7 @@ impl Jobs {
         let steps = job.progress().steps.clone();
         self.history.add(
             Entry::new(&request, &said, &brain, how, took_ms)
+                .with_sent(&format!("Words, to {}", job.doer.name()))
                 .with_steps(steps)
                 .with_undo(undo),
         );

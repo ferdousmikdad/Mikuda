@@ -524,6 +524,9 @@ impl Window {
             ("GET", "quick") => self.quick_page(),
             ("GET", "state") => self.state(query),
             ("GET", "history") => self.history(),
+            ("GET", "history-check") => {
+                Answer::json(&json!({"said": self.parts.history.check().in_words()}))
+            }
             ("GET", "routines") => self.routines(),
             ("GET", "skills") => self.skills(),
             ("GET", "photoshop") => {
@@ -672,6 +675,7 @@ impl Window {
                         Who::Note => "note",
                         Who::Keep => "keep",
                         Who::Shown => "shown",
+                        Who::Card => "card",
                     },
                     "text": line.text,
                     "by": line.by,
@@ -1434,6 +1438,14 @@ impl Window {
                 let _ = ask.send(crate::history::UNDO_MARK.into());
                 Answer::text(200, "")
             }
+            ("card-keep", _) => match self.parts.life.cards.keep(&**system) {
+                Ok(file) => {
+                    let note = format!("Kept in {}.", file.display());
+                    self.story.add(Who::Note, &note, None);
+                    Answer::text(200, "")
+                }
+                Err(why) => Answer::text(409, &why),
+            },
             // A real click on "Now do it": for what was shown just before.
             ("now-do-it", _) => {
                 if !matches!(guard.state(), State::Ready | State::Stopped) {

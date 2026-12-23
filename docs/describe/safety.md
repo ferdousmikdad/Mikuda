@@ -415,6 +415,23 @@ What Mikuda believes about the user: the Book of You, in Settings.
 5. **A limit for each week,** 200 AI answers at first. At the limit the branch stops and says so.
 6. **A weekly job** follows 12l: set with a real click, never the mouse, missed when late.
 
+## 12r. A history that shows changes **[new, 2026-12-23, approved by the user]**
+
+1. **Each line of the history carries a check** (SHA-256) made from itself and the line before it, and the top line holds the checks of both ends. A line that was changed, taken out, put in or moved shows, also after Mikuda has written more.
+2. **What it cannot do:** a program with the user's own rights could write the whole file anew, or delete it. Mikuda says so beside the button. That a task was undone is not part of its check; the undo has a line of its own.
+3. **Each line says what went to an AI:** nothing, words, or words and how many pictures, and to whom. A voice sent to be heard or spoken is not counted there.
+4. **Checking is only reading,** on this computer. Nothing is repaired or deleted by it.
+
+## 12s. Research with sources **[new, 2026-12-23, approved by the user]**
+
+1. **Mikuda reads, the AI only thinks.** Mikuda itself searches and opens at most 4 pages, in its own Chrome window. It clicks nothing, types nothing and downloads nothing. The AI then gets the words of the pages and has no tools, so a page can order nothing.
+2. **Only pages that allow it.** Before a page is opened its robots.txt is read, for every program and for AI programs. When a page leads to another site, that one is asked too, before its words are used. A check for robots is never passed: that page is left.
+3. **Never** private pages, addresses without https, addresses in the user's own house, or an address that sounds like buying, sending or deleting.
+4. **The user's own Chrome** opens the pages, so a site may know the user, as in 12e.
+5. **Every claim has its source.** The AI must give words copied from the page, and Mikuda looks them up in what it read. If they are not there, the claim is marked as the AI's own guess. This shows that the page has the words, not that the page is right.
+6. **At most 2 minutes,** with Stop on the bar. Never in private mode, Answer only, Show only or Guide.
+7. **"Keep it" is a real click** and saves the card as a file on this computer.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

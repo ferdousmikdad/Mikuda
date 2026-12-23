@@ -1,6 +1,7 @@
 //! The last tasks, kept in Mikuda's own folder on this PC so the window can
 //! show them. Never sent anywhere. The Clear button and "forget everything"
-//! delete the file.
+//! delete the file. Each line carries a check made from itself and the line
+//! before it (`safety.md` 12r).
 
 use std::{
     path::PathBuf,
@@ -9,6 +10,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::{instant::actions::Undone, settings, system::System};
 
@@ -47,6 +49,11 @@ pub struct Entry {
     pub undo: Option<Undone>,
     /// It was undone from the history.
     pub undone: bool,
+    /// What went to an AI for it, in a few words. Empty in tasks kept before.
+    pub sent: String,
+    /// The check of this line, and that of the line before it.
+    sum: String,
+    before: String,
 }
 
 fn new_id() -> String {
@@ -79,7 +86,42 @@ impl Entry {
             id: new_id(),
             undo: None,
             undone: false,
+            sent: String::new(),
+            sum: String::new(),
+            before: String::new(),
         }
+    }
+
+    pub fn with_sent(mut self, sent: &str) -> Self {
+        self.sent = cut(sent, 120);
+        self
+    }
+
+    /// The check of this line. A field that is not there counts for nothing,
+    /// so a field added later changes no old line. That it was undone is not
+    /// in it: the undo has a line of its own.
+    fn check(&self) -> String {
+        let mut facts = self.to_json();
+        if let Some(facts) = facts.as_object_mut() {
+            for own in ["undone", "sum", "before"] {
+                facts.remove(own);
+            }
+            facts.retain(|_, value| {
+                !(value.is_null()
+                    || value.as_str() == Some("")
+                    || value.as_array().is_some_and(Vec::is_empty))
+            });
+        }
+        Sha256::digest(format!("{}\n{facts}", self.before))
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    /// Put it behind the line with this check.
+    fn seal(&mut self, before: &str) {
+        self.before = before.into();
+        self.sum = self.check();
     }
 
     pub fn with_undo(mut self, undo: Option<Undone>) -> Self {
@@ -119,6 +161,9 @@ impl Entry {
             "id": self.id,
             "undo": self.undo.as_ref().map(Undone::to_json),
             "undone": self.undone,
+            "sent": self.sent,
+            "sum": self.sum,
+            "before": self.before,
         })
     }
 
@@ -147,16 +192,137 @@ impl Entry {
                 id: cut(&text("id").unwrap_or_default(), 40),
                 undo: value.get("undo").and_then(Undone::from_json),
                 undone: value.get("undone").and_then(Value::as_bool) == Some(true),
+                sent: cut(&text("sent").unwrap_or_default(), 120),
+                sum: cut(&text("sum").unwrap_or_default(), 64),
+                before: cut(&text("before").unwrap_or_default(), 64),
             }
             .with_steps(steps),
         )
     }
 }
 
+/// The kept tasks, and the checks at both ends of them.
+#[derive(Default)]
+struct Kept {
+    list: Vec<Entry>,
+    /// What the first line stands behind, and the check of the last one.
+    first: String,
+    last: String,
+}
+
+impl Kept {
+    /// From the file. A line that cannot be read is left out, and the check
+    /// of the next one shows it. A file from before there were checks gets
+    /// them now, once.
+    fn read(text: &str) -> Self {
+        let mut kept = Self::default();
+        let head = head(text);
+        kept.list = text.lines().filter_map(entry).collect();
+        if let Some((first, last)) = &head {
+            kept.first.clone_from(first);
+            kept.last.clone_from(last);
+        } else if kept.list.iter().all(|entry| entry.sum.is_empty()) {
+            for entry in &mut kept.list {
+                entry.seal(&kept.last);
+                kept.last.clone_from(&entry.sum);
+            }
+        }
+        kept.trim();
+        kept
+    }
+
+    fn trim(&mut self) {
+        let extra = self.list.len().saturating_sub(KEPT_AT_MOST);
+        if extra > 0 {
+            self.list.drain(..extra);
+            self.first.clone_from(&self.list[0].before);
+        }
+    }
+
+    fn written(&self) -> String {
+        let head = json!({"check": 1, "first": self.first, "last": self.last});
+        std::iter::once(head)
+            .chain(self.list.iter().map(Entry::to_json))
+            .map(|line| line.to_string() + "\n")
+            .collect()
+    }
+}
+
+/// The first line of the file: the checks at both ends.
+fn head(text: &str) -> Option<(String, String)> {
+    let value: Value = serde_json::from_str(text.lines().next()?).ok()?;
+    value.get("check")?;
+    let text = |name: &str| value.get(name)?.as_str().map(str::to_owned);
+    Some((text("first")?, text("last")?))
+}
+
+fn entry(line: &str) -> Option<Entry> {
+    Entry::from_json(&serde_json::from_str(line).ok()?)
+}
+
+/// What a look at the checks found.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Checked {
+    pub count: usize,
+    /// What is wrong, in plain words. Empty when every line fits.
+    pub wrong: Vec<String>,
+}
+
+/// Most things told about one file.
+const WRONG_AT_MOST: usize = 10;
+
+fn checked(text: &str) -> Checked {
+    let mut wrong = Vec::new();
+    let head = head(text);
+    let mut before = head.as_ref().map(|(first, _)| first.clone());
+    if head.is_none() && !text.trim().is_empty() {
+        wrong.push("The line at the top, which holds the check, is missing.".to_string());
+    }
+    let mut count = 0;
+    for line in text.lines().skip(usize::from(head.is_some())) {
+        let Some(entry) = entry(line) else {
+            wrong.push("A line cannot be read.".into());
+            continue;
+        };
+        count += 1;
+        let name = format!("\"{}\"", cut(&entry.request, 60));
+        if before.as_ref().is_some_and(|sum| *sum != entry.before) {
+            wrong.push(format!(
+                "Before {name}, something was taken out, put in or moved."
+            ));
+        }
+        if entry.sum != entry.check() {
+            wrong.push(format!("{name} was changed."));
+        }
+        before = Some(entry.sum);
+    }
+    if let (Some((_, last)), Some(before)) = (head, before)
+        && last != before
+    {
+        wrong.push("The newest lines are missing.".into());
+    }
+    wrong.truncate(WRONG_AT_MOST);
+    Checked { count, wrong }
+}
+
+impl Checked {
+    /// For the bar and the window.
+    pub fn in_words(&self) -> String {
+        match (self.count, &*self.wrong) {
+            (0, []) => "Your history is empty.".into(),
+            (count, []) => format!("All {count} lines of your history are as I wrote them."),
+            (_, wrong) => format!(
+                "Your history was changed by something else. {}",
+                wrong.join(" ")
+            ),
+        }
+    }
+}
+
 /// The kept tasks, and their file.
 pub struct History {
     file: Option<PathBuf>,
-    list: Mutex<Vec<Entry>>,
+    list: Mutex<Kept>,
     /// The task whose Undo the user clicked, until the worker takes it.
     wanted: Mutex<Option<String>>,
 }
@@ -166,19 +332,22 @@ impl History {
     /// cannot be read is left out.
     pub fn new(system: &dyn System) -> Self {
         let file = system.data_folder().map(|folder| folder.join(FILE));
-        let mut list: Vec<Entry> = file
+        let text = file
             .as_ref()
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .unwrap_or_default()
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .filter_map(|value| Entry::from_json(&value))
-            .collect();
-        let extra = list.len().saturating_sub(KEPT_AT_MOST);
-        list.drain(..extra);
+            .unwrap_or_default();
+        let old = !text.trim().is_empty() && head(&text).is_none();
+        let kept = Kept::read(&text);
+        // Only a file with no checks at all gets them.
+        if old
+            && kept.list.last().is_some_and(|entry| entry.sum == kept.last)
+            && let Some(file) = &file
+        {
+            let _ = settings::write_safely(file, &kept.written());
+        }
         Self {
             file,
-            list: Mutex::new(list),
+            list: Mutex::new(kept),
             wanted: Mutex::default(),
         }
     }
@@ -193,48 +362,56 @@ impl History {
         }
     }
 
-    fn lock(&self) -> MutexGuard<'_, Vec<Entry>> {
+    fn lock(&self) -> MutexGuard<'_, Kept> {
         self.list.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn save(&self, list: &[Entry]) {
+    fn save(&self, kept: &Kept) {
         let Some(file) = &self.file else { return };
-        if list.is_empty() {
+        if kept.list.is_empty() {
             // Cleared: no file is left behind.
             let _ = std::fs::remove_file(file);
             return;
         }
-        let text: String = list
-            .iter()
-            .map(|entry| entry.to_json().to_string() + "\n")
-            .collect();
         // Not saved only means it is not there next time.
-        let _ = settings::write_safely(file, &text);
+        let _ = settings::write_safely(file, &kept.written());
     }
 
-    pub fn add(&self, entry: Entry) {
-        let mut list = self.lock();
-        list.push(entry);
-        let extra = list.len().saturating_sub(KEPT_AT_MOST);
-        list.drain(..extra);
-        self.save(&list);
+    pub fn add(&self, mut entry: Entry) {
+        let mut kept = self.lock();
+        entry.seal(&kept.last);
+        kept.last.clone_from(&entry.sum);
+        kept.list.push(entry);
+        kept.trim();
+        self.save(&kept);
+    }
+
+    /// Whether every line is as Mikuda wrote it. Reads the file itself.
+    pub fn check(&self) -> Checked {
+        let _kept = self.lock();
+        let text = self
+            .file
+            .as_ref()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .unwrap_or_default();
+        checked(&text)
     }
 
     /// Newest first.
     pub fn all(&self) -> Vec<Entry> {
-        self.lock().iter().rev().cloned().collect()
+        self.lock().list.iter().rev().cloned().collect()
     }
 
     pub fn count(&self) -> usize {
-        self.lock().len()
+        self.lock().list.len()
     }
 
     /// Forget them all, and delete the file. Gives how many there were.
     pub fn clear(&self) -> usize {
-        let mut list = self.lock();
-        let count = list.len();
-        list.clear();
-        self.save(&list);
+        let mut kept = self.lock();
+        let count = kept.list.len();
+        *kept = Kept::default();
+        self.save(&kept);
         count
     }
 
@@ -243,12 +420,13 @@ impl History {
         if id.is_empty() {
             return None;
         }
-        self.lock().iter().find(|entry| entry.id == id).cloned()
+        let kept = self.lock();
+        kept.list.iter().find(|entry| entry.id == id).cloned()
     }
 
     /// Whether undoing a task needs the copies in the folder of this name.
     pub fn undo_needs(&self, name: &str) -> bool {
-        self.lock().iter().any(|entry| {
+        self.lock().list.iter().any(|entry| {
             let undo = entry.undo.as_ref().filter(|_| !entry.undone);
             undo.is_some_and(|undo| undo.to_json().to_string().contains(name))
         })
@@ -256,10 +434,10 @@ impl History {
 
     /// Mark a task as undone, so its Undo button goes.
     pub fn mark_undone(&self, id: &str) {
-        let mut list = self.lock();
-        if let Some(entry) = list.iter_mut().find(|entry| entry.id == id) {
+        let mut kept = self.lock();
+        if let Some(entry) = kept.list.iter_mut().find(|entry| entry.id == id) {
             entry.undone = true;
-            self.save(&list);
+            self.save(&kept);
         }
     }
 
@@ -276,6 +454,15 @@ impl History {
     pub fn take_wanted(&self) -> Option<String> {
         self.wanted().take()
     }
+}
+
+/// "Check my history", as the whole request.
+pub fn check_asked(request: &str) -> bool {
+    let words = crate::instant::words::words(request);
+    matches!(
+        &*words,
+        "check my history" | "check the history" | "check history" | "is my history right"
+    )
 }
 
 /// "Forget everything", as the whole request: it deletes the history too.
@@ -365,6 +552,57 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].request.chars().count(), LONGEST);
         assert_eq!(all[0].steps, ["a"]);
+    }
+
+    #[test]
+    fn a_changed_or_missing_line_is_found() {
+        let (dir, desk) = folder();
+        let file = dir.path().join(FILE);
+        let history = History::new(&desk);
+        assert_eq!(history.check().in_words(), "Your history is empty.");
+        for name in ["one", "two", "three", "four"] {
+            history.add(
+                Entry::new(name, "done", "claude", "finished", 1)
+                    .with_steps(vec!["Clicked Next".into()])
+                    .with_sent("Words, to Claude"),
+            );
+        }
+        let id = history.all()[0].id.clone();
+        history.mark_undone(&id);
+        assert!(history.check().wrong.is_empty());
+        let good = std::fs::read_to_string(&file).unwrap();
+        let without = |gone: usize| -> String {
+            let kept = good.lines().enumerate().filter(|(at, _)| *at != gone);
+            kept.map(|(_, line)| format!("{line}\n")).collect()
+        };
+        for (text, says) in [
+            (
+                good.replacen("Clicked Next", "Clicked Buy", 1),
+                "\"one\" was changed",
+            ),
+            (without(2), "Before \"three\""),
+            (without(1), "Before \"two\""),
+            (without(4), "newest lines are missing"),
+            (without(0), "at the top"),
+        ] {
+            std::fs::write(&file, &text).unwrap();
+            let told = History::new(&desk).check().in_words();
+            assert!(told.contains(says), "{told}");
+            // Going on does not hide it.
+            let again = History::new(&desk);
+            again.add(Entry::new("five", "", "instant", "finished", 1));
+            let told = again.check();
+            assert!(!told.wrong.is_empty(), "{says}: {told:?}");
+        }
+    }
+
+    #[test]
+    fn a_history_from_before_the_checks_gets_them_once() {
+        let (dir, desk) = folder();
+        let old = "{\"at\": 1, \"request\": \"a\"}\n{\"at\": 2, \"request\": \"b\"}\n";
+        std::fs::write(dir.path().join(FILE), old).unwrap();
+        let told = History::new(&desk).check();
+        assert_eq!((told.count, told.wrong.len()), (2, 0));
     }
 
     #[test]

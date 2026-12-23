@@ -20,7 +20,7 @@ pub struct Keys {
 
 /// The host of a web address, only when it is written plainly. Whatever a
 /// browser could read in another way is no host.
-fn host(url: &str) -> Option<String> {
+pub fn host(url: &str) -> Option<String> {
     let url = url.trim();
     let rest = ["https://", "http://"].iter().find_map(|start| {
         url.get(..start.len())

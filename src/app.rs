@@ -482,7 +482,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             match line.who {
                 Who::You => println!("You: {}", line.text),
                 Who::Mikuda => println!("Mikuda: {}", line.text),
-                Who::Note | Who::Keep | Who::Shown => println!("({})", line.text),
+                Who::Note | Who::Keep | Who::Shown | Who::Card => println!("({})", line.text),
             }
         }
     }

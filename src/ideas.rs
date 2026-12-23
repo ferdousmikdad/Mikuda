@@ -195,6 +195,14 @@ pub fn may_look(site: &Site, path: &str) -> Result<bool, String> {
     Ok(allowed(&robots(site.host)?, path))
 }
 
+/// The same for any page Mikuda reads for research. Tests ask no network.
+pub fn may_read(host: &str, path: &str) -> Result<bool, String> {
+    if cfg!(test) {
+        return Ok(!host.starts_with("closed."));
+    }
+    Ok(allowed(&robots(host)?, path))
+}
+
 /// The page's picture, taken by a hidden browser with a new, empty profile
 /// in `folder`, which is deleted after. Two JPEG halves, top first. Ends at
 /// once when the work ends.

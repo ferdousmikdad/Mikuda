@@ -496,3 +496,8 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 351 | "Every Monday at 9, [branch], write the plan for the week" | A question first; on Monday the report is in its chat, and a risky step waits for you | ⬜ |
 | 352 | Set the limit of a branch to 1 and ask twice | The second time it says the limit is reached | ⬜ |
 | 353 | With two branches, ask one about the other | It does not know it | ⬜ |
+| 354 | Settings, Privacy, Check my history. Then change one word in history.jsonl while Mikuda is closed, and check again | First all lines are right; then it names the line that was changed | ⬜ |
+| 355 | Open a task that used a brain in History | "Sent to an AI" says words, how many pictures, and to whom | ⬜ |
+| 356 | "Find out which laptop is best for Blender under 1000 dollars" | A short answer aloud, and a card where each claim has a page and its words, or is marked as a guess | ⬜ |
+| 357 | Open two sources of the card and look for the words | They are there | ⬜ |
+| 358 | Click Keep it | The chat says where the file is, and it opens | ⬜ |

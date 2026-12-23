@@ -96,6 +96,19 @@ fn compared(
     }
 }
 
+/// The words of a page, for research.
+pub struct Words {
+    pub url: String,
+    pub title: String,
+    pub words: String,
+    /// On a search page, where its results lead.
+    pub results: Vec<String>,
+}
+
+/// How often a page that is still drawing is read again, and how long between.
+const READ_TRIES: usize = 8;
+const READ_EVERY: Duration = Duration::from_millis(500);
+
 /// A page as it was seen. Places are in its own points, from its top left.
 struct Page {
     shot: Shot,
@@ -474,6 +487,54 @@ impl Hands {
         let behind = self.behind.as_ref().filter(|behind| behind.web.ready())?;
         let page = self.web_page(ticket, behind, None, true).ok()?;
         Some(self.web_answer("", page).text)
+    }
+
+    /// Open a page and read its words. Nothing else is ever done in it, and
+    /// nothing of a private page is given.
+    pub fn read_page(&self, ticket: Ticket, url: &str) -> Result<Words, Trouble> {
+        let Some(behind) = &self.behind else {
+            return refused(NOT_HERE);
+        };
+        if !self.display.can_ask() {
+            return refused("My bar cannot be shown, so I do nothing in Background.");
+        }
+        self.web_begin(ticket, behind)?;
+        self.display.site(&site(url));
+        self.display
+            .step(&live::now(None, &format!("Reading {}", site(url))));
+        if let Some(why) = self.private_page(url) {
+            return refused(why);
+        }
+        self.web_do(ticket, behind, "open", json!({"url": url}))?;
+        let mut tries = 0;
+        loop {
+            tries += 1;
+            let seen = self.web_read(ticket, behind, "read", json!({}))?;
+            let now = text(&seen["url"]);
+            if let Some(why) = self.private_page(&now) {
+                self.say_hidden();
+                return refused(why);
+            }
+            let words = text(&seen["words"]);
+            let results: Vec<String> = seen["results"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|one| one.as_str().map(String::from))
+                .collect();
+            if !results.is_empty()
+                || words.chars().count() >= 200 && tries > 1
+                || tries == READ_TRIES
+            {
+                return Ok(Words {
+                    url: now,
+                    title: text(&seen["title"]),
+                    words,
+                    results,
+                });
+            }
+            self.guard.wait(ticket, READ_EVERY)?;
+        }
     }
 
     /// One frame for a brain that watches as video.

@@ -67,6 +67,15 @@ struct Known {
     /// Browser windows, and whether the browser marks them as private.
     marked: Vec<(String, bool)>,
     sent: Sent,
+    tally: Tally,
+}
+
+/// What went to AIs since the last line of the history: to whom, and how many
+/// pictures of the screen or a page.
+#[derive(Default)]
+struct Tally {
+    to: Vec<String>,
+    pictures: u32,
 }
 
 /// Keeps for a moment what is asked often.
@@ -196,7 +205,31 @@ impl Eyes {
     }
 
     pub fn sent_picture(&self, system: &dyn System, file: &[u8]) {
-        self.known().sent.picture = Some((file.to_vec(), system.calendar()));
+        let mut known = self.known();
+        known.sent.picture = Some((file.to_vec(), system.calendar()));
+        known.tally.pictures += 1;
+    }
+
+    /// The words of a request go to this AI.
+    pub fn asked(&self, to: &str) {
+        let mut known = self.known();
+        if !known.tally.to.iter().any(|one| one == to) {
+            known.tally.to.push(to.into());
+        }
+    }
+
+    /// What went to an AI since this was last asked, for the history.
+    pub fn take_told(&self) -> String {
+        let Tally { to, pictures } = std::mem::take(&mut self.known().tally);
+        if to.is_empty() {
+            return "Nothing".into();
+        }
+        let pictures = match pictures {
+            0 => String::new(),
+            1 => " and 1 picture".into(),
+            many => format!(" and {many} pictures"),
+        };
+        format!("Words{pictures}, to {}", to.join(" and "))
     }
 
     pub fn sent_words(&self, system: &dyn System) {

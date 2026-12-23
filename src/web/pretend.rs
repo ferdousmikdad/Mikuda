@@ -41,6 +41,9 @@ pub struct Chrome {
     pub focus: Option<usize>,
     pub shade: u8,
     pub said: Vec<Value>,
+    /// The words of a page by its address, and where a search leads.
+    pub words: std::collections::HashMap<String, String>,
+    pub results: Vec<String>,
     /// Everything that was asked, in order.
     pub asked: Vec<Value>,
     /// Only what changes something.
@@ -75,6 +78,8 @@ impl AddOn {
                 focus: None,
                 shade: 100,
                 said: Vec::new(),
+                words: Default::default(),
+                results: Vec::new(),
                 asked: Vec::new(),
                 done: Vec::new(),
                 hangs_at: None,
@@ -196,6 +201,14 @@ impl Chrome {
                     "said": std::mem::take(&mut self.said), "things": things,
                     "picture": message["longest"].is_number()
                         .then(|| BASE64_STANDARD.encode([0xFF, 0xD8, 0xFF])),
+                }));
+            }
+            "read" => {
+                let search = self.url.contains("duckduckgo");
+                return Ok(json!({
+                    "url": self.url, "title": self.title,
+                    "words": self.words.get(&self.url),
+                    "results": if search { self.results.clone() } else { Vec::new() },
                 }));
             }
             "exact" => {
