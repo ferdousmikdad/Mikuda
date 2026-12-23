@@ -3041,3 +3041,46 @@ fn it_learns_from_changes_but_never_in_private_mode() {
     office.ask(&["make a nice card about cows", "no, make it red"]);
     assert_eq!(you.book().stories.len(), 2);
 }
+
+#[test]
+fn unfinished_work_waits_and_earlier_work_goes_out_only_when_allowed() {
+    let says =
+        |delta: Value, why: &str| play(&[chunk(delta, json!(why)), "data: [DONE]\n\n".into()]);
+    let fine = || says(json!({"content": "Red, blue."}), "stop");
+    let office = Office::new(vec![
+        fine(),
+        Play::Send(400, Vec::new()),
+        fine(),
+        fine(),
+        fine(),
+    ]);
+    let now = crate::life::when::Moment::now(&*office.desk).unwrap();
+    let talks = &office.worker.life.talks;
+    office.ask(&["draw a cow in the field"]);
+    assert_eq!(talks.unfinished(now.day).len(), 1, "{:?}", office.told());
+    office.ask(&["what is waiting for me?"]);
+    let said = office.screen.said.lock().unwrap().last().cloned().unwrap();
+    assert!(said.starts_with("draw a cow in the field"), "{said}");
+    office.ask(&["go on with the cow"]);
+    assert!(talks.unfinished(now.day).is_empty());
+    let sent = |office: &Office| {
+        let heard = office.heard.lock().unwrap();
+        heard
+            .last()
+            .unwrap()
+            .1
+            .to_string()
+            .contains("speaks of earlier work")
+    };
+    // Entries carry the real clock.
+    office.desk.world().calendar = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    office.ask(&["finish that thing from yesterday"]);
+    assert!(!sent(&office), "off at first");
+    let on = [(crate::life::talk::RECALL_ON, Some("true".into()))];
+    crate::settings::set(&*office.desk, &on).unwrap();
+    office.ask(&["finish that thing from yesterday"]);
+    assert!(sent(&office));
+}

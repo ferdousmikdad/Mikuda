@@ -545,10 +545,13 @@ body.quick .ways button svg { display: none; }
     </div>
 
     <div class="pane" id="pane-day">
-      <form class="row" id="newtask"><input id="newtaskwords" class="grow" placeholder="New task, by Friday" aria-label="New task"><button type="submit" class="small">Add</button></form>
+      <form class="row" id="taskform"><input id="newtaskwords" class="grow" placeholder="New task, by Friday" aria-label="New task"><button type="submit" class="small">Add</button></form>
+      <div id="waitbox" hidden><h3 class="cap">Waiting for you</h3><div class="list" id="waitlist"></div><h3 class="cap">Tasks</h3></div>
       <div class="list" id="daylist"></div>
       <h3 class="cap">Daily jobs</h3>
       <div class="list" id="joblist"></div>
+      <h3 class="cap">Talks</h3>
+      <div class="card" id="talkbox"></div>
       <p class="blurb">Say "every day at 10, check my sales page and tell me". A job works in Mikuda's own Chrome window or on files, never with your mouse, and leaves risky steps for you.</p>
     </div>
 
@@ -1517,6 +1520,34 @@ async function loadDay() {
     list.append(item);
   }
   if (!got.tasks.length) { empty(list, "Nothing on your list."); }
+  const waits = $("waitlist");
+  waits.replaceChildren();
+  $("waitbox").hidden = !got.waiting.length;
+  for (const one of got.waiting) {
+    const buttons = [];
+    if (one.kind === "unfinished") { buttons.push(dayButton("Go on", "unfinished-go", one.id), dayButton("Forget it", "unfinished-forget", one.id, true)); }
+    if (one.kind === "daily") { buttons.push(dayButton("Seen", "daily-seen", one.id)); }
+    if (one.kind === "job") { buttons.push(dayButton("Show", "job-recycle", "")); }
+    if (one.kind === "you") {
+      const open = el("button", "small", "Open");
+      open.type = "button";
+      open.addEventListener("click", () => openSettings("you"));
+      buttons.push(open);
+    }
+    const item = dayItem(one.what, [], buttons);
+    item.title = one.what;
+    waits.append(item);
+  }
+  const talks = $("talkbox");
+  talks.replaceChildren();
+  const rows = [
+    ["morning", "Morning plan", "Once, when you begin."],
+    ["evening", "Evening report", "Once, after 6."],
+    ["recall", "Remember with the AI", "When you speak of \"yesterday\", the AI you chose gets the words of your last requests."],
+  ];
+  for (const [name, title, sub] of rows) {
+    talks.append(switchRow(title, sub, got[name], false, async (on) => { if (await post("own-switch", name + (on ? " on" : " off"))) { loadDay(); } }));
+  }
   const jobs = $("joblist");
   jobs.replaceChildren();
   for (const job of got.jobs) {
@@ -1528,7 +1559,7 @@ async function loadDay() {
   }
   if (!got.jobs.length) { empty(jobs, "No daily jobs yet."); }
 }
-$("newtask").addEventListener("submit", async (event) => {
+$("taskform").addEventListener("submit", async (event) => {
   event.preventDefault();
   const words = $("newtaskwords").value.trim();
   if (words && await post("task-add", words)) { $("newtaskwords").value = ""; loadDay(); }

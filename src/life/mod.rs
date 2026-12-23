@@ -3,6 +3,7 @@
 //! and spoken with no brain. See `safety.md` 12l.
 
 pub mod daily;
+pub mod talk;
 pub mod tasks;
 pub mod when;
 pub mod you;
@@ -18,6 +19,7 @@ pub struct Life {
     pub tasks: tasks::Tasks,
     pub daily: daily::Daily,
     pub you: you::You,
+    pub talks: talk::Talks,
 
     pub timers: Arc<Timers>,
 }
@@ -28,6 +30,7 @@ impl Life {
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
             you: you::You::new(system),
+            talks: talk::Talks::new(system),
             timers,
         }
     }
@@ -46,12 +49,140 @@ impl Life {
         self.daily.turn(id, true, now)
     }
 
+    /// What else is on this day: reminders and Mikuda's own jobs.
+    pub fn others(&self, system: &dyn System, day: i64, now: when::Moment) -> tasks::Others {
+        let start = system.calendar().saturating_sub(u64::from(now.secs));
+        let reminders = self
+            .timers
+            .waiting()
+            .into_iter()
+            .filter(|(due, _)| {
+                day >= now.day && *due >= start && (*due - start) / 86_400 == day.abs_diff(now.day)
+            })
+            .map(|(due, message)| {
+                let minute = ((due - start) % 86_400 / 60) as u32;
+                let message = message
+                    .trim_start_matches("Reminder: ")
+                    .trim_end_matches('.');
+                format!("{message} at {}", when::say_time(minute))
+            })
+            .collect();
+        tasks::Others {
+            reminders,
+            jobs: self.daily.on_day(day),
+        }
+    }
+
+    /// All that waits for the user, in one list: a kind, its id, and words.
+    pub fn waiting(&self, now: when::Moment, jobs: Option<&crate::job::Jobs>) -> Vec<Waits> {
+        let mut all = Vec::new();
+        let mut add = |kind: &'static str, id: &str, what: String| {
+            all.push(Waits {
+                kind,
+                id: id.into(),
+                what,
+            });
+        };
+        for job in self.daily.all() {
+            for wait in &job.waits {
+                add("daily", &job.id, format!("{}: {wait}", job.what));
+            }
+            if !job.on && job.fails >= daily::FAILS_AT_MOST {
+                add(
+                    "daily",
+                    &job.id,
+                    format!("{}: turned off after failures", job.what),
+                );
+            }
+        }
+        if jobs.is_some_and(crate::job::Jobs::has_wishes) {
+            add("job", "", "The last job suggests things to recycle".into());
+        }
+        for one in self.talks.unfinished(now.day) {
+            add(
+                "unfinished",
+                &one.id,
+                format!("{}, as {}", one.request, one.how),
+            );
+        }
+        let lines = self
+            .you
+            .book()
+            .lines
+            .iter()
+            .filter(|line| line.waits)
+            .count();
+        if lines > 0 {
+            add("you", "", format!("{lines} suggested for the Book of You"));
+        }
+        all
+    }
+
+    /// The words of the morning or the evening.
+    pub fn talk(
+        &self,
+        talk: talk::Talk,
+        system: &dyn System,
+        now: when::Moment,
+        jobs: Option<&crate::job::Jobs>,
+    ) -> String {
+        let waiting = self.waiting(now, jobs).len();
+        let waits = match waiting {
+            0 => String::new(),
+            1 => " One thing waits for you, see My day.".into(),
+            n => format!(" {n} things wait for you, see My day."),
+        };
+        match talk {
+            talk::Talk::Morning => {
+                let plan = self
+                    .tasks
+                    .plan(now.day, now, &self.others(system, now.day, now));
+                format!("Good morning. {plan}{waits}")
+            }
+            talk::Talk::Evening => {
+                let mut said = Vec::new();
+                let done: Vec<String> = self
+                    .tasks
+                    .done_on(now.day)
+                    .into_iter()
+                    .map(|task| task.what)
+                    .collect();
+                if !done.is_empty() {
+                    said.push(format!("Done today: {}.", done.join("; ")));
+                }
+                let ran: Vec<String> = self
+                    .daily
+                    .all()
+                    .into_iter()
+                    .filter_map(|job| {
+                        let last = job.last.filter(|last| last.day == now.day)?;
+                        Some(format!("{}: {}", job.what, last.how))
+                    })
+                    .collect();
+                if !ran.is_empty() {
+                    said.push(format!("My jobs: {}.", ran.join("; ")));
+                }
+                if said.is_empty() {
+                    said.push("Nothing was ticked off today, and that is fine.".into());
+                }
+                format!("Good evening. {}{waits}", said.join(" "))
+            }
+        }
+    }
+
     /// Kept nowhere.
     #[cfg(test)]
     pub fn for_test() -> Arc<Self> {
         let desk = Arc::new(crate::pretend::Pretend::new());
         Arc::new(Self::new(&*desk, Arc::new(Timers::new(desk.clone()))))
     }
+}
+
+/// One thing that waits for the user.
+pub struct Waits {
+    pub kind: &'static str,
+    pub id: String,
+    pub what: String,
 }
 
 /// One readable file of things. A broken one is kept beside, never written

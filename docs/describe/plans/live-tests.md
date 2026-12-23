@@ -475,3 +475,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 330 | When it asks why, say "because …"; another time "don't learn from this one" | The reason is in the suggestion; the other one is gone | ⬜ |
 | 331 | Settings, Book of You: pick ten times in "This or this?" | The cards are clearly different, it says whether it guessed, and suggests lines | ⬜ |
 | 332 | When a kind is ready, let it go one step up, and ask for a design | It does as the step says. After you change it, the step goes down | ⬜ |
+| 333 | My day: turn on Morning plan and Evening report, and use the computer the next morning and after 18:00 | Each is said once, short and right, and not while you work with Mikuda | ⬜ |
+| 334 | Stop a task in the middle, then say "go on with …" and a word of it; stop another and click Forget it | It goes on with the first; the other is gone | ⬜ |
+| 335 | "What is waiting for me?" after a daily job left a risky step | It is in the list, also in My day | ⬜ |
+| 336 | Turn on Remember with the AI, and say "finish that thing from yesterday" | It finds the right one, or asks which one | ⬜ |

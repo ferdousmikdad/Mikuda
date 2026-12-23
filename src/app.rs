@@ -18,7 +18,7 @@ use crate::{
     history::History,
     instant::{Instant, timers::Timers},
     job::Jobs,
-    life::{Life, daily, when::Moment},
+    life::{Life, daily, talk::HERE, when::Moment},
     mcp,
     memory::Memory,
     routines::Routines,
@@ -104,6 +104,7 @@ fn ring(
     guard: &Guard,
     panel: &Panel,
     life: &Life,
+    jobs: &Jobs,
     ask: &Option<Sender<String>>,
     over: &AtomicBool,
 ) {
@@ -127,6 +128,12 @@ fn ring(
             && let Some(now) = Moment::now(&**system)
         {
             looked = tick;
+            if free
+                && !panel.ringing()
+                && let Some(talk) = life.talks.due(&**system, now, !guard.rested(HERE))
+            {
+                waiting.push_back(life.talk(talk, &**system, now, Some(jobs)));
+            }
             let rests = free && guard.rested(daily::RESTED) && !guard.beside();
             for event in life.daily.look(now, tick, rests) {
                 match event {
@@ -284,9 +291,9 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
         {
             let (system, guard, panel, over) =
                 (system.clone(), guard.clone(), panel.clone(), over.clone());
-            let (life, ask) = (life.clone(), ask.clone());
+            let (life, ask, jobs) = (life.clone(), ask.clone(), jobs.clone());
             ringer = Some(thread::spawn(move || {
-                ring(&system, &guard, &panel, &life, &ask, &over);
+                ring(&system, &guard, &panel, &life, &jobs, &ask, &over);
             }));
         }
         let worker = Worker {

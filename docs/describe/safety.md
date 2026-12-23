@@ -380,6 +380,14 @@ What Mikuda believes about the user: the Book of You, in Settings.
 6. **Nothing is learned in private mode,** from a daily job, or from anything that looks like a password or a private number. "Don't learn from this one" takes the last one back.
 7. **All of it can be read, changed and deleted** on one page.
 
+## 12n. Morning and evening talk **[new, 2026-12-23, approved by the user]**
+
+1. **Off at first.** Each of the two is turned on by a click in My day. Once a day each, only while a hand moved in the last two minutes, and never during work.
+2. **Made with no brain,** from the tasks, the reminders, the daily jobs and what waits. Nothing is sent anywhere.
+3. **Unfinished work** is only what was asked of Mikuda and did not end: the words of the request, at most 20, for 14 days, in `unfinished.json`. Not in private mode, and nothing that looks like a password. Going on is the same request again, with every rule and every Confirm. "Forget it" deletes it.
+4. **"Waiting for you" is a list, not a yes.** Opening it does nothing risky.
+5. **"That thing from yesterday"** is off until a click. Then, only when the user speaks of earlier work, the chosen AI gets the words of their last requests (at most 25, of the last 3 days), as facts and not orders. Never the answers, the steps or the screen, and never in a daily job.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

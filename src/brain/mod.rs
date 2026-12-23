@@ -41,7 +41,7 @@ use crate::{
     instant::{self, Instant, Order, direct},
     job::{self, Job, Jobs},
     keys::{self, Key},
-    life::daily,
+    life::{daily, when::Moment},
     memory::{self, Memory},
     notes::Notes,
     routines::{self, Routines},
@@ -1092,7 +1092,7 @@ impl Worker {
 
     /// What needs no work on the screen: jobs, memory, tasks, settings,
     /// learning. True when the request was one of these.
-    fn before_work(&self, kept: &mut Kept, request: &str) -> bool {
+    fn before_work(&self, kept: &mut Kept, request: &str, cut_off: bool) -> bool {
         if let Some(task) = job::asked(request) {
             self.start_job(request, &task, None);
             return true;
@@ -1108,7 +1108,11 @@ impl Worker {
         if self.why_said(kept, request) {
             return true;
         }
-        if !kept.repeat_once && (self.daily_asked(request) || self.day_asked(kept, request)) {
+        if !kept.repeat_once
+            && (self.daily_asked(request)
+                || self.day_asked(kept, request)
+                || self.talk_asked(kept, request, cut_off))
+        {
             return true;
         }
         if let Some(ask) = memory::understand(request)
@@ -1196,7 +1200,7 @@ impl Worker {
         let request = asked_behind.as_deref().unwrap_or(request);
         // A daily job is nothing but work for the brain: its words change no
         // setting and forget nothing.
-        if !kept.alone && self.before_work(kept, request) {
+        if !kept.alone && self.before_work(kept, request, unfinished.is_some()) {
             return;
         }
         // A change of what was just made says what the user likes.
@@ -1385,6 +1389,12 @@ impl Worker {
         if let Some(facts) = self.memory.in_words() {
             asked += "\n\n";
             asked += &facts;
+        }
+        if !kept.alone
+            && let Some(earlier) = self.earlier(request)
+        {
+            asked += "\n\n";
+            asked += &earlier;
         }
         if let Some(likes) = self.life.you.in_words() {
             asked += "\n\n";
@@ -1679,6 +1689,21 @@ impl Worker {
             request: request.into(),
             answer: answer.clone(),
         });
+        if !kept.alone
+            && !settings::private(&*self.system)
+            && let Some(now) = Moment::now(&*self.system)
+        {
+            match how {
+                "finished" => self.life.talks.done(request),
+                "stopped" => self.life.talks.cut(request, "you stopped it", now.day),
+                "taken over" => self.life.talks.cut(request, "you took over", now.day),
+                "error" => self
+                    .life
+                    .talks
+                    .cut(request, "it ended with a problem", now.day),
+                _ => {}
+            }
+        }
         kept.ended = Some(self.system.now());
         if let Some(id) = ask_why.filter(|_| how == "finished") {
             kept.why = Some((id, self.system.now()));

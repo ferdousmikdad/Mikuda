@@ -38,7 +38,10 @@ use crate::{
     history::History,
     jpeg,
     keys::{self, Found, Key},
-    life::when::{Moment, say_day},
+    life::{
+        talk,
+        when::{Moment, say_day},
+    },
     memory::Memory,
     routines::Routines,
     settings,
@@ -908,7 +911,17 @@ impl Window {
             })
             .collect();
         let brain = crate::brain::Choice::saved(system).map(|choice| choice.title());
-        Answer::json(&json!({"tasks": tasks, "jobs": jobs, "brain": brain}))
+        let waiting: Vec<Value> = life
+            .waiting(now, self.parts.jobs.as_deref())
+            .iter()
+            .map(|one| json!({"kind": one.kind, "id": one.id, "what": one.what}))
+            .collect();
+        let on = |name| settings::on(system, name) == Some(true);
+        Answer::json(&json!({
+            "tasks": tasks, "jobs": jobs, "brain": brain, "waiting": waiting,
+            "morning": on(talk::MORNING_ON), "evening": on(talk::EVENING_ON),
+            "recall": on(talk::RECALL_ON),
+        }))
     }
 
     /// The Book of You: all that Mikuda believes about the user.
@@ -978,6 +991,11 @@ impl Window {
             "task-done" => life.tasks.change(body, |task| task.done = Some(now.day)),
             "task-back" => life.tasks.change(body, |task| task.done = None),
             "task-forget" => life.tasks.drop_one(body),
+            "unfinished-forget" => {
+                life.talks.forget(Some(body));
+                Ok(())
+            }
+            "daily-seen" => life.daily.change(body, |job| job.waits.clear()),
             "daily-off" => life.daily.turn(body, false, now),
             // A click here agrees to the AI that is chosen now, which the
             // button names.
@@ -1381,8 +1399,8 @@ impl Window {
                 Answer::text(200, "")
             }
             (
-                "task-add" | "task-done" | "task-back" | "task-forget" | "daily-off" | "daily-on"
-                | "daily-forget",
+                "unfinished-forget" | "daily-seen" | "task-add" | "task-done" | "task-back"
+                | "task-forget" | "daily-off" | "daily-on" | "daily-forget",
                 body,
             ) => self.change_day(what, body),
             (
@@ -1390,6 +1408,29 @@ impl Window {
                 | "you-clear",
                 body,
             ) => self.change_you(what, body),
+            // The user's own words, asked again.
+            ("unfinished-go", id) => {
+                let Some(one) = self.parts.life.talks.find(id) else {
+                    return Answer::text(409, "That is gone.");
+                };
+                if !matches!(guard.state(), State::Ready | State::Paused | State::Stopped) {
+                    return Answer::text(409, "I am busy. Stop me first, or wait.");
+                }
+                let ask = self.parts.ask.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(ask) = &*ask else {
+                    return Answer::text(409, "Mikuda is closing.");
+                };
+                let _ = ask.send(one.request);
+                Answer::text(200, "")
+            }
+            ("own-switch", line) => {
+                let (name, on) = line.split_once(' ').unwrap_or((line, ""));
+                if ![talk::MORNING_ON, talk::EVENING_ON, talk::RECALL_ON].contains(&name) {
+                    return Answer::text(400, "Broken request.");
+                }
+                let value = (on == "on").then(|| "true".to_string());
+                answered(settings::set(&**system, &[(name, value)]))
+            }
             ("job-recycle", _) => {
                 if !matches!(guard.state(), State::Ready | State::Stopped) {
                     return Answer::text(409, "I am busy. Stop me first, or wait.");

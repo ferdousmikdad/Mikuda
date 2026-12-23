@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 29] = [
+pub const NAMES: [&str; 32] = [
     "brain",
     "codex_model",
     "codex_effort",
@@ -44,6 +44,12 @@ pub const NAMES: [&str; 29] = [
     "private_names",
     // "true" while Watch mode notes what the user works on: see `trail`.
     "watch",
+    // "true" for the morning plan and the evening report: see `life::talk`.
+    "morning",
+    "evening",
+    // "true" when a brain may get the last requests as the user speaks of
+    // earlier work.
+    "recall",
     "way",
     "shared",
     "setup",
