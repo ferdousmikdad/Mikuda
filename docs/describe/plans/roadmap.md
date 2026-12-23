@@ -23,15 +23,16 @@
 | N9 | Linux | linux | 🟨 |
 | 14 | More agents and chat folders (section 7 below) | **safety**, features | ⬜ an idea, not approved; the user will say what they want |
 | 15 | Only the front window: what a brain may see (approved 2026-12-23) | **safety** 12k | 🟦 |
+| 16 | Sure clicks and speed (approved 2026-12-23) | speed, action-loop, tool-server | 🟦 |
 
 ### Where we are (2026-12-23)
 
-- **Now:** phase 12. S1 to S4 are built, and going to other screens (see the log). Nothing is half built.
+- **Now:** phases 15 and 16 and the skill leftovers of phase 12 are built. Nothing is half built. None of it was seen on a real screen yet.
 - **Waiting for the user:** they want to make Mikuda more interesting and will tell their ideas. Write them here first; build only after a yes.
-- **Proposed order, not confirmed:** 1. skill leftovers (taste by voice, then steps with blanks, then a skill as a file); 2. S5, the Figma direct line; 3. phase 14, before or after the first release (the user has not chosen).
+- **Proposed order, not confirmed:** 1. S5, the Figma direct line; 2. phase 14, before or after the first release (the user has not chosen).
 - **Then:** test live together, upload, first release. Linux comes after the first release (decided).
-- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 264 not tried.
-- **Uploaded on 2026-12-23:** everything here and in `mikuda-skills`. Still to do: pin the newest Photoshop Expert for Get and Update (live test 264).
+- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 277 not tried.
+- **Uploaded on 2026-12-23:** everything here and in `mikuda-skills`. Since then only committed here, not uploaded. The newest Photoshop Expert (0.3.0) is pinned for Get and Update.
 
 ## 1. Rules
 
@@ -151,7 +152,7 @@ Read first: `skills.md`, `safety.md` 12f (approved by the user on 2026-12-19), s
 - [x] **S2. Settings > Skills.** The list, on or off, read and edit the guide and taste, delete, add an app, show the file; saved steps under their app. Keep and No in the chat after a job that worked: nothing is kept without Keep (built: live tests 111, 114, 115, 116). How often each recipe worked is built with S4. **Not built yet:** export and add from a file
 - [x] **S3. Ready-made guides** for Figma, Photoshop and Google Sheets, written by us, off until turned on. Shared design taste, set in Settings (built: live tests 111 to 113). **Not built yet:** setting the taste by "remember that my brand colour is …"
 - [x] **S4. Learning.** "Watch me" (shortcuts and names only) and "Learn an app" (reads menus, runs nothing). A replay that fails asks the brain once and fixes the recipe (built: live tests 276 to 282). **Not built yet:** opening menus on Windows to read all of them; Linux
-- [ ] **Skill leftovers** (from S1 to S3): the taste by voice ("remember that my brand colour is #FF5A36"); saved steps with blanks, where typed text comes only from the request; a skill as a file to share, shown in full and off when added
+- [x] **Skill leftovers** (from S1 to S3): the taste by voice ("remember that my brand colour is #FF5A36"); saved steps with blanks, where typed text comes only from the request; a skill as a file to share, shown in full and off when added; all menus of an app on Windows (built: live tests 311 to 317)
 - [ ] **S5. Figma direct line.** Mikuda's own Figma plugin through the door, with a fixed list of commands. Works on a copied frame, ends with one look to check
 - [ ] **S6. Photoshop direct line.** Try a plugin and Windows' own way to drive Photoshop; keep the one that is safer and faster. Works on a copy of the file. **Grown on 2026-12-20 into Photoshop Expert**, with our own plugin and a separate repo: the plan and its steps P1 to P6 are in [docs/skills](../../skills/README.md)
 - [ ] **S7. Measure.** Test tasks 13 to 15 (design jobs), by hand, without a skill, and with it
@@ -198,6 +199,16 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] "What the AI saw" in Settings, Privacy (built: live test 304)
 
 **Done when:** a private window beside the front window never reaches a brain, seen on the real screen.
+
+### 16: Sure clicks and speed
+- [x] After a click or typing the window is compared with how it was just before: changed, nothing changed, or cannot tell (built: live tests 305, 306)
+- [x] The same dead click is never done again without a new look; after two it stops and says so (built: live test 306)
+- [x] A closer look at one part of the window (built: live test 307)
+- [x] Ten pretend tasks in `src/hands/sure.rs` that fail when a wrong click is taken for a good one
+- [x] `mikuda try speed`: where the time of a task goes on this computer (built: live test 308)
+- [x] Each task shows its time and how much AI it used (built: live tests 309, 310)
+
+**Done when:** "done" is said only after a look, on the real screen.
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -453,3 +464,5 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | Mac, screens | **Asked for and decided by the user:** Mikuda can go to other screens (full-screen apps, other desktops) at any time; after a task it stays there and waits; it goes back only when told, after the task or in the same request. **Built:** the windows on other screens are in the list, marked for the brain; showing one goes there; "next screen", "previous screen" and "go back to my screen" with no brain, also in Bangla; "... and come back to this screen" at the end of a request. Tests: live 283 to 289. **Not tested:** nothing live, so no real screen was switched. On Windows only the keys are built (windows on other desktops are not listed); on Linux nothing yet, and it was not compiled here. No new library |
 | 2026-12-23 | Issue 2, pull request 1 | **Fixed (issue 2, found and explained by ZoneDK-sudo):** on Windows, with the Desktop last in use and Mikuda's own window in front, everything was refused with "Click the window you mean first". Now looking, opening and switching go on; keys and clicks are still refused. The brain gets no list of what is in Mikuda's own window. Windows also notes sooner that the user left the Desktop. **Taken from pull request 1 (AmeyaP25), as the user chose:** Codex's model and how hard it thinks, a better English hearing model (190 MB, size and SHA-256 checked at its source), "You Tube" and "G mail", words written during a pause while the key is held, and Gemini Live's new screen before the tool's answer. **Not taken:** the new name, the smaller character and bar, the tray icon, the faster cursor, and opening a site before the user is done speaking. **Also fixed:** a test in `ideas.rs` that could not pass on Windows. **Checked:** fmt, clippy, 691 tests, clippy for Windows. No new library. **Not tested:** live tests 290 to 295; nothing was run on a real Windows PC or with real Codex or Gemini |
 | 2026-12-23 | 15 | **Asked for and approved by the user:** a brain sees only the window in front. **Built:** `sight.rs` (what may be seen, and painting the rest), `private.rs` (one list of private windows, shared with Watch mode), `System::layers`, `capture_only`, `page` and `own_title` (a Mac browser marks a private window only there). All pictures for a brain go through `act::look_at`, so there is one place to check. The windows are listed before and after each picture; if they differ it is taken again, at most 5 times, and then nothing is sent. On a Mac ScreenCaptureKit is given only the allowed windows. After an action that went well, a window with 12 or more named things is told in words only, but never a design app. `look` has a new part, `whole`, which asks the user. **Found and fixed:** in a full-screen app the Mac lists the app's hidden toolbar first, and Mikuda took it for the front window. **Changed on purpose:** with only Mikuda's own window in front no picture is sent any more. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 718 tests (22 ignored; a Gemini Live test that depends on time failed once while the Mac was very busy, then passed 16 times). **Not tested:** no real picture was taken yet, as the program that ran the test has no Screen Recording permission; only the list of windows was read on a real Mac. Windows was only compiled; Linux was not compiled here. Whether words only makes work slower or worse is not measured |
+| 2026-12-23 | 16 | **Asked for and approved by the user.** **Built:** the part of the window around a click, compared before and after (up to 0.9 s for slow apps; a blinking cursor counts as nothing, and copy, save and drawing areas as "cannot tell"); dead clicks are not repeated; a click that lands just beside a small thing with the right name goes to its middle; `look` with `closer`; `mikuda try speed`; time and AI use beside each answer and in History. **Not built on purpose:** reading a field's state, as comparing the picture covers it. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 736 tests. **Not tested:** nothing on a real screen; Windows only compiled, Linux not compiled; the counts of Codex, as it is not installed here; `try speed` was not run for real |
+| 2026-12-23 | 12, leftovers | **Asked for by the user:** finish the skills. **Built:** taste by voice; saved steps with blanks (`blanks.rs`), so steps saved for one size work for another, with no typed text kept; a skill as one file, made and added in Settings, Skills; on Windows each menu is opened, read and closed for "learn this app"; Photoshop Expert 0.3.0 pinned. **Found and fixed:** saved steps that stopped halfway because another window came up were called done; now the brain goes on from there. **Safety:** 12f says how each part was built; nothing was loosened. **Size:** no library, only one more part of `windows` switched on. **Checked:** fmt, clippy on Mac and for Windows, 757 tests. **Not tested:** nothing on a real screen or in a real app; the Windows menus were only compiled, never run; Linux not compiled; Get and Update were not run against GitHub |

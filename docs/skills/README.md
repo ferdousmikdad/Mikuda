@@ -54,7 +54,7 @@ Do one step, show the user how to try it, update this table, stop.
 | P3 | Mikuda works in Photoshop by script, and Test | Test shows every command; Stop works in the middle | 🟦 built, and tried in real Photoshop without Mikuda's own window; live tests 252 to 258 are open |
 | P4 | Make banner 1, timed | The user says it is good; times are in section 7 | ⬜ |
 | P5 | The other test banners, in the order of `quality.md`, then 3D, gold, neon and glass text | The first three pass the score | ⬜ |
-| P6 | Get, Update and Remove in the Skills tab; the public repo | A fresh Mikuda gets it all with no terminal | 🟦 Get and Delete are built, live test 263; Update is not |
+| P6 | Get, Update and Remove in the Skills tab; the public repo | A fresh Mikuda gets it all with no terminal | 🟦 Get, Update and Delete are built, live tests 263 and 264 |
 
 **Ask the user before:** creating the GitHub repo, pushing, or publishing a release.
 

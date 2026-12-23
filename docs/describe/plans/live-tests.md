@@ -447,3 +447,16 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 302 | "Compare these two windows, you may see everything" | It asks with Confirm. After your click it sees both; the next request sees only the front one again | ⬜ |
 | 303 | A task with Gemini Live, one in Background, and one from another assistant | Each sees only its own window | ⬜ |
 | 304 | Settings, Privacy, What the AI saw: Show it | The last picture, the same as was sent; after a private window it is not that window | ⬜ |
+| 305 | Ask for a job with several clicks in an app you know | Each click does what it says; the bar never says done when nothing happened | ⬜ |
+| 306 | Ask Mikuda to click something that does nothing, such as a greyed button | It says that nothing changed, does not click it again and again, and tells you plainly | ⬜ |
+| 307 | Ask it to read very small text, or to click a very small icon | It looks closer at that part, and reads or hits it | ⬜ |
+| 308 | `mikuda try speed` with a normal window in front | A short list of where the time goes; nothing is clicked or typed | ⬜ |
+| 309 | Do one task with a brain and one with no brain, then look at the chat and History | Each shows its time; the first shows the AI's use, the second "no AI" | ⬜ |
+| 310 | The same with Codex and with Gemini Live | The use is shown, or "not counted" | ⬜ |
+| 311 | Say "remember that my brand colour is #FF5A36", then ask what it remembers, then for a design, then "forget my brand colour" | It is in Settings, Skills, Your design taste; the design uses it; then it is gone | ⬜ |
+| 312 | In Figma: "make a frame 1080 by 1350", click Keep, then "make a frame 800 by 600" | The second is done with no brain, in the right size | ⬜ |
+| 313 | After 312 say "make a frame 800 by 600 in red" | It goes to the brain; the frame is red | ⬜ |
+| 314 | Open saved-steps.json after 312 | It has `{1 number}` and `{2 number}`, and nothing you typed | ⬜ |
+| 315 | Settings, Skills: open a skill, "Make a file", read it, then "Choose a file" with it, and Add | It is shown whole before Add, comes beside the first one, and is off. After turning it on its steps work; Delete takes them away | ⬜ |
+| 316 | Settings, Skills: Get Photoshop Expert, or Update an older one | Version 0.3.0 is there, and its Test passes | ⬜ |
+| 317 | Windows: "learn this app" in Notepad++ or another app with a menu bar; again, and press Stop in the middle | Each menu opens and closes by itself, nothing in it is chosen, and the list has the commands with their keys. Stop ends it and no menu stays open | ⬜ |

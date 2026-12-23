@@ -1,6 +1,6 @@
 # Skills: Mikuda knows an app the way an expert does
 
-**[new, phase 12]** **Status:** S1 to S4 built (skill files, Settings > Skills, ready-made guides and taste, learning). Direct lines (but for Photoshop) and measuring are not built. The rules are in [safety.md](safety.md), section 12f.
+**[new, phase 12]** **Status:** S1 to S4 built (skill files, Settings > Skills, ready-made guides and taste, learning), and the leftovers: taste by voice, blanks, a skill as a file. Direct lines (but for Photoshop) and measuring are not built. The rules are in [safety.md](safety.md), section 12f.
 
 ## 1. In one minute
 
@@ -19,7 +19,7 @@ Each skill is a folder in Mikuda's folder: `skills/<app>/`.
 |---|---|---|
 | Guide | `guide.md` | Where the menus and panels are, the shortcuts, the usual way to do common jobs. Plain words, short sections with headings, so only the part a job needs is sent |
 | About | `skill.json` | Its name, its programs, words in a browser tab's title, whether it is design work, and on or off |
-| Recipes | `saved-steps.json` for now | Steps that worked, shown under their app. Later with blanks: "export at {size}", "sale banner in {colour}" |
+| Recipes | `saved-steps.json` for now | Steps that worked, shown under their app. With blanks for what came from the request: "make a frame {1 number} by {2 number}" |
 | Taste | `taste.md` | The user's fonts, colours, spacing and style. One shared taste for all design apps, and each app may add its own |
 | Direct line | `line.json` (not built) | Only for apps on the trusted list: which of Mikuda's fixed commands the app takes, and whether it is on. Off at first |
 
@@ -51,9 +51,11 @@ Mikuda tells the user each time it saves something. Nothing is learned in privat
 **[built, 2026-12-23]** How it works now:
 
 - **"Watch me export as PNG"** (said, typed, or in Settings > Skills), do the job once, then "done". The job's words are what the user says later. The steps are shown in the chat with Keep and No.
-- **What cannot be saved, with the reason said:** typed or pasted text, a drag, a click with a key held, a click on something with no name, going to another app, the same thing more than 3 times in a row, more than 30 steps. Recipes with blanks may later allow typed text.
-- **"Learn this app"** or "learn Blender". On a Mac the menus and their shortcuts are read without opening one. On Windows only the buttons and menus that show are read for now. The parts go into the app's guide as "Menu: File" and so on; learning again replaces only those. Menus with the user's own things (recent files, history, bookmarks, windows) are left out.
+- **What cannot be saved, with the reason said:** typed or pasted text, a drag, a click with a key held, a click on something with no name, going to another app, the same thing more than 3 times in a row, more than 30 steps. Only a job the brain did can have typed text, as a blank; see below.
+- **"Learn this app"** or "learn Blender". On a Mac the menus and their shortcuts are read without opening one. On Windows each menu opens and closes by itself while it is read; an app with no menu bar gives only the buttons that show. The parts go into the app's guide as "Menu: File" and so on; learning again replaces only those. Menus with the user's own things (recent files, history, bookmarks, windows) are left out.
 - Not on Linux yet.
+- **Blanks** (`src/blanks.rs`). After "make a frame 1080 by 1350" worked and was kept, "make a frame 800 by 600" is done with no brain. A blank takes a number, a colour, a file format or a text, and only that kind. The very same words come first, then the saved request with the most words in common. A tab or a new line in typed text becomes a key press.
+- **A skill as a file** (`src/skills/share.rs`). "Make a file" in an open skill writes `<app>.mikuda.json` in `shared-skills` in Mikuda's folder and shows it. "Choose a file" reads one: it is shown whole, with what was left out, and is added only on Add, off. An expert skill, which has a script, is not made into a file.
 
 ## 5. Taste
 

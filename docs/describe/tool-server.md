@@ -8,6 +8,8 @@ Phase N4. Lets Claude Code, Codex and others see and use the screen through Miku
 |---|---|---|
 | `look` | Takes a picture of one monitor or all | The picture, its number, monitors, pointer, front window, open windows, and the things in the front window as text |
 | `look` with `measure` | Measures up to 40 places on the screen as it is now, with no model. A point: its colour and how thick the line or shape there is. An area: its main colours with their share, and the size and line thickness of what is drawn on its background | Numbers in real pixels, no picture. Not in Background |
+| `look` with `closer` | One part of the newest picture, bigger, for small text and small things | A picture with its own number; points on it go across that part |
+| `act`, a click or typing | Compares the window just before and after | "Changed", "nothing changed" or "cannot tell". The same dead click is refused until a new look, and after two of them unless the window changed |
 | `act` that pastes SVG code | One part of a design. The bar shows its name (from `<g id="Sidebar">`) while the model still writes it | Only words, no picture: the next part comes at once, and one look at the end is enough |
 | `act` | Does one action from [action-loop.md](action-loop.md), or `steps`: up to 10 in order with one answer (phase F) | Done, refused and why, or waiting for the user |
 | `draw` | Shows circles, boxes, arrows or words, or clears them | Done |
