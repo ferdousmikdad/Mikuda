@@ -1175,7 +1175,7 @@ impl Worker {
         if self.may_act()
             && !kept.repeat_once
             && let Some(front) = self.system.front()
-            && let Some(routine) = self.routines.find(&front.app, request)
+            && let Some(routine) = self.saved_for(&front.app, request)
         {
             match self.replay(kept, request, &routine) {
                 Some((cut, steps)) => {
@@ -1723,7 +1723,7 @@ impl Worker {
             .system
             .front()
             .filter(|front| !self.system.is_ours(front))
-            .and_then(|front| self.routines.find(&front.app, &harder.task))
+            .and_then(|front| self.saved_for(&front.app, &harder.task))
             // A repeat never types.
             .filter(|routine| !routine.steps.iter().any(blanks::types));
         let repeat = if let Some(routine) = saved {
@@ -1801,7 +1801,7 @@ impl Worker {
             };
             // The old saved steps are of no use any more; the new ones are
             // offered.
-            self.routines.drop_one(&app, &harder.task);
+            self.routines.drop_one(&app, &harder.task, None);
             if !settings::private(&*self.system)
                 && self.routines.offer(&app, &harder.task, steps.clone())
             {
@@ -1818,6 +1818,13 @@ impl Worker {
                 Some(&instant),
             );
         }
+    }
+
+    /// The saved steps for this request: the user's own, or those that came
+    /// with a skill that is on.
+    fn saved_for(&self, app: &str, request: &str) -> Option<routines::Routine> {
+        self.routines
+            .find_with(app, request, |skill| self.skills.is_on(skill))
     }
 
     fn forget_routines(&self) {
@@ -1897,7 +1904,7 @@ impl Worker {
             let said = "Done, from the steps that worked before, with no brain.";
             display.say(said);
             self.guard.finish(ticket);
-            self.routines.went(&routine.app, &routine.request, true);
+            self.routines.went(routine, true);
             let took = self.system.now().saturating_sub(start);
             self.story.answered(None, said, took, NO_AI.into());
             self.replayed(kept, request, start, &hands, "finished", Some(said));
@@ -1906,7 +1913,7 @@ impl Worker {
         // The app has changed. The brain is asked once, and what works then
         // is offered in place of these steps.
         self.guard.leave(ticket);
-        self.routines.went(&routine.app, &routine.request, false);
+        self.routines.went(routine, false);
         let why: String = why
             .lines()
             .next()

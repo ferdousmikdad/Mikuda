@@ -238,6 +238,14 @@ pub fn plain_count(pattern: &str) -> usize {
     })
 }
 
+/// Whether one of its blanks takes any words.
+pub fn takes_text(pattern: &str) -> bool {
+    pieces(pattern).is_some_and(|all| {
+        all.iter()
+            .any(|piece| matches!(piece, Piece::Blank(_, Kind::Text)))
+    })
+}
+
 /// Whether a typed step holds nothing but one blank of this request: no text
 /// is ever kept.
 pub fn typed_fine(pattern: &str, text: &str) -> bool {

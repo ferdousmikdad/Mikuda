@@ -58,6 +58,8 @@ use story::{Story, Who};
 const BIGGEST: usize = 16 * 1024;
 /// Only for a picture the user adds for Photoshop, with the right secret.
 const BIGGEST_PICTURE: usize = crate::photoshop::FILE_AT_MOST / 3 * 4 + BIGGEST;
+/// The same for a skill's file: its text as JSON text can be twice as long.
+const BIGGEST_SKILL: usize = crate::skills::share::FILE_AT_MOST * 2 + BIGGEST;
 /// How long one connection may take to send its request.
 const SLOW: Duration = Duration::from_secs(5);
 /// Connections handled at the same time, at most.
@@ -403,9 +405,14 @@ impl Window {
 
     /// How big this request may be.
     fn most(&self, raw: &[u8]) -> usize {
-        let picture = format!("POST /{}/photoshop-file HTTP/", self.secret);
-        if !self.secret.is_empty() && raw.starts_with(picture.as_bytes()) {
+        let is = |what: &str| {
+            let start = format!("POST /{}/{what} HTTP/", self.secret);
+            !self.secret.is_empty() && raw.starts_with(start.as_bytes())
+        };
+        if is("photoshop-file") {
             BIGGEST_PICTURE
+        } else if is("skill-file") {
+            BIGGEST_SKILL
         } else {
             BIGGEST
         }
@@ -845,6 +852,7 @@ impl Window {
                     "app": routine.app,
                     "request": routine.request,
                     "steps": routine.steps.len(),
+                    "skill": routine.skill,
                 })
             })
             .collect();
@@ -861,6 +869,7 @@ impl Window {
                 "steps": routine.steps.len(),
                 "words": routine.steps.iter().map(crate::learn::in_words).collect::<Vec<_>>(),
                 "worked": routine.worked,
+                "skill": routine.skill,
             })
         };
         let mut routines = self.parts.routines.all();
@@ -871,7 +880,10 @@ impl Window {
             .map(|skill| {
                 let recipes: Vec<Value> = routines
                     .iter()
-                    .filter(|routine| skill.has_app(&routine.app))
+                    .filter(|routine| match &routine.skill {
+                        Some(id) => *id == skill.id,
+                        None => skill.has_app(&routine.app),
+                    })
                     .map(shown)
                     .collect();
                 json!({
@@ -889,7 +901,9 @@ impl Window {
             .collect();
         let others: Vec<Value> = routines
             .iter()
-            .filter(|routine| !skills.iter().any(|skill| skill.has_app(&routine.app)))
+            .filter(|routine| {
+                routine.skill.is_none() && !skills.iter().any(|skill| skill.has_app(&routine.app))
+            })
             .map(shown)
             .collect();
         Answer::json(&json!({
@@ -898,6 +912,14 @@ impl Window {
             "skills": list,
             "others": others,
             "waiting": self.parts.routines.waiting().as_ref().map(shown),
+            "incoming": self.parts.skills.incoming().map(|file| json!({
+                "name": file.skill.name,
+                "apps": file.skill.apps,
+                "titles": file.skill.titles,
+                "guide": file.skill.guide,
+                "recipes": file.routines.iter().map(shown).collect::<Vec<_>>(),
+                "left": file.left_out,
+            })),
             "learned": self.parts.skills.waiting().map(|learned| json!({
                 "name": learned.name,
                 "guide": learned.guide,
@@ -1318,7 +1340,10 @@ impl Window {
                     return Answer::text(400, "Broken request.");
                 };
                 let text = |name: &str| asked.get(name).and_then(Value::as_str).unwrap_or("");
-                self.parts.routines.drop_one(text("app"), text("request"));
+                let skill = asked.get("skill").and_then(Value::as_str);
+                self.parts
+                    .routines
+                    .drop_one(text("app"), text("request"), skill);
                 Answer::text(200, "")
             }
             // Only a click on Keep keeps the steps that worked (12f).
@@ -1404,7 +1429,45 @@ impl Window {
                 answered(shown)
             }
             ("taste-save", text) => answered(self.parts.skills.write_taste(text)),
-            ("skill-delete", id) => answered(self.parts.skills.delete(id)),
+            ("skill-delete", id) => {
+                let gone = self.parts.skills.delete(id);
+                if gone.is_ok() {
+                    self.parts.routines.drop_skill(id);
+                }
+                answered(gone)
+            }
+            // A skill as one file: made and shown in its folder.
+            ("skill-file-make", id) => {
+                match self.parts.skills.make_file(id, &self.parts.routines) {
+                    Ok((file, left)) => {
+                        // Not shown only means the user opens the folder.
+                        let _ = system.files().map(|files| files.show(&file));
+                        let left = match left {
+                            0 => String::new(),
+                            n => format!(" {n} saved steps look private, so they are not in it."),
+                        };
+                        Answer::text(
+                            200,
+                            &format!(
+                                "Made {}.{left} Your taste is not in it. Read it before you give \
+                                 it to someone: saved steps can name your windows.",
+                                file.display()
+                            ),
+                        )
+                    }
+                    Err(why) => Answer::text(409, &why),
+                }
+            }
+            // One from someone else: read and shown, added only on Add, off.
+            ("skill-file", text) => answered(self.parts.skills.bring(text)),
+            ("skill-file-add", _) => match self.parts.skills.add_incoming(&self.parts.routines) {
+                Ok(id) => Answer::text(200, &id),
+                Err(why) => Answer::text(409, &why),
+            },
+            ("skill-file-drop", _) => {
+                self.parts.skills.drop_incoming();
+                Answer::text(200, "")
+            }
             ("skill-show", id) => {
                 let Some(file) = self.parts.skills.guide_file(id) else {
                     return Answer::text(404, "That skill is not there any more.");

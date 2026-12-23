@@ -767,6 +767,13 @@ body.quick .ways button svg { display: none; }
           <input id="newskillapps" placeholder="blender" maxlength="120">
           <div class="tools roomy"><button type="button" id="newskill">Add</button></div>
         </div>
+        <h3>Add a skill from a file</h3>
+        <div class="card addskill">
+          <p class="quiet small">A skill someone gave you, as one file. You read it first. It is added only if you click Add, and it is off until you turn it on.</p>
+          <input id="skillfile" type="file" accept=".json,application/json" aria-label="Choose a skill file" hidden>
+          <div class="tools roomy"><button type="button" id="skillpick">Choose a file</button></div>
+          <div id="skillin" hidden></div>
+        </div>
         <h3>Saved steps in other apps</h3>
         <div class="card" id="skillothers"></div>
       </section>
@@ -1441,7 +1448,7 @@ function showSaved() {
     forget.className = "danger plain";
     forget.textContent = "Forget";
     forget.addEventListener("click", async () => {
-      if (await post("routine-forget", JSON.stringify({ app: routine.app, request: routine.request }))) { loadSaved(); }
+      if (await post("routine-forget", JSON.stringify({ app: routine.app, request: routine.request, skill: routine.skill }))) { loadSaved(); }
     });
     const sub = document.createElement("span");
     sub.className = "sub";
@@ -2918,7 +2925,7 @@ function recipeRow(routine) {
   forget.type = "button";
   forget.setAttribute("aria-label", "Forget: " + asSaid(routine.request));
   forget.addEventListener("click", async () => {
-    if (await change("routine-forget", JSON.stringify({ app: routine.app, request: routine.request })) != null) { loadSkills(); loadSaved(); }
+    if (await change("routine-forget", JSON.stringify({ app: routine.app, request: routine.request, skill: routine.skill })) != null) { loadSkills(); loadSaved(); }
   });
   row.append(forget);
   return row;
@@ -3063,6 +3070,33 @@ async function teach(box, start) {
 }
 $("watchme").addEventListener("click", () => teach("watchname", "watch me "));
 $("learnapp").addEventListener("click", () => teach("learnname", "learn "));
+/* A skill from a file, shown whole before it is added. */
+function showIncoming(file) {
+  const box = $("skillin");
+  box.replaceChildren();
+  box.hidden = !file;
+  if (!file) { return; }
+  box.append(el("p", null, file.name + ", for " + [...file.apps, ...file.titles].join(", ")));
+  box.append(el("label", null, "Its guide"));
+  const guide = el("div", "learned", file.guide || "Empty.");
+  guide.tabIndex = 0;
+  box.append(guide);
+  if (file.recipes.length) { box.append(el("label", null, "Its saved steps")); }
+  for (const one of file.recipes) { box.append(el("p", "small", "\"" + asSaid(one.request) + "\""), stepList(one.words)); }
+  if (file.left.length) { box.append(el("label", null, "Left out"), stepList(file.left)); }
+  const tools = el("div", "tools roomy");
+  const add = el("button", "main small", "Add");
+  add.type = "button";
+  add.addEventListener("click", async () => {
+    const id = await change("skill-file-add");
+    if (id != null) { skillOpen = id; loadSkills(); loadSaved(); }
+  });
+  const no = el("button", "plain small", "No");
+  no.type = "button";
+  no.addEventListener("click", async () => { if (await change("skill-file-drop") != null) { loadSkills(); } });
+  tools.append(add, no);
+  box.append(tools);
+}
 async function loadSkills() {
   loadAgents();
   const list = $("skilllist");
@@ -3111,6 +3145,7 @@ async function loadSkills() {
     all.tabIndex = 0;
     guideWait.append(line, all);
   }
+  showIncoming(got.incoming);
   $("watchme").disabled = got.watching;
   for (const skill of got.skills) {
     const card = el("div", "card");
@@ -3161,10 +3196,19 @@ async function loadSkills() {
       const show = el("button", "small", "Show the file");
       show.type = "button";
       show.addEventListener("click", () => change("skill-show", skill.id));
-      tools.append(save, show, sureButton("Delete", async () => {
+      const give = el("button", "small", "Make a file");
+      give.type = "button";
+      give.title = "This skill and its saved steps as one file, to give to someone. Your taste is not in it.";
+      give.addEventListener("click", async () => {
+        const said = await change("skill-file-make", skill.id);
+        if (said != null) { made.textContent = said; }
+      });
+      const made = el("p", "quiet small");
+      made.setAttribute("role", "status");
+      tools.append(save, show, give, sureButton("Delete", async () => {
         if (await change("skill-delete", skill.id) != null) { skillOpen = ""; loadSkills(); loadPhotoshop(); }
       }));
-      body.append(guideLabel, guide, tasteLabel, taste, tools);
+      body.append(guideLabel, guide, tasteLabel, taste, tools, made);
       if (skill.recipes.length) { body.append(el("label", null, "Saved steps, done again with no brain")); }
       for (const routine of skill.recipes) { body.append(recipeRow(routine)); }
       card.append(body);
@@ -3183,6 +3227,14 @@ async function loadSkills() {
 }
 $("tastesave").addEventListener("click", async () => {
   if (await change("taste-save", $("tastebox").value) != null) { flash($("tastesave")); }
+});
+$("skillpick").addEventListener("click", () => $("skillfile").click());
+$("skillfile").addEventListener("change", async () => {
+  const file = $("skillfile").files[0];
+  $("skillfile").value = "";
+  if (!file) { return; }
+  if (file.size > 256 * 1024) { $("setupnote").textContent = "That file is too big for a skill."; return; }
+  if (await change("skill-file", await file.text()) != null) { loadSkills(); }
 });
 $("newskill").addEventListener("click", async () => {
   const id = await change("skill-new", JSON.stringify({ name: $("newskillname").value, apps: $("newskillapps").value }));

@@ -43,6 +43,9 @@ pub struct Routine {
     pub worked: u32,
     /// How often it failed since it last worked.
     pub failed: u32,
+    /// The skill whose file it came with. It works only while that one is
+    /// on. `None` for the user's own.
+    pub skill: Option<String>,
 }
 
 /// The request's words, as a routine is found by them.
@@ -97,6 +100,7 @@ impl Routine {
             steps,
             worked: 0,
             failed: 0,
+            skill: None,
         };
         let fine = !routine.request.is_empty()
             && !routine.steps.is_empty()
@@ -109,23 +113,39 @@ impl Routine {
     }
 
     /// Whether it is the one stored under this request.
-    fn is(&self, app: &str, request: &str) -> bool {
-        self.app == app.to_lowercase()
+    fn is(&self, app: &str, request: &str, skill: Option<&str>) -> bool {
+        self.skill.as_deref() == skill
+            && self.app == app.to_lowercase()
             && (self.request == request
                 || !blanks::has(&self.request) && self.request == key(request))
     }
 
     fn to_json(&self) -> Value {
-        json!({
+        let mut all = json!({
             "app": self.app,
             "request": self.request,
             "steps": self.steps,
             "worked": self.worked,
             "failed": self.failed,
-        })
+        });
+        if let Some(skill) = &self.skill {
+            all["skill"] = json!(skill);
+        }
+        all
     }
 
-    fn from_json(value: &Value) -> Option<Self> {
+    /// As one that was never used, of no skill.
+    pub fn fresh(self) -> Self {
+        Self {
+            worked: 0,
+            failed: 0,
+            skill: None,
+            ..self
+        }
+    }
+
+    /// Read one, if it keeps the rules.
+    pub fn from_json(value: &Value) -> Option<Self> {
         let text = |name: &str| value.get(name)?.as_str().map(str::to_lowercase);
         let count = |name: &str| {
             let count = value.get(name).and_then(Value::as_u64).unwrap_or(0);
@@ -150,6 +170,7 @@ impl Routine {
             steps,
             worked: count("worked"),
             failed: count("failed"),
+            skill: value.get("skill").and_then(Value::as_str).map(Into::into),
         })
     }
 }
@@ -197,13 +218,38 @@ impl Routines {
         let _ = settings::write_safely(file, &text);
     }
 
-    /// The routine for this request in this app, its blanks filled from the
-    /// request. The very same words come first, then the one with most words
-    /// in common.
+    /// The routine for this request in this app, of the user's own.
+    #[cfg(test)]
     pub fn find(&self, app: &str, request: &str) -> Option<Routine> {
+        self.find_with(app, request, |_| false)
+    }
+
+    /// The routine for this request in this app, its blanks filled from the
+    /// request. The user's own come before those of the skills that are on.
+    pub fn find_with(
+        &self,
+        app: &str,
+        request: &str,
+        on: impl Fn(&str) -> bool,
+    ) -> Option<Routine> {
+        self.of(app, request, |skill| skill.is_none())
+            .or_else(|| self.of(app, request, |skill| skill.is_some_and(&on)))
+    }
+
+    /// The very same words come first, then the one with most words in
+    /// common.
+    fn of(
+        &self,
+        app: &str,
+        request: &str,
+        whose: impl Fn(Option<&str>) -> bool,
+    ) -> Option<Routine> {
         let (app, words) = (app.to_lowercase(), key(request));
         let list = self.lock();
-        let here = || list.iter().filter(|routine| routine.app == app);
+        let here = || {
+            list.iter()
+                .filter(|routine| routine.app == app && whose(routine.skill.as_deref()))
+        };
         if let Some(same) = here().find(|routine| routine.request == words) {
             return Some(same.clone());
         }
@@ -265,7 +311,7 @@ impl Routines {
 
     fn store(&self, routine: Routine) {
         let mut list = self.lock();
-        list.retain(|old| !(old.app == routine.app && old.request == routine.request));
+        list.retain(|old| !old.is(&routine.app, &routine.request, None));
         list.push(routine);
         if list.len() > KEPT_AT_MOST {
             list.remove(0);
@@ -273,12 +319,34 @@ impl Routines {
         self.save(&list);
     }
 
-    /// Note how a replay went, by the request it is stored under. One that fails twice in a row is forgotten:
+    /// Whether so many more can be kept without losing one.
+    pub fn room_for(&self, more: usize) -> bool {
+        self.count() + more <= KEPT_AT_MOST
+    }
+
+    /// Keep the steps that came with a skill's file.
+    pub fn add_for(&self, skill: &str, theirs: Vec<Routine>) {
+        let mut list = self.lock();
+        list.extend(theirs.into_iter().map(|routine| Routine {
+            skill: Some(skill.into()),
+            ..routine
+        }));
+        self.save(&list);
+    }
+
+    /// That skill was deleted: what came with it goes too.
+    pub fn drop_skill(&self, skill: &str) {
+        let mut list = self.lock();
+        list.retain(|old| old.skill.as_deref() != Some(skill));
+        self.save(&list);
+    }
+
+    /// Note how a replay went. One that fails twice in a row is forgotten:
     /// the app has changed, and nobody kept a better way.
-    pub fn went(&self, app: &str, request: &str, well: bool) {
+    pub fn went(&self, routine: &Routine, well: bool) {
         let mut list = self.lock();
         for old in list.iter_mut() {
-            if old.is(app, request) {
+            if old.is(&routine.app, &routine.request, routine.skill.as_deref()) {
                 if well {
                     old.worked = old.worked.saturating_add(1);
                     old.failed = 0;
@@ -292,9 +360,9 @@ impl Routines {
     }
 
     /// The user forgets it, or it is of no use any more.
-    pub fn drop_one(&self, app: &str, request: &str) {
+    pub fn drop_one(&self, app: &str, request: &str, skill: Option<&str>) {
         let mut list = self.lock();
-        list.retain(|old| !old.is(app, request));
+        list.retain(|old| !old.is(app, request, skill));
         self.save(&list);
     }
 
@@ -386,7 +454,7 @@ mod tests {
                 .len(),
             1
         );
-        again.drop_one("photoshop", "export this as png");
+        again.drop_one("photoshop", "export this as png", None);
         assert!(again.find("photoshop", "export this as png").is_none());
     }
 
@@ -396,14 +464,15 @@ mod tests {
         let routines = Routines::new(&desk);
         assert!(routines.keep("figma", "export it", steps()));
         let now = || Routines::new(&desk).find("figma", "export it");
-        routines.went("Figma", "Export it!", true);
-        routines.went("figma", "export it", false);
+        let routine = routines.find("Figma", "Export it!").unwrap();
+        routines.went(&routine, true);
+        routines.went(&routine, false);
         assert_eq!(now().map(|one| (one.worked, one.failed)), Some((1, 1)));
         // It worked again, so the failure is forgiven.
-        routines.went("figma", "export it", true);
-        routines.went("figma", "export it", false);
+        routines.went(&routine, true);
+        routines.went(&routine, false);
         assert_eq!(now().map(|one| (one.worked, one.failed)), Some((2, 1)));
-        routines.went("figma", "export it", false);
+        routines.went(&routine, false);
         assert_eq!(now(), None);
     }
 
@@ -461,14 +530,14 @@ mod tests {
         let found = again.find("figma", "make a frame 800 by 600").unwrap();
         assert_eq!(found.steps[1], typed("800"));
         assert_eq!(found.steps[3], typed("600"));
-        again.went(&found.app, &found.request, true);
+        again.went(&found, true);
         assert_eq!(again.all()[0].worked, 1);
         // The very same words win over a blank, and more words over fewer.
         let one = |keys: &str| vec![json!({"action": "keys", "keys": keys}), typed("9")];
         assert!(again.keep("figma", "make a frame 9 by 600", one("a")));
         let found = again.find("figma", "make a frame 5 by 600").unwrap();
         assert_eq!(found.request, "make a frame {1 number} by 600");
-        again.drop_one("figma", "make a frame {1 number} by 600");
+        again.drop_one("figma", "make a frame {1 number} by 600", None);
         assert_eq!(again.count(), 1);
         // A file changed by hand cannot bring a text in.
         std::fs::write(

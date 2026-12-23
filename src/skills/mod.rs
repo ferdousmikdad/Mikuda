@@ -18,6 +18,7 @@ use sha2::{Digest, Sha256};
 use crate::{learn, memory, settings, system::Front, system::System, trail::BROWSERS};
 
 pub mod get;
+pub mod share;
 pub mod taste;
 #[cfg(test)]
 mod tests;
@@ -197,6 +198,8 @@ pub struct Skills {
     writing: Mutex<()>,
     /// What was read from an app, kept only after a click on Keep.
     waiting: Mutex<Option<Learned>>,
+    /// A skill read from a file, added only after a click on Add.
+    incoming: Mutex<Option<share::Incoming>>,
 }
 
 /// A guide read from an app's menus, waiting for Keep.
@@ -218,6 +221,7 @@ impl Skills {
             folder: system.data_folder().map(|folder| folder.join(FOLDER)),
             writing: Mutex::default(),
             waiting: Mutex::default(),
+            incoming: Mutex::default(),
         };
         skills.put_down_ready();
         skills
@@ -230,6 +234,7 @@ impl Skills {
             folder: None,
             writing: Mutex::default(),
             waiting: Mutex::default(),
+            incoming: Mutex::default(),
         }
     }
 

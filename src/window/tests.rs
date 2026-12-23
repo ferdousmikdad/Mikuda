@@ -715,6 +715,9 @@ fn skills_and_keep_in_the_window_need_a_real_press() {
         ("taste-save", "Poppins"),
         ("skill-delete", "figma"),
         ("guide-keep", ""),
+        ("skill-file", "{}"),
+        ("skill-file-add", ""),
+        ("skill-file-make", "figma"),
     ] {
         assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
     }
@@ -730,6 +733,25 @@ fn skills_and_keep_in_the_window_need_a_real_press() {
     assert_eq!(window.answer(&post(&at("routine-keep"), "")).status, 404);
     assert!(window.parts.routines.find("figma", "export it").is_some());
     assert_eq!(window.answer(&post(&at("skill-on"), on)).status, 200);
+    // A skill from a file: shown first, added only on Add, and off.
+    let file = r#"{"mikuda_skill":1,"name":"Zed","apps":["zed"],"guide":"Zed.",
+        "steps":[{"app":"zed","request":"save","steps":[{"action":"keys","keys":"Ctrl+S"}]}]}"#;
+    assert_eq!(window.answer(&post(&at("skill-file"), "{}")).status, 409);
+    assert_eq!(window.answer(&post(&at("skill-file"), file)).status, 200);
+    let got = shown(&window);
+    assert_eq!(got["incoming"]["recipes"][0]["words"][0], "Press Ctrl+S");
+    assert!(!got["skills"].to_string().contains("Zed"));
+    assert_eq!(window.answer(&post(&at("skill-file-add"), "")).status, 200);
+    assert_eq!(window.answer(&post(&at("skill-file-add"), "")).status, 409);
+    let got = shown(&window);
+    let zed = got["skills"].as_array().unwrap().last().unwrap();
+    assert_eq!(
+        (&zed["on"], &zed["recipes"][0]["skill"]),
+        (&json!(false), &json!("zed"))
+    );
+    // Deleted: its steps go too.
+    assert_eq!(window.answer(&post(&at("skill-delete"), "zed")).status, 200);
+    assert_eq!(window.parts.routines.count(), 1);
     let got = shown(&window);
     let figma = &got["skills"][0];
     assert_eq!(figma["on"], true);
