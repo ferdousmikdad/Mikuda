@@ -252,6 +252,19 @@ mod tests {
         assert!(newer(&json!({"message": "Not Found"}), "1.0.0", FILE).is_none());
     }
 
+    /// Only reads the public page. By hand:
+    /// `cargo test the_real_page -- --ignored --nocapture`
+    #[test]
+    #[ignore = "asks GitHub"]
+    fn the_real_page_has_what_is_needed() {
+        let answer = ask().expect("GitHub answered");
+        for file in ["Mikuda-Setup.exe", "Mikuda.dmg"] {
+            let found = newer(&answer, "0.0.1", file).expect(file);
+            println!("{found:?}");
+        }
+        println!("newer than this one: {:?}", newer(&answer, HERE, FILE));
+    }
+
     #[test]
     fn it_asks_once_a_day_and_never_in_private_mode_or_when_off() {
         let home = tempfile::tempdir().unwrap();
