@@ -386,6 +386,7 @@ fn plain_instant(rig: &Rig) -> Instant {
 #[test]
 fn one_clear_name_on_the_screen_is_clicked_with_no_brain() {
     let rig = setup();
+    rig.desk.reacts();
     rig.desk.world().things = vec![
         video(
             "Funny Cats Compilation 2024",
@@ -476,6 +477,7 @@ fn listed(name: &str) -> crate::system::Thing {
 fn saved_steps_are_done_again_with_no_brain() {
     use crate::routines::Routines;
     let rig = setup();
+    rig.desk.reacts();
     rig.desk.world().things = vec![listed("Export")];
     let steps = vec![
         serde_json::json!({"action": "keys", "keys": "Ctrl+Shift+E"}),
@@ -498,6 +500,28 @@ fn saved_steps_are_done_again_with_no_brain() {
             .any(|line| line.text.contains("with no brain"))
     );
     assert_eq!(rig.guard.state(), State::Ready);
+}
+
+#[test]
+fn nothing_is_called_done_when_nothing_changed() {
+    let rig = setup();
+    rig.desk.world().things = vec![video("Funny Cats", "https://youtube.com/watch?v=1", 200)];
+    worker(&rig, plain_instant(&rig), "open funny cats");
+    let said = rig.screen.said.lock().unwrap().clone();
+    assert!(
+        said.iter().any(|s| s.contains("but nothing changed")),
+        "{said:?}"
+    );
+    assert!(!said.iter().any(|s| s.starts_with("Opened")), "{said:?}");
+    // Saved steps that end in nothing go to the brain.
+    let rig = setup();
+    rig.desk.world().things = vec![listed("Export")];
+    let steps = vec![serde_json::json!({"action": "click", "name": "Export"})];
+    let kept = crate::routines::Routines::new(&*rig.desk);
+    assert!(kept.keep("notepad", "export the picture for the web", steps));
+    worker(&rig, rig_instant(&rig), "export the picture for the web");
+    let said = rig.screen.said.lock().unwrap().clone();
+    assert!(!said.iter().any(|s| s.contains("Done")), "{said:?}");
 }
 
 #[test]

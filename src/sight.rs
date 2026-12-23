@@ -267,6 +267,28 @@ fn family(layers: &[Layer], front: &Front) -> Option<Vec<bool>> {
     )
 }
 
+/// The front window's own layers, and the places where something that is not
+/// its own lies over it.
+pub fn around(system: &dyn System, front: &Front) -> Option<(Vec<Layer>, Vec<Rect>)> {
+    let layers = system.layers()?;
+    let own = family(&layers, front)?;
+    let at = layers.iter().position(|layer| layer.id == front.id)?;
+    let over = layers
+        .iter()
+        .zip(&own)
+        .take(at)
+        .filter(|(_, own)| !**own)
+        .map(|(layer, _)| layer.area)
+        .collect();
+    let own = layers
+        .into_iter()
+        .zip(own)
+        .filter(|(_, own)| *own)
+        .map(|(layer, _)| layer)
+        .collect();
+    Some((own, over))
+}
+
 fn as_front(layer: &Layer) -> Front {
     Front {
         id: layer.id.clone(),

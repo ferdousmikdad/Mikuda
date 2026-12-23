@@ -274,7 +274,7 @@ impl Hands {
         let mut before: Option<Page> = None;
         loop {
             self.guard.wait(ticket, MOVES_WITHIN)?;
-            let Seen { shot, picture } = act::look(&self.guard, ticket)?;
+            let Seen { shot, picture, .. } = act::look(&self.guard, ticket)?;
             let found = Page::find(at, colour, &shot, &picture);
             if let (Some(a), Some(b)) = (&before, &found)
                 && (a.left, a.top, a.scale) == (b.left, b.top, b.scale)

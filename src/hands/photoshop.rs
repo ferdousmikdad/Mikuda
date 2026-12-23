@@ -306,6 +306,7 @@ impl Hands {
             text: text.chars().take(TEXT_AT_MOST).collect(),
             pictures,
             failed,
+            effect: None,
         })
     }
 }

@@ -29,7 +29,7 @@ use std::{
 };
 
 use crate::{
-    act::{self, Action},
+    act::{self, Action, Effect},
     door::Service,
     guard::{Guard, Ticket, Trouble},
     hands::{self, Call, Hands, Pointing},
@@ -546,6 +546,10 @@ fn about(acts: bool, main: &str) -> String {
          comes back; many apps also have a command search (such as Ctrl+Shift+P, Alt+Q or F1). \
          Steps that work are saved and done again next time with no brain, so use keys and \
          clicks by name where you can.\n\
+         - After a click or typing Mikuda tells you whether the window changed. Say that \
+         something is done only when the screen shows it. If nothing changed twice, stop clicking \
+         there: try another way, or say plainly that it did not work. For small text or small \
+         things, look with closer.\n\
          - Name what you click by its real label. If the open windows make clear what is meant, \
          use that.\n\
          - A longer job on files in one folder, such as sorting a folder, a report from the \
@@ -1821,6 +1825,8 @@ impl Worker {
         display.title(request);
         display.step("Doing it from saved steps…");
         let mut failed = None;
+        // The last step did nothing that shows.
+        let mut nothing = false;
         for chunk in routine.steps.chunks(hands::STEPS_AT_MOST) {
             let call = hands::read(
                 "act",
@@ -1831,13 +1837,16 @@ impl Worker {
                     failed = Some(answer.text);
                     break;
                 }
-                Ok(_) => {}
+                Ok(answer) => nothing = answer.effect == Some(Effect::Nothing),
                 // Stopped or taken over: that is the user's answer.
                 Err(_) => {
                     self.replayed(kept, request, start, &hands, "stopped", None);
                     return None;
                 }
             }
+        }
+        if nothing && failed.is_none() {
+            failed = Some("nothing changed after the last step".into());
         }
         let Some(why) = failed else {
             self.come_back(ticket);
@@ -2322,7 +2331,12 @@ impl Worker {
                     kept.learned = Some(hands.recorded());
                 }
                 self.come_back(ticket);
-                said = format!("Opened \"{shown}\".");
+                // Never say that it opened when nothing shows it.
+                said = if answer.effect == Some(Effect::Nothing) {
+                    format!("I clicked \"{shown}\", but nothing changed.")
+                } else {
+                    format!("Opened \"{shown}\".")
+                };
                 display.say(&said);
                 self.guard.finish(ticket);
                 let took = self.system.now().saturating_sub(start);

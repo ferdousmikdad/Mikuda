@@ -12,7 +12,7 @@ use std::{
 use serde_json::{Map, Value, json};
 
 use crate::{
-    act::{self, Action, Point, Request, Seen},
+    act::{self, Action, Effect, Point, Request, Seen},
     craft,
     guard::{Display, Drawing, Guard, Shape, Shot, State, Ticket, Trouble},
     input::{Button, Key, combination},
@@ -102,6 +102,8 @@ pub enum Call {
         size: Option<u32>,
         /// The brain needs the whole screen: the user is asked.
         whole: bool,
+        /// Only this part of the newest picture, bigger: two corners.
+        closer: Option<(Point, Point)>,
     },
     /// Exact colours and sizes on the screen as it is now.
     Measure {
@@ -172,6 +174,8 @@ pub struct Answer {
     /// JPEG files.
     pub pictures: Vec<Vec<u8>>,
     pub failed: bool,
+    /// What the last click or typing did, if that was looked at.
+    pub effect: Option<Effect>,
 }
 
 impl Answer {
@@ -234,6 +238,7 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
                     "monitor": part("string", "A monitor's number such as \"1\", or \"all\". Leave out for the one with the front window."),
                     "whole": part("boolean", "Pictures show only the window in front; the rest is grey. true asks the user, once for this task, to let you see the whole screen. Only when the job needs two windows or the desktop at once."),
                     "size": part("integer", "Longest side of the picture in pixels, 256 or more. Smaller is faster. Use 1568 when the job is about how something looks."),
+                    "closer": part("string", "Look closer at one part of the newest picture, for small text or small things: left, top, right, bottom, such as \"0.1 0.2 0.4 0.5\". The answer is a picture of its own with its own number; points on it go from 0 to 1 across that part."),
                     "measure": {
                         "type": "array",
                         "description": "Instead of a picture, get exact numbers in real pixels for up to 40 places of the newest picture. A point \"0.512 0.300\" gives its colour and how thick the line or shape there is. An area \"0.1 0.2 0.4 0.5\" (left, top, right, bottom) gives its main colours with their share, and the size and line thickness of what is drawn on its background, such as the height of a text and how bold it is.",
@@ -469,7 +474,7 @@ pub fn read(tool: &str, input: &Value) -> Result<Call, String> {
     });
     match tool {
         "look" => {
-            parts.only("look", &["monitor", "size", "measure", "whole"])?;
+            parts.only("look", &["monitor", "size", "measure", "whole", "closer"])?;
             let which = match parts.maybe_text("monitor")? {
                 None => Which::Front,
                 Some("all") => Which::All,
@@ -502,7 +507,16 @@ pub fn read(tool: &str, input: &Value) -> Result<Call, String> {
                 None => false,
                 Some(value) => value.as_bool().ok_or("\"whole\" is true or false.")?,
             };
-            Ok(Call::Look { which, size, whole })
+            let closer = parts.maybe_text("closer")?.map(corners).transpose()?;
+            if closer.is_some() && (whole || parts.get("monitor").is_some()) {
+                return Err("\"closer\" is about the newest picture: leave out the rest.".into());
+            }
+            Ok(Call::Look {
+                which,
+                size,
+                whole,
+                closer,
+            })
         }
         "act" => read_act(&parts),
         "job" => {
@@ -525,6 +539,24 @@ pub fn read(tool: &str, input: &Value) -> Result<Call, String> {
             })
         }
         _ => Err("There is no such tool.".into()),
+    }
+}
+
+/// "0.1 0.2 0.4 0.5": left, top, right, bottom.
+fn corners(text: &str) -> Result<(Point, Point), String> {
+    let numbers: Vec<f32> = text
+        .split([' ', ','])
+        .filter(|word| !word.is_empty())
+        .map(|word| word.parse().ok())
+        .collect::<Option<_>>()
+        .unwrap_or_default();
+    match numbers[..] {
+        [left, top, right, bottom]
+            if numbers.iter().all(|n| (0.0..=1.0).contains(n)) && left < right && top < bottom =>
+        {
+            Ok(((left, top), (right, bottom)))
+        }
+        _ => Err("Give \"closer\" as left, top, right, bottom, from 0 to 1.".into()),
     }
 }
 
@@ -963,15 +995,23 @@ pub fn open_windows(guard: &Guard) -> String {
 
 fn facts(guard: &Guard, shot: &Shot) -> String {
     let number = |id: &str| shot.monitors.iter().position(|m| m.id == id).unwrap_or(0) + 1;
-    let mut text = format!(
-        "Picture {} shows monitor {} of {}.",
-        shot.id,
-        number(&shot.monitor.id),
-        shot.monitors.len()
-    );
+    let mut text = if shot.part.is_some() {
+        format!(
+            "Picture {} is a closer look at one part of the screen. Points on it go from 0 to 1 \
+             across this part only.",
+            shot.id
+        )
+    } else {
+        format!(
+            "Picture {} shows monitor {} of {}.",
+            shot.id,
+            number(&shot.monitor.id),
+            shot.monitors.len()
+        )
+    };
     let (x, y) = guard.system().pointer();
-    if shot.monitor.area.contains(x, y) {
-        let (x, y) = shot.monitor.part(x, y);
+    if shot.area().contains(x, y) {
+        let (x, y) = shot.point((x, y));
         text += &format!(" The pointer is at x {x:.3}, y {y:.3}.");
     }
     match &shot.front {
@@ -1063,7 +1103,7 @@ fn list_of(shot: &Shot, things: Vec<Thing>, title: &str) -> Listed {
         let (x, y) = thing.area.middle();
         // Menus may lie outside the window, on a Mac always.
         let inside = front.area.contains(x, y) || thing.kind == "menu item";
-        if !shot.monitor.area.contains(x, y) || !inside {
+        if !shot.area().contains(x, y) || !inside {
             continue;
         }
         listed.found.push(thing.clone());
@@ -1074,7 +1114,7 @@ fn list_of(shot: &Shot, things: Vec<Thing>, title: &str) -> Listed {
         {
             continue;
         }
-        let (x, y) = shot.monitor.part(x, y);
+        let (x, y) = shot.point((x, y));
         let shown = if name.is_empty() {
             "(no name)".to_string()
         } else {
@@ -1141,6 +1181,42 @@ pub struct Glance {
     pub found: Vec<Thing>,
 }
 
+/// A click after which nothing in the window changed.
+struct Fruitless {
+    window: String,
+    /// Where on the screen, and how: button, times and held keys.
+    at: (i32, i32),
+    /// A click this close is the same one.
+    near: i32,
+    how: String,
+    tries: u32,
+    /// Not again before a new look.
+    waits: bool,
+}
+
+/// This many times one click may do nothing, unless the window changed since.
+const FRUITLESS_AT_MOST: u32 = 2;
+/// And never more often than this in one piece of work.
+const FRUITLESS_EVER: u32 = 4;
+/// A click this close to the last one is the same click, in points.
+const SAME_CLICK: i32 = 8;
+/// How far outside a small thing a click may land and still mean it, in
+/// points.
+const JUST_BESIDE: i32 = 24;
+
+/// What the brain hears about its click or typing.
+fn told(effect: Option<Effect>) -> &'static str {
+    match effect {
+        None => "",
+        Some(Effect::Changed) => "The window changed after it. ",
+        Some(Effect::Nothing) => {
+            "But nothing in the window changed, so it most likely did not work. Never say it is \
+             done. Look, then try another way: the same click again may not help. "
+        }
+        Some(Effect::CannotTell) => "I cannot tell whether the window changed: check it yourself. ",
+    }
+}
+
 /// The hands for one piece of work.
 pub struct Hands {
     guard: Arc<Guard>,
@@ -1167,6 +1243,10 @@ pub struct Hands {
     /// app they began in. `None` once one cannot be saved.
     recorded: Mutex<Option<Vec<Value>>>,
     recorded_app: Mutex<Option<String>>,
+    /// Clicks after which nothing changed.
+    fruitless: Mutex<Vec<Fruitless>>,
+    /// The newest list of things, and the picture it belongs to.
+    newest: Mutex<(u64, Vec<Thing>)>,
     /// How long Windows took for the lists of things, and how many.
     listing: Mutex<(Duration, u32)>,
     /// The page a design is being made on.
@@ -1184,6 +1264,15 @@ pub struct Hands {
     /// A job the brain offered: its task and folder. The user is asked
     /// once the brain is done.
     offer: Mutex<Option<(String, Option<String>)>>,
+}
+
+impl Fruitless {
+    fn is(&self, other: &Self) -> bool {
+        self.window == other.window
+            && self.how == other.how
+            && (self.at.0 - other.at.0).abs() <= self.near
+            && (self.at.1 - other.at.1).abs() <= self.near
+    }
 }
 
 impl Hands {
@@ -1204,6 +1293,8 @@ impl Hands {
             done: Mutex::new(Vec::new()),
             recorded: Mutex::new(Some(Vec::new())),
             recorded_app: Mutex::new(None),
+            fruitless: Mutex::new(Vec::new()),
+            newest: Mutex::new((0, Vec::new())),
             listing: Mutex::new((Duration::ZERO, 0)),
             pointing: None,
             behind: None,
@@ -1246,6 +1337,7 @@ impl Hands {
         let mut listing = self.listing.lock().unwrap_or_else(|e| e.into_inner());
         listing.0 += took;
         listing.1 += 1;
+        *self.newest.lock().unwrap_or_else(|e| e.into_inner()) = (shot.id, listed.found.clone());
         listed
     }
 
@@ -1397,7 +1489,7 @@ impl Hands {
             return Ok(Answer::failed(HAND_OVER));
         }
         let answer = self.run_one(ticket, call)?;
-        if answer.failed {
+        if answer.failed || answer.effect == Some(Effect::Nothing) {
             self.failures.fetch_add(1, Ordering::Relaxed);
         }
         Ok(answer)
@@ -1440,7 +1532,31 @@ impl Hands {
             ));
         }
         match call {
-            Call::Look { which, size, whole } => {
+            Call::Look {
+                closer: Some((from, to)),
+                size,
+                ..
+            } => {
+                act::leave_own(&self.guard, ticket)?;
+                if let Some(size) = size {
+                    self.size.store(size, Ordering::Relaxed);
+                }
+                self.display.step(&live::now(None, "Looking closer"));
+                let base = self.guard.shot(ticket, self.told()?)?;
+                let ((x, y), (right, bottom)) = (base.place(from), base.place(to));
+                let part = Rect {
+                    x,
+                    y,
+                    width: right - x + 1,
+                    height: bottom - y + 1,
+                };
+                let seen = act::look_closer(&self.guard, ticket, &base.monitor, part)?;
+                self.looked();
+                self.show("", &[seen])
+            }
+            Call::Look {
+                which, size, whole, ..
+            } => {
                 // Never Mikuda's own app window: the brain works on the user's.
                 act::leave_own_if_any(&self.guard, ticket)?;
                 if let Some(size) = size {
@@ -1461,6 +1577,7 @@ impl Hands {
                             .collect::<Result<_, _>>()?
                     }
                 };
+                self.looked();
                 let mut answer = self.show("", &seen)?;
                 answer.text += "\n";
                 answer.text += &open_windows(&self.guard);
@@ -1473,9 +1590,19 @@ impl Hands {
                     Which::One(number) => Some(number),
                     _ => None,
                 };
-                let seen = act::look_at(&self.guard, ticket, number)?;
+                // The places belong to the newest picture, also a closer one.
+                let closer = self
+                    .told()
+                    .and_then(|id| self.guard.shot(ticket, id))
+                    .ok()
+                    .filter(|_| number.is_none())
+                    .and_then(|shot| Some((shot.monitor.clone(), shot.part?)));
+                let seen = match closer {
+                    Some((monitor, part)) => act::look_closer(&self.guard, ticket, &monitor, part)?,
+                    None => act::look_at(&self.guard, ticket, number)?,
+                };
                 Ok(Answer::said(format!(
-                    "Measured on the screen as it is now, in real pixels (the monitor is {} by \
+                    "Measured on the screen as it is now, in real pixels (the picture is {} by \
                      {}):\n{}",
                     seen.picture.width,
                     seen.picture.height,
@@ -1514,8 +1641,8 @@ impl Hands {
                 let shot = self.guard.shot(ticket, picture)?;
                 let drawing = Drawing {
                     shape,
-                    from: shot.monitor.place(from.0, from.1),
-                    to: shot.monitor.place(to.0, to.1),
+                    from: shot.place(from),
+                    to: shot.place(to),
                     words,
                 };
                 if self.display.draw(Some(drawing)) {
@@ -1575,7 +1702,10 @@ impl Hands {
                 self.told.store(seen.shot.id, Ordering::Relaxed);
                 Ok(Answer::said(format!("Done in {took:.1} s. {PART_IN}")))
             }
-            Some(seen) => self.after(&format!("Done in {took:.1} s. "), seen),
+            Some(seen) => {
+                let effect = told(seen.effect);
+                self.after(&format!("Done in {took:.1} s. {effect}"), seen)
+            }
             None => Ok(Answer::said(
                 "Done, but I could not see the result. Do not do it again: look first.",
             )),
@@ -1599,14 +1729,23 @@ impl Hands {
         let copies = matches!(&action, Action::Click { name, .. } if copies_picture(name));
         let result = self.perform_quietly(ticket, action, picture, reason, quick);
         match &result {
-            Ok(_) => {
-                self.display.step(&live::done(of, &did));
+            Ok((seen, _)) => {
+                let nothing = seen.as_ref().and_then(|seen| seen.effect) == Some(Effect::Nothing);
+                self.display.step(&if nothing {
+                    live::nothing(of, &did)
+                } else {
+                    live::done(of, &did)
+                });
                 if copies {
                     self.keep_copied();
                 }
                 let mut done = self.done.lock().unwrap_or_else(|e| e.into_inner());
                 if done.len() < DONE_AT_MOST {
-                    done.push(did);
+                    done.push(if nothing {
+                        format!("{did} (nothing changed)")
+                    } else {
+                        did
+                    });
                 }
             }
             Err(Trouble::Refused(why)) => self.display.step(&live::failed(of, why)),
@@ -1701,6 +1840,8 @@ impl Hands {
         };
         let front = shot.front.as_ref().map(|front| front.id.clone());
         let app = shot.front.as_ref().map(|front| front.app.clone());
+        let action = self.nearest(&shot, action);
+        let click = self.not_again(&shot, &action)?;
         let request = Request {
             action,
             shot: shot.id,
@@ -1712,19 +1853,146 @@ impl Hands {
         } else {
             act::run(&self.guard, ticket, &request)?
         };
+        self.tried(click, done.as_ref().and_then(|seen| seen.effect));
         self.note(&request.action, app.as_deref());
         self.record(&request.action, app.as_deref(), front.as_deref(), &done);
         Ok((done, front))
     }
 
+    /// A click that lands just beside a small thing with exactly the name the
+    /// brain gave goes to the middle of that thing: the list knows its place
+    /// better than a picture made small.
+    fn nearest(&self, shot: &Shot, action: Action) -> Action {
+        let Action::Click {
+            at,
+            button,
+            times,
+            name,
+            held,
+        } = &action
+        else {
+            return action;
+        };
+        let design = shot
+            .front
+            .as_ref()
+            .is_some_and(|front| risk::design_app(&front.app, &front.title));
+        let newest = self.newest.lock().unwrap_or_else(|e| e.into_inner());
+        let words = direct::plain_words(name);
+        if design || newest.0 != shot.id || words.is_empty() {
+            return action;
+        }
+        let mut named = newest
+            .1
+            .iter()
+            .filter(|thing| direct::plain_words(&thing.name) == words);
+        let (Some(thing), None) = (named.next(), named.next()) else {
+            return action;
+        };
+        let near = JUST_BESIDE * shot.monitor.dpi as i32 / 96;
+        let (x, y) = shot.place(*at);
+        let around = Rect {
+            x: thing.area.x - near,
+            y: thing.area.y - near,
+            width: thing.area.width + near * 2,
+            height: thing.area.height + near * 2,
+        };
+        let (to_x, to_y) = thing.area.middle();
+        if thing.area.contains(x, y) || !around.contains(x, y) || !shot.area().contains(to_x, to_y)
+        {
+            return action;
+        }
+        Action::Click {
+            at: shot.point((to_x, to_y)),
+            button: *button,
+            times: *times,
+            name: name.clone(),
+            held: held.clone(),
+        }
+    }
+
+    fn fruitless(&self) -> std::sync::MutexGuard<'_, Vec<Fruitless>> {
+        self.fruitless.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The brain looked again, so a click that did nothing may be tried once
+    /// more.
+    fn looked(&self) {
+        for click in self.fruitless().iter_mut() {
+            click.waits = click.tries >= FRUITLESS_AT_MOST;
+        }
+    }
+
+    /// Never the same click again when it did nothing, before a new look; and
+    /// after two, not at all while the window stays as it is. Gives what to
+    /// remember of this click.
+    fn not_again(&self, shot: &Shot, action: &Action) -> Result<Option<Fruitless>, Trouble> {
+        let (
+            Action::Click {
+                at,
+                button,
+                times,
+                held,
+                ..
+            },
+            Some(front),
+        ) = (action, &shot.front)
+        else {
+            return Ok(None);
+        };
+        let this = Fruitless {
+            window: front.id.clone(),
+            at: shot.place(*at),
+            near: SAME_CLICK * shot.monitor.dpi as i32 / 96,
+            how: format!("{button:?} {times} {held:?}"),
+            tries: 1,
+            waits: true,
+        };
+        if let Some(before) = self.fruitless().iter().find(|old| old.is(&this))
+            && (before.waits || before.tries >= FRUITLESS_EVER)
+        {
+            return Err(Trouble::Refused(if before.tries >= FRUITLESS_AT_MOST {
+                format!(
+                    "That click was done {} times and nothing changed. Do not click there again: \
+                     try another way, or tell the user plainly that it did nothing.",
+                    before.tries
+                )
+            } else {
+                "That same click changed nothing a moment ago. Look first, then decide.".into()
+            }));
+        }
+        Ok(Some(this))
+    }
+
+    /// Remember a click that did nothing. Once something changes, old ones
+    /// may work again: a button can wait for a field to be filled in.
+    fn tried(&self, click: Option<Fruitless>, effect: Option<Effect>) {
+        let mut all = self.fruitless();
+        match (effect, click) {
+            (Some(Effect::Changed), _) => all.iter_mut().for_each(|old| old.waits = false),
+            (Some(Effect::Nothing), Some(click)) => {
+                match all.iter_mut().find(|old| old.is(&click)) {
+                    Some(old) => {
+                        old.tries += 1;
+                        old.waits = true;
+                    }
+                    None => all.push(click),
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Whether a later step may still point at the first picture: its window
-    /// is the same one, at the same place, on the same monitor.
+    /// is the same one, at the same place, on the same monitor. Gives the step
+    /// with its points on the newest picture.
     fn same_place(
         &self,
         ticket: Ticket,
         first: Option<&Shot>,
         picture: Option<u64>,
-    ) -> Result<(), String> {
+        action: Action,
+    ) -> Result<Action, String> {
         const MOVED: &str = "The window changed or moved after the steps were decided, so their \
                              places are old. Look again.";
         let first = first.ok_or("Say which picture these were decided on.")?;
@@ -1742,7 +2010,40 @@ impl Hands {
         {
             return Err(MOVED.into());
         }
-        Ok(())
+        // The points were given on the first picture, which may be a closer
+        // look at one part.
+        let to = |at: Point| newest.point(first.place(at));
+        Ok(if newest.part == first.part {
+            action
+        } else {
+            match action {
+                Action::Move(at) => Action::Move(to(at)),
+                Action::Scroll { at, steps } => Action::Scroll { at: to(at), steps },
+                Action::Drag {
+                    from,
+                    to: end,
+                    name,
+                } => Action::Drag {
+                    from: to(from),
+                    to: to(end),
+                    name,
+                },
+                Action::Click {
+                    at,
+                    button,
+                    times,
+                    name,
+                    held,
+                } => Action::Click {
+                    at: to(at),
+                    button,
+                    times,
+                    name,
+                    held,
+                },
+                other => other,
+            }
+        })
     }
 
     /// Several actions, one answer. Stops at the first that is refused, or
@@ -1775,6 +2076,7 @@ impl Hands {
             .map(|step| matches!(step.todo, Todo::Find { .. }))
             .collect();
         let mut checked = false;
+        let mut idle: Vec<usize> = Vec::new();
         for (i, step) in steps.into_iter().enumerate() {
             let number = i + 1;
             let of = Some((number, total));
@@ -1813,7 +2115,7 @@ impl Hands {
                             let (x, y) = thing.area.middle();
                             picture = Some(seen.shot.id);
                             Action::Click {
-                                at: seen.shot.monitor.part(x, y),
+                                at: seen.shot.point((x, y)),
                                 button,
                                 times,
                                 name: thing.name.split_whitespace().collect::<Vec<_>>().join(" "),
@@ -1834,22 +2136,26 @@ impl Hands {
                     }
                 }
             };
-            if i > 0
-                && !named
-                && points(&action)
-                && let Err(why) = self.same_place(ticket, first.as_ref(), picture)
-            {
-                let seen = act::look(&self.guard, ticket)?;
-                let mut answer = self.show(
-                    &format!(
-                        "{}Step {number} not done: {why} The steps after it were not done. ",
-                        done_before(number)
-                    ),
-                    &[seen],
-                )?;
-                answer.failed = true;
-                return Ok(answer);
-            }
+            let here = if i > 0 && !named && points(&action) {
+                self.same_place(ticket, first.as_ref(), picture, action)
+            } else {
+                Ok(action)
+            };
+            let action = match here {
+                Ok(action) => action,
+                Err(why) => {
+                    let seen = act::look(&self.guard, ticket)?;
+                    let mut answer = self.show(
+                        &format!(
+                            "{}Step {number} not done: {why} The steps after it were not done. ",
+                            done_before(number)
+                        ),
+                        &[seen],
+                    )?;
+                    answer.failed = true;
+                    return Ok(answer);
+                }
+            };
             let switches = matches!(action, Action::Open(_) | Action::Window { .. });
             let brings = Brings::of(&action);
             // The next step follows at once, with no picture between, when
@@ -1952,8 +2258,22 @@ impl Hands {
                 );
             }
             picture = Some(seen.shot.id);
+            // A middle step that did nothing is told too.
+            if seen.effect == Some(Effect::Nothing) && number < total {
+                idle.push(number);
+            }
             last = Some((seen, listed));
         }
+        let idle = match &idle[..] {
+            [] => String::new(),
+            all => format!(
+                "Nothing changed after step {}. ",
+                all.iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        };
         let took = (self.guard.system().now() - start).as_secs_f32();
         if last.is_some() && total > 1 {
             self.display.step(&live::done(
@@ -1964,7 +2284,7 @@ impl Hands {
         match last {
             // The last check held: the list says enough, the picture waits.
             Some((seen, Some(listed))) if checked => Ok(self.send(
-                &format!("All {total} steps done in {took:.1} s, and the checks held. "),
+                &format!("All {total} steps done in {took:.1} s, and the checks held. {idle}"),
                 &seen,
                 listed,
                 false,
@@ -1976,7 +2296,11 @@ impl Hands {
                 )))
             }
             Some((seen, _)) => {
-                self.after(&format!("All {total} steps done in {took:.1} s. "), seen)
+                let effect = told(seen.effect);
+                self.after(
+                    &format!("All {total} steps done in {took:.1} s. {idle}{effect}"),
+                    seen,
+                )
             }
             None => Ok(Answer::said("There were no steps.")),
         }
@@ -2112,8 +2436,12 @@ impl Hands {
             .iter()
             .filter(|thing| thing.kind != "menu item" && !thing.name.trim().is_empty())
             .count();
-        let picture = design || named < ENOUGH;
-        Ok(self.send(before, &seen, listed, picture))
+        // Where nothing changed the words would be the same as before.
+        let nothing = seen.effect == Some(Effect::Nothing);
+        let picture = design || nothing || named < ENOUGH;
+        let mut answer = self.send(before, &seen, listed, picture);
+        answer.effect = seen.effect;
+        Ok(answer)
     }
 
     /// Keep what a list says in the work memory: the page, and its links.
@@ -2325,6 +2653,9 @@ fn site_of(title: &str) -> String {
         plain
     }
 }
+
+#[cfg(test)]
+mod sure;
 
 #[cfg(test)]
 mod copied {

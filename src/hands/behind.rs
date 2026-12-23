@@ -17,11 +17,11 @@ use super::{
     list_of, quoted,
 };
 use crate::{
-    act::{self, Action},
+    act::{self, Action, Effect},
     guard::{Shot, Ticket, Trouble},
     input::{Button, Key, combination},
     jpeg, live, private, risk,
-    screen::{Monitor, Picture, Rect, same_inside},
+    screen::{Monitor, Picture, Rect, jpeg_difference, same_inside},
     system::{Front, Launch, Thing},
     web::{NO_PAGE, Reply, Web},
 };
@@ -31,6 +31,8 @@ const PAGES: usize = 16;
 /// How often a thing that moved is looked up again, and how long between.
 const FIND_TRIES: usize = 3;
 const FIND_EVERY: Duration = Duration::from_millis(150);
+/// How long a slow page may take to show that a click did something.
+const SLOW_PAGE: Duration = Duration::from_millis(900);
 const NOT_HERE: &str = "Background works only on web pages in Mikuda's own Chrome window. For \
                         other apps or the screen, tell the person to choose \"Do it\".";
 
@@ -59,6 +61,39 @@ struct Pages {
     begun: bool,
     count: u64,
     shots: VecDeque<(Shot, String)>,
+    /// The page as it was last seen: in words, and its picture.
+    last: Option<(String, Option<Vec<u8>>)>,
+}
+
+/// What changed between two looks at a page.
+fn compared(
+    before: Option<&(String, Option<Vec<u8>>)>,
+    after: &(String, Option<Vec<u8>>),
+) -> Effect {
+    let Some(before) = before else {
+        return Effect::CannotTell;
+    };
+    if before.0 != after.0 {
+        return Effect::Changed;
+    }
+    let (Some(old), Some(new)) = (&before.1, &after.1) else {
+        return Effect::CannotTell;
+    };
+    if old == new {
+        return Effect::Nothing;
+    }
+    let (Some(old), Some(new)) = (jpeg::open(old), jpeg::open(new)) else {
+        return Effect::CannotTell;
+    };
+    if (old.width, old.height) != (new.width, new.height) {
+        return Effect::CannotTell;
+    }
+    match jpeg_difference(&old, &new) {
+        None => Effect::Nothing,
+        // A blinking text cursor, and what a JPEG smears around it.
+        Some(at) if at.width <= 24 && at.height <= 64 => Effect::CannotTell,
+        Some(_) => Effect::Changed,
+    }
 }
 
 /// A page as it was seen. Places are in its own points, from its top left.
@@ -356,6 +391,7 @@ impl Hands {
                 elevated: false,
             }),
             hidden,
+            part: None,
         };
         pages.shots.push_back((shot.clone(), url.clone()));
         if pages.shots.len() > PAGES {
@@ -384,12 +420,18 @@ impl Hands {
         if things {
             self.remember(&shot, &listed);
         }
+        let picture = seen["picture"]
+            .take()
+            .as_str()
+            .and_then(|file| BASE64_STANDARD.decode(file).ok());
+        if things {
+            let title = shot.front.as_ref().map_or("", |front| &front.title);
+            let words = format!("{url}\n{title}\n{}", listed.text);
+            behind.pages().last = shot.hidden.is_none().then(|| (words, picture.clone()));
+        }
         Ok(Some(Page {
             said: said(&seen["said"]),
-            picture: seen["picture"]
-                .take()
-                .as_str()
-                .and_then(|file| BASE64_STANDARD.decode(file).ok()),
+            picture,
             shot,
             url,
             listed,
@@ -473,6 +515,9 @@ impl Hands {
             Call::Photoshop(_) => refused(
                 "Photoshop does not work in Background. Tell the person to choose \"Do it\".",
             ),
+            Call::Look {
+                closer: Some(_), ..
+            } => refused("Looking closer does not work in Background. Look with a bigger size."),
             Call::Look { size: wanted, .. } => {
                 if let Some(wanted) = wanted {
                     self.size
@@ -488,11 +533,24 @@ impl Hands {
                 reason,
             } => {
                 let start = self.guard.system().now();
+                let before = behind.pages().last.clone();
                 self.act_behind(ticket, behind, &action, picture, &reason, None)?;
                 let took = (self.guard.system().now() - start).as_secs_f32();
+                let answers = matches!(
+                    action,
+                    Action::Click { .. } | Action::Type(_) | Action::Paste(_)
+                );
                 // Done: a failed look must never make it happen again.
-                match self.web_page(ticket, behind, Some(size), true) {
-                    Ok(page) => Ok(self.web_answer(&format!("Done in {took:.1} s. "), page)),
+                match self.web_after(ticket, behind, size, before.as_ref().filter(|_| answers)) {
+                    Ok((page, effect)) => {
+                        let effect = effect.filter(|_| answers);
+                        let mut answer = self.web_answer(
+                            &format!("Done in {took:.1} s. {}", super::told(effect)),
+                            page,
+                        );
+                        answer.effect = effect;
+                        Ok(answer)
+                    }
                     Err(Trouble::Refused(_)) => Ok(Answer::said(
                         "Done, but I could not see the result. Do not do it again: look first.",
                     )),
@@ -506,6 +564,31 @@ impl Hands {
             Call::Draw { .. } | Call::ClearDrawings => refused(NOT_HERE),
             Call::Status | Call::Stop => Ok(Answer::failed("Not done. That is not yours to use.")),
             Call::Job { .. } => refused("Background is on, so no job can start."),
+        }
+    }
+
+    /// The page after an action, and what the action did to it. When nothing
+    /// changed, a slow page gets a little longer.
+    fn web_after(
+        &self,
+        ticket: Ticket,
+        behind: &Behind,
+        size: u32,
+        before: Option<&(String, Option<Vec<u8>>)>,
+    ) -> Result<(Option<Page>, Option<Effect>), Trouble> {
+        let until = self.guard.system().now() + SLOW_PAGE;
+        loop {
+            let page = self.web_page(ticket, behind, Some(size), true)?;
+            let said = page.as_ref().is_some_and(|page| !page.said.is_empty());
+            let effect = match &behind.pages().last {
+                _ if said => Effect::Changed,
+                Some(after) => compared(before, after),
+                None => Effect::CannotTell,
+            };
+            if effect != Effect::Nothing || self.guard.system().now() >= until {
+                return Ok((page, Some(effect)));
+            }
+            self.guard.wait(ticket, EXPECT_EVERY)?;
         }
     }
 

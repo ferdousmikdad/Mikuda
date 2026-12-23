@@ -18,6 +18,23 @@ impl Rect {
     pub fn middle(self) -> (i32, i32) {
         (self.x + self.width / 2, self.y + self.height / 2)
     }
+
+    /// The place of a point given as parts of this area, from 0 to 1.
+    pub fn place(self, x: f32, y: f32) -> (i32, i32) {
+        let along = |part: f32, size: i32| ((part * size as f32) as i32).min(size - 1);
+        (
+            self.x + along(x, self.width),
+            self.y + along(y, self.height),
+        )
+    }
+
+    /// The part of this area a place is at.
+    pub fn part(self, x: i32, y: i32) -> (f32, f32) {
+        (
+            (x - self.x) as f32 / self.width as f32,
+            (y - self.y) as f32 / self.height as f32,
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,19 +50,12 @@ pub struct Monitor {
 impl Monitor {
     /// The place of a point given as parts of the picture, from 0 to 1.
     pub fn place(&self, x: f32, y: f32) -> (i32, i32) {
-        let along = |part: f32, size: i32| ((part * size as f32) as i32).min(size - 1);
-        (
-            self.area.x + along(x, self.area.width),
-            self.area.y + along(y, self.area.height),
-        )
+        self.area.place(x, y)
     }
 
     /// The part of the picture a place is at.
     pub fn part(&self, x: i32, y: i32) -> (f32, f32) {
-        (
-            (x - self.area.x) as f32 / self.area.width as f32,
-            (y - self.area.y) as f32 / self.area.height as f32,
-        )
+        self.area.part(x, y)
     }
 }
 
@@ -113,6 +123,22 @@ impl Picture {
                 pixel[..3] == [0, 0, 0]
                     || self.is_covered(i as i32 % self.width, i as i32 / self.width)
             })
+    }
+
+    /// A part of it, as a picture of its own. `area` is counted from the top
+    /// left and must lie inside.
+    pub fn part(&self, area: Rect) -> Self {
+        let mut pixels = Vec::with_capacity((area.width * area.height * 4) as usize);
+        for y in area.y..area.y + area.height {
+            let from = ((y * self.width + area.x) * 4) as usize;
+            pixels.extend_from_slice(&self.pixels[from..from + area.width as usize * 4]);
+        }
+        Self {
+            width: area.width,
+            height: area.height,
+            pixels,
+            covered: Vec::new(),
+        }
     }
 
     pub fn is_covered(&self, x: i32, y: i32) -> bool {
@@ -208,6 +234,67 @@ fn alike(before: &Picture, after: &Picture, area: Rect, close: u8) -> bool {
                     .zip(&after.pixels[at..at + 4])
                     .all(|(a, b)| near(a, b))
         })
+    })
+}
+
+/// The smallest box, from the picture's top left, around all that differs
+/// inside `area`. What lies in `skip`, and Mikuda itself, does not count.
+/// `None` when nothing differs. Both pictures must have one size.
+pub fn difference(before: &Picture, after: &Picture, area: Rect, skip: &[Rect]) -> Option<Rect> {
+    differs(before, after, area, skip, SAME_COLOUR)
+}
+
+/// The same for two pictures that were kept as JPEG, whose colours are never
+/// quite the same.
+pub fn jpeg_difference(before: &Picture, after: &Picture) -> Option<Rect> {
+    let whole = Rect {
+        x: 0,
+        y: 0,
+        width: before.width,
+        height: before.height,
+    };
+    differs(before, after, whole, &[], 32)
+}
+
+fn differs(
+    before: &Picture,
+    after: &Picture,
+    area: Rect,
+    skip: &[Rect],
+    close: u8,
+) -> Option<Rect> {
+    let left = area.x.clamp(0, before.width);
+    let right = (area.x + area.width).clamp(0, before.width);
+    let top = area.y.clamp(0, before.height);
+    let bottom = (area.y + area.height).clamp(0, before.height);
+    let row = before.width as usize * 4;
+    let mut found: Option<(i32, i32, i32, i32)> = None;
+    for y in top..bottom {
+        let at = y as usize * row;
+        let span = at + left as usize * 4..at + (right.max(left)) as usize * 4;
+        let (old, new) = (&before.pixels[span.clone()], &after.pixels[span]);
+        // Most rows are the same, and comparing whole rows is quick.
+        if old == new {
+            continue;
+        }
+        let pairs = old.as_chunks::<4>().0.iter().zip(new.as_chunks::<4>().0);
+        for (x, (a, b)) in (left..).zip(pairs) {
+            if a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= close)
+                || skip.iter().any(|skip| skip.contains(x, y))
+                || before.is_covered(x, y)
+                || after.is_covered(x, y)
+            {
+                continue;
+            }
+            let (l, t, r, b) = found.unwrap_or((x, y, x, y));
+            found = Some((l.min(x), t.min(y), r.max(x), b.max(y)));
+        }
+    }
+    found.map(|(l, t, r, b)| Rect {
+        x: l,
+        y: t,
+        width: r - l + 1,
+        height: b - t + 1,
     })
 }
 

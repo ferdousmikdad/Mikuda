@@ -376,6 +376,11 @@ pub fn done(of: Option<(usize, usize)>, what: &str) -> String {
     format!("✓ {}{what}", count(of))
 }
 
+/// Done, but the window shows nothing of it.
+pub fn nothing(of: Option<(usize, usize)>, what: &str) -> String {
+    format!("✗ {}{what}, but nothing changed", count(of))
+}
+
 /// Not done, in plain words.
 pub fn failed(of: Option<(usize, usize)>, why: &str) -> String {
     let why = why.split_whitespace().collect::<Vec<_>>().join(" ");

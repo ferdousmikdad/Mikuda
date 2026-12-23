@@ -563,3 +563,43 @@ fn a_private_page_shows_nothing_and_nothing_is_done_in_it() {
     assert!(!rig.act(open).unwrap().failed);
     rig.nothing_real();
 }
+
+#[test]
+fn a_page_says_whether_a_click_did_something() {
+    let file = |shade: u8, dot: Option<Rect>| {
+        let mut picture = Picture::plain(200, 100, shade);
+        if let Some(dot) = dot {
+            for y in dot.y..dot.y + dot.height {
+                for x in dot.x..dot.x + dot.width {
+                    let at = ((y * 200 + x) * 4) as usize;
+                    picture.pixels[at..at + 3].fill(0);
+                }
+            }
+        }
+        jpeg::shrink(&picture, 200)
+    };
+    let seen = |words: &str, file| (words.to_string(), file);
+    let box_ = |width, height| {
+        Some(Rect {
+            x: 40,
+            y: 30,
+            width,
+            height,
+        })
+    };
+    let before = seen("list", file(200, None));
+    let after = |now| compared(Some(&before), &now);
+    assert_eq!(after(seen("list", file(200, None))), Effect::Nothing);
+    assert_eq!(after(seen("other", file(200, None))), Effect::Changed);
+    assert_eq!(
+        after(seen("list", file(200, box_(80, 40)))),
+        Effect::Changed
+    );
+    assert_eq!(
+        after(seen("list", file(200, box_(1, 16)))),
+        Effect::CannotTell
+    );
+    // Words alone do not say that nothing moved.
+    assert_eq!(after(seen("list", None)), Effect::CannotTell);
+    assert_eq!(compared(None, &before), Effect::CannotTell);
+}

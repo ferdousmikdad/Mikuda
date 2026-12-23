@@ -1646,6 +1646,7 @@ fn checks_and_clicks_by_name_are_read_strictly() {
 #[test]
 fn the_bar_shows_each_step_as_it_happens() {
     let rig = rig();
+    rig.desk.reacts();
     rig.desk.world().things = vec![listed("button", "Export", 300)];
     let steps = json!({"action": "steps", "steps": [
         {"action": "keys", "keys": "Ctrl+L"},
@@ -1922,6 +1923,7 @@ fn clicks(desk: &Pretend) -> usize {
 #[test]
 fn later_steps_may_point_at_the_same_picture_while_the_window_stays() {
     let rig = rig();
+    rig.desk.reacts();
     let look = hands::read("look", &json!({}));
     rig.hands.run(rig.ticket, look).unwrap();
     let steps = json!({"action": "steps", "picture": 1, "steps": [

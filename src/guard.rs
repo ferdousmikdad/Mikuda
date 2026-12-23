@@ -289,6 +289,25 @@ pub struct Shot {
     pub front: Option<Front>,
     /// Why nothing of the screen may be shown, if it may not.
     pub hidden: Option<String>,
+    /// A closer look: only this part of the monitor, as places on the screen.
+    pub part: Option<Rect>,
+}
+
+impl Shot {
+    /// What its picture shows, as places on the screen.
+    pub fn area(&self) -> Rect {
+        self.part.unwrap_or(self.monitor.area)
+    }
+
+    /// The place on the screen of a point in its picture.
+    pub fn place(&self, at: (f32, f32)) -> (i32, i32) {
+        self.area().place(at.0, at.1)
+    }
+
+    /// The point in its picture of a place on the screen.
+    pub fn point(&self, (x, y): (i32, i32)) -> (f32, f32) {
+        self.area().part(x, y)
+    }
 }
 
 /// Why something was not done.

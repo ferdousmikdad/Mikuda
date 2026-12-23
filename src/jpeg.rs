@@ -46,6 +46,17 @@ pub fn shrink(picture: &Picture, longest: u32) -> Option<Vec<u8>> {
     Some(file)
 }
 
+/// A picture back from its file. `None` if it cannot be read.
+pub fn open(file: &[u8]) -> Option<Picture> {
+    let read = image::load_from_memory(file).ok()?.to_rgba8();
+    Some(Picture {
+        width: read.width().try_into().ok()?,
+        height: read.height().try_into().ok()?,
+        pixels: read.into_raw(),
+        covered: Vec::new(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

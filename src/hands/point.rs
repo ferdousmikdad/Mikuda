@@ -91,7 +91,7 @@ impl Hands {
             Action::Click { at, .. }
             | Action::Drag { from: at, .. }
             | Action::Scroll { at, .. }
-            | Action::Move(at) => Some(shot.monitor.place(at.0, at.1)),
+            | Action::Move(at) => Some(shot.place(*at)),
             _ => None,
         };
         if let Some((x, y)) = place
@@ -380,7 +380,7 @@ impl Hands {
                             let (x, y) = thing.area.middle();
                             picture = Some(seen.shot.id);
                             Action::Click {
-                                at: seen.shot.monitor.part(x, y),
+                                at: seen.shot.point((x, y)),
                                 button,
                                 times,
                                 name: thing.name.split_whitespace().collect::<Vec<_>>().join(" "),

@@ -33,6 +33,7 @@ pub enum Happens {
 }
 
 pub type Change = Box<dyn FnOnce(&mut World) + Send>;
+pub type App = Box<dyn FnMut(&mut World, Input) + Send>;
 
 pub fn user(hand: Hand) -> Happens {
     Happens::Hand(Whose::User, hand)
@@ -91,6 +92,8 @@ pub struct World {
     pub no_tab: bool,
     pub capture_fails: bool,
     pub send_fails: Option<Box<dyn Fn(Input) -> bool + Send>>,
+    /// What the app does when it gets an input.
+    pub app: Option<App>,
     /// The next capture waits here until the sender is used or dropped.
     pub hang_capture: Option<mpsc::Receiver<()>>,
     /// Due at a time.
@@ -269,6 +272,7 @@ impl Pretend {
             no_tab: false,
             capture_fails: false,
             send_fails: None,
+            app: None,
             hang_capture: None,
             later: Vec::new(),
             after: Vec::new(),
@@ -321,6 +325,19 @@ impl Pretend {
 
     pub fn world(&self) -> MutexGuard<'_, World> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The app shows something new after every click and letter.
+    pub fn reacts(&self) {
+        self.world().app = Some(Box::new(|world, input| {
+            if matches!(input, Input::ButtonUp(_) | Input::Text(_)) {
+                world.shade = if world.shade > 200 {
+                    100
+                } else {
+                    world.shade + 20
+                };
+            }
+        }));
     }
 
     /// Something happens this long from now.
@@ -498,6 +515,10 @@ impl System for Pretend {
         }
         let at = world.clock;
         world.sent.push((at, input));
+        if let Some(mut app) = world.app.take() {
+            app(&mut world, input);
+            world.app = Some(app);
+        }
         let count = world.sent.len();
         while let Some(index) = world.after.iter().position(|(n, _)| *n <= count) {
             let (_, what) = world.after.remove(index);

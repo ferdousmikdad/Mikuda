@@ -865,23 +865,28 @@ mod pretend_tests {
         let rig = rig();
         let frames_after = Arc::new(Mutex::new(None));
         let keep = frames_after.clone();
+        // The time runs from when the request is there, so a busy computer
+        // cannot end it before it began.
+        let (asked, ready) = std::sync::mpsc::channel();
         let (url, _, done) = server(move |socket| {
             let mut frames = 0;
             next(socket, &mut frames).unwrap();
             send(socket, json!({"setupComplete": {}}));
             next(socket, &mut frames).unwrap();
+            asked.send(Instant::now()).unwrap();
             // Silence: read until the other side closes.
             while next(socket, &mut frames).is_some() {}
             *keep.lock().unwrap() = Some(frames);
         });
         let guard = rig.guard.clone();
         let stopper = thread::spawn(move || {
+            let start = ready.recv().unwrap();
             thread::sleep(Duration::from_millis(1500));
             guard.stop();
+            start
         });
-        let start = Instant::now();
         let ending = rig.live(&url, None, true).run(rig.ticket, "wait");
-        stopper.join().unwrap();
+        let start = stopper.join().unwrap();
         assert!(!ending.finished);
         assert!(start.elapsed() < Duration::from_secs(3));
         assert_eq!(rig.guard.state(), State::Stopped);

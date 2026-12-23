@@ -7,9 +7,9 @@ use crate::{
     guard::{Guard, Sameness, Shot, Ticket, Trouble},
     input::{Button, Input, Key, combination},
     risk,
-    screen::{Monitor, Picture, Rect, on_a_screen, same_inside, same_picture},
-    sight::{self, View},
-    system::{Launch, WindowAction},
+    screen::{Monitor, Picture, Rect, difference, on_a_screen, same_inside, same_picture},
+    sight::{self, Layer, View},
+    system::{Front, Launch, WindowAction},
 };
 
 /// How fast the pointer moves.
@@ -93,6 +93,17 @@ pub struct Request {
 pub struct Seen {
     pub shot: Shot,
     pub picture: Picture,
+    /// What the click or the typing before it did, if there was one.
+    pub effect: Option<Effect>,
+}
+
+/// What a click or typing did to the window in front, as far as the screen
+/// shows. Compared here; no brain is asked and nothing is sent for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    Changed,
+    Nothing,
+    CannotTell,
 }
 
 /// Done. `None` means done, but the result could not be seen.
@@ -169,6 +180,46 @@ pub fn look(guard: &Guard, ticket: Ticket) -> Result<Seen, Trouble> {
 /// Take a screenshot of one monitor, counted from 1. A wrong number is an
 /// error, never some other screen.
 pub fn look_at(guard: &Guard, ticket: Ticket, which: Option<usize>) -> Result<Seen, Trouble> {
+    take(guard, ticket, which, None)
+}
+
+/// Smaller than this says nothing about where it is.
+const PART_AT_LEAST: i32 = 256;
+
+/// Look closer at one part of a monitor, given as places on the screen. A
+/// small part grows a little.
+pub fn look_closer(
+    guard: &Guard,
+    ticket: Ticket,
+    monitor: &Monitor,
+    part: Rect,
+) -> Result<Seen, Trouble> {
+    let monitors = guard.system().monitors().or_else(refused)?;
+    let Some(at) = monitors.iter().position(|now| now == monitor) else {
+        return refused("The monitors changed. Look again.");
+    };
+    let grow = |from: i32, size: i32, start: i32, all: i32| {
+        let wide = size.max(PART_AT_LEAST).min(all);
+        let from = (from - (wide - size) / 2).clamp(start, start + all - wide);
+        (from, wide)
+    };
+    let (x, width) = grow(part.x, part.width, monitor.area.x, monitor.area.width);
+    let (y, height) = grow(part.y, part.height, monitor.area.y, monitor.area.height);
+    let part = Rect {
+        x,
+        y,
+        width,
+        height,
+    };
+    take(guard, ticket, Some(at + 1), Some(part))
+}
+
+fn take(
+    guard: &Guard,
+    ticket: Ticket,
+    which: Option<usize>,
+    part: Option<Rect>,
+) -> Result<Seen, Trouble> {
     guard.check(ticket)?;
     let system = guard.system();
     let monitors = system.monitors().or_else(refused)?;
@@ -194,6 +245,14 @@ pub fn look_at(guard: &Guard, ticket: Ticket, which: Option<usize>) -> Result<Se
         guard.sees_everything(),
     )
     .or_else(refused)?;
+    let picture = match part {
+        Some(part) => picture.part(Rect {
+            x: part.x - monitor.area.x,
+            y: part.y - monitor.area.y,
+            ..part
+        }),
+        None => picture,
+    };
     let shot = guard.keep_shot(
         ticket,
         Shot {
@@ -202,14 +261,24 @@ pub fn look_at(guard: &Guard, ticket: Ticket, which: Option<usize>) -> Result<Se
             monitors,
             front,
             hidden,
+            part,
         },
     )?;
-    Ok(Seen { shot, picture })
+    Ok(Seen {
+        shot,
+        picture,
+        effect: None,
+    })
 }
 
 /// Wait for the app to finish drawing: two pictures 50 ms apart that match,
-/// for at most about half a second.
-fn settle(guard: &Guard, ticket: Ticket, monitor: &Monitor) -> Result<(), Trouble> {
+/// for at most about half a second. Gives the last picture, and whether it
+/// came to rest.
+fn settle(
+    guard: &Guard,
+    ticket: Ticket,
+    monitor: &Monitor,
+) -> Result<(Option<Picture>, bool), Trouble> {
     let system = guard.system();
     let until = system.now() + Duration::from_millis(500);
     let mut before = system.capture(monitor).ok();
@@ -222,15 +291,175 @@ fn settle(guard: &Guard, ticket: Ticket, monitor: &Monitor) -> Result<(), Troubl
             _ => false,
         };
         if same {
-            break;
+            return Ok((after, true));
         }
         before = after;
     }
-    Ok(())
+    Ok((before, false))
+}
+
+/// A slow page may need this long to show that a click did something.
+const SLOW: Duration = Duration::from_millis(900);
+
+/// The window just before a click or typing.
+struct Before {
+    picture: Picture,
+    front: Front,
+    own: Vec<Layer>,
+    /// Where the pointer is, for a click.
+    at: Option<(i32, i32)>,
+}
+
+/// What two pictures of the window say.
+enum Compared {
+    Changed,
+    Same,
+    /// Only a text cursor came or went where the click was.
+    CursorHere,
+    /// Only something as small as a blinking text cursor, or a tip.
+    Small,
+}
+
+impl Before {
+    fn take(guard: &Guard, shot: &Shot, at: Option<(i32, i32)>) -> Option<Self> {
+        let system = guard.system();
+        let front = system.front()?;
+        let (own, _) = sight::around(system, &front)?;
+        Some(Self {
+            picture: system.capture(&shot.monitor).ok()?,
+            front,
+            own,
+            at,
+        })
+    }
+
+    /// `None` when it cannot be compared.
+    fn compare(&self, guard: &Guard, monitor: &Monitor, now: &Picture) -> Option<Compared> {
+        let system = guard.system();
+        let points = |size: i32| size * monitor.dpi as i32 / 96;
+        let front = system.front();
+        if front.as_ref().is_none_or(|front| {
+            front.id != self.front.id
+                || front.title != self.front.title
+                || front.area != self.front.area
+        }) {
+            return Some(Compared::Changed);
+        }
+        let (own, mut skip) = sight::around(system, &self.front)?;
+        // The name that shows when the pointer rests on a thing.
+        let tip = |layer: &Layer| {
+            let near = points(80);
+            layer.part
+                && layer.area.height <= points(48)
+                && self.at.is_some_and(|(x, y)| {
+                    Rect {
+                        x: layer.area.x - near,
+                        y: layer.area.y - near,
+                        width: layer.area.width + near * 2,
+                        height: layer.area.height + near * 2,
+                    }
+                    .contains(x, y)
+                })
+        };
+        let new = |a: &[Layer], b: &[Layer]| -> Vec<Layer> {
+            a.iter()
+                .filter(|a| !b.iter().any(|b| b.id == a.id && b.area == a.area))
+                .cloned()
+                .collect()
+        };
+        let changed = [new(&own, &self.own), new(&self.own, &own)].concat();
+        if changed.iter().any(|layer| !tip(layer)) {
+            return Some(Compared::Changed);
+        }
+        skip.extend(changed.iter().map(|layer| layer.area));
+        if (now.width, now.height) != (self.picture.width, self.picture.height) {
+            return None;
+        }
+        let local = |area: Rect| Rect {
+            x: area.x - monitor.area.x,
+            y: area.y - monitor.area.y,
+            ..area
+        };
+        let skip: Vec<Rect> = skip.into_iter().map(local).collect();
+        Some(
+            match difference(&self.picture, now, local(self.front.area), &skip) {
+                None if changed.is_empty() => Compared::Same,
+                None => Compared::Small,
+                Some(at) if at.width <= points(3).max(2) && at.height <= points(64) => {
+                    let here = self.at.is_some_and(|(_, y)| {
+                        (at.y..at.y + at.height).contains(&(y - monitor.area.y))
+                    });
+                    if here {
+                        Compared::CursorHere
+                    } else {
+                        Compared::Small
+                    }
+                }
+                Some(_) => Compared::Changed,
+            },
+        )
+    }
+}
+
+/// Things that work without the window showing it.
+fn silent(action: &Action) -> bool {
+    matches!(action, Action::Click { name, .. } if surface(name)
+    || name.split_whitespace().next().is_some_and(|first| {
+        ["copy", "save", "download"].contains(&first.to_lowercase().as_str())
+    }))
+}
+
+/// Whether the window shows that a click or typing did something. When it does
+/// not, a slow page gets a little longer.
+fn effect(
+    guard: &Guard,
+    ticket: Ticket,
+    monitor: &Monitor,
+    action: &Action,
+    before: &Before,
+    (mut now, mut calm): (Option<Picture>, bool),
+) -> Result<Effect, Trouble> {
+    let system = guard.system();
+    let until = system.now() + SLOW;
+    let mut small = false;
+    loop {
+        let compared = now
+            .as_ref()
+            .and_then(|now| before.compare(guard, monitor, now));
+        match compared {
+            // A window that keeps moving, such as a video, says nothing.
+            Some(Compared::Changed) if calm => return Ok(Effect::Changed),
+            Some(Compared::Changed) | Some(Compared::CursorHere) | None => {
+                return Ok(Effect::CannotTell);
+            }
+            Some(Compared::Small) => small = true,
+            Some(Compared::Same) => {}
+        }
+        if silent(action) {
+            return Ok(Effect::CannotTell);
+        }
+        if system.now() >= until {
+            return Ok(if small {
+                Effect::CannotTell
+            } else {
+                Effect::Nothing
+            });
+        }
+        guard.wait(ticket, Duration::from_millis(100))?;
+        now = system.capture(monitor).ok();
+        // Let the page finish what it began.
+        let begun = now.as_ref().is_some_and(|now| {
+            matches!(before.compare(guard, monitor, now), Some(Compared::Changed))
+        });
+        if begun {
+            (now, calm) = settle(guard, ticket, monitor)?;
+        }
+    }
 }
 
 /// Do one action, with every check, and look again.
 pub fn run(guard: &Guard, ticket: Ticket, request: &Request) -> Result<Done, Trouble> {
+    let mut before = None;
     let monitor = match &request.action {
         Action::Look => {
             run_unseen(guard, ticket, request)?;
@@ -242,12 +471,35 @@ pub fn run(guard: &Guard, ticket: Ticket, request: &Request) -> Result<Done, Tro
         }
         _ => {
             let monitor = guard.shot(ticket, request.shot)?.monitor.clone();
-            run_unseen(guard, ticket, request)?;
+            run_paced(guard, ticket, request, NORMAL, Some(&mut before))?;
             monitor
         }
     };
+    // Only these are for the window in front to answer.
+    let answers = matches!(
+        request.action,
+        Action::Click { .. } | Action::Drag { .. } | Action::Type(_) | Action::Paste(_)
+    );
     // The action is done. A failed picture must never make it happen again.
-    match settle(guard, ticket, &monitor).and_then(|()| look(guard, ticket)) {
+    let seen = settle(guard, ticket, &monitor).and_then(|rest| {
+        let did = match &before {
+            _ if !answers => None,
+            Some(before) => Some(effect(
+                guard,
+                ticket,
+                &monitor,
+                &request.action,
+                before,
+                rest,
+            )?),
+            None => Some(Effect::CannotTell),
+        };
+        Ok(Seen {
+            effect: did,
+            ..look(guard, ticket)?
+        })
+    });
+    match seen {
         Ok(seen) => Ok(Some(seen)),
         Err(Trouble::Refused(_)) => Ok(None),
         Err(ended) => Err(ended),
@@ -257,16 +509,24 @@ pub fn run(guard: &Guard, ticket: Ticket, request: &Request) -> Result<Done, Tro
 /// Do one action, with every check, quickly and with no picture after it:
 /// the next step follows at once.
 pub fn run_brisk(guard: &Guard, ticket: Ticket, request: &Request) -> Result<(), Trouble> {
-    run_paced(guard, ticket, request, BRISK)?;
+    run_paced(guard, ticket, request, BRISK, None)?;
     guard.wait(ticket, BRISK_PAUSE)
 }
 
 /// Do one action, with every check, for when nobody needs the picture after it.
 pub fn run_unseen(guard: &Guard, ticket: Ticket, request: &Request) -> Result<(), Trouble> {
-    run_paced(guard, ticket, request, NORMAL)
+    run_paced(guard, ticket, request, NORMAL, None)
 }
 
-fn run_paced(guard: &Guard, ticket: Ticket, request: &Request, pace: Pace) -> Result<(), Trouble> {
+/// `before` gets the window as it was just before a click or typing, when
+/// somebody wants to know what that did.
+fn run_paced(
+    guard: &Guard,
+    ticket: Ticket,
+    request: &Request,
+    pace: Pace,
+    before: Option<&mut Option<Before>>,
+) -> Result<(), Trouble> {
     guard.check(ticket)?;
     let action = &request.action;
     check(action)?;
@@ -300,7 +560,7 @@ fn run_paced(guard: &Guard, ticket: Ticket, request: &Request, pace: Pace) -> Re
         ask_and_compare(guard, ticket, &shot, &question, here, &areas)?;
         guard.aim(ticket, &targets)?;
     }
-    perform(guard, ticket, &shot, action, &targets, pace)
+    perform(guard, ticket, &shot, action, &targets, pace, before)
 }
 
 /// Old information is never used.
@@ -341,8 +601,8 @@ fn targets(shot: &Shot, action: &Action) -> Result<Vec<(i32, i32)>, Trouble> {
     };
     points
         .into_iter()
-        .map(|(x, y)| {
-            let place = shot.monitor.place(x, y);
+        .map(|at| {
+            let place = shot.place(at);
             if on_a_screen(&shot.monitors, place.0, place.1) {
                 Ok(place)
             } else {
@@ -602,8 +862,16 @@ fn perform(
     action: &Action,
     targets: &[(i32, i32)],
     pace: Pace,
+    before: Option<&mut Option<Before>>,
 ) -> Result<(), Trouble> {
     let monitors = &shot.monitors;
+    // After the pointer came to rest, so what lights up under it is no sign
+    // that a click worked.
+    let note = |at: Option<(i32, i32)>| {
+        if let Some(before) = before {
+            *before = Before::take(guard, shot, at);
+        }
+    };
     // Stop typing if another window jumps in front.
     let same_front = || {
         let front = guard.system().front();
@@ -626,6 +894,7 @@ fn perform(
             ..
         } => {
             glide(guard, ticket, monitors, targets[0], pace)?;
+            note(Some(targets[0]));
             same_front()?;
             // Choosing more than one thing needs Command on a Mac; Control
             // would make it a right click.
@@ -653,6 +922,7 @@ fn perform(
         Action::Drag { .. } => {
             let (from, to) = (targets[0], targets[1]);
             glide(guard, ticket, monitors, from, pace)?;
+            note(None);
             same_front()?;
             guard.send(ticket, Input::ButtonDown(Button::Left))?;
             // Some apps ignore a drag that jumps.
@@ -677,6 +947,7 @@ fn perform(
         }
         Action::Keys(keys) => press(guard, ticket, &combination(keys).or_else(refused)?),
         Action::Type(text) => {
+            note(None);
             // One character at a time, so it can be stopped inside a word.
             for letter in text.chars().filter(|c| *c != '\r') {
                 same_front()?;
@@ -690,6 +961,7 @@ fn perform(
             Ok(())
         }
         Action::Paste(text) => {
+            note(None);
             same_front()?;
             guard.check(ticket)?;
             guard.system().copy(text).or_else(refused)?;
