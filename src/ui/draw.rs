@@ -316,6 +316,7 @@ pub fn bar(
         };
         fill(&mut pixels, round(x, y, bw, bh, 14.0 * s), back);
         if let Some(writer) = writer.as_deref_mut() {
+            let label = &crate::tongue::shown(label);
             let wide = writer.width(label, 14.0 * s, true);
             let at = (x + (bw - wide) / 2.0, y + bh / 2.0 - 9.5 * s);
             writer.write(&mut pixels, label, at, bw, 1, 14.0 * s, front, true);
@@ -332,7 +333,7 @@ pub fn bar(
             if words.typed.is_empty() {
                 writer.write(
                     &mut pixels,
-                    wording::EMPTY_BOX,
+                    &crate::tongue::shown(wording::EMPTY_BOX),
                     (left, top),
                     room,
                     1,

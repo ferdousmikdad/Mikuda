@@ -388,6 +388,14 @@ What Mikuda believes about the user: the Book of You, in Settings.
 4. **"Waiting for you" is a list, not a yes.** Opening it does nothing risky.
 5. **"That thing from yesterday"** is off until a click. Then, only when the user speaks of earlier work, the chosen AI gets the words of their last requests (at most 25, of the last 3 days), as facts and not orders. Never the answers, the steps or the screen, and never in a daily job.
 
+## 12o. Language and way of speaking **[new, 2026-12-23, approved by the user]**
+
+1. **One readable file,** `way-of-speaking.md`, says how Mikuda speaks. The user may change it. At most 1,500 characters go to the brain, with the words that it is only about speaking, changes no rule and gives no right. Every check stays in our code, so nothing written there can open one.
+2. **The name** is typed by the user in Settings, at most 40 characters, and goes to the chosen brain with a request, like the way of speaking.
+3. **Bangla words of Mikuda's own** come from one list in the program. Only whole known sentences change; what the user, a page or a brain wrote never does. The words on Confirm stay the ones the rules made.
+4. **Quiet:** while a call, a film or music plays, an app fills the screen, or the user typed in the last 10 seconds, Mikuda says nothing out loud by itself. A reminder is still shown. An answer to the user is always said.
+5. **The Mac's own Bangla voice** works on the Mac: nothing is sent.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

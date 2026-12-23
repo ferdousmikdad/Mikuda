@@ -369,8 +369,8 @@ impl Maker for Kokoro {
 }
 
 /// Kokoro for English, and Sarvam for sentences in Bangla, which Kokoro cannot
-/// say. Without a Sarvam key, or in private mode, a Bangla sentence is shown
-/// but not said.
+/// say. Without a Sarvam key, or in private mode, the system's own Bangla
+/// voice says it; where there is none, it is only shown.
 pub struct Voices {
     system: Arc<dyn System>,
     kokoro: Kokoro,
@@ -414,7 +414,11 @@ impl Maker for Voices {
         }
         match sarvam::say(&*self.system, sentence, self.boy) {
             Ok(sound) => Ok(sound),
-            Err(why) if sarvam::not_asked(why) => Ok(Vec::new()),
+            // The system's own Bangla voice, if it has one: free, and
+            // nothing leaves the computer.
+            Err(why) if sarvam::not_asked(why) => {
+                Ok(self.system.say_bangla(sentence).unwrap_or_default())
+            }
             Err(why) => Err(why.into()),
         }
     }

@@ -18,14 +18,14 @@ use crate::{
     history::History,
     instant::{Instant, timers::Timers},
     job::Jobs,
-    life::{Life, daily, talk::HERE, when::Moment},
+    life::{Life, daily, manner::quiet, talk::HERE, when::Moment},
     mcp,
     memory::Memory,
     routines::Routines,
     settings,
     skills::Skills,
     system::{self, Shell, Shown, System},
-    trial,
+    tongue, trial,
     ui::{Panel, Ui, demo, draw::Writer, wording},
     web,
     window::{
@@ -119,7 +119,7 @@ fn ring(
             if let Some(message) = waiting.pop_front() {
                 system.beep();
                 panel.story().add(Who::Note, &message, None);
-                panel.announce(&message);
+                panel.announce_if(&message, !quiet(&**system, guard));
             }
         }
         // The jobs that come back, some seconds apart.
@@ -130,9 +130,11 @@ fn ring(
             looked = tick;
             if free
                 && !panel.ringing()
+                && !quiet(&**system, guard)
                 && let Some(talk) = life.talks.due(&**system, now, !guard.rested(HERE))
             {
-                waiting.push_back(life.talk(talk, &**system, now, Some(jobs)));
+                let said = life.talk(talk, &**system, now, Some(jobs));
+                waiting.push_back(tongue::finish(&said, tongue::chosen(&**system)));
             }
             let rests = free && guard.rested(daily::RESTED) && !guard.beside();
             for event in life.daily.look(now, tick, rests) {
@@ -189,6 +191,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     if let Some(trouble) = settings::trouble(&*system) {
         eprintln!("{trouble}");
     }
+    tongue::load(&*system);
     let panel = Panel::new(system.clone());
     let guard = Guard::new(system.clone(), Arc::new(panel.clone()));
     let guard = Arc::new(if mode.trial() {
@@ -254,11 +257,11 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let life = Arc::new(Life::new(&*system, timers.clone()));
     // A job's end is told in the chat, and out loud when nothing else runs.
     let jobs = Arc::new(Jobs::new(system.clone(), guard.clone(), history.clone(), {
-        let (panel, guard) = (panel.clone(), guard.clone());
+        let (panel, guard, system) = (panel.clone(), guard.clone(), system.clone());
         Arc::new(move |text: &str| {
             panel.story().add(Who::Mikuda, text, None);
             if matches!(guard.state(), State::Ready | State::Paused | State::Stopped) {
-                panel.announce(text);
+                panel.announce_if(text, !quiet(&*system, &guard));
             }
         })
     }));

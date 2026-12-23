@@ -36,6 +36,7 @@ mod skills;
 mod speed;
 mod system;
 mod tags;
+mod tongue;
 mod trail;
 mod trial;
 mod ui;

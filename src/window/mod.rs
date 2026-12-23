@@ -38,6 +38,7 @@ use crate::{
     history::History,
     jpeg,
     keys::{self, Found, Key},
+    life::manner,
     life::{
         talk,
         when::{Moment, say_day},
@@ -47,6 +48,7 @@ use crate::{
     settings,
     skills::Skills,
     system::System,
+    tongue,
     ui::Panel,
     voice::{
         self, Controls,
@@ -552,6 +554,7 @@ impl Window {
             ("GET", "memory") => self.memory(),
             ("GET", "day") => self.day(),
             ("GET", "you") => self.you(),
+            ("GET", "words") => self.words(),
             ("GET", "watch") => self.watch(),
             ("GET", "sight") => self.sight(),
             ("GET", "sight-picture") => match self.parts.guard.eyes.sent().picture {
@@ -921,6 +924,23 @@ impl Window {
             "tasks": tasks, "jobs": jobs, "brain": brain, "waiting": waiting,
             "morning": on(talk::MORNING_ON), "evening": on(talk::EVENING_ON),
             "recall": on(talk::RECALL_ON),
+        }))
+    }
+
+    /// Mikuda's own words in Bangla, when chosen, and the user's name.
+    fn words(&self) -> Answer {
+        let system = &*self.parts.system;
+        let bangla = tongue::chosen(system);
+        let words: Value = if bangla {
+            tongue::pairs()
+                .map(|(english, bangla)| (english.to_owned(), Value::from(bangla)))
+                .collect::<serde_json::Map<_, _>>()
+                .into()
+        } else {
+            json!({})
+        };
+        Answer::json(&json!({
+            "bangla": bangla, "words": words, "name": manner::name(system),
         }))
     }
 
@@ -1423,6 +1443,19 @@ impl Window {
                 let _ = ask.send(one.request);
                 Answer::text(200, "")
             }
+            ("language", word @ ("bangla" | "english")) => {
+                let value = (word == "bangla").then(|| word.to_string());
+                let changed = settings::set(&**system, &[(tongue::SETTING, value)]);
+                tongue::load(&**system);
+                answered(changed)
+            }
+            ("my-name", name) => answered(manner::set_name(&**system, name)),
+            ("way-show", _) => match (manner::way_file(&**system), system.files()) {
+                (Err(why), _) => Answer::text(409, &why),
+                // Shown in its folder: nothing is opened or run.
+                (Ok(file), Some(files)) => answered(files.show(&file)),
+                (_, None) => Answer::text(409, "Showing files is not built on this system yet."),
+            },
             ("own-switch", line) => {
                 let (name, on) = line.split_once(' ').unwrap_or((line, ""));
                 if ![talk::MORNING_ON, talk::EVENING_ON, talk::RECALL_ON].contains(&name) {

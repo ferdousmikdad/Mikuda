@@ -479,3 +479,8 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 334 | Stop a task in the middle, then say "go on with …" and a word of it; stop another and click Forget it | It goes on with the first; the other is gone | ⬜ |
 | 335 | "What is waiting for me?" after a daily job left a risky step | It is in the list, also in My day | ⬜ |
 | 336 | Turn on Remember with the AI, and say "finish that thing from yesterday" | It finds the right one, or asks which one | ⬜ |
+| 337 | Settings, General, Language: বাংলা. Use the bar and every page | Buttons, titles and states are in Bangla, fit, and read well | ⬜ |
+| 338 | Ask in Bangla: "আজ আমার কী কাজ" | The answer is in Bangla, and your own words are as you said them | ⬜ |
+| 339 | On a Mac without a Sarvam key, ask something in Bangla | The Mac says the answer in Bangla | ⬜ |
+| 340 | Type your name in Settings; change way-of-speaking.md | Mikuda uses the name now and then, and speaks as the file says | ⬜ |
+| 341 | Set a reminder for one minute, and play a film in full screen | It is shown, and not said out loud | ⬜ |

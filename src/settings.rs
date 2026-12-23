@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 32] = [
+pub const NAMES: [&str; 34] = [
     "brain",
     "codex_model",
     "codex_effort",
@@ -50,6 +50,10 @@ pub const NAMES: [&str; 32] = [
     // "true" when a brain may get the last requests as the user speaks of
     // earlier work.
     "recall",
+    // "bangla" for Mikuda's own words in Bangla: see `tongue`.
+    "language",
+    // What Mikuda calls the user.
+    "my_name",
     "way",
     "shared",
     "setup",

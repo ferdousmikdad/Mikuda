@@ -4,6 +4,7 @@
 mod allowed;
 mod app_window;
 mod apps;
+mod bangla_voice;
 mod browser;
 mod decode;
 mod devices;
@@ -441,6 +442,10 @@ impl System for Mac {
 
     fn speaker(&self) -> Option<Arc<dyn Speaker>> {
         Some(speaker::speaker())
+    }
+
+    fn say_bangla(&self, sentence: &str) -> Option<Vec<f32>> {
+        bangla_voice::say(sentence)
     }
 
     fn speaks(&self) -> bool {

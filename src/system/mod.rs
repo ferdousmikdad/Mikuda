@@ -542,6 +542,11 @@ pub trait System: Send + Sync {
     fn voice_library(&self) -> &'static str {
         crate::voice::WINDOWS_LIBRARY
     }
+    /// One sentence in Bangla by a voice of the system itself, at `SAY_RATE`.
+    /// `None` where there is no such voice.
+    fn say_bangla(&self, _sentence: &str) -> Option<Vec<f32>> {
+        None
+    }
     /// Be the voice process: text in, sound out, until the input ends.
     fn voice_process(&self, _folder: &Path) -> Result<(), String> {
         Err("The voice is not built on this system yet.".into())

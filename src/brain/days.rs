@@ -7,6 +7,7 @@ use super::{Choice, Kept, NO_AI, Worker, times};
 use crate::{
     act,
     guard::Trouble,
+    instant::bangla::is_bangla,
     job,
     life::{
         daily::{self, Place},
@@ -28,7 +29,9 @@ impl Worker {
         let Ok(ticket) = self.guard.begin_words() else {
             return;
         };
-        let (said, how) = match said {
+        let bangla = is_bangla(request);
+        let finish = |said: String| crate::tongue::finish(&said, bangla);
+        let (said, how) = match said.map(finish).map_err(finish) {
             Ok(said) => {
                 self.service.display().say(&said);
                 self.guard.finish(ticket);

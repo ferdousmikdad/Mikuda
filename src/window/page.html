@@ -597,7 +597,7 @@ body.quick .ways button svg { display: none; }
       <div class="view shown home" id="chatview">
         <div id="home">
           <div class="homein">
-            <div class="hello"><img id="helloface" alt=""><h2>Hi, there 👋</h2><p>Tell me what you need, and I'll handle the rest.</p></div>
+            <div class="hello"><img id="helloface" alt=""><h2 id="hello">Hi, there 👋</h2><p>Tell me what you need, and I'll handle the rest.</p></div>
             <div class="cards">
               <div class="tile hero"><div class="top"><img id="cardface" alt="">Mikuda<span class="chip" id="cardbrain"></span></div><p id="cardway"></p></div>
               <div class="tile"><div id="hometasks"></div><div class="foot"><span id="hometitle">Tasks</span><button type="button" id="viewall">View All</button></div></div>
@@ -695,6 +695,14 @@ body.quick .ways button svg { display: none; }
               <button type="button" data-screen-pick="mouse" aria-pressed="false">Mouse</button>
             </div>
           </div>
+          <div class="switch"><span>Language</span>
+            <div class="seg" role="group" aria-label="Language">
+              <button type="button" data-language="english" aria-pressed="true">English</button>
+              <button type="button" data-language="bangla" aria-pressed="false">বাংলা</button>
+            </div>
+          </div>
+          <form class="switch" id="nameform"><label for="myname">What Mikuda calls you</label><span class="row"><input id="myname" maxlength="40" placeholder="Your name"><button type="submit" class="small">Save</button></span></form>
+          <div class="switch"><span>How Mikuda speaks<br><span class="quiet small">A warm brother in short words. Change way-of-speaking.md as you like; it changes no rule.</span></span><button type="button" id="wayshow">Show the file</button></div>
           <div class="switch"><span>Start with Windows<br><span class="quiet small" id="startupwhy">Mikuda opens when you sign in.</span></span><button type="button" id="startup" role="switch" aria-checked="false" aria-label="Start with Windows" disabled></button></div>
           <div class="switch"><span>First setup<br><span class="quiet small">The six short steps from the first start.</span></span><button type="button" id="setupagain">Run it again</button></div>
         </div>
@@ -714,7 +722,7 @@ body.quick .ways button svg { display: none; }
         <h3>Speech to text</h3>
         <div class="card hearbox" id="setears"></div>
         <div id="setearsadd"></div>
-        <p class="small quiet">Bangla replies are spoken with Sarvam's voice once your Sarvam key is saved: the words of the reply go to Sarvam. Without the key, Bangla replies are only shown. Never in private mode.</p>
+        <p class="small quiet">Bangla replies are spoken with Sarvam's voice once your Sarvam key is saved: the words of the reply go to Sarvam. Never in private mode. Without the key, a Mac speaks them with its own Bangla voice, on this computer; on Windows and Linux they are only shown.</p>
         <h3>Voice ID</h3>
         <div class="card" id="setid"></div>
         <p id="voicewhy" class="small quiet"></p>
@@ -2273,7 +2281,7 @@ function speakRows(card, withSpeak) {
   }));
   const kokoro = el("div", "switch");
   const about = el("span", "grow");
-  about.append(el("b", null, "Kokoro"), el("br"), el("span", "quiet small", "Speaks English on this computer: free, private, and with no internet. Bangla answers need a Sarvam key."));
+  about.append(el("b", null, "Kokoro"), el("br"), el("span", "quiet small", "Speaks English on this computer: free, private, and with no internet. Bangla answers use Sarvam with a key, or the Mac's own Bangla voice."));
   const state = el("div", "row");
   state.append(voice.here ? stateMark("ok", "Ready") : stateMark("no", "Press Download"));
   kokoro.append(about, state);
@@ -3447,6 +3455,59 @@ $("startup").addEventListener("click", async () => {
   if (await change("startup", on ? "on" : "off") != null) { refresh(); }
 });
 refresh();
+
+/* Mikuda's own words in Bangla: whole known sentences only, never what the
+   user or a brain wrote. */
+let bangla = null;
+const OURS = "#chat, .what, .item .sub, input, textarea, script, style, #pastlist, #setyou input";
+function inBangla(node) {
+  if (!bangla) { return; }
+  if (node.nodeType === Node.TEXT_NODE) {
+    const words = node.data.trim();
+    if (words && Object.hasOwn(bangla, words) && !(node.parentElement && node.parentElement.closest(OURS))) { node.data = node.data.replace(words, () => bangla[words]); }
+    return;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE || node.matches("script, style")) { return; }
+  for (const name of ["title", "placeholder", "aria-label"]) {
+    const words = node.getAttribute(name);
+    if (words && Object.hasOwn(bangla, words)) { node.setAttribute(name, bangla[words]); }
+  }
+  for (const child of node.childNodes) { inBangla(child); }
+}
+async function loadWords() {
+  const got = await get("words");
+  if (!got) { return; }
+  if (got.name) { $("hello").textContent = "Hi, " + got.name + " 👋"; $("myname").value = got.name; }
+  for (const button of document.querySelectorAll("[data-language]")) {
+    button.setAttribute("aria-pressed", (button.dataset.language === "bangla") === got.bangla ? "true" : "false");
+  }
+  if (!got.bangla) { return; }
+  bangla = got.words;
+  document.documentElement.lang = "bn";
+  inBangla(document.body);
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      if (change.type === "characterData") { inBangla(change.target); }
+      for (const node of change.addedNodes) { inBangla(node); }
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+async function setLanguage(name) {
+  // The page starts again in that language.
+  if (await change("language", name) != null) { location.reload(); }
+}
+for (const button of document.querySelectorAll("[data-language]")) {
+  button.addEventListener("click", () => setLanguage(button.dataset.language));
+}
+$("nameform").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (await change("my-name", $("myname").value.trim()) != null) {
+    const name = $("myname").value.trim();
+    $("hello").textContent = name ? "Hi, " + name + " 👋" : "Hi, there 👋";
+  }
+});
+$("wayshow").addEventListener("click", () => change("way-show"));
+loadWords();
 
 /* Ctrl+K: search tasks, saved steps and commands by name, or ask. */
 const COMMANDS = [

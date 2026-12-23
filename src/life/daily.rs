@@ -16,7 +16,7 @@ use super::{
     Store, new_id,
     when::{self, Moment, Words, a_weekday, is, say_day, say_time, weekday},
 };
-use crate::{instant::bangla, memory, system::System};
+use crate::{instant::bangla, memory, system::System, tongue::own};
 
 const FILE: &str = "daily-jobs.json";
 pub const JOBS_AT_MOST: usize = 30;
@@ -612,7 +612,7 @@ impl Daily {
             .collect();
         jobs.sort_by_key(|job| job.at);
         jobs.iter()
-            .map(|job| format!("{} at {}", job.what, say_time(job.at)))
+            .map(|job| format!("{} at {}", own(&job.what), say_time(job.at)))
             .collect()
     }
 }

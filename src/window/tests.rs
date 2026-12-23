@@ -1098,3 +1098,24 @@ fn my_day_and_the_book_of_you_change_only_by_a_real_press() {
             .contains("dark backgrounds")
     );
 }
+
+#[test]
+fn the_language_and_the_name_change_only_by_a_real_press() {
+    let (desk, _, window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let words = || {
+        let answer = window.answer(&get(&at("words")));
+        serde_json::from_slice::<Value>(&answer.body).unwrap()
+    };
+    for (what, body) in [("my-name", "Boss"), ("way-show", "")] {
+        assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
+    }
+    assert_eq!(window.answer(&post(&at("language"), "bangla")).status, 403);
+    assert_eq!(words()["name"], Value::Null);
+    assert_eq!(words()["bangla"], false);
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(window.answer(&post(&at("my-name"), "Boss")).status, 200);
+    assert_eq!(words()["name"], "Boss");
+}

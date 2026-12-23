@@ -192,7 +192,12 @@ impl Panel {
 
     /// Say a timer's message now, shown and spoken, whatever the state.
     pub fn announce(&self, words: &str) {
-        if let Some(mouth) = self.mouth.get() {
+        self.announce_if(words, true);
+    }
+
+    /// The same, but only shown while Mikuda should be `quiet`.
+    pub fn announce_if(&self, words: &str, aloud: bool) {
+        if let Some(mouth) = self.mouth.get().filter(|_| aloud) {
             mouth.cut();
             mouth.say(words);
             mouth.finish();
@@ -1451,10 +1456,12 @@ impl Ui {
         {
             words.beat = 0;
         }
+        words.main = crate::tongue::shown(&words.main);
         // In Background the bar always says where Mikuda is, and no cursor of
         // ours is on the user's screen.
         if snapshot.behind && matches!(words.kind, Kind::Busy | Kind::Reply) {
             let site = site.as_deref().unwrap_or(wording::BEHIND);
+            let site = crate::tongue::shown(site);
             words.main = format!("{site} · {}", words.main);
         }
         // A long answer opens in full while the mouse is on it.

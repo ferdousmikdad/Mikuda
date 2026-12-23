@@ -1115,6 +1115,16 @@ impl Guard {
         self.with(|inner, _| std::mem::take(&mut inner.left))
     }
 
+    /// Whether a real hand pressed a key within this time.
+    pub fn typed_lately(&self, within: Duration) -> bool {
+        let now = self.system.now();
+        self.with(|inner, _| {
+            inner
+                .last_key
+                .is_some_and(|at| now.saturating_sub(at) < within)
+        })
+    }
+
     /// Whether the user's hands have been still for this long.
     pub fn rested(&self, long: Duration) -> bool {
         let now = self.system.now();

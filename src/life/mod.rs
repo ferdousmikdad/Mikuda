@@ -3,6 +3,7 @@
 //! and spoken with no brain. See `safety.md` 12l.
 
 pub mod daily;
+pub mod manner;
 pub mod talk;
 pub mod tasks;
 pub mod when;
@@ -12,7 +13,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use serde_json::Value;
 
-use crate::{instant::timers::Timers, settings, system::System};
+use crate::{instant::timers::Timers, settings, system::System, tongue::own};
 
 /// Everything that belongs to the user's days.
 pub struct Life {
@@ -64,7 +65,7 @@ impl Life {
                 let message = message
                     .trim_start_matches("Reminder: ")
                     .trim_end_matches('.');
-                format!("{message} at {}", when::say_time(minute))
+                format!("{} at {}", own(message), when::say_time(minute))
             })
             .collect();
         tasks::Others {
@@ -137,7 +138,7 @@ impl Life {
                 let plan = self
                     .tasks
                     .plan(now.day, now, &self.others(system, now.day, now));
-                format!("Good morning. {plan}{waits}")
+                format!("Good morning{}. {plan}{waits}", called(system))
             }
             talk::Talk::Evening => {
                 let mut said = Vec::new();
@@ -145,7 +146,7 @@ impl Life {
                     .tasks
                     .done_on(now.day)
                     .into_iter()
-                    .map(|task| task.what)
+                    .map(|task| own(&task.what))
                     .collect();
                 if !done.is_empty() {
                     said.push(format!("Done today: {}.", done.join("; ")));
@@ -156,7 +157,7 @@ impl Life {
                     .into_iter()
                     .filter_map(|job| {
                         let last = job.last.filter(|last| last.day == now.day)?;
-                        Some(format!("{}: {}", job.what, last.how))
+                        Some(format!("{}: {}", own(&job.what), last.how))
                     })
                     .collect();
                 if !ran.is_empty() {
@@ -165,7 +166,7 @@ impl Life {
                 if said.is_empty() {
                     said.push("Nothing was ticked off today, and that is fine.".into());
                 }
-                format!("Good evening. {}{waits}", said.join(" "))
+                format!("Good evening{}. {}{waits}", called(system), said.join(" "))
             }
         }
     }
@@ -176,6 +177,11 @@ impl Life {
         let desk = Arc::new(crate::pretend::Pretend::new());
         Arc::new(Self::new(&*desk, Arc::new(Timers::new(desk.clone()))))
     }
+}
+
+/// ", Name", when the user gave one.
+fn called(system: &dyn System) -> String {
+    manner::name(system).map_or_else(String::new, |name| format!(", {}", own(&name)))
 }
 
 /// One thing that waits for the user.

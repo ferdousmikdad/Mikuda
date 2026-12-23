@@ -9,7 +9,7 @@ use super::{
     Store, new_id,
     when::{self, Moment, Words, is, say_day, say_time},
 };
-use crate::{instant::bangla, memory, system::System};
+use crate::{instant::bangla, memory, system::System, tongue::own};
 
 const FILE: &str = "tasks.json";
 pub const OPEN_AT_MOST: usize = 300;
@@ -61,8 +61,8 @@ impl Task {
     /// "finish the banner, by Friday 5:00 PM".
     pub fn said(&self, today: i64) -> String {
         match when_said(self.day, self.at, today) {
-            Some(when) => format!("{}, {when}", self.what),
-            None => self.what.clone(),
+            Some(when) => format!("{}, {when}", own(&self.what)),
+            None => own(&self.what),
         }
     }
 }
@@ -435,7 +435,7 @@ impl Tasks {
                 "Which one? {}",
                 more.iter()
                     .take(4)
-                    .map(|task| task.what.as_str())
+                    .map(|task| own(&task.what))
                     .collect::<Vec<_>>()
                     .join("; ")
             ))),
@@ -491,13 +491,13 @@ impl Tasks {
             }),
             Ask::Done(which) => change(&which, &|task: &mut Task| {
                 task.done = Some(today);
-                format!("Done: {}. Well done!", task.what)
+                format!("Done: {}. Well done!", own(&task.what))
             }),
             Ask::Drop(which) => Some(self.meant(&which)?.and_then(|task| {
                 self.drop_one(&task.id)?;
                 Ok(Said::Words(format!(
                     "I took \"{}\" off your list.",
-                    task.what
+                    own(&task.what)
                 )))
             })),
             Ask::Do(which) => Some(self.meant(&which)?.map(|task| Said::Do(task.what))),
@@ -519,8 +519,8 @@ impl Tasks {
             tasks
                 .iter()
                 .map(|task| match task.at {
-                    Some(at) => format!("{} at {}", task.what, say_time(at)),
-                    None => task.what.clone(),
+                    Some(at) => format!("{} at {}", own(&task.what), say_time(at)),
+                    None => own(&task.what),
                 })
                 .collect::<Vec<_>>()
                 .join("; ")
@@ -584,9 +584,9 @@ mod tests {
 
     fn ask(tasks: &Tasks, request: &str) -> Option<String> {
         match tasks.handle(understand(request, NOW.day)?, NOW, &Others::default())? {
-            Ok(Said::Words(said)) => Some(said),
+            Ok(Said::Words(said)) => Some(crate::tongue::finish(&said, false)),
             Ok(Said::Do(what)) => Some(format!("do: {what}")),
-            Err(why) => Some(why),
+            Err(why) => Some(crate::tongue::finish(&why, false)),
         }
     }
 
@@ -653,7 +653,7 @@ mod tests {
             .add("write the text", Some(NOW.day), None, NOW)
             .unwrap();
         assert_eq!(
-            tasks.plan(NOW.day, NOW, &Others::default()),
+            crate::tongue::finish(&tasks.plan(NOW.day, NOW, &Others::default()), false),
             "Late: pay the hosting. Today: write the text."
         );
         for other in [

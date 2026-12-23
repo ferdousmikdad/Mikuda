@@ -28,6 +28,7 @@
 | 18 | Daily jobs and day plan (approved 2026-12-23) | **safety** 12l | 🟦 |
 | 19 | Knows you (approved 2026-12-23) | **safety** 12m | 🟦 |
 | 20 | Morning and evening talk (approved 2026-12-23) | **safety** 12n | 🟦 |
+| 21 | Bangla and character (approved 2026-12-23) | safety 12o | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -236,6 +237,13 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] Unfinished work: go on, or forget it (built: live test 334)
 - [x] One list, "Waiting for you" (built: live test 335)
 - [x] The AI may get the last requests when the user speaks of earlier work, off at first (built: live test 336)
+
+### 21: Bangla and character
+- [x] Mikuda's own words in Bangla, in the bar and the window (built: live test 337). Long help texts are still in English
+- [x] Answers about tasks and days in Bangla when asked in Bangla (built: live test 338)
+- [x] A free Bangla voice: the Mac's own (built: live test 339). Windows and Linux: none yet
+- [x] A way of speaking in a file, and the name the user chose (built: live test 340)
+- [x] Quiet in calls, films and while the user types (built: live test 341)
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -497,3 +505,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 18 | **Asked for and approved by the user.** **Built:** `src/life/` (days and times in both languages, tasks, daily jobs), My day in the window. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 785 tests, among them a pretend week, sleep, summer time, two jobs at once, and one whole job on a pretend page. **Not tested:** nothing in the real Chrome or with a real clock over days; Windows only compiled, Linux not compiled. **Known:** answers about tasks are in English also when asked in Bangla |
 | 2026-12-23 | 19 | **Asked for and approved by the user.** **Built:** `src/life/you.rs` and the Book of You in Settings. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 791 tests. **Not tested:** the page was not looked at in a window, and no real brain worked with it. **Known:** a change is recognised by plain words (colours, spacing, letters, shapes, sizes, words), so some are missed |
 | 2026-12-23 | 20 | **Asked for and approved by the user.** **Built:** `src/life/talk.rs`, the list in My day, three switches there. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests. **Not tested:** nothing over a real day |
+| 2026-12-23 | 21 | **Asked for and approved by the user.** **Built:** `src/tongue.rs` with `src/bangla.tsv`, `src/life/manner.rs`, the Mac's Bangla voice. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests; the Mac voice made a sound file, which nobody heard. **Not tested:** the Bangla was not read by the user; nothing on a real screen; Linux not compiled. **Missing:** a Bangla voice for Windows, which needs a download |

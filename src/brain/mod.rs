@@ -1009,6 +1009,11 @@ impl Worker {
         );
     }
 
+    /// Who the brain is, and how it speaks with this user.
+    fn introduce(&self, acts: bool) -> String {
+        about(acts, self.system.main_key()) + &crate::life::manner::in_words(&*self.system)
+    }
+
     /// Nothing remembered yet.
     fn fresh(&self) -> Kept {
         Kept {
@@ -1044,13 +1049,9 @@ impl Worker {
         {
             let acts = self.may_act();
             if saved == Some(Choice::Codex) {
-                let _ = kept
-                    .codex
-                    .warm_up(&about(acts, self.system.main_key()), acts);
+                let _ = kept.codex.warm_up(&self.introduce(acts), acts);
             } else {
-                let _ = kept
-                    .code
-                    .warm_up(&about(acts, self.system.main_key()), acts);
+                let _ = kept.code.warm_up(&self.introduce(acts), acts);
             }
             kept.choice = saved;
         }
@@ -2714,7 +2715,7 @@ impl Worker {
     ) -> Result<Ending, String> {
         let (server, model) = match choice {
             Choice::ClaudeCode => {
-                let about = about(hands.is_some(), self.system.main_key());
+                let about = self.introduce(hands.is_some());
                 return Ok(kept.code.run(
                     &self.guard,
                     ticket,
@@ -2725,7 +2726,7 @@ impl Worker {
                 ));
             }
             Choice::Codex => {
-                let about = about(hands.is_some(), self.system.main_key());
+                let about = self.introduce(hands.is_some());
                 return Ok(kept.codex.run(
                     &self.guard,
                     ticket,
@@ -2769,7 +2770,7 @@ impl Worker {
                     url: live::URL,
                     key: Some(&key),
                     model: live::MODEL,
-                    about: &about(hands.is_some(), self.system.main_key()),
+                    about: &self.introduce(hands.is_some()),
                     past: &kept.past,
                     limit: LIVE_TIME,
                 };
@@ -2789,7 +2790,7 @@ impl Worker {
             server: &server,
             model,
             quick: (quick && choice == &Choice::Claude).then_some(quick::QUICK_API),
-            about: &about(hands.is_some(), self.system.main_key()),
+            about: &self.introduce(hands.is_some()),
             past: &kept.past,
         };
         Ok(talk.run(ticket, request))
