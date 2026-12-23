@@ -310,6 +310,7 @@ pub fn bar(
             }
             Button::Resume => (CREAM, DARK, wording::RESUME),
             Button::Confirm => (CREAM, DARK, wording::CONFIRM),
+            Button::DoIt => (CREAM, DARK, wording::DO_IT),
             Button::Cancel => (RAISED, MAIN, wording::CANCEL),
             Button::Close | Button::Previous | Button::PlayPause | Button::Next => continue,
         };
@@ -1102,6 +1103,21 @@ pub fn drawings(
                 path.line_to(to.0, to.1);
                 path.line_to(to.0 - ux + uy * 0.6, to.1 - uy - ux * 0.6);
                 both(path.finish());
+            }
+            Shape::Tag => {
+                let small = 13.0 * s;
+                fill(&mut pixels, round(x, y, w, h, 6.0 * s), WHITE);
+                let line = 1.5 * s;
+                fill(
+                    &mut pixels,
+                    round(x + line, y + line, w - 2.0 * line, h - 2.0 * line, 5.0 * s),
+                    BLUE,
+                );
+                if let Some(writer) = writer.as_deref_mut() {
+                    let wide = writer.width(&one.words, small, true).min(w);
+                    let at = (x + (w - wide) / 2.0, y + h / 2.0 - small * 0.68);
+                    writer.write(&mut pixels, &one.words, at, w, 1, small, WHITE, true);
+                }
             }
             Shape::Words => {
                 let room = 10.0 * s;

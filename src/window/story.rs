@@ -17,6 +17,8 @@ pub enum Who {
     Note,
     /// Steps that worked, offered with Keep and No (`safety.md` 12f).
     Keep,
+    /// Something was only shown, with "Now do it".
+    Shown,
 }
 
 #[derive(Clone, Debug, PartialEq)]

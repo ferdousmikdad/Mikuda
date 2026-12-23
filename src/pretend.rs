@@ -857,6 +857,11 @@ impl System for Pretend {
 
 #[derive(Default)]
 pub struct Screen {
+    /// Sentences of a lesson.
+    pub taught: Mutex<Vec<String>>,
+    pub offered: Mutex<bool>,
+    /// How many tags were shown each time.
+    pub tagged: Mutex<Vec<usize>>,
     pub no_button: Mutex<bool>,
     pub cannot_show: Mutex<bool>,
     pub asked: Mutex<Vec<(u64, String)>>,
@@ -916,6 +921,18 @@ impl Display for Screen {
 
     fn step(&self, words: &str) {
         self.steps.lock().unwrap().push(words.into());
+    }
+
+    fn teach(&self, words: &str) {
+        self.taught.lock().unwrap().push(words.into());
+    }
+
+    fn offer(&self, on: bool) {
+        *self.offered.lock().unwrap() = on;
+    }
+
+    fn tags(&self, tags: &[crate::tags::Tag]) {
+        self.tagged.lock().unwrap().push(tags.len());
     }
 
     fn site(&self, name: &str) {

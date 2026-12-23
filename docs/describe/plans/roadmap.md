@@ -24,6 +24,7 @@
 | 14 | More agents and chat folders (section 7 below) | **safety**, features | ⬜ an idea, not approved; the user will say what they want |
 | 15 | Only the front window: what a brain may see (approved 2026-12-23) | **safety** 12k | 🟦 |
 | 16 | Sure clicks and speed (approved 2026-12-23) | speed, action-loop, tool-server | 🟦 |
+| 17 | Teach and show (approved 2026-12-23) | **safety** 12a | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -209,6 +210,12 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] Each task shows its time and how much AI it used (built: live tests 309, 310)
 
 **Done when:** "done" is said only after a look, on the real screen.
+
+### 17: Teach and show
+- [x] "How do I …" is a lesson: it points at each thing while the sentence is spoken, and does nothing (built: live test 318)
+- [x] "Let me try": the same steps, and it waits for each (built: live test 319)
+- [x] "Now do it": one real click does what was shown (built: live tests 320, 321)
+- [x] "Show me the names" and "press 2", with no brain (built: live test 322)
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -466,3 +473,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 15 | **Asked for and approved by the user:** a brain sees only the window in front. **Built:** `sight.rs` (what may be seen, and painting the rest), `private.rs` (one list of private windows, shared with Watch mode), `System::layers`, `capture_only`, `page` and `own_title` (a Mac browser marks a private window only there). All pictures for a brain go through `act::look_at`, so there is one place to check. The windows are listed before and after each picture; if they differ it is taken again, at most 5 times, and then nothing is sent. On a Mac ScreenCaptureKit is given only the allowed windows. After an action that went well, a window with 12 or more named things is told in words only, but never a design app. `look` has a new part, `whole`, which asks the user. **Found and fixed:** in a full-screen app the Mac lists the app's hidden toolbar first, and Mikuda took it for the front window. **Changed on purpose:** with only Mikuda's own window in front no picture is sent any more. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 718 tests (22 ignored; a Gemini Live test that depends on time failed once while the Mac was very busy, then passed 16 times). **Not tested:** no real picture was taken yet, as the program that ran the test has no Screen Recording permission; only the list of windows was read on a real Mac. Windows was only compiled; Linux was not compiled here. Whether words only makes work slower or worse is not measured |
 | 2026-12-23 | 16 | **Asked for and approved by the user.** **Built:** the part of the window around a click, compared before and after (up to 0.9 s for slow apps; a blinking cursor counts as nothing, and copy, save and drawing areas as "cannot tell"); dead clicks are not repeated; a click that lands just beside a small thing with the right name goes to its middle; `look` with `closer`; `mikuda try speed`; time and AI use beside each answer and in History. **Not built on purpose:** reading a field's state, as comparing the picture covers it. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 736 tests. **Not tested:** nothing on a real screen; Windows only compiled, Linux not compiled; the counts of Codex, as it is not installed here; `try speed` was not run for real |
 | 2026-12-23 | 12, leftovers | **Asked for by the user:** finish the skills. **Built:** taste by voice; saved steps with blanks (`blanks.rs`), so steps saved for one size work for another, with no typed text kept; a skill as one file, made and added in Settings, Skills; on Windows each menu is opened, read and closed for "learn this app"; Photoshop Expert 0.3.0 pinned. **Found and fixed:** saved steps that stopped halfway because another window came up were called done; now the brain goes on from there. **Safety:** 12f says how each part was built; nothing was loosened. **Size:** no library, only one more part of `windows` switched on. **Checked:** fmt, clippy on Mac and for Windows, 757 tests. **Not tested:** nothing on a real screen or in a real app; the Windows menus were only compiled, never run; Linux not compiled; Get and Update were not run against GitHub |
+| 2026-12-23 | 17 | **Asked for and approved by the user.** **Built:** lessons, "let me try", "now do it" (bar and chat), and name tags. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, 768 tests. **Not tested:** nothing on a real screen, no real voice in a lesson; Windows only compiled, Linux not compiled |

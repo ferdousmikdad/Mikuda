@@ -225,6 +225,19 @@ pub trait Display: Send + Sync {
     /// Show only and Guide point at this area without acting, with an
     /// outline that is amber when the step is risky. `None` hides it.
     fn point(&self, _at: Option<(Rect, bool)>) {}
+    /// A sentence of a lesson: shown, and spoken when Mikuda speaks.
+    fn teach(&self, words: &str) {
+        self.step(words);
+    }
+    /// Whether something is still being spoken.
+    fn speaking(&self) -> bool {
+        false
+    }
+    /// "Now do it" beside the answer, after something was only shown.
+    fn offer(&self, _on: bool) {}
+    /// The names of what can be pressed, each beside its thing. An empty
+    /// list hides them.
+    fn tags(&self, _tags: &[crate::tags::Tag]) {}
     /// The site Mikuda works on in Background. The bar shows it all the time.
     fn site(&self, _name: &str) {}
     /// The agent that does this work from now on, by its name, when it is not
@@ -250,6 +263,8 @@ pub enum Shape {
     Box,
     Arrow,
     Words,
+    /// A small name beside a thing, filling its box.
+    Tag,
 }
 
 /// Something shown on the screen to point the user to it. In real pixels.

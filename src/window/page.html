@@ -835,7 +835,7 @@ body.quick .ways button svg { display: none; }
           <p><b>It acts only while you watch.</b> Touch the mouse or keyboard and it pauses.</p>
           <p><b>Esc twice stops it,</b> at any moment, from anywhere.</p>
           <p><b>It never takes a yes from this window.</b> For a risky step, look at Mikuda on the screen to confirm.</p>
-          <p><b>Show only</b> points at what it would do on the screen and does nothing. <b>Guide</b> points at each step and waits while you do it yourself; a click somewhere else pauses it. <b>Background</b> works on web pages in Mikuda's own Chrome window while your mouse and keyboard stay free. <b>Answer only</b> answers in words and never looks at the screen. All are beside the message box.</p>
+          <p><b>Show only</b> points at what it would do on the screen and does nothing. <b>Guide</b> points at each step and waits while you do it yourself; a click somewhere else pauses it. Ask <b>"how do I …"</b> for a lesson, then say "let me try", or click "Now do it". Say <b>"show me the names"</b> to see what you can press. <b>Background</b> works on web pages in Mikuda's own Chrome window while your mouse and keyboard stay free. <b>Answer only</b> answers in words and never looks at the screen. All are beside the message box.</p>
           <p><b>Ctrl+K</b> searches your tasks, saved steps and every command.</p>
         </div>
       </section>
@@ -1110,7 +1110,7 @@ function add(line, chat) {
   }
   closeFold(whose, line.who === "mikuda" ? line.took : null);
   const bubble = document.createElement("div");
-  bubble.className = line.who === "note" || line.who === "keep" ? "note" : "bubble";
+  bubble.className = line.who === "note" || line.who === "keep" || line.who === "shown" ? "note" : "bubble";
   bubble.textContent = line.text;
   if (line.link) {
     // "Gave this to @Head of Design.": the name leads to that chat.
@@ -1144,6 +1144,17 @@ function add(line, chat) {
     no.addEventListener("click", answer("routine-drop", "Not kept."));
     ask.append(keep, no);
     bubble.append(ask);
+    put(chat, line, bubble);
+    lastBy[whose] = "note";
+    return;
+  }
+  if (line.who === "shown") {
+    // Only the last thing that was shown can be done.
+    for (const old of document.querySelectorAll(".doask")) { old.remove(); }
+    const go = el("button", "main doask", "Now do it");
+    go.type = "button";
+    go.addEventListener("click", async () => { if (await post("now-do-it")) { go.remove(); } });
+    bubble.append(el("br"), go);
     put(chat, line, bubble);
     lastBy[whose] = "note";
     return;

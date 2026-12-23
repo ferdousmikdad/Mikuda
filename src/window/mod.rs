@@ -632,6 +632,7 @@ impl Window {
                         Who::Mikuda => "mikuda",
                         Who::Note => "note",
                         Who::Keep => "keep",
+                        Who::Shown => "shown",
                     },
                     "text": line.text,
                     "by": line.by,
@@ -1239,6 +1240,18 @@ impl Window {
                 };
                 self.parts.history.want_undo(id);
                 let _ = ask.send(crate::history::UNDO_MARK.into());
+                Answer::text(200, "")
+            }
+            // A real click on "Now do it": for what was shown just before.
+            ("now-do-it", _) => {
+                if !matches!(guard.state(), State::Ready | State::Stopped) {
+                    return Answer::text(409, "I am busy. Stop me first, or wait.");
+                }
+                let ask = self.parts.ask.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(ask) = &*ask else {
+                    return Answer::text(409, "Mikuda is closing.");
+                };
+                let _ = ask.send(crate::brain::teach::DO_MARK.into());
                 Answer::text(200, "")
             }
             ("job-recycle", _) => {

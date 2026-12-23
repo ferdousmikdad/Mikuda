@@ -39,7 +39,7 @@ fn same(a: &str, b: &str) -> bool {
 }
 
 /// One space between words, no full stop at the end, no commas.
-fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let text = plain_letters(text).replace([',', '?', '!', '\u{0964}'], " ");
     let text = text.trim().trim_end_matches('.');
     text.split_whitespace()

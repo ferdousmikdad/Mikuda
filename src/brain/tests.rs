@@ -2663,3 +2663,190 @@ fn a_page_that_turns_private_while_looking_is_not_sent() {
     assert!(answer.pictures.is_empty());
     assert!(!answer.text.contains("paypal"), "{}", answer.text);
 }
+
+/// Everything a worker needs, and what it was asked and told.
+struct Office {
+    desk: Arc<Pretend>,
+    screen: Arc<Screen>,
+    story: Arc<crate::window::story::Story>,
+    worker: super::Worker,
+    heard: Arc<Mutex<Vec<(String, Value)>>>,
+    _dir: tempfile::TempDir,
+}
+
+impl Office {
+    /// A brain on this computer that says these things, one for each call.
+    fn new(plays: Vec<Play>) -> Self {
+        let (desk, screen, guard) = pretend::rig();
+        let dir = tempfile::tempdir().unwrap();
+        desk.world().folder = Some(dir.path().to_owned());
+        let needed = !plays.is_empty();
+        let server = server(false, ms(5000), plays);
+        if needed {
+            let address = server.server.url.replace("/messages", "");
+            link::choose(&*desk, link::Service::Own, &address, "llava").unwrap();
+        }
+        let story = Arc::new(crate::window::story::Story::default());
+        let worker = super::Worker {
+            guard: guard.clone(),
+            service: Service::new(guard.clone(), screen.clone()),
+            system: desk.clone(),
+            instant: None,
+            brains: true,
+            story: story.clone(),
+            history: Arc::new(crate::history::History::new(&*desk)),
+            answer_only: Arc::default(),
+            showing: Arc::default(),
+            routines: Arc::new(crate::routines::Routines::new(&*desk)),
+            skills: Arc::new(crate::skills::Skills::none()),
+            memory: Arc::new(crate::memory::Memory::new(&*desk)),
+            controls: None,
+            jobs: None,
+            watching: Default::default(),
+        };
+        Self {
+            desk,
+            screen,
+            story,
+            worker,
+            heard: server.heard,
+            _dir: dir,
+        }
+    }
+
+    /// These requests, one after the other.
+    fn ask(&self, requests: &[&str]) {
+        let mut kept = self.worker.fresh();
+        for request in requests {
+            self.worker.one(&mut kept, request);
+        }
+    }
+
+    fn told(&self) -> Vec<String> {
+        let lines = self.story.since(0).into_iter();
+        lines.map(|line| line.text).collect()
+    }
+}
+
+/// A lesson of two sentences, as a brain sends it.
+fn lesson() -> Vec<Play> {
+    let says =
+        |delta: Value, why: &str| play(&[chunk(delta, json!(why)), "data: [DONE]\n\n".into()]);
+    let steps = json!({"action": "steps", "steps": [
+        {"action": "click", "name": "Effects", "reason": "Open Effects, as all blurs are in it."},
+        {"action": "click", "name": "Blur", "reason": "Then pick Blur."},
+    ]});
+    vec![
+        says(json!({"content": "Red, blue."}), "stop"),
+        says(
+            json!({"tool_calls": [{"index": 0, "id": "a", "type": "function", "function":
+                {"name": "act", "arguments": steps.to_string()}}]}),
+            "tool_calls",
+        ),
+        says(json!({"content": "Now you know blur."}), "stop"),
+    ]
+}
+
+fn effects(desk: &Pretend) {
+    desk.world().things = vec![
+        listed("button", "Effects", 200),
+        listed("button", "Blur", 300),
+    ];
+    desk.reacts();
+}
+
+#[test]
+fn a_lesson_says_each_sentence_and_does_nothing_until_the_click() {
+    let office = Office::new(lesson());
+    effects(&office.desk);
+    office.ask(&["how do I blur this picture?"]);
+    let sentences = ["Open Effects, as all blurs are in it.", "Then pick Blur."];
+    let told = office.told();
+    assert_eq!(*office.screen.taught.lock().unwrap(), sentences, "{told:?}");
+    assert_eq!(office.screen.pointed.lock().unwrap().len(), 2);
+    assert!(office.desk.world().sent.is_empty());
+    assert!(*office.screen.offered.lock().unwrap());
+    // The brain was told that this is a lesson.
+    assert!(
+        office.heard.lock().unwrap()[1]
+            .1
+            .to_string()
+            .contains("wants to learn")
+    );
+}
+
+#[test]
+fn now_do_it_does_what_was_shown_and_only_once() {
+    let office = Office::new(lesson());
+    effects(&office.desk);
+    let mark = super::teach::DO_MARK;
+    office.ask(&["how do I blur this picture?", mark, mark]);
+    let told = office.told();
+    assert_eq!(clicks(&office.desk), 2, "{told:?}");
+    assert!(told.iter().any(|line| line == "Done, as I showed you."));
+    assert!(!told.iter().any(|line| line.contains('\u{1}')));
+    // Shown once, done once.
+    assert!(office.screen.problems.lock().unwrap()[0].contains("too long ago"));
+    // Nothing of it was saved as steps.
+    assert!(office.worker.routines.waiting().is_none());
+}
+
+#[test]
+fn a_spoken_do_it_still_needs_the_real_click() {
+    let office = Office::new(lesson());
+    effects(&office.desk);
+    office.ask(&["how do I blur this picture?", "now do it"]);
+    let asked = office.screen.asked.lock().unwrap().clone();
+    assert!(asked.iter().any(|(_, what)| what.contains("Do it now")));
+    assert_eq!(clicks(&office.desk), 0);
+}
+
+#[test]
+fn answer_only_never_does_what_was_shown() {
+    let office = Office::new(lesson());
+    effects(&office.desk);
+    office.ask(&["how do I blur this picture?"]);
+    let only = &office.worker.answer_only;
+    only.store(true, std::sync::atomic::Ordering::Relaxed);
+    office.ask(&[super::teach::DO_MARK]);
+    assert!(office.desk.world().sent.is_empty());
+}
+
+#[test]
+fn names_are_shown_and_pressed_by_number_without_a_brain() {
+    let office = Office::new(Vec::new());
+    office.desk.world().things = vec![
+        listed("button", "Export", 200),
+        listed("button", "More", 300),
+        listed("button", "More", 400),
+    ];
+    office.desk.reacts();
+    office.ask(&["show me the names"]);
+    // Shown, then taken away; nothing is sent.
+    assert_eq!(*office.screen.tagged.lock().unwrap(), [3, 0]);
+    assert_eq!(clicks(&office.desk), 0);
+    let told = office.told();
+    office.ask(&["show me the names", "press 2"]);
+    assert_eq!(clicks(&office.desk), 1, "{told:?} {:?}", office.told());
+    assert!(office.heard.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_name_is_not_pressed_in_a_changed_window() {
+    let office = Office::new(Vec::new());
+    office.desk.world().things = vec![listed("button", "Export", 200)];
+    // The window becomes another one while the names are shown.
+    office.desk.later(
+        ms(3000),
+        change(|world| {
+            world.front = Some(pretend::front("other", "notepad"));
+        }),
+    );
+    office.ask(&["show me the names", "press export"]);
+    assert_eq!(clicks(&office.desk), 0);
+    let problems = office.screen.problems.lock().unwrap().clone();
+    assert!(
+        problems.iter().any(|one| one.contains("has changed")),
+        "{problems:?}"
+    );
+}

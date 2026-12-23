@@ -460,3 +460,8 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 315 | Settings, Skills: open a skill, "Make a file", read it, then "Choose a file" with it, and Add | It is shown whole before Add, comes beside the first one, and is off. After turning it on its steps work; Delete takes them away | ⬜ |
 | 316 | Settings, Skills: Get Photoshop Expert, or Update an older one | Version 0.3.0 is there, and its Test passes | ⬜ |
 | 317 | Windows: "learn this app" in Notepad++ or another app with a menu bar; again, and press Stop in the middle | Each menu opens and closes by itself, nothing in it is chosen, and the list has the commands with their keys. Stop ends it and no menu stays open | ⬜ |
+| 318 | With the voice on, in an app you know: "how do I …?" | It points at each thing and says one sentence for it; the next comes after it was said. Nothing is clicked | ⬜ |
+| 319 | After 318 say "let me try" | It waits at each step until you did it; a click somewhere else pauses | ⬜ |
+| 320 | After 318 click "Now do it" on the bar; then ask something else in Show only | It does exactly that, once; the next request only shows again | ⬜ |
+| 321 | After a lesson say "now do it" | It asks for a click first | ⬜ |
+| 322 | "Show me the names", then "press" and a name or number; also in a browser with a full page | Readable tags that cover nothing important; the right thing is pressed; they go when you click or scroll | ⬜ |

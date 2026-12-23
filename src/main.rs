@@ -34,6 +34,7 @@ mod sight;
 mod skills;
 mod speed;
 mod system;
+mod tags;
 mod trail;
 mod trial;
 mod ui;

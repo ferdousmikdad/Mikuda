@@ -10,10 +10,12 @@ use super::{Answer, Hands, Step, Todo, find};
 use crate::{
     act::{self, Action, Seen},
     guard::{Hand, Shot, Ticket, Trouble},
-    input::combination,
+    input::{Button, combination},
     live, risk,
     screen::{Rect, on_a_screen},
+    system::Launch,
 };
+use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointing {
@@ -25,6 +27,11 @@ pub enum Pointing {
 
 /// How long Show only points at one step.
 const SHOWN_FOR: Duration = Duration::from_millis(1500);
+/// A sentence of a lesson stays this long, and for each letter a little more.
+const READ: Duration = Duration::from_millis(1200);
+const LETTER: Duration = Duration::from_millis(55);
+/// And never longer, also when speaking takes very long.
+const SAID_AT_MOST: Duration = Duration::from_secs(25);
 /// How long Guide waits for the user to do one step.
 pub const GUIDE_WAIT: Duration = Duration::from_secs(120);
 /// Keys, scrolling or other work count as done once the hands rest this long.
@@ -68,6 +75,8 @@ struct Pointed {
     area: Option<Rect>,
     risky: bool,
     wanted: Wanted,
+    /// What the system calls it.
+    real: Option<String>,
 }
 
 /// The same with its first letter small: "click \"Send\"".
@@ -78,7 +87,66 @@ fn small(told: &str) -> String {
     })
 }
 
+/// An action that was shown, as a step that can be done later. `None` when
+/// only its place says what it is.
+fn as_step(action: &Action, real: Option<&str>) -> Option<Value> {
+    Some(match action {
+        Action::Click {
+            name,
+            button,
+            times,
+            held,
+            ..
+        } if held.is_empty() => json!({
+            "action": "click",
+            "name": real.unwrap_or(name),
+            "button": match button {
+                Button::Left => "left",
+                Button::Right => "right",
+                Button::Middle => "middle",
+            },
+            "times": times,
+        }),
+        Action::Keys(keys) => json!({"action": "keys", "keys": keys}),
+        Action::Type(text) => json!({"action": "type", "text": text}),
+        Action::Paste(text) => json!({"action": "paste", "text": text}),
+        Action::Open(Launch::Website(address)) => json!({"action": "website", "target": address}),
+        Action::Open(Launch::App(name)) => json!({"action": "app", "target": name}),
+        Action::Wait(ms) => json!({"action": "wait", "ms": ms}),
+        _ => return None,
+    })
+}
+
 impl Hands {
+    /// Keep a step that was only shown.
+    fn keep_shown(&self, step: Option<Value>, reason: &str) {
+        let mut shown = self.shown.lock().unwrap_or_else(|e| e.into_inner());
+        match step {
+            Some(mut step) => {
+                if !reason.is_empty() {
+                    step["reason"] = json!(reason);
+                }
+                shown.0.push(step);
+            }
+            None => shown.1 = false,
+        }
+    }
+
+    /// Say a sentence of a lesson, and wait until it was heard or read.
+    fn say_it(&self, ticket: Ticket, words: &str) -> Result<(), Trouble> {
+        self.display.teach(words);
+        let system = self.guard.system();
+        let start = system.now();
+        let read = READ + LETTER * words.chars().count().min(300) as u32;
+        loop {
+            self.guard.wait(ticket, EVERY)?;
+            let took = system.now().saturating_sub(start);
+            if took >= SAID_AT_MOST || (took >= read && !self.display.speaking()) {
+                return Ok(());
+            }
+        }
+    }
+
     fn mode(&self) -> Pointing {
         self.pointing.unwrap_or(Pointing::Show)
     }
@@ -178,6 +246,7 @@ impl Hands {
             area,
             risky,
             wanted,
+            real,
         })
     }
 
@@ -203,7 +272,10 @@ impl Hands {
                 self.guard.wait(ticket, Duration::from_millis(*ms))?;
                 return act::look(&self.guard, ticket).map(Some);
             }
-            Action::Wait(_) => return Ok(None),
+            Action::Wait(_) => {
+                self.keep_shown(as_step(action, None), "");
+                return Ok(None);
+            }
             _ => {}
         }
         let shot = match picture {
@@ -225,14 +297,23 @@ impl Hands {
         self.display
             .point(pointed.area.map(|area| (area, pointed.risky)));
         self.display.step(&bar);
+        let lesson = self.teaches && !reason.trim().is_empty();
         let (did, seen) = match mode {
             Pointing::Show => {
-                let waited = self.guard.wait(ticket, SHOWN_FOR);
+                self.keep_shown(as_step(action, pointed.real.as_deref()), reason);
+                let waited = if lesson {
+                    self.say_it(ticket, reason)
+                } else {
+                    self.guard.wait(ticket, SHOWN_FOR)
+                };
                 self.display.point(None);
                 waited?;
                 (format!("Shown: {}", pointed.told), None)
             }
             Pointing::Guide => {
+                if lesson {
+                    self.display.teach(reason);
+                }
                 let waited = self.wait_for_user(ticket, &shot, pointed.wanted, of);
                 self.display.point(None);
                 waited?;
@@ -395,7 +476,24 @@ impl Hands {
                                 live::count(of),
                                 small(&told)
                             ));
-                            self.guard.wait(ticket, SHOWN_FOR)?;
+                            self.keep_shown(
+                                Some(json!({
+                                    "action": "click",
+                                    "name": name,
+                                    "button": match button {
+                                        Button::Left => "left",
+                                        Button::Right => "right",
+                                        Button::Middle => "middle",
+                                    },
+                                    "times": times,
+                                })),
+                                &reason,
+                            );
+                            if self.teaches && !reason.trim().is_empty() {
+                                self.say_it(ticket, &reason)?;
+                            } else {
+                                self.guard.wait(ticket, SHOWN_FOR)?;
+                            }
                             self.display
                                 .step(&live::done(of, &format!("Shown: {told}")));
                             named += 1;

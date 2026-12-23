@@ -32,7 +32,7 @@ use crate::{
         fun::{Fun, Moments},
         motion::{fun_motion, motion, turned},
     },
-    guard::{Asked, Display, Drawing, Guard, Press, READ_FIRST, Snapshot, State, Whose},
+    guard::{Asked, Display, Drawing, Guard, Press, READ_FIRST, Shape, Snapshot, State, Whose},
     instant::timers::Timers,
     live,
     screen::{Monitor, Rect},
@@ -63,6 +63,8 @@ const LETTERS_AT_MOST: usize = 90;
 /// How long drawings stay after the work.
 const DRAWN: Duration = Duration::from_secs(10);
 const DRAWINGS_AT_MOST: usize = 20;
+/// How long "Now do it" stays beside the answer.
+const OFFERED: Duration = Duration::from_secs(30);
 /// A move under this many pixels is a click, not a drag.
 const DRAG: i32 = 5;
 /// Two clicks on the character this close are a double click.
@@ -114,6 +116,10 @@ struct Shared {
     hearing: Option<u8>,
     /// A short note for the bar.
     note: Option<&'static str>,
+    /// Until when "Now do it" is offered beside the answer.
+    offer: Option<Duration>,
+    /// The names of "show me the names".
+    tags: Vec<Drawing>,
     /// What Show only or Guide points at, and whether that step is risky.
     pointed: Option<(Rect, bool)>,
     /// The site Mikuda works on in Background.
@@ -271,6 +277,8 @@ impl Display for Panel {
         shared.said = None;
         shared.drawings.clear();
         shared.drawn_until = None;
+        shared.offer = None;
+        shared.tags.clear();
         shared.pointed = None;
         shared.site = None;
         shared.title = None;
@@ -336,6 +344,40 @@ impl Display for Panel {
 
     fn point(&self, at: Option<(Rect, bool)>) {
         self.lock().pointed = at;
+    }
+
+    fn teach(&self, words: &str) {
+        if let Some(mouth) = self.mouth.get() {
+            mouth.say(words);
+            mouth.finish();
+        }
+        self.note(words);
+        self.story.add(Who::Note, words, None);
+    }
+
+    fn speaking(&self) -> bool {
+        self.mouth.get().is_some_and(|mouth| mouth.busy())
+    }
+
+    fn offer(&self, on: bool) {
+        let until = self.system.now() + OFFERED;
+        let mut shared = self.lock();
+        shared.offer = on.then_some(until);
+        if on && let Some(said) = &mut shared.said {
+            said.until = Some(until);
+        }
+    }
+
+    fn tags(&self, tags: &[crate::tags::Tag]) {
+        self.lock().tags = tags
+            .iter()
+            .map(|tag| Drawing {
+                shape: Shape::Tag,
+                from: (tag.at.x, tag.at.y),
+                to: (tag.at.x + tag.at.width, tag.at.y + tag.at.height),
+                words: tag.label.clone(),
+            })
+            .collect();
     }
 
     fn site(&self, name: &str) {
@@ -1034,6 +1076,12 @@ impl Ui {
                 self.panel.lock().problem = None;
                 self.guard.resume();
             }
+            // Only a real hand comes here (`touch` takes no other).
+            Button::DoIt => {
+                if self.panel.lock().offer.take().is_some() {
+                    self.asked = Some(crate::brain::teach::DO_MARK.into());
+                }
+            }
             Button::Confirm | Button::Cancel => {
                 // Only the question that was on the screen when pressed.
                 let asked = self
@@ -1297,6 +1345,7 @@ impl Ui {
             } else {
                 words.kind = Kind::Reply;
                 words.main = said;
+                words.resume = !at_work && self.panel.lock().offer.is_some_and(|until| now < until);
             }
             true
         } else {
@@ -1832,7 +1881,12 @@ impl Ui {
             self.drawn_cursor = cursor;
         }
         self.show_pill(view.pill.as_ref(), now);
-        let drawings = self.panel.lock().drawings.clone();
+        let drawings = {
+            let shared = self.panel.lock();
+            let mut all = shared.drawings.clone();
+            all.extend(shared.tags.iter().cloned());
+            all
+        };
         if drawings != self.drawn {
             match draw::drawings(self.writer.as_mut(), &drawings, s) {
                 Some((pixels, at)) => {

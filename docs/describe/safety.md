@@ -218,6 +218,9 @@ Work that only points at the screen and never acts.
 - In Guide, Mikuda must see that the user did the step. The watcher keeps only the kind of each touch: a key (never which), a scroll, or a mouse press and **where** it was. Kept only while the work points, and forgotten when it ends.
 - In Guide, a click outside what is pointed at pauses: the user went another way. After 2 minutes with nothing done, it stops.
 - Risky steps are marked in amber and words. The user clicks them, so no Confirm is asked, and none could be given.
+- **Lessons ("how do I …") [built, 2026-12-23]** are Show only: each point has its spoken sentence, and nothing is sent. "Let me try" is Guide with the same steps.
+- **"Now do it" [built, 2026-12-23, approved by the user].** After something was only shown, one real click on "Now do it" does that one request, once, within 5 minutes. A program's click does nothing, and said or typed it still asks for the real click. The way of working stays as it was: the next request only shows again. The shown steps are a plan, not a permission: each thing is found again on the screen as it is now, with every check and every Confirm. Never in Answer only, and nothing is offered in private mode.
+- **"Show me the names" [built, 2026-12-23]** reads the window's own names, with no picture sent. "Press 2" presses it only if the same thing is still in the same place of the same window; a thing with no name asks first.
 - Show only and Guide **look at the screen**, so with a cloud brain the screen leaves the PC, as with Do it. Leaving Answer only for them by voice needs a click.
 
 ## 12b. Memory and Undo from History **[new, phase 11b]**

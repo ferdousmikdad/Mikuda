@@ -134,6 +134,18 @@ impl Routine {
         all
     }
 
+    /// Steps that were only shown, to do them once. Never stored.
+    pub fn shown(request: &str, steps: Vec<Value>) -> Self {
+        Self {
+            app: String::new(),
+            request: request.into(),
+            steps,
+            worked: 0,
+            failed: 0,
+            skill: None,
+        }
+    }
+
     /// As one that was never used, of no skill.
     pub fn fresh(self) -> Self {
         Self {

@@ -980,3 +980,24 @@ fn sound_with_no_song_or_video_never_brings_the_music_face() {
         );
     }
 }
+
+#[test]
+fn now_do_it_is_offered_beside_the_answer_and_only_a_real_hand_takes_it() {
+    let mut rig = rig();
+    rig.ui.answers = true;
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.panel.say("Now you know blur.");
+    rig.guard.finish(ticket);
+    rig.panel.offer(true);
+    rig.pass(ms(1));
+    let go = rig.button(Button::DoIt);
+    rig.click_at(go, Whose::Program);
+    assert_eq!(rig.ui.take_request(), None);
+    rig.click_at(go, Whose::User);
+    let asked = rig.ui.take_request();
+    assert_eq!(asked.as_deref(), Some(crate::brain::teach::DO_MARK));
+    // Once, and never by typing it.
+    rig.pass(ms(1));
+    let (_, bar) = rig.ui.drawn_bar.as_ref().unwrap();
+    assert!(!bar.buttons.iter().any(|(b, _)| *b == Button::DoIt));
+}

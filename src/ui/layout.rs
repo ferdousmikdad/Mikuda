@@ -86,6 +86,8 @@ pub enum Button {
     Resume,
     Cancel,
     Confirm,
+    /// "Now do it", after something was only shown.
+    DoIt,
     Close,
     /// The player's buttons.
     Previous,
@@ -167,6 +169,7 @@ pub fn bar(
         Kind::Stopped => EDGE,
         Kind::Asking => 224.0 + GAP,
         Kind::Paused | Kind::Message if resume => 124.0 + GAP,
+        Kind::Reply if resume => 142.0 + GAP,
         Kind::Music => SOUND_BARS + 22.0,
         _ => 38.0 + GAP,
     };
@@ -514,6 +517,9 @@ fn buttons(kind: Kind, resume: bool, area: Rect, scale: f32) -> Vec<(Button, Rec
     match kind {
         Kind::Paused | Kind::Message if resume => {
             buttons.push((Button::Resume, place(46.0, 78.0)));
+        }
+        Kind::Reply | Kind::Full(_) if resume => {
+            buttons.push((Button::DoIt, place(46.0, 96.0)));
         }
         Kind::Asking => {
             buttons.push((Button::Confirm, place(46.0, 92.0)));

@@ -1258,6 +1258,10 @@ pub struct Hands {
     page: Mutex<Option<craft::Page>>,
     /// Show only or Guide: actions are pointed at, never done.
     pointing: Option<Pointing>,
+    /// A lesson: each step's reason is a sentence to say.
+    teaches: bool,
+    /// What was pointed at, as steps, and whether they say all of it.
+    shown: Mutex<(Vec<Value>, bool)>,
     /// Background: everything happens in Mikuda's own Chrome window.
     behind: Option<behind::Behind>,
     /// Work in Photoshop by script, when its skill is on.
@@ -1303,6 +1307,8 @@ impl Hands {
             newest: Mutex::new((0, Vec::new())),
             listing: Mutex::new((Duration::ZERO, 0)),
             pointing: None,
+            teaches: false,
+            shown: Mutex::new((Vec::new(), true)),
             behind: None,
             photoshop: None,
             designing: AtomicBool::new(false),
@@ -1322,6 +1328,19 @@ impl Hands {
     pub fn pointing(mut self, pointing: Pointing) -> Self {
         self.pointing = Some(pointing);
         self
+    }
+
+    /// What is pointed at is a lesson: the reason of each step is said.
+    #[must_use]
+    pub fn teaching(mut self) -> Self {
+        self.teaches = true;
+        self
+    }
+
+    /// The steps that were only shown, and whether they are all that is
+    /// needed to do it.
+    pub fn shown(&self) -> (Vec<Value>, bool) {
+        self.shown.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The longest side of the pictures this work sends, as it began.

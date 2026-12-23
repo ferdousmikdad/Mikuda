@@ -12,6 +12,7 @@ pub mod local_model;
 pub mod messages;
 pub mod quick;
 pub mod sizes;
+pub mod teach;
 pub mod times;
 pub mod work;
 
@@ -734,6 +735,12 @@ struct Kept {
     repeat_hint: Option<String>,
     /// The request as the user said it, when a part of it is not the task.
     said: Option<String>,
+    /// What was only shown, for "now do it" and "let me try".
+    shown: Option<teach::Shown>,
+    /// The tags of "show me the names".
+    named: Option<teach::Named>,
+    /// The user clicked "Now do it" for this one request.
+    do_it: bool,
 }
 
 /// A request that was cut off before it was finished, and what it did.
@@ -985,9 +992,9 @@ impl Worker {
         );
     }
 
-    /// Ends when the window is gone. A local model ends with it.
-    pub fn run(&self, requests: &Receiver<String>) {
-        let mut kept = Kept {
+    /// Nothing remembered yet.
+    fn fresh(&self) -> Kept {
+        Kept {
             choice: None,
             past: Vec::new(),
             code: ClaudeCode::new(self.system.clone(), self.service.clone()),
@@ -1000,7 +1007,15 @@ impl Worker {
             learned: None,
             repeat_hint: None,
             said: None,
-        };
+            shown: None,
+            named: None,
+            do_it: false,
+        }
+    }
+
+    /// Ends when the window is gone. A local model ends with it.
+    pub fn run(&self, requests: &Receiver<String>) {
+        let mut kept = self.fresh();
         // Open Claude Code or Codex now, so the first message need not wait.
         let saved = Choice::saved(&*self.system);
         if self.brains
@@ -1065,14 +1080,18 @@ impl Worker {
             return;
         }
         let display = self.service.display();
+        if !kept.do_it && !kept.repeat_once && self.after_showing(kept, request) {
+            return;
+        }
         let once = self.showing.once.swap(false, Ordering::Relaxed);
-        let show = once || self.showing.always.load(Ordering::Relaxed);
+        let lesson = self.is_lesson(kept, request);
+        let show = !kept.do_it && (once || lesson || self.showing.always.load(Ordering::Relaxed));
         self.showing.now.store(show, Ordering::Relaxed);
-        let guide = !show && self.showing.guide.load(Ordering::Relaxed);
+        let guide = !show && !kept.do_it && self.showing.guide.load(Ordering::Relaxed);
         self.showing.guiding.store(guide, Ordering::Relaxed);
         self.showing.behind.store(false, Ordering::Relaxed);
         // The first round of a harder repeat is the user's request already.
-        if !kept.repeat_once {
+        if !kept.repeat_once && !kept.do_it {
             let said = kept.said.take();
             let said = said.as_deref().unwrap_or(request);
             self.story.add(Who::You, said, None);
@@ -1282,6 +1301,9 @@ impl Worker {
         }
         if let Some(pointing) = pointing {
             hands = hands.pointing(pointing);
+            if lesson {
+                hands = hands.teaching();
+            }
         }
         if behind {
             hands = hands.behind(self.service.web().clone());
@@ -1404,7 +1426,11 @@ impl Worker {
         match pointing {
             Some(Pointing::Show) => {
                 asked += "\n\n";
-                asked += SHOW_ONLY_ASK;
+                asked += if lesson {
+                    teach::TEACH_ASK
+                } else {
+                    SHOW_ONLY_ASK
+                };
             }
             Some(Pointing::Guide) => {
                 asked += "\n\n";
@@ -1545,6 +1571,9 @@ impl Worker {
                 display.say(&ending.answer);
             }
             self.guard.finish(ticket);
+            if pointing == Some(Pointing::Show) {
+                self.offer_shown(kept, request, &hands);
+            }
             "finished"
         } else if self.guard.changed_course(ticket) {
             "changed course"
@@ -1860,7 +1889,11 @@ impl Worker {
             .keeping(kept.notes.clone())
             .asked(request);
         display.title(request);
-        display.step("Doing it from saved steps…");
+        display.step(if routine.app.is_empty() {
+            "Doing what I showed…"
+        } else {
+            "Doing it from saved steps…"
+        });
         let mut failed = None;
         // The last step did nothing that shows.
         let mut nothing = false;
@@ -1901,7 +1934,11 @@ impl Worker {
         }
         let Some(why) = failed else {
             self.come_back(ticket);
-            let said = "Done, from the steps that worked before, with no brain.";
+            let said = if routine.app.is_empty() {
+                "Done, as I showed you."
+            } else {
+                "Done, from the steps that worked before, with no brain."
+            };
             display.say(said);
             self.guard.finish(ticket);
             self.routines.went(routine, true);
@@ -1921,8 +1958,15 @@ impl Worker {
             .chars()
             .take(300)
             .collect();
-        self.story
-            .add(Who::Note, "The saved steps did not work this time.", None);
+        self.story.add(
+            Who::Note,
+            if routine.app.is_empty() {
+                "It did not work as I showed it."
+            } else {
+                "The saved steps did not work this time."
+            },
+            None,
+        );
         self.replayed(kept, request, start, &hands, "error", None);
         let cut = Unfinished {
             request: request.into(),
