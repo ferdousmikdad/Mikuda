@@ -277,6 +277,8 @@ pub struct Parts {
     pub ask: Mutex<Option<Sender<String>>>,
     pub controls: voice::Late,
     pub news: Arc<crate::news::News>,
+    /// What the small brain would have done.
+    pub small: Arc<crate::small::watch::Watch>,
     /// Whether requests can go to a brain, or only instant commands work.
     pub brains: bool,
     /// Longer jobs, shown with a Stop button.
@@ -859,6 +861,7 @@ impl Window {
             "private": settings::private(system),
             "startup": system.starts_with_system(),
             "news": self.parts.news.view(system),
+            "small": self.parts.small.view(system),
         }))
     }
 
@@ -1762,6 +1765,22 @@ impl Window {
                 &**system,
                 &[(crate::news::ON, Some(word.into()))],
             )),
+            ("small-on", word @ ("on" | "off")) => {
+                answered(self.parts.small.switch(&**system, word == "on"))
+            }
+            ("small-right", id) => answered(self.parts.small.mark(&**system, id, true)),
+            ("small-wrong", id) => answered(self.parts.small.mark(&**system, id, false)),
+            ("small-clear", _) => {
+                self.parts.small.clear(&**system);
+                Answer::text(200, "")
+            }
+            ("small-save", _) => match self.parts.small.save_for_training(&**system) {
+                Ok(file) => match system.files() {
+                    Some(files) => answered(files.show(&file)),
+                    None => Answer::text(200, ""),
+                },
+                Err(why) => Answer::text(409, &why),
+            },
             ("news-get", _) => answered(self.parts.news.get(system)),
             ("news-stop", _) => {
                 self.parts.news.stop();

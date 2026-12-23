@@ -2535,6 +2535,7 @@ fn saved_steps_that_fail_are_fixed_by_the_brain_and_offered() {
         controls: Default::default(),
         jobs: None,
         watching: Default::default(),
+        small: Default::default(),
     };
     let (ask, asked) = std::sync::mpsc::channel();
     ask.send("save it for the web".to_owned()).unwrap();
@@ -2708,6 +2709,7 @@ impl Office {
             controls: Default::default(),
             jobs: None,
             watching: Default::default(),
+            small: Default::default(),
         };
         Self {
             desk,

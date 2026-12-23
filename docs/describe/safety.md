@@ -451,6 +451,17 @@ What Mikuda believes about the user: the Book of You, in Settings.
 5. **What this does not stop:** the check number comes from GitHub too. It protects from a broken or changed file, not from someone who took over the GitHub account. Only signed files would, and signing waits (roadmap).
 6. **"See it work"** in the setup is only a drawing in Mikuda's own window. It uses no AI, no mouse, no screen, and sends nothing.
 
+## 12v. The small brain, only watching **[new, 2026-12-24, approved by the user]**
+
+1. **It does nothing.** The small brain (`src/small/`) has no way to the mouse, keyboard, files, timers or the main brain. It gets words and names and gives back a note. A test checks that no other part of Mikuda reads its answer.
+2. **It never slows or changes a request.** It thinks beside it. When it is late, busy or fails, there is no note.
+3. **A note holds** the time, the user's words, what it would have done and how sure it was, what Mikuda really did, and the user's Right or Wrong. The other names on the screen are not kept. Of an AI's answer in words only that there was one.
+4. **No note** in private mode, when a private window is in front, or when the words look like a password, key or private number.
+5. **On this computer only:** the newest 500, in `small-brain/small-brain.jsonl` in Mikuda's folder. "Forget everything" and Clear delete them, also the file for training. They never go to an AI, to GitHub or to us.
+6. **Off by default.** A switch in Settings, Brain.
+7. **Training** gets only the notes the user marked, after a click on "Save for training", as a file on this computer. A model trained on them is the user's own and is not made public.
+8. **Doing something for real needs a new yes** and its own rules here.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

@@ -511,3 +511,8 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 366 | With a newer release on GitHub: start Mikuda, wait | It tells you once; Settings, About shows Get it, then Install; Install closes Mikuda and opens the installer | ⬜ |
 | 367 | The same with the switch off, then in private mode | It does not ask and does not tell | ⬜ |
 | 368 | Click Install while Mikuda works | It refuses until the work is done | ⬜ |
+| 369 | Settings, Brain: Let it watch, on. Say "figma ta kholo" | Figma opens as before; after some seconds a note says what the small brain would have done | ⬜ |
+| 370 | Mark a note Right, another Wrong, click Right again | The count changes; the last click is taken back | ⬜ |
+| 371 | Private mode on, or a private window in front: ask something | No note | ⬜ |
+| 372 | Click Save for training, then Clear | A file with only the marked notes is shown in its folder; after Clear both files are gone | ⬜ |
+| 373 | Use it for a day | Mikuda is not slower than before; no request goes another way because of the small brain | ⬜ |

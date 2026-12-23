@@ -663,6 +663,8 @@ pub struct Worker {
     pub jobs: Option<Arc<Jobs>>,
     /// "Watch me", while it runs.
     pub watching: crate::learn::Watching,
+    /// The small brain. It only writes down what it would do.
+    pub small: Arc<crate::small::watch::Watch>,
 }
 
 /// "Show only" and "Guide": the brain's actions are pointed at on the screen
@@ -876,6 +878,7 @@ impl Worker {
         undo: Option<instant::actions::Undone>,
     ) {
         times::add(&*self.system, task);
+        self.small.did(&*self.system, task.brain, answer, &steps);
         let took = u64::try_from(task.all.as_millis()).unwrap_or(u64::MAX);
         self.history.add(
             Entry::new(task.request, answer, task.brain, task.how, took)
@@ -1229,6 +1232,7 @@ impl Worker {
             let said = kept.said.take();
             let said = said.as_deref().unwrap_or(request);
             self.story.add(Who::You, said, None);
+            self.small.begin(&self.system, &self.guard, said);
         }
         // Only for the very next request, and only if it comes soon.
         let now = self.system.now();
@@ -2567,6 +2571,7 @@ impl Worker {
         if everything {
             self.history.clear();
             self.memory.clear();
+            self.small.clear(&*self.system);
             if let Some(instant) = &self.instant {
                 instant.forget_trail();
             }

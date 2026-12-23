@@ -308,6 +308,7 @@ fn worker_undoing(
         controls: Default::default(),
         jobs: None,
         watching: Default::default(),
+        small: Default::default(),
     };
     // One at a time, as the user would: queued ones count only the newest.
     for request in requests {
@@ -1436,6 +1437,7 @@ fn teacher(rig: &Rig) -> (Worker, Arc<Story>) {
         controls: Default::default(),
         jobs: None,
         watching: Default::default(),
+        small: Default::default(),
     };
     (worker, story)
 }

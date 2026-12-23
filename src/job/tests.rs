@@ -611,6 +611,7 @@ fn the_worker_refuses_a_job_where_none_may_run() {
         controls: Default::default(),
         jobs: Some(jobs.clone()),
         watching: Default::default(),
+        small: Default::default(),
     };
     let refused = |request: &str| {
         let (ask, asked) = mpsc::channel();

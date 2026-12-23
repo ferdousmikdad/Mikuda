@@ -488,6 +488,9 @@ body.quick .ways button svg { display: none; }
 @media (max-height: 700px) { .hello img { display: none; } }
 @media (max-width: 1240px) { body:not(.quick) #app { grid-template-columns: 68px 236px minmax(0, 1fr); } #doing { display: none; } }
 @media (max-width: 820px) { body:not(.quick) #app { grid-template-columns: 64px minmax(0, 1fr); } #list { display: none; } }
+.smallnotes { max-height: 340px; overflow-y: auto; margin: 6px 0; }
+.smallnotes .switch { align-items: flex-start; }
+.smallfoot { display: flex; gap: 8px; margin: 8px 0; }
 </style>
 </head>
 <body class="{{MODE}}">
@@ -764,6 +767,8 @@ body.quick .ways button svg { display: none; }
         <h3>Connect any other AI</h3>
         <div class="card" id="brainlinks"></div>
         <div class="row"><button type="button" id="brainagain">Check again</button><span class="quiet small">Installed or signed in to something? Check again.</span></div>
+        <h3>Small brain, only watching</h3>
+        <div class="card" id="setsmall"></div>
       </section>
 
       <section class="part" id="part-dependencies">
@@ -3002,6 +3007,43 @@ function drawNews() {
   box.append(row);
 }
 
+/* What the small brain would have done. It does nothing by itself. */
+function drawSmall() {
+  const box = $("setsmall"), small = setup.small;
+  box.replaceChildren();
+  if (!small.here) {
+    box.append(el("p", null, "The small brain's file is not on this computer. It is still in training."));
+    if (!small.count) { return; }
+  } else {
+    box.append(switchRow("Let it watch", "Beside each request it notes what it would have done. It cannot do anything. The notes stay on this computer. None in private mode or in a private window.", small.on, false, async (on) => {
+      if (await change("small-on", on ? "on" : "off") != null) { refresh(); }
+    }));
+  }
+  if (!small.count) {
+    if (small.on) { box.append(el("p", "quiet small", "No notes yet. Ask Mikuda something, then look here.")); }
+    return;
+  }
+  box.append(el("p", "quiet small", small.count + " notes. " + small.alone + " it would have done alone. You marked " + small.right + " right and " + small.wrong + " wrong."));
+  const list = el("div", "smallnotes");
+  for (const note of small.notes) {
+    const row = el("div", "switch"), words = el("span", "grow"), marks = el("div", "row");
+    words.append(el("b", null, note.said), el("br"),
+      el("span", "small", "Small brain: " + note.would + ", " + Math.round(note.sure * 100) + "% sure" + (note.alone ? "" : ", so it would pass it on")), el("br"),
+      el("span", "quiet small", "Mikuda: " + note.did));
+    for (const [label, name, on] of [["Right", "small-right", note.right === true], ["Wrong", "small-wrong", note.right === false]]) {
+      const button = smallButton(label, async () => { if (await change(name, note.id) != null) { refresh(); } }, on ? "main" : "");
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      marks.append(button);
+    }
+    row.append(words, marks);
+    list.append(row);
+  }
+  const foot = el("div", "smallfoot");
+  foot.append(smallButton("Save for training", () => change("small-save")),
+    smallButton("Clear", async () => { if (await change("small-clear") != null) { refresh(); } }));
+  box.append(list, foot, el("p", "quiet small", "Save for training puts only the notes you marked in a file on this computer. Clear deletes all notes."));
+}
+
 function tryStep() {
   const box = el("div");
   box.append(sayRow());
@@ -3106,6 +3148,7 @@ function fillSettings() {
   startup.setAttribute("aria-checked", setup.startup ? "true" : "false");
   $("startupwhy").textContent = setup.startup === null ? "Not on this system yet." : "Mikuda opens when you sign in.";
   drawNews();
+  drawSmall();
   drawBrains();
   drawLinks();
   const voice = $("setvoice");

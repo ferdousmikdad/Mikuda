@@ -36,6 +36,7 @@ mod setting_words;
 mod settings;
 mod sight;
 mod skills;
+mod small;
 mod speed;
 mod system;
 mod tags;

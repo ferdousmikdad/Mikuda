@@ -601,6 +601,7 @@ impl Worker {
             controls: Default::default(),
             jobs: None,
             watching: Default::default(),
+            small: Default::default(),
         };
         let mut own = worker.fresh();
         let role = self.role(&who);

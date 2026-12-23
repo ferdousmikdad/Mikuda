@@ -290,6 +290,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
         _door = Some(door::open(&service, system.data_folder())?);
     }
     let mut ringer = None;
+    let small = Arc::new(crate::small::watch::Watch::default());
     if mode.works() {
         ui.answers = true;
         panel.timers_with(timers.clone());
@@ -334,6 +335,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             controls: controls.clone(),
             jobs: Some(jobs.clone()),
             watching: Default::default(),
+            small: small.clone(),
         };
         let requests = requests.take();
         brain = Some(thread::spawn(move || {
@@ -420,6 +422,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             showing: showing.clone(),
             quit: gone.clone(),
             news: news.clone(),
+            small: small.clone(),
         };
         match window::Window::open(parts) {
             Ok((ours, first)) => {

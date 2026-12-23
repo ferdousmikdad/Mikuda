@@ -17,7 +17,9 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 38] = [
+pub const NAMES: [&str; 39] = [
+    // The small brain only watches: see `small::watch`.
+    "small_brain",
     // A new version: see `news`.
     "new_version",
     "version_day",

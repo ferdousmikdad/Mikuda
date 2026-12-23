@@ -308,6 +308,7 @@ fn the_worker_changes_settings_with_no_brain() {
         controls: Default::default(),
         jobs: None,
         watching: Default::default(),
+        small: Default::default(),
     };
     for request in ["Private mode on.", "private mode off"] {
         let (ask, asked) = channel();
@@ -416,6 +417,7 @@ fn the_worker_plays_a_fun_face_with_no_brain_and_does_nothing_else() {
         controls: Default::default(),
         jobs: None,
         watching: Default::default(),
+        small: Default::default(),
     };
     for request in ["Mikuda, dance!", "Thank you."] {
         let (ask, asked) = channel();

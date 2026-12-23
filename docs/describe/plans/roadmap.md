@@ -34,6 +34,7 @@
 | 24 | Trust and research (approved 2026-12-23) | safety 12r, 12s | 🟦 |
 | 25 | Design apps, direct (approved 2026-12-23) | safety 12t | 🟦 |
 | 26 | An easy start (approved 2026-12-23) | safety 12u | 🟦 |
+| 27 | The small brain, only watching (approved 2026-12-23) | safety 12v | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -280,6 +281,12 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] The first sentence, tried in the setup (built: live test 365)
 - [x] It tells of a new version; clicks get and install it (built: live tests 366 to 368)
 - [ ] The small brain's file comes in the setup. Waits for the small brain
+
+### 27: The small brain, only watching
+- [x] The model runs in Mikuda, in our own Rust with no library (built: `the_same_answers_as_where_it_was_trained`)
+- [x] Notes of what it would have done, beside what Mikuda did (built: live tests 369 to 373)
+- [ ] Some days of real use, then more training with the marked notes
+- [ ] It acts when it is sure. Needs a new yes
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -547,3 +554,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-23 | 24 | **Asked for and approved by the user.** **Built:** the checks in `src/history.rs`, `src/brain/research.rs`, and `read` in the add-on. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests. **Learned:** most search pages keep programs out; DuckDuckGo's allows them, but a hidden test browser got its check for robots. If the real Chrome gets it too, the AI names pages to read. **Not tested:** a real search in the real Chrome; Linux not compiled |
 | 2026-12-23 | 25 | **Asked for and approved by the user.** **Built:** `figma/` (the plugin), `src/figma/`, `src/brain/figma.rs`. **Size:** no library. **Decided:** Figma's own connector was read first: it needs a paid plan to change designs, so our own plugin. **Checked:** fmt, clippy on Mac and for Windows, all tests, the plugin's code against a pretend Figma: the original stayed as it was. **Not tested:** the real Figma, also whether it takes the plugin's file as it is. **Missing:** pictures, gradients, shadows and auto layout; the AI reads the frame in words and does not see it |
 | 2026-12-23 | 26 | **Asked for and approved by the user.** **Built:** `src/news.rs`, `voice::Late`, the setup's first and last step, Settings > About. **Size:** no library. **Checked:** fmt, clippy on Mac and for Windows, all tests, pictures of the page. **Not tested:** the voice starting late with a real microphone, and getting and installing a real newer release (the newest on GitHub is 0.5.1, the same as this one). The real release page was read by an ignored test: both files are found, with size and SHA-256. **Changed:** "Start with Windows" is now "Start with the computer", as it also shows on a Mac |
+| 2026-12-23 | 27 | **Asked for and approved by the user.** **Built:** `src/small/`, the card in Settings > Brain. **Size:** no library; the model's file (43 MB) is not part of Mikuda and not public, and lies in Mikuda's own folder. **Checked:** fmt, clippy on Mac and for Windows, all tests, a picture of the page; against the code that trained it 216 of 220 made sentences gave the same answer, and the other 4 were all unsure ones; about 31 ms for one sentence on an M1, one thread. **Not tested:** real use, a low PC, how long the first note takes with all installed apps. **Decided:** no ready-made runner, so that Windows, Mac and Linux are the same |
