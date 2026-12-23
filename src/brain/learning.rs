@@ -5,7 +5,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use super::{Pointing, Worker};
 use crate::{
-    act,
+    act, blanks,
     guard::{Display, Guard, Trouble},
     learn::{self, Ask, How, Seen},
     memory,
@@ -65,7 +65,12 @@ fn watched(
         let words = format!("{time_up}I can't save these steps.");
         return say(guard, display, story, &words);
     }
-    let count = match seen.steps.len() {
+    // As they will be kept: with blanks for what may change.
+    let (request, steps) = routines.waiting().map_or_else(
+        || (seen.request.clone(), seen.steps.clone()),
+        |routine| (blanks::shown(&routine.request), routine.steps),
+    );
+    let count = match steps.len() {
         1 => "1 step".into(),
         n => format!("{n} steps"),
     };
@@ -79,9 +84,9 @@ fn watched(
         Who::Keep,
         &format!(
             "To \"{}\" in {}, with no brain:\n{}\nKeep these steps?",
-            seen.request,
+            request,
             seen.app,
-            learn::listed(&seen.steps)
+            learn::listed(&steps)
         ),
         None,
     );

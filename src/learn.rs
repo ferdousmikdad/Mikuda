@@ -178,6 +178,7 @@ pub fn in_words(step: &Value) -> String {
             format!("{how} \"{}\"", text("name"))
         }
         "website" | "app" => format!("Open {}", text("target")),
+        "type" | "paste" => format!("Type {}", text("text")),
         "wait" => "Wait a little".into(),
         other => other.into(),
     }

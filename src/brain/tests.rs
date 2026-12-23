@@ -1853,7 +1853,8 @@ fn the_steps_that_worked_are_recorded_but_never_typed_text() {
             json!({"action": "click", "name": "Export"}),
         ]
     );
-    // Typing anything makes the whole work one that is not saved.
+    // Typing what was not asked for makes the whole work one that is not
+    // saved.
     let picture: u64 = answer
         .text
         .split("Picture ")
@@ -1867,6 +1868,32 @@ fn the_steps_that_worked_are_recorded_but_never_typed_text() {
     let typing = json!({"action": "type", "picture": picture, "text": "secret"});
     let _ = rig.hands.run(rig.ticket, hands::read("act", &typing));
     assert!(rig.hands.recorded().is_none());
+}
+
+#[test]
+fn typed_text_is_recorded_only_as_a_piece_of_the_request() {
+    for (request, kept) in [
+        (Some("type hello world here"), true),
+        (Some("log in for me"), false),
+        (Some("type the password hello world"), false),
+        (None, false),
+    ] {
+        let rig = rig();
+        rig.desk.reacts();
+        let mut hands = Hands::new(rig.guard.clone(), rig.screen.clone(), Some(256));
+        if let Some(request) = request {
+            hands = hands.asked(request);
+        }
+        hands
+            .run(rig.ticket, hands::read("look", &json!({})))
+            .unwrap();
+        let typing = json!({"action": "steps", "steps": [
+            {"action": "type", "text": "Hello world"}
+        ]});
+        let answer = hands.run(rig.ticket, hands::read("act", &typing)).unwrap();
+        assert!(!answer.failed, "{}", answer.text);
+        assert_eq!(hands.recorded().is_some(), kept, "{request:?}");
+    }
 }
 
 #[test]

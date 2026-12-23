@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     act::{self, Action, Effect, Point, Request, Seen},
-    craft,
+    blanks, craft,
     guard::{Display, Drawing, Guard, Shape, Shot, State, Ticket, Trouble},
     input::{Button, Key, combination},
     instant::direct,
@@ -176,6 +176,8 @@ pub struct Answer {
     pub failed: bool,
     /// What the last click or typing did, if that was looked at.
     pub effect: Option<Effect>,
+    /// Some steps were left out, as another window came or none did.
+    pub cut_short: bool,
 }
 
 impl Answer {
@@ -1243,6 +1245,9 @@ pub struct Hands {
     /// app they began in. `None` once one cannot be saved.
     recorded: Mutex<Option<Vec<Value>>>,
     recorded_app: Mutex<Option<String>>,
+    /// The request this work is for: what is typed may be saved only as a
+    /// piece of it.
+    asked: Option<String>,
     /// Clicks after which nothing changed.
     fruitless: Mutex<Vec<Fruitless>>,
     /// The newest list of things, and the picture it belongs to.
@@ -1293,6 +1298,7 @@ impl Hands {
             done: Mutex::new(Vec::new()),
             recorded: Mutex::new(Some(Vec::new())),
             recorded_app: Mutex::new(None),
+            asked: None,
             fruitless: Mutex::new(Vec::new()),
             newest: Mutex::new((0, Vec::new())),
             listing: Mutex::new((Duration::ZERO, 0)),
@@ -1348,6 +1354,14 @@ impl Hands {
         self
     }
 
+    /// The request this work is for. Then typed text that is a piece of it is
+    /// recorded too, and a blank takes its place before it is saved.
+    #[must_use]
+    pub fn asked(mut self, request: &str) -> Self {
+        self.asked = Some(request.to_string());
+        self
+    }
+
     /// Note an action that was done.
     fn note(&self, action: &Action, app: Option<&str>) {
         let Some(notes) = &self.notes else {
@@ -1369,7 +1383,9 @@ impl Hands {
     }
 
     /// The steps that did this work, and the app they began in, if they may
-    /// be saved: only keys, clicks by name, opening and waiting.
+    /// be saved: only keys, clicks by name, opening and waiting, and typing
+    /// what the request said. Only `Routines` may keep them: it takes the
+    /// typed text out.
     pub fn recorded(&self) -> Option<(String, Vec<Value>)> {
         let steps = self
             .recorded
@@ -1417,7 +1433,21 @@ impl Hands {
             }
             Action::Open(Launch::App(name)) => json!({"action": "app", "target": name}),
             Action::Wait(ms) => json!({"action": "wait", "ms": ms}),
-            // Typed text, places and window ids are never saved.
+            Action::Type(text) | Action::Paste(text) => {
+                let what = if matches!(action, Action::Type(_)) {
+                    "type"
+                } else {
+                    "paste"
+                };
+                let step = json!({"action": what, "text": text});
+                let fine = |request: &String| blanks::from_request(request, &step);
+                if !self.asked.as_ref().is_some_and(fine) {
+                    *recorded = None;
+                    return;
+                }
+                step
+            }
+            // Places and window ids are never saved.
             _ => {
                 *recorded = None;
                 return;
@@ -2186,21 +2216,25 @@ impl Hands {
                 let now_front = self.guard.system().front().map(|front| front.id);
                 if before.is_some() && now_front != before {
                     let seen = act::look(&self.guard, ticket)?;
-                    return self.show(
+                    let mut answer = self.show(
                         &format!(
                             "Steps 1 to {number} done. Then another window came to the front, so \
                              the rest were not done. Look at it before you go on. "
                         ),
                         &[seen],
-                    );
+                    )?;
+                    answer.cut_short = true;
+                    return Ok(answer);
                 }
                 continue;
             }
             let Some(seen) = done else {
-                return Ok(Answer::said(format!(
+                let mut answer = Answer::said(format!(
                     "Steps 1 to {number} done, but I could not see the result, so the rest were \
                      not done. Do not do them again: look first."
-                )));
+                ));
+                answer.cut_short = number < total;
+                return Ok(answer);
             };
             let (seen, listed) = match &expect {
                 Some(words) => {
@@ -2234,14 +2268,16 @@ impl Hands {
                 self.guard.between_actions(ticket)?;
                 let (seen, came) = self.comes(ticket, seen, before.as_deref(), &brings)?;
                 if !came {
-                    return self.show(
+                    let mut answer = self.show(
                         &format!(
                             "Steps 1 to {number} done, but the window of step {number} did not \
                              come to the front, so the rest were not done. Look at it before you \
                              go on. "
                         ),
                         &[seen],
-                    );
+                    )?;
+                    answer.cut_short = true;
+                    return Ok(answer);
                 }
                 (seen, None)
             };
@@ -2249,13 +2285,15 @@ impl Hands {
             let now_front = seen.shot.front.as_ref().map(|front| front.id.clone());
             let asked_for = switches || checked || matches!(brings, Brings::Windows);
             if !asked_for && number < total && before.is_some() && now_front != before {
-                return self.show(
+                let mut answer = self.show(
                     &format!(
                         "Steps 1 to {number} done. Then another window came to the front, so the \
                          rest were not done. Look at it before you go on. "
                     ),
                     &[seen],
-                );
+                )?;
+                answer.cut_short = true;
+                return Ok(answer);
             }
             picture = Some(seen.shot.id);
             // A middle step that did nothing is told too.

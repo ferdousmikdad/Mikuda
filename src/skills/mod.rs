@@ -18,6 +18,7 @@ use sha2::{Digest, Sha256};
 use crate::{learn, memory, settings, system::Front, system::System, trail::BROWSERS};
 
 pub mod get;
+pub mod taste;
 #[cfg(test)]
 mod tests;
 

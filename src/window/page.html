@@ -1016,9 +1016,9 @@ function showSavedTop() {
   saved.slice(0, 3).forEach((one, index) => {
     const row = el("div", "savedrow"), use = el("button", "use"), more = el("button", "more");
     use.type = more.type = "button";
-    use.title = one.request + " (" + one.app + ")";
-    use.append(el("span", "letter t" + index, (one.app || one.request).charAt(0).toUpperCase()), el("span", null, one.request));
-    use.addEventListener("click", () => write(one.request));
+    use.title = asSaid(one.request) + " (" + one.app + ")";
+    use.append(el("span", "letter t" + index, (one.app || one.request).charAt(0).toUpperCase()), el("span", null, asSaid(one.request)));
+    use.addEventListener("click", () => write(toWrite(one.request)));
     more.title = "All saved steps";
     more.setAttribute("aria-label", more.title);
     more.append(icon(DOTS));
@@ -1430,12 +1430,12 @@ function showSaved() {
   const list = $("savedlist");
   list.replaceChildren();
   for (const routine of saved) {
-    if (!matches(routine.request + " " + routine.app)) { continue; }
+    if (!matches(asSaid(routine.request) + " " + routine.app)) { continue; }
     const item = document.createElement("div");
     item.className = "item";
     const what = document.createElement("span");
     what.className = "what";
-    what.textContent = routine.request;
+    what.textContent = asSaid(routine.request);
     const forget = document.createElement("button");
     forget.type = "button";
     forget.className = "danger plain";
@@ -2905,15 +2905,18 @@ function sureButton(label, then) {
   });
   return button;
 }
+/* A kept request, its blanks as people read them. */
+const asSaid = (request) => request.replace(/\{\d+ (\w+)\}/g, "‹$1›");
+const toWrite = (request) => request.replace(/\{\d+ \w+\}/g, "…");
 function recipeRow(routine) {
   const row = el("div", "recipe");
   const worked = routine.worked ? " · worked " + routine.worked + (routine.worked === 1 ? " time" : " times") : "";
-  row.append(el("span", null, routine.request), el("span", "quiet small", routine.steps + (routine.steps === 1 ? " step" : " steps") + worked));
+  row.append(el("span", null, asSaid(routine.request)), el("span", "quiet small", routine.steps + (routine.steps === 1 ? " step" : " steps") + worked));
   if (routine.words) { row.title = routine.words.join("\n"); }
   row.lastChild.style.flex = "none";
   const forget = el("button", "danger plain small", "Forget");
   forget.type = "button";
-  forget.setAttribute("aria-label", "Forget: " + routine.request);
+  forget.setAttribute("aria-label", "Forget: " + asSaid(routine.request));
   forget.addEventListener("click", async () => {
     if (await change("routine-forget", JSON.stringify({ app: routine.app, request: routine.request })) != null) { loadSkills(); loadSaved(); }
   });
@@ -3072,7 +3075,7 @@ async function loadSkills() {
   wait.hidden = !got.waiting;
   if (got.waiting) {
     const line = el("div", "switch");
-    const words = el("span", null, "Learned: " + got.waiting.request);
+    const words = el("span", null, "Learned: " + asSaid(got.waiting.request));
     words.append(el("br"), el("span", "quiet small", "In " + got.waiting.app + " · " + got.waiting.steps + " steps. Kept only if you click Keep."));
     const both = el("span", "row");
     const keep = el("button", "main small", "Keep");
@@ -3174,7 +3177,7 @@ async function loadSkills() {
   if (!got.others.length) { others.append(el("p", null, "None. Steps that worked in an app without a skill show here.")); }
   for (const routine of got.others) {
     const row = recipeRow(routine);
-    row.firstChild.textContent = routine.request + " (" + routine.app + ")";
+    row.firstChild.textContent = asSaid(routine.request) + " (" + routine.app + ")";
     others.append(row);
   }
 }
@@ -3230,7 +3233,7 @@ function results(words) {
   const has = (text) => text.toLowerCase().includes(words.toLowerCase());
   const past = tasks.map((task, index) => ({ kind: "Tasks", name: task.request, sub: when(task.at), text: task.request + " " + task.answer, run: () => { go("past"); openTask(index); } }))
     .filter((one) => has(one.text)).slice(0, words ? 8 : 4);
-  const kept = saved.map((one) => ({ kind: "Saved steps", name: one.request, sub: one.app, text: one.request + " " + one.app, run: () => write(one.request) }))
+  const kept = saved.map((one) => ({ kind: "Saved steps", name: asSaid(one.request), sub: one.app, text: asSaid(one.request) + " " + one.app, run: () => write(toWrite(one.request)) }))
     .filter((one) => has(one.text)).slice(0, words ? 6 : 3);
   const commands = COMMANDS.filter(([name]) => has(name)).map(([name, run]) => ({ kind: "Commands", name, sub: "", run }));
   const asked = { kind: "Ask", name: "Ask Mikuda: " + words, sub: "", run: () => ask(words) };

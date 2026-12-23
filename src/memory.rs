@@ -112,7 +112,7 @@ fn lead(request: &str) -> &str {
 }
 
 /// One clean line: no hidden marks or new lines, spaces made single.
-fn clean(text: &str) -> String {
+pub fn clean(text: &str) -> String {
     let text: String = text
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
@@ -125,7 +125,7 @@ fn clean(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn words(text: &str) -> Vec<String> {
+pub fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -209,7 +209,7 @@ fn stem(word: &str) -> &str {
 }
 
 /// The words that say which fact is meant.
-fn naming(what: &str) -> Vec<String> {
+pub fn naming(what: &str) -> Vec<String> {
     const EMPTY: &[&str] = &[
         "my", "the", "a", "an", "that", "about", "is", "are", "i", "me", "you", "your", "of", "to",
         "in", "on", "and", "it", "this", "what", "fact",

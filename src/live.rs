@@ -85,6 +85,11 @@ const DOING: &[(&str, &str)] = &[
     ("write", "Writing"),
 ];
 
+/// Whether a word says what to do, such as "export".
+pub fn is_doing(word: &str) -> bool {
+    DOING.iter().any(|(does, _)| *does == word)
+}
+
 /// What people say before what they want.
 const BEFORE: &[&str] = &[
     "a", "ahead", "alright", "and", "can", "could", "go", "hello", "help", "hey", "hi", "i",

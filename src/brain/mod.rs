@@ -30,6 +30,7 @@ use std::{
 
 use crate::{
     act::{self, Action, Effect},
+    blanks,
     door::Service,
     guard::{Guard, Ticket, Trouble},
     hands::{self, Call, Hands, Pointing},
@@ -592,7 +593,7 @@ pub fn player(guard: Arc<Guard>, service: Arc<Service>) -> instant::Player {
                 &serde_json::json!({"action": "steps", "steps": chunk}),
             );
             let answer = hands.run(ticket, call)?;
-            if answer.failed {
+            if answer.failed || answer.cut_short {
                 let why: String = answer
                     .text
                     .lines()
@@ -1274,6 +1275,11 @@ impl Worker {
         if quick {
             hands = hands.quick();
         }
+        // A step of a harder repeat is done many times: what it types is
+        // never kept.
+        if !kept.repeat_once {
+            hands = hands.asked(request);
+        }
         if let Some(pointing) = pointing {
             hands = hands.pointing(pointing);
         }
@@ -1478,13 +1484,15 @@ impl Worker {
             // The saved steps failed and the brain went on from there: both
             // together are the new way.
             steps.extend(rest);
-            if self.routines.offer(&app, request, steps.clone()) {
+            if self.routines.offer(&app, request, steps)
+                && let Some(waiting) = self.routines.waiting()
+            {
                 self.story.add(
                     Who::Keep,
                     &format!(
                         "I fixed the saved steps for this in {app}:\n{}\nKeep them in place of \
                          the old ones?",
-                        crate::learn::listed(&steps)
+                        crate::learn::listed(&waiting.steps)
                     ),
                     None,
                 );
@@ -1499,10 +1507,22 @@ impl Worker {
             && self.routines.offer(&app, request, steps)
         {
             // For the app window only: the answer stays short.
+            let blanks = self
+                .routines
+                .waiting()
+                .filter(|routine| blanks::has(&routine.request))
+                .map(|routine| {
+                    format!(
+                        " They work for other values too: \"{}\".",
+                        blanks::shown(&routine.request)
+                    )
+                })
+                .unwrap_or_default();
             self.story.add(
                 Who::Keep,
                 &format!(
-                    "I learned the steps for this in {app}. Keep them, so next time needs no brain?"
+                    "I learned the steps for this in {app}.{blanks} Keep them, so next time needs \
+                     no brain?"
                 ),
                 None,
             );
@@ -1703,7 +1723,9 @@ impl Worker {
             .system
             .front()
             .filter(|front| !self.system.is_ours(front))
-            .and_then(|front| self.routines.find(&front.app, &harder.task));
+            .and_then(|front| self.routines.find(&front.app, &harder.task))
+            // A repeat never types.
+            .filter(|routine| !routine.steps.iter().any(blanks::types));
         let repeat = if let Some(routine) = saved {
             self.story.add(
                 Who::Note,
@@ -1828,19 +1850,34 @@ impl Worker {
         let ticket = self.guard.begin_talking().ok()?;
         let start = self.system.now();
         let hands = Hands::new(self.guard.clone(), display.clone(), Some(PICTURE))
-            .keeping(kept.notes.clone());
+            .keeping(kept.notes.clone())
+            .asked(request);
         display.title(request);
         display.step("Doing it from saved steps…");
         let mut failed = None;
         // The last step did nothing that shows.
         let mut nothing = false;
+        // Typing goes only into a window that was looked at just before.
+        if routine.steps.iter().any(blanks::types) {
+            match hands.run(ticket, hands::read("look", &serde_json::json!({}))) {
+                Ok(answer) if answer.failed => failed = Some(answer.text),
+                Ok(_) => {}
+                Err(_) => {
+                    self.replayed(kept, request, start, &hands, "stopped", None);
+                    return None;
+                }
+            }
+        }
         for chunk in routine.steps.chunks(hands::STEPS_AT_MOST) {
+            if failed.is_some() {
+                break;
+            }
             let call = hands::read(
                 "act",
                 &serde_json::json!({"action": "steps", "steps": chunk}),
             );
             match hands.run(ticket, call) {
-                Ok(answer) if answer.failed => {
+                Ok(answer) if answer.failed || answer.cut_short => {
                     failed = Some(answer.text);
                     break;
                 }
@@ -1860,7 +1897,7 @@ impl Worker {
             let said = "Done, from the steps that worked before, with no brain.";
             display.say(said);
             self.guard.finish(ticket);
-            self.routines.went(&routine.app, request, true);
+            self.routines.went(&routine.app, &routine.request, true);
             let took = self.system.now().saturating_sub(start);
             self.story.answered(None, said, took, NO_AI.into());
             self.replayed(kept, request, start, &hands, "finished", Some(said));
@@ -1869,7 +1906,7 @@ impl Worker {
         // The app has changed. The brain is asked once, and what works then
         // is offered in place of these steps.
         self.guard.leave(ticket);
-        self.routines.went(&routine.app, request, false);
+        self.routines.went(&routine.app, &routine.request, false);
         let why: String = why
             .lines()
             .next()
@@ -1935,15 +1972,30 @@ impl Worker {
         let start = self.system.now();
         let mut request = request.to_string();
         let said = match ask {
-            memory::Ask::Show => Ok(self.memory.said()),
+            memory::Ask::Show => {
+                let taste = self.skills.taste();
+                let taste = taste.trim();
+                Ok(if taste.is_empty() {
+                    self.memory.said()
+                } else {
+                    format!("{}\nYour taste in designs:\n{taste}", self.memory.said())
+                })
+            }
             memory::Ask::Remember(fact) => {
                 if memory::private(&fact) {
                     // Not written to the history or the task times either.
                     request = "remember … (not kept: it looked private)".into();
                 }
-                self.memory.remember(&fact)
+                if crate::skills::taste::is_taste(&fact) {
+                    self.skills.remember_taste(&fact)
+                } else {
+                    self.memory.remember(&fact)
+                }
             }
-            memory::Ask::Forget(what) => match self.memory.forget(&what) {
+            memory::Ask::Forget(what) => match self.memory.forget(&what).and_then(|mut gone| {
+                gone.extend(self.skills.forget_taste(&what)?);
+                Ok(gone)
+            }) {
                 Ok(gone) if gone.is_empty() => return false,
                 Ok(gone) if gone.len() == 1 => Ok(format!("I forgot: {}", gone[0])),
                 Ok(gone) => Ok(format!(

@@ -3,7 +3,9 @@
 //! no brain. A readable file the user may read, change or delete.
 //!
 //! Only keys, clicks by name, opening a website or an app, and waiting are
-//! kept. Typed or pasted text never is: a request that typed is not saved.
+//! kept. Typed or pasted text never is: when it was a piece of the request, a
+//! blank stands in its place (see `blanks`); any other request that typed is
+//! not saved.
 //! Each step is kept as the brain's own `steps` tool takes it, so a replay is
 //! read and checked exactly like a brain's request, and every safety rule
 //! runs again.
@@ -15,7 +17,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::{instant::direct, settings, system::System};
+use crate::{blanks, instant::direct, settings, system::System};
 
 const FILE: &str = "saved-steps.json";
 /// Most routines kept. The oldest goes first.
@@ -32,7 +34,8 @@ const ALLOWED: [&str; 5] = ["keys", "click", "website", "app", "wait"];
 pub struct Routine {
     /// The app in front when it began, in small letters.
     pub app: String,
-    /// The request's words, in small letters.
+    /// The request's words, in small letters. With blanks, such as "make a
+    /// frame {1 number} by {2 number}", when its values may change.
     pub request: String,
     /// Each as the `steps` tool takes it.
     pub steps: Vec<Value>,
@@ -49,7 +52,7 @@ pub fn key(request: &str) -> String {
     words[start..].join(" ")
 }
 
-/// Whether a step may be saved and replayed.
+/// Whether a step that types nothing may be saved and replayed.
 pub fn allowed(step: &Value) -> bool {
     let Some(object) = step.as_object() else {
         return false;
@@ -62,12 +65,35 @@ pub fn allowed(step: &Value) -> bool {
         && !object.contains_key("text")
 }
 
+/// The same, or a step that types one blank of this request.
+fn fits(request: &str, step: &Value) -> bool {
+    if !blanks::types(step) {
+        return allowed(step);
+    }
+    let known = |object: &serde_json::Map<String, Value>| {
+        object
+            .keys()
+            .all(|key| matches!(key.as_str(), "action" | "text" | "expect"))
+    };
+    step.as_object().is_some_and(known)
+        && step["text"]
+            .as_str()
+            .is_some_and(|text| blanks::typed_fine(request, text))
+}
+
 impl Routine {
-    /// Made only if it keeps the rules.
+    /// Made only if it keeps the rules. What came from the request becomes a
+    /// blank.
     fn checked(app: &str, request: &str, steps: Vec<Value>) -> Option<Self> {
+        let (pattern, steps) = match blanks::cut(request, &steps) {
+            Some(cut) => cut,
+            // Nothing typed: the very same request can still have them.
+            None if !steps.iter().any(blanks::types) => (None, steps),
+            None => return None,
+        };
         let routine = Self {
             app: app.to_lowercase(),
-            request: key(request),
+            request: pattern.unwrap_or_else(|| key(request)),
             steps,
             worked: 0,
             failed: 0,
@@ -75,8 +101,18 @@ impl Routine {
         let fine = !routine.request.is_empty()
             && !routine.steps.is_empty()
             && routine.steps.len() <= STEPS_AT_MOST
-            && routine.steps.iter().all(allowed);
+            && routine
+                .steps
+                .iter()
+                .all(|step| fits(&routine.request, step));
         fine.then_some(routine)
+    }
+
+    /// Whether it is the one stored under this request.
+    fn is(&self, app: &str, request: &str) -> bool {
+        self.app == app.to_lowercase()
+            && (self.request == request
+                || !blanks::has(&self.request) && self.request == key(request))
     }
 
     fn to_json(&self) -> Value {
@@ -96,13 +132,21 @@ impl Routine {
             u32::try_from(count).unwrap_or(u32::MAX)
         };
         let steps = value.get("steps")?.as_array()?.clone();
-        let fine = !steps.is_empty() && steps.len() <= STEPS_AT_MOST && steps.iter().all(allowed);
+        let request = text("request")?;
+        let request = if blanks::has(&request) {
+            request
+        } else {
+            key(&request)
+        };
+        let fine = !steps.is_empty()
+            && steps.len() <= STEPS_AT_MOST
+            && steps.iter().all(|step| fits(&request, step));
         if !fine {
             return None;
         }
         Some(Self {
             app: text("app")?,
-            request: key(&text("request")?),
+            request,
             steps,
             worked: count("worked"),
             failed: count("failed"),
@@ -153,13 +197,25 @@ impl Routines {
         let _ = settings::write_safely(file, &text);
     }
 
-    /// The routine for this request in this app.
+    /// The routine for this request in this app, its blanks filled from the
+    /// request. The very same words come first, then the one with most words
+    /// in common.
     pub fn find(&self, app: &str, request: &str) -> Option<Routine> {
-        let (app, request) = (app.to_lowercase(), key(request));
-        self.lock()
-            .iter()
-            .find(|routine| routine.app == app && routine.request == request)
-            .cloned()
+        let (app, words) = (app.to_lowercase(), key(request));
+        let list = self.lock();
+        let here = || list.iter().filter(|routine| routine.app == app);
+        if let Some(same) = here().find(|routine| routine.request == words) {
+            return Some(same.clone());
+        }
+        here()
+            .filter_map(|routine| {
+                let steps = blanks::filled(&routine.request, &routine.steps, request)?;
+                Some(Routine {
+                    steps,
+                    ..routine.clone()
+                })
+            })
+            .max_by_key(|routine| blanks::plain_count(&routine.request))
     }
 
     /// Keep it, in place of an older one for the same request and app. False
@@ -217,13 +273,12 @@ impl Routines {
         self.save(&list);
     }
 
-    /// Note how a replay went. One that fails twice in a row is forgotten:
+    /// Note how a replay went, by the request it is stored under. One that fails twice in a row is forgotten:
     /// the app has changed, and nobody kept a better way.
     pub fn went(&self, app: &str, request: &str, well: bool) {
-        let (app, request) = (app.to_lowercase(), key(request));
         let mut list = self.lock();
         for old in list.iter_mut() {
-            if old.app == app && old.request == request {
+            if old.is(app, request) {
                 if well {
                     old.worked = old.worked.saturating_add(1);
                     old.failed = 0;
@@ -238,9 +293,8 @@ impl Routines {
 
     /// The user forgets it, or it is of no use any more.
     pub fn drop_one(&self, app: &str, request: &str) {
-        let (app, request) = (app.to_lowercase(), key(request));
         let mut list = self.lock();
-        list.retain(|old| !(old.app == app && old.request == request));
+        list.retain(|old| !old.is(app, request));
         self.save(&list);
     }
 
@@ -387,6 +441,47 @@ mod tests {
         assert!(read.find("notepad", "b").is_some());
         assert_eq!(read.clear(), 1);
         assert!(Routines::new(&desk).find("notepad", "b").is_none());
+    }
+
+    #[test]
+    fn what_came_from_the_request_is_kept_as_a_blank() {
+        let (dir, desk) = folder();
+        let routines = Routines::new(&desk);
+        let typed = |text: &str| json!({"action": "type", "text": text});
+        let steps = vec![
+            json!({"action": "keys", "keys": "f"}),
+            typed("1080\t"),
+            typed("1350\n"),
+        ];
+        assert!(routines.keep("Figma", "Make a frame 1080 by 1350", steps));
+        let file = std::fs::read_to_string(dir.path().join(FILE)).unwrap();
+        assert!(!file.contains("1080") && !file.contains("1350"), "{file}");
+        // There after a restart, for another size too.
+        let again = Routines::new(&desk);
+        let found = again.find("figma", "make a frame 800 by 600").unwrap();
+        assert_eq!(found.steps[1], typed("800"));
+        assert_eq!(found.steps[3], typed("600"));
+        again.went(&found.app, &found.request, true);
+        assert_eq!(again.all()[0].worked, 1);
+        // The very same words win over a blank, and more words over fewer.
+        let one = |keys: &str| vec![json!({"action": "keys", "keys": keys}), typed("9")];
+        assert!(again.keep("figma", "make a frame 9 by 600", one("a")));
+        let found = again.find("figma", "make a frame 5 by 600").unwrap();
+        assert_eq!(found.request, "make a frame {1 number} by 600");
+        again.drop_one("figma", "make a frame {1 number} by 600");
+        assert_eq!(again.count(), 1);
+        // A file changed by hand cannot bring a text in.
+        std::fs::write(
+            dir.path().join(FILE),
+            json!([
+                {"app": "figma", "request": "type {1 text}", "steps": [typed("hunter2")]},
+                {"app": "figma", "request": "type {1 text}", "steps": [typed("{2}")]},
+                {"app": "figma", "request": "type it", "steps": [typed("{1}")]},
+            ])
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(Routines::new(&desk).count(), 0);
     }
 
     #[test]

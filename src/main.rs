@@ -1,5 +1,6 @@
 mod act;
 mod app;
+mod blanks;
 mod brain;
 mod character;
 mod control_check;

@@ -302,7 +302,7 @@ fn worker_undoing(
         answer_only: Arc::new(AtomicBool::new(answer_only)),
         showing,
         routines: Arc::new(crate::routines::Routines::new(&*rig.desk)),
-        skills: Arc::new(crate::skills::Skills::none()),
+        skills: Arc::new(crate::skills::Skills::new(&*rig.desk)),
         memory: Arc::new(crate::memory::Memory::new(&*rig.desk)),
         controls: None,
         jobs: None,
@@ -1072,6 +1072,18 @@ fn memory_is_kept_by_words_and_forget_everything_clears_it() {
         !times.contains("hunter2") && times.contains("memory"),
         "{times}"
     );
+    // How designs should look goes into the taste of the design skills.
+    worker_with(
+        &rig,
+        plain_instant(&rig),
+        &["Remember that my brand colour is #1E66F5."],
+        false,
+    );
+    assert_eq!(memory.all().len(), 1);
+    let taste = || crate::skills::Skills::new(&*rig.desk).taste();
+    assert_eq!(taste(), "- My brand colour is #1E66F5");
+    worker_with(&rig, plain_instant(&rig), &["forget my brand color"], false);
+    assert_eq!(taste(), "");
     // "Forget" with no fact that matches is a request like any other.
     worker_with(&rig, plain_instant(&rig), &["forget that video"], false);
     assert_eq!(memory.all().len(), 1);
@@ -1467,6 +1479,68 @@ fn watch_me_learns_a_job_and_does_it_again_after_keep() {
     assert!(rig.inputs().contains(&Input::KeyDown(Key::Char('e'))));
     let kept = worker.routines.find("notepad", "export the picture");
     assert_eq!(kept.map(|one| one.worked), Some(1));
+}
+
+/// What a window's text inputs were sent, in order.
+fn letters(rig: &Rig) -> String {
+    let inputs = rig.inputs();
+    inputs
+        .iter()
+        .filter_map(|input| match input {
+            Input::Text(letter) => Some(*letter),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn saved_steps_with_blanks_type_the_new_values_with_no_brain() {
+    use serde_json::json;
+    let rig = setup();
+    rig.desk.reacts();
+    let (worker, story) = teacher(&rig);
+    let steps = vec![
+        json!({"action": "keys", "keys": "f"}),
+        json!({"action": "type", "text": "1080\t"}),
+        json!({"action": "type", "text": "1350\n"}),
+    ];
+    assert!(
+        worker
+            .routines
+            .keep("notepad", "make a frame 1080 by 1350", steps)
+    );
+    ask(&worker, "make a frame 800 by 600");
+    assert_eq!(letters(&rig), "800600", "{}", told(&story));
+    let done: Vec<Input> = rig.inputs();
+    assert!(done.contains(&Input::KeyDown(Key::Tab)) && done.contains(&Input::KeyDown(Key::Enter)));
+    assert_eq!(worker.routines.all()[0].worked, 1);
+    // Another request is not taken for it.
+    ask(&worker, "make a frame 800 by 600 in red");
+    assert_eq!(letters(&rig), "800600");
+}
+
+#[test]
+fn saved_steps_stop_when_another_window_comes_to_the_front() {
+    use serde_json::json;
+    let rig = setup();
+    let (worker, story) = teacher(&rig);
+    let steps = vec![
+        json!({"action": "keys", "keys": "f"}),
+        json!({"action": "type", "text": "1080"}),
+        json!({"action": "keys", "keys": "Tab"}),
+    ];
+    assert!(worker.routines.keep("notepad", "make a frame 1080", steps));
+    // Another window comes up after the first key.
+    rig.desk.after_inputs(
+        2,
+        crate::pretend::change(|world| {
+            world.front = Some(crate::pretend::front("2", "mail"));
+        }),
+    );
+    ask(&worker, "make a frame 800");
+    assert_eq!(letters(&rig), "", "{}", told(&story));
+    assert_eq!(worker.routines.all()[0].failed, 1);
+    assert!(!told(&story).contains("Done, from the steps"));
 }
 
 #[test]
