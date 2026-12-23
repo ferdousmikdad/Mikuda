@@ -794,7 +794,7 @@ mod tests {
             match got {
                 Got::Words(more) => words += &more,
                 Got::End(end) => drop(end.unwrap()),
-                Got::Call { .. } => {}
+                Got::Call { .. } | Got::Used(..) => {}
             }
         }
         assert!(words.contains('4'), "{words}");

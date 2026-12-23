@@ -465,6 +465,7 @@ pub struct Ending {
     pub replies: u32,
     /// It was not stopped and nothing broke.
     pub finished: bool,
+    pub used: times::Used,
 }
 
 /// `main` is the key for copy and paste here: "ctrl" or "cmd".
@@ -576,6 +577,9 @@ fn about(acts: bool, main: &str) -> String {
     }
     text
 }
+
+/// Beside the time of a task that asked no brain.
+const NO_AI: &str = "no AI";
 
 /// Does the steps of a harder repeat, as saved steps are replayed: each read
 /// and checked exactly like a brain's request.
@@ -814,6 +818,7 @@ impl Worker {
         let took = u64::try_from(task.all.as_millis()).unwrap_or(u64::MAX);
         self.history.add(
             Entry::new(task.request, answer, task.brain, task.how, took)
+                .with_used(task.ai_in_words())
                 .with_steps(steps)
                 .with_undo(undo),
         );
@@ -1510,7 +1515,8 @@ impl Worker {
                 &ending.answer
             };
             let by = hands.designed_by();
-            self.story.add_by(by, Who::Mikuda, said, Some(took));
+            let used = ending.used.in_words(ending.replies);
+            self.story.answered(by, said, took, used);
         }
         let how = if ending.finished {
             self.come_back(ticket);
@@ -1591,6 +1597,7 @@ impl Worker {
                 how,
                 picture: screen.then(|| hands.picture_size()),
                 listing: hands.listing(),
+                used: ending.used,
             },
             &answer,
             hands.done(),
@@ -1854,11 +1861,8 @@ impl Worker {
             display.say(said);
             self.guard.finish(ticket);
             self.routines.went(&routine.app, request, true);
-            self.story.add(
-                Who::Mikuda,
-                said,
-                Some(self.system.now().saturating_sub(start)),
-            );
+            let took = self.system.now().saturating_sub(start);
+            self.story.answered(None, said, took, NO_AI.into());
             self.replayed(kept, request, start, &hands, "finished", Some(said));
             return None;
         };
@@ -1918,6 +1922,7 @@ impl Worker {
                 how,
                 picture: None,
                 listing: hands.listing(),
+                used: times::Used::default(),
             },
             said.unwrap_or("(The saved steps did not finish it.)"),
             hands.done(),
@@ -2044,6 +2049,7 @@ impl Worker {
         let over = || self.guard.is_over(ticket);
         let mut how_name = String::from("video");
         let mut trouble = None;
+        let (mut replies, mut used) = (0, times::Used::default());
 
         // 1. Gemini, by the address.
         let mut summary = None;
@@ -2132,6 +2138,7 @@ impl Worker {
                 }
                 // No hands: the brain gets no tools, so the video's words cannot act.
                 let ending = self.ask(kept, &choice, ticket, None, &asked, false)?;
+                (replies, used) = (ending.replies, ending.used);
                 how_name = format!("{} ({way})", choice.written());
                 if ending.answer.trim().is_empty() {
                     return Err("The brain gave no summary.".into());
@@ -2155,7 +2162,15 @@ impl Worker {
             (Some(summary), false) => {
                 display.say(&summary);
                 self.guard.finish(ticket);
-                self.story.add(Who::Mikuda, &summary, Some(took));
+                self.story.answered(
+                    None,
+                    &summary,
+                    took,
+                    match replies {
+                        0 => String::new(),
+                        _ => used.in_words(replies),
+                    },
+                );
                 (summary, "finished")
             }
             (None, false) => {
@@ -2165,7 +2180,11 @@ impl Worker {
             }
         };
         self.record(
-            &times::Task::plain(&how_name, request, took, how),
+            &times::Task {
+                replies,
+                used,
+                ..times::Task::plain(&how_name, request, took, how)
+            },
             &said,
             Vec::new(),
         );
@@ -2340,7 +2359,7 @@ impl Worker {
                 display.say(&said);
                 self.guard.finish(ticket);
                 let took = self.system.now().saturating_sub(start);
-                self.story.add(Who::Mikuda, &said, Some(took));
+                self.story.answered(None, &said, took, NO_AI.into());
                 kept.past.push(Past {
                     request: request.into(),
                     answer: said.clone(),
@@ -2371,6 +2390,7 @@ impl Worker {
                 how,
                 picture: None,
                 listing: hands.listing(),
+                used: times::Used::default(),
             },
             &said,
             hands.done(),
@@ -2441,7 +2461,7 @@ impl Worker {
                 display.say(&answer);
                 self.guard.finish(ticket);
                 let took = self.system.now().saturating_sub(start);
-                self.story.add(Who::Mikuda, &answer, Some(took));
+                self.story.answered(None, &answer, took, NO_AI.into());
                 said = answer;
                 "finished"
             }

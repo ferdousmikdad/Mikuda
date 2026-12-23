@@ -37,6 +37,8 @@ pub struct Entry {
     /// "finished", "stopped" and the like.
     pub how: String,
     pub took_ms: u64,
+    /// How much AI it used, in a few words. Empty in tasks kept before.
+    pub used: String,
     /// What was done on the screen, in order.
     pub steps: Vec<String>,
     /// Its own name, for the Undo button. Empty in tasks kept before.
@@ -72,6 +74,7 @@ impl Entry {
             brain: cut(brain, 60),
             how: cut(how, 60),
             took_ms,
+            used: String::new(),
             steps: Vec::new(),
             id: new_id(),
             undo: None,
@@ -81,6 +84,11 @@ impl Entry {
 
     pub fn with_undo(mut self, undo: Option<Undone>) -> Self {
         self.undo = undo;
+        self
+    }
+
+    pub fn with_used(mut self, used: String) -> Self {
+        self.used = used;
         self
     }
 
@@ -106,6 +114,7 @@ impl Entry {
             "brain": self.brain,
             "how": self.how,
             "took_ms": self.took_ms,
+            "used": self.used,
             "steps": self.steps,
             "id": self.id,
             "undo": self.undo.as_ref().map(Undone::to_json),
@@ -133,6 +142,7 @@ impl Entry {
                 brain: cut(&text("brain").unwrap_or_default(), 60),
                 how: cut(&text("how").unwrap_or_default(), 60),
                 took_ms: value.get("took_ms").and_then(Value::as_u64).unwrap_or(0),
+                used: cut(&text("used").unwrap_or_default(), 60),
                 steps: Vec::new(),
                 id: cut(&text("id").unwrap_or_default(), 40),
                 undo: value.get("undo").and_then(Undone::from_json),

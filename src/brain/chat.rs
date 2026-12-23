@@ -190,6 +190,7 @@ pub fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, St
     let mut done: Vec<Value> = Vec::new();
     let mut open: Option<Call> = None;
     let mut why = String::new();
+    let mut used = (0, 0);
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -214,6 +215,13 @@ pub fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, St
         if !event["error"].is_null() {
             return Err("The brain had an error in the middle of its answer.".into());
         }
+        // Counted up to now, so the last one counts.
+        let usage = &event["usage"];
+        let count = |name: &str, before: u64| usage[name].as_u64().unwrap_or(before);
+        used = (
+            count("prompt_tokens", used.0),
+            count("completion_tokens", used.1),
+        );
         let choice = &event["choices"][0];
         let delta = &choice["delta"];
         think(&mut thoughts, delta);
@@ -251,6 +259,7 @@ pub fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, St
             why = reason.into();
         }
     }
+    let _ = give.send(Got::Used(used.0, used.1));
     match why.as_str() {
         "" | "error" => return Err(CUT_OFF.into()),
         "length" => return Err("The answer was too long and was cut off.".into()),

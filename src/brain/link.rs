@@ -567,7 +567,7 @@ fn question(server: &Arc<Server>, model: &str, content: Value) -> Result<String,
     for got in ask(server, body) {
         match got {
             Got::Words(more) => words += &more,
-            Got::Call { .. } => {}
+            Got::Call { .. } | Got::Used(..) => {}
             Got::End(end) => return end.map(|_| words),
         }
     }

@@ -273,7 +273,7 @@ fn words_from(
     for got in ask(server, body) {
         match got {
             Got::Words(more) => words += &more,
-            Got::Call { .. } => {}
+            Got::Call { .. } | Got::Used(..) => {}
             Got::End(Ok(_)) => return Ok(words),
             Got::End(Err(why)) => return Err(why),
         }

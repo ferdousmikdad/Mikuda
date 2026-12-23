@@ -25,6 +25,8 @@ pub struct Line {
     pub who: Who,
     pub text: String,
     pub took: Option<Duration>,
+    /// How much AI it used, in a few words.
+    pub used: Option<String>,
     /// The agent that said it, when it was not Mikuda.
     pub by: Option<String>,
     /// Whose chat it is in: `MIKUDA` or `DESIGN`.
@@ -59,11 +61,24 @@ impl Story {
     }
 
     pub fn add(&self, who: Who, text: &str, took: Option<Duration>) {
-        self.add_by(None, who, text, took);
+        self.add_by(None, who, text, took, None);
+    }
+
+    /// Mikuda's answer to a finished task: how long it took, and how much AI
+    /// it used.
+    pub fn answered(&self, by: Option<&str>, text: &str, took: Duration, used: String) {
+        self.add_by(by, Who::Mikuda, text, Some(took), Some(used));
     }
 
     /// The same, from the agent with this name.
-    pub fn add_by(&self, by: Option<&str>, who: Who, text: &str, took: Option<Duration>) {
+    fn add_by(
+        &self,
+        by: Option<&str>,
+        who: Who,
+        text: &str,
+        took: Option<Duration>,
+        used: Option<String>,
+    ) {
         let chat = {
             let mut now = self.2.lock().unwrap_or_else(|e| e.into_inner());
             if who == Who::You {
@@ -75,7 +90,7 @@ impl Story {
             }
             now.chat.unwrap_or(MIKUDA)
         };
-        self.put(by, who, text, took, chat, None);
+        self.put(by, who, text, (took, used), chat, None);
     }
 
     /// From now on this work is the Head of Design's: Mikuda's chat says so,
@@ -91,12 +106,12 @@ impl Story {
         };
         let lead = crate::skills::LEAD;
         let gave = format!("Gave this to @{lead}.");
-        self.put(None, Who::Note, &gave, None, MIKUDA, Some(DESIGN));
+        self.put(None, Who::Note, &gave, (None, None), MIKUDA, Some(DESIGN));
         if let Some(asked) = asked {
-            self.put(None, Who::You, &asked, None, DESIGN, None);
+            self.put(None, Who::You, &asked, (None, None), DESIGN, None);
         }
         let gave = format!("{lead} gave this to {expert}.");
-        self.put(None, Who::Note, &gave, None, DESIGN, None);
+        self.put(None, Who::Note, &gave, (None, None), DESIGN, None);
     }
 
     fn put(
@@ -104,7 +119,7 @@ impl Story {
         by: Option<&str>,
         who: Who,
         text: &str,
-        took: Option<Duration>,
+        (took, used): (Option<Duration>, Option<String>),
         chat: &'static str,
         link: Option<&'static str>,
     ) {
@@ -126,6 +141,7 @@ impl Story {
             who,
             text: text.to_owned(),
             took,
+            used,
             by: by.map(String::from),
             chat,
             link,
@@ -184,7 +200,7 @@ mod tests {
         story.add(Who::Note, "Looking at it", None);
         story.hand_over("Pixie");
         story.hand_over("Pixie");
-        story.add_by(Some("Pixie"), Who::Mikuda, "Ready.", None);
+        story.add_by(Some("Pixie"), Who::Mikuda, "Ready.", None, None);
         story.add(Who::You, "what time is it", None);
         story.add(Who::Mikuda, "10:41.", None);
         let all: Vec<(&str, String, Option<&str>)> = story

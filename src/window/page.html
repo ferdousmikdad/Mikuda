@@ -1117,7 +1117,7 @@ function add(line, chat) {
   if (line.took != null) {
     const took = document.createElement("span");
     took.className = "took";
-    took.textContent = seconds(line.took);
+    took.textContent = seconds(line.took) + (line.used ? " · " + line.used : "");
     bubble.append(took);
   }
   if (line.who === "keep") {
@@ -1478,7 +1478,7 @@ function openTask(index) {
   answer.textContent = task.answer || "(none)";
   const facts = document.createElement("dl");
   facts.className = "facts";
-  for (const [name, value] of [["When", when(task.at)], ["Brain", task.brain], ["Ended", task.how], ["Took", seconds(task.took_ms)]]) {
+  for (const [name, value] of [["When", when(task.at)], ["Brain", task.brain], ["Ended", task.how], ["Took", seconds(task.took_ms)], ["AI used", task.used || "not counted"]]) {
     const dt = document.createElement("dt");
     dt.textContent = name;
     const dd = document.createElement("dd");

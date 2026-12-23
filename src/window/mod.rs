@@ -631,6 +631,7 @@ impl Window {
                     "chat": line.chat,
                     "link": line.link,
                     "took": line.took.map(|took| took.as_millis() as u64),
+                    "used": line.used,
                 })
             })
             .collect();

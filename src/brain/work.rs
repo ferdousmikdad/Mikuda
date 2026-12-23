@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use super::{
     Ending, Past,
     messages::{CLAUDE, Got, Server, ask},
+    times::Used,
 };
 use crate::{
     guard::{Display, Guard, Ticket, Trouble},
@@ -48,6 +49,7 @@ struct Reply {
     said: String,
     parts: Vec<Value>,
     results: Vec<(String, Answer)>,
+    used: Used,
 }
 
 pub(super) fn picture(file: &[u8]) -> Value {
@@ -130,6 +132,7 @@ impl Talk<'_> {
             let Ok(reply) = self.one_reply(ticket, &messages, model) else {
                 return ending;
             };
+            ending.used.add(reply.used.read, reply.used.written);
             if !reply.said.is_empty() {
                 ending.answer = reply.said;
             }
@@ -176,6 +179,7 @@ impl Talk<'_> {
     /// Each action runs as soon as it has fully arrived.
     fn one_reply(&self, ticket: Ticket, messages: &[Value], model: &str) -> Result<Reply, Trouble> {
         let pieces = ask(self.server, self.body(messages, model));
+        let mut used = Used::default();
         let mut said = String::new();
         let mut results: Vec<(String, Answer)> = Vec::new();
         // Only waiting counts, not the time an action or a question takes.
@@ -201,11 +205,13 @@ impl Talk<'_> {
                     };
                     results.push((id, answer));
                 }
+                Ok(Got::Used(read, written)) => used.add(read, written),
                 Ok(Got::End(Ok(parts))) => {
                     return Ok(Reply {
                         said: said.trim().into(),
                         parts,
                         results,
+                        used,
                     });
                 }
                 Ok(Got::End(Err(why))) => {

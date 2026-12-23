@@ -13,7 +13,38 @@ pub const FILE: &str = "task-times.csv";
 /// The picture is the longest side sent; the list is how long Windows took,
 /// on average, to name the things in the front window.
 pub const HEAD: &str = "time (UTC),brain,request,first action (s),all (s),replies,ended,\
-                        picture,list (ms),correct\n";
+                        picture,list (ms),tokens read,tokens written,correct\n";
+
+/// How many tokens an AI read and wrote, as its service counted them. What it
+/// read again from its own store counts too. 0 means it did not say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Used {
+    pub read: u64,
+    pub written: u64,
+}
+
+impl Used {
+    pub fn add(&mut self, read: u64, written: u64) {
+        self.read = self.read.saturating_add(read);
+        self.written = self.written.saturating_add(written);
+    }
+
+    /// For the user: "AI: 3 replies · 84k tokens", or "no AI".
+    pub fn in_words(self, replies: u32) -> String {
+        let all = self.read.saturating_add(self.written);
+        let replies = match replies {
+            0 => return "no AI".into(),
+            1 => "AI: 1 reply".to_string(),
+            n => format!("AI: {n} replies"),
+        };
+        match all {
+            0 => replies,
+            1..1_000 => format!("{replies} · {all} tokens"),
+            1_000..1_000_000 => format!("{replies} · {}k tokens", (all + 500) / 1000),
+            _ => format!("{replies} · {:.1}M tokens", all as f64 / 1e6),
+        }
+    }
+}
 
 pub struct Task<'a> {
     pub brain: &'a str,
@@ -27,9 +58,26 @@ pub struct Task<'a> {
     pub picture: Option<u32>,
     /// How long one list of things took, if there was one.
     pub listing: Option<Duration>,
+    pub used: Used,
 }
 
 impl<'a> Task<'a> {
+    /// How much AI it used. Empty where nobody counted, as for a job.
+    pub fn ai_in_words(&self) -> String {
+        const FREE: [&str; 6] = [
+            "instant",
+            "direct",
+            "saved steps",
+            "settings",
+            "fun",
+            "memory",
+        ];
+        if self.replies == 0 && !FREE.contains(&self.brain) {
+            return String::new();
+        }
+        self.used.in_words(self.replies)
+    }
+
     /// A task that needed no picture.
     pub fn plain(brain: &'a str, request: &'a str, all: Duration, how: &'a str) -> Self {
         Self {
@@ -41,11 +89,16 @@ impl<'a> Task<'a> {
             how,
             picture: None,
             listing: None,
+            used: Used::default(),
         }
     }
 }
 
 fn line(now: Duration, task: &Task) -> String {
+    let count = |tokens: u64| match tokens {
+        0 => String::new(),
+        tokens => tokens.to_string(),
+    };
     let seconds = |time: Duration| format!("{:.1}", time.as_secs_f32());
     // A spreadsheet must not take a request for a formula.
     let formula = task.request.starts_with(['=', '+', '-', '@']);
@@ -53,7 +106,7 @@ fn line(now: Duration, task: &Task) -> String {
         .replace(['\r', '\n'], " ")
         .replace('"', "\"\"");
     format!(
-        "{},{},\"{request}\",{},{},{},{},{},{},\n",
+        "{},{},\"{request}\",{},{},{},{},{},{},{},{},\n",
         date(now.as_secs()),
         task.brain,
         task.first.map(seconds).unwrap_or_default(),
@@ -66,6 +119,8 @@ fn line(now: Duration, task: &Task) -> String {
         task.listing
             .map(|took| took.as_millis().to_string())
             .unwrap_or_default(),
+        count(task.used.read),
+        count(task.used.written),
     )
 }
 
@@ -140,10 +195,14 @@ mod tests {
             how: "finished",
             picture: Some(1024),
             listing: Some(Duration::from_millis(183)),
+            used: Used {
+                read: 42_005,
+                written: 310,
+            },
         };
         assert_eq!(
             line(Duration::ZERO, &task),
-            "1970-01-01 00:00:00,claude,\"'=say \"\"hi\"\" now\",,2.3,2,finished,1024,183,\n"
+            "1970-01-01 00:00:00,claude,\"'=say \"\"hi\"\" now\",,2.3,2,finished,1024,183,42005,310,\n"
         );
         let plain = Task::plain(
             "instant",
@@ -153,7 +212,20 @@ mod tests {
         );
         assert_eq!(
             line(Duration::ZERO, &plain),
-            "1970-01-01 00:00:00,instant,\"scroll down\",,0.4,0,finished,,,\n"
+            "1970-01-01 00:00:00,instant,\"scroll down\",,0.4,0,finished,,,,,\n"
+        );
+    }
+
+    #[test]
+    fn the_use_of_ai_is_said_in_a_few_words() {
+        let used = |read, written| Used { read, written };
+        assert_eq!(used(0, 0).in_words(0), "no AI");
+        assert_eq!(used(0, 0).in_words(1), "AI: 1 reply");
+        assert_eq!(used(500, 40).in_words(2), "AI: 2 replies · 540 tokens");
+        assert_eq!(used(83_000, 900).in_words(3), "AI: 3 replies · 84k tokens");
+        assert_eq!(
+            used(1_200_000, 0).in_words(9),
+            "AI: 9 replies · 1.2M tokens"
         );
     }
 

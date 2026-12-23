@@ -915,7 +915,7 @@ fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
     window.parts.panel.agent("Figgy");
     window
         .story
-        .add_by(Some("Figgy"), Who::Mikuda, "Ready.", None);
+        .answered(Some("Figgy"), "Ready.", Duration::ZERO, String::new());
     let state = got("state?after=0");
     assert_eq!(state["agent"], "Figgy");
     let lines: Vec<(Value, Value, Value)> = state["lines"]

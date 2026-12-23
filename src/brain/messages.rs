@@ -85,6 +85,8 @@ pub enum Got {
         name: String,
         input: Result<Value, String>,
     },
+    /// How many tokens this reply read and wrote, where the service says so.
+    Used(u64, u64),
     /// The reply is over. Everything in it, to send back unchanged.
     End(Result<Vec<Value>, String>),
 }
@@ -267,10 +269,23 @@ impl Block {
 
 pub(super) const CUT_OFF: &str = "The answer stopped in the middle.";
 
+/// All that one message read, also what the service still had in its store.
+pub(super) fn tokens_read(usage: &Value) -> u64 {
+    [
+        "input_tokens",
+        "cache_read_input_tokens",
+        "cache_creation_input_tokens",
+    ]
+    .iter()
+    .map(|name| usage[*name].as_u64().unwrap_or(0))
+    .sum()
+}
+
 fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, String> {
     let mut done: Vec<Value> = Vec::new();
     let mut open: Option<Block> = None;
     let mut stop = String::new();
+    let (mut asked, mut wrote) = (0, 0);
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -289,6 +304,7 @@ fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, String
             return Err(CUT_OFF.into());
         };
         match event["type"].as_str().unwrap_or_default() {
+            "message_start" => asked = tokens_read(&event["message"]["usage"]),
             "content_block_start" => {
                 let Value::Object(value) = event["content_block"].clone() else {
                     return Err(CUT_OFF.into());
@@ -330,8 +346,10 @@ fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, String
                 if let Some(why) = event["delta"]["stop_reason"].as_str() {
                     stop = why.into();
                 }
+                wrote = event["usage"]["output_tokens"].as_u64().unwrap_or(wrote);
             }
             "message_stop" => {
+                let _ = give.send(Got::Used(asked, wrote));
                 return match stop.as_str() {
                     "max_tokens" => Err("The answer was too long and was cut off.".into()),
                     "model_context_window_exceeded" => {

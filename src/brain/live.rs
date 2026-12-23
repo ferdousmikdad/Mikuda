@@ -86,6 +86,8 @@ enum Heard {
     Ready,
     Words(String),
     Calls(Vec<(String, String, Value)>),
+    /// How many tokens were read and written for this answer.
+    Used(u64, u64),
     TurnDone,
 }
 
@@ -129,6 +131,14 @@ fn heard(bytes: &[u8]) -> Result<Vec<Heard>, String> {
         .collect();
     if !calls.is_empty() {
         all.push(Heard::Calls(calls));
+    }
+    let usage = &message["usageMetadata"];
+    if usage.is_object() {
+        let count = |name: &str| usage[name].as_u64().unwrap_or(0);
+        all.push(Heard::Used(
+            count("promptTokenCount"),
+            count("responseTokenCount"),
+        ));
     }
     if content["turnComplete"] == json!(true) {
         all.push(Heard::TurnDone);
@@ -471,6 +481,7 @@ impl Live<'_> {
                 for one in heard(&bytes)? {
                     match one {
                         Heard::Ready => {}
+                        Heard::Used(read, written) => ending.used.add(read, written),
                         Heard::Words(words) => {
                             waiting = false;
                             quiet_end = None;

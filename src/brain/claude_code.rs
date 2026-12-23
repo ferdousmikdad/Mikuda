@@ -63,6 +63,8 @@ enum Line {
     /// A new message starts: the words before were said between actions.
     /// Gives how many tokens the session carries now.
     NewMessage(u64),
+    /// How many tokens that message wrote.
+    Wrote(u64),
     Words(String),
     /// A request to a tool begins, or goes on with this piece of it.
     Asking(Option<String>),
@@ -105,15 +107,14 @@ fn read(line: &str) -> Line {
             })
         }
         "stream_event" => match line["event"]["type"].as_str().unwrap_or_default() {
-            "message_start" => {
-                let usage = &line["event"]["message"]["usage"];
-                let count = |name: &str| usage[name].as_u64().unwrap_or(0);
-                Line::NewMessage(
-                    count("input_tokens")
-                        + count("cache_read_input_tokens")
-                        + count("cache_creation_input_tokens"),
-                )
-            }
+            "message_start" => Line::NewMessage(super::messages::tokens_read(
+                &line["event"]["message"]["usage"],
+            )),
+            "message_delta" => Line::Wrote(
+                line["event"]["usage"]["output_tokens"]
+                    .as_u64()
+                    .unwrap_or(0),
+            ),
             "content_block_delta" if line["event"]["delta"]["type"] == "text_delta" => {
                 Line::Words(text(&line["event"]["delta"]["text"]))
             }
@@ -509,8 +510,10 @@ fn listen(
                 }
                 *size = tokens;
                 ending.replies += 1;
+                ending.used.add(tokens, 0);
                 said.clear();
             }
+            Ok(Line::Wrote(tokens)) => ending.used.add(0, tokens),
             Ok(Line::Retry(why)) => {
                 tries += 1;
                 if tries >= TRIES {
@@ -722,6 +725,8 @@ mod tests {
         );
         let start = r#"{"type":"stream_event","event":{"type":"message_start","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":40000,"cache_creation_input_tokens":2000}}}}"#;
         assert_eq!(read(start), Line::NewMessage(42_005));
+        let wrote = r#"{"type":"stream_event","event":{"type":"message_delta","usage":{"output_tokens":77}}}"#;
+        assert_eq!(read(wrote), Line::Wrote(77));
         let model = r#"{"type":"control_response","response":{"subtype":"success","request_id":"model-haiku","response":{"model":"claude-haiku-5-5"}}}"#;
         assert_eq!(read(model), Line::Model(true));
         let refused = r#"{"type":"control_response","response":{"subtype":"error","request_id":"model-x","error":"no such model"}}"#;
