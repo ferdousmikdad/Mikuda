@@ -11,7 +11,7 @@ pub mod pack;
 mod sarvam;
 pub mod settings;
 mod sounds;
-mod split;
+pub mod split;
 mod whisper;
 pub mod who;
 #[allow(dead_code)] // Linux has no voice process yet.
@@ -82,6 +82,29 @@ pub fn write_down(
     }
     Ok(words.trim().to_owned())
 }
+/// How long the speech model here needs to start, and then for three seconds
+/// of sound, in milliseconds. The sound is made up; nothing is recorded and
+/// nothing leaves this PC.
+pub fn hearing_time(system: &dyn System) -> Result<(f32, f32), String> {
+    let models::Ear::Whisper { model, language } = models::ear(system)? else {
+        return Err("a cloud hears for you, and nothing is sent to try it".into());
+    };
+    let program = ears_file(system)
+        .filter(|program| program.is_file())
+        .ok_or("the voice files are not here")?;
+    let hum: Vec<f32> = (0..3 * HEAR_RATE as usize)
+        .map(|n| (n as f32 * 0.09).sin() * 0.2 * (n as f32 * 0.002).sin())
+        .collect();
+    let start = std::time::Instant::now();
+    let whisper = whisper::Whisper::start(system, &program, &model, language)?;
+    let loaded = start.elapsed().as_secs_f32() * 1000.0;
+    // The first time also fills its memory.
+    whisper.write(&hum, "")?;
+    let start = std::time::Instant::now();
+    whisper.write(&hum, "")?;
+    Ok((loaded, start.elapsed().as_secs_f32() * 1000.0))
+}
+
 use mouth::{Kokoro, Mouth, Voices};
 use settings::{Settings, TalkKey};
 use split::{Splitter, Step, has_speech, loudness, spoken};

@@ -13,6 +13,9 @@ const END: usize = 40;
 /// Less real sound than this is a knock.
 const KNOCK: usize = 8;
 const LONGEST: usize = 750;
+/// The same two in milliseconds, for `mikuda try speed`.
+pub const PAUSE_MS: f32 = PAUSE as f32 * 20.0;
+pub const END_MS: f32 = END as f32 * 20.0;
 /// How much of the past says how loud the room is.
 const ROOM: usize = 250;
 

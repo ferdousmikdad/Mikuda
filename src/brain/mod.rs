@@ -65,7 +65,7 @@ const CLAUDE_TIME: Duration = Duration::from_secs(60);
 /// The longest Gemini Live may stay silent while nothing runs.
 const LIVE_TIME: Duration = Duration::from_secs(60);
 /// Longest side of the pictures for chat models.
-const PICTURE: u32 = 1024;
+pub const PICTURE: u32 = 1024;
 /// For Claude Code. Claude makes bigger pictures this small anyway, so more
 /// is only slower to send.
 const CLAUDE_CODE_PICTURE: u32 = 1568;

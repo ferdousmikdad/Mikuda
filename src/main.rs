@@ -53,7 +53,7 @@ const HELP: &str = "Use: mikuda [--help | --version | app [--toggle] | start | d
                     brain [claude-code | codex | claude | gemini-live | local <folder>] | \
                     voice [wake on|off | speak on|off | girl | boy | key <keys>] | \
                     times [--since YYYY-MM-DD] | skill add <folder> | mcp [--print-config] | \
-                    try notepad|long|drag|ask|background|brain|voice|instant|app|screen-text|sizes]";
+                    try notepad|long|drag|ask|background|brain|voice|instant|app|screen-text|sizes|speed]";
 
 /// Add a skill from a folder. Doing this is how the user trusts its script.
 fn add_skill(folder: &str) -> Result<(), String> {
@@ -113,6 +113,7 @@ fn main() -> ExitCode {
         ["try", "screen-text"] => trial::screen_text(),
         ["try", "sight"] => trial::sight(None),
         ["try", "sight", folder] => trial::sight(Some(folder.as_ref())),
+        ["try", "speed"] => speed::try_it(system::shared()).map(|text| println!("{text}")),
         ["try", "sizes"] => brain::sizes::run(system::current()),
         ["try", "voice"] => app::run(app::Mode::TryVoice, false),
         ["try", "brain"] => app::run(app::Mode::TryBrain, false),

@@ -2,9 +2,16 @@
 //! the user's own times by hand. See `docs/describe/plans/speed.md` and
 //! `test-tasks.md`. Only reads, except for making an empty hand-times file.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path, sync::Arc, time::Instant as Clock};
 
-use crate::{brain::times, system::System};
+use crate::{
+    brain::{self, times},
+    instant::words::{self, Around},
+    jpeg,
+    sight::{self, Eyes},
+    system::System,
+    voice::{self, split},
+};
 
 /// The test tasks, word for word as in `test-tasks.md`. Task 12 is the
 /// user's own, so its words come from the hand-times file.
@@ -432,6 +439,198 @@ pub fn run(system: &dyn System, words: &[&str]) -> Result<String, String> {
     Ok(text)
 }
 
+/// One part of a task, and how long it took here.
+#[derive(Debug)]
+struct Part {
+    what: &'static str,
+    /// Milliseconds, or why it could not be measured.
+    took: Result<f32, String>,
+}
+
+/// Tried this often; the middle one counts.
+const TURNS: usize = 5;
+
+/// `mikuda try speed`: where the time of a task goes on this computer. It
+/// looks at the window in front and times it. No mouse, no keyboard, and
+/// nothing is sent or kept.
+pub fn try_it(system: Arc<dyn System>) -> Result<String, String> {
+    let folder = system.data_folder();
+    let rows = folder.map(|folder| all_rows(&folder)).unwrap_or_default();
+    let hearing = voice::hearing_time(&*system);
+    let parts = measured(&system, hearing);
+    Ok(told(&parts, &replies(&rows)))
+}
+
+/// Time some work a few times.
+fn timed(mut work: impl FnMut() -> Result<(), String>) -> Result<f32, String> {
+    let mut took = Vec::new();
+    for _ in 0..TURNS {
+        let start = Clock::now();
+        work()?;
+        took.push(start.elapsed().as_secs_f32() * 1000.0);
+    }
+    middle(took).ok_or_else(|| "not tried".into())
+}
+
+const HEARING: &str = "Your words into text";
+const UNDERSTANDING: &str = "Understanding a clear command";
+const PICTURE: &str = "A picture of the window in front";
+const SMALLER: &str = "Making the picture small for the AI";
+const LIST: &str = "The list of buttons and fields";
+
+fn measured(system: &Arc<dyn System>, hearing: Result<(f32, f32), String>) -> Vec<Part> {
+    let part = |what, took| Part { what, took };
+    let mut parts = vec![
+        part(
+            "Starting the speech model (once)",
+            hearing.clone().map(|took| took.0),
+        ),
+        part(HEARING, hearing.map(|took| took.1)),
+    ];
+    // Mikuda reads the apps once, as it starts.
+    let apps = system.apps();
+    parts.push(part(
+        UNDERSTANDING,
+        timed(|| {
+            let around = Around {
+                apps: &apps,
+                windows: &system.windows(),
+                main_key: system.main_key(),
+                can_undo: false,
+                can_continue: false,
+                desktop: false,
+            };
+            words::parse("scroll down", &around)
+                .map(|_| ())
+                .ok_or_else(|| "it was not understood".into())
+        }),
+    ));
+    let eyes = Eyes::default();
+    let front = system.front();
+    let monitors = system.monitors().unwrap_or_default();
+    let monitor = front
+        .as_ref()
+        .and_then(|front| {
+            let (x, y) = front.area.middle();
+            monitors.iter().find(|m| m.area.contains(x, y))
+        })
+        .or(monitors.first());
+    let mut picture = None;
+    let looked = monitor.ok_or("no monitor").map_err(String::from);
+    parts.push(part(
+        PICTURE,
+        looked.and_then(|monitor| {
+            timed(|| {
+                let view = sight::see(&**system, &eyes, monitor, front.as_ref(), false)?;
+                match view.hidden {
+                    // Its words may name what is private.
+                    Some(_) => Err("this window may not be seen".into()),
+                    None => {
+                        picture = Some(view.picture);
+                        Ok(())
+                    }
+                }
+            })
+        }),
+    ));
+    parts.push(part(
+        SMALLER,
+        match &picture {
+            Some(picture) => timed(|| {
+                jpeg::shrink(picture, brain::PICTURE)
+                    .map(|_| ())
+                    .ok_or_else(|| "it could not be made".into())
+            }),
+            None => Err("no picture".into()),
+        },
+    ));
+    let seen = picture.is_some();
+    parts.push(part(
+        LIST,
+        match front.filter(|_| seen) {
+            Some(front) => timed(|| {
+                system
+                    .things(&front)
+                    .map(|_| ())
+                    .ok_or_else(|| "it did not answer in time".into())
+            }),
+            None => Err("no window".into()),
+        },
+    ));
+    parts
+}
+
+/// The middle time of one reply for each brain, from the tasks done here.
+fn replies(rows: &[Row]) -> Vec<(String, f32)> {
+    let mut brains: BTreeMap<&str, Vec<f32>> = BTreeMap::new();
+    for row in rows.iter().filter(|row| row.ended == "finished") {
+        if let (Some(all), Some(count)) = (row.all, row.replies)
+            && count > 0.0
+        {
+            brains.entry(&row.brain).or_default().push(all / count);
+        }
+    }
+    brains
+        .into_iter()
+        .filter_map(|(brain, times)| Some((brain.to_string(), middle(times)? * 1000.0)))
+        .collect()
+}
+
+fn told(parts: &[Part], replies: &[(String, f32)]) -> String {
+    let find = |what: &str| {
+        parts
+            .iter()
+            .find(|part| part.what == what)
+            .and_then(|part| part.took.as_ref().ok().copied())
+    };
+    let mut text = String::from("Where the time goes on this computer:\n\n");
+    for part in parts {
+        text += &match &part.took {
+            Ok(ms) => format!("  {ms:>7.0} ms  {}\n", part.what),
+            Err(why) => format!("        –     {} ({why})\n", part.what),
+        };
+    }
+    text += &format!(
+        "  {:>7.0} ms  The quiet Mikuda waits for, to know you are done talking\n",
+        split::END_MS
+    );
+    for (brain, ms) in replies {
+        text += &format!("  {ms:>7.0} ms  One AI reply with its actions, {brain}\n");
+    }
+    if replies.is_empty() {
+        text += "        –     One AI reply (no task with an AI was done here yet)\n";
+    }
+    // Hearing begins in the first pause, while Mikuda still waits.
+    let heard = find(HEARING).map(|ms| (split::PAUSE_MS + ms).max(split::END_MS));
+    let look = find(PICTURE);
+    text += "\nFrom the end of your words to the first action:\n";
+    let whole = |more: Option<f32>| match (heard, find(UNDERSTANDING), look, more) {
+        (Some(heard), Some(understood), Some(look), Some(more)) => {
+            format!("about {:.1} s", (heard + understood + look + more) / 1000.0)
+        }
+        _ => "not known: a part could not be measured".into(),
+    };
+    text += &format!("  A clear command, no AI: {}\n", whole(Some(0.0)));
+    for (brain, ms) in replies {
+        text += &format!(
+            "  With {brain}: {}\n",
+            whole(find(LIST).map(|list| list + ms))
+        );
+    }
+    let mut slowest: Vec<(&str, f32)> = parts
+        .iter()
+        .skip(1)
+        .filter_map(|part| Some((part.what, *part.took.as_ref().ok()?)))
+        .chain([("The quiet at the end", split::END_MS)])
+        .chain(replies.iter().map(|(_, ms)| ("The AI's replies", *ms)))
+        .collect();
+    slowest.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if let Some((what, _)) = slowest.first() {
+        text += &format!("\nMost of the time goes to: {what}.");
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -535,6 +734,39 @@ mod tests {
             "{whole}"
         );
         assert!(table(&[], &ByHand::default(), None).contains("No task times yet"));
+    }
+
+    #[test]
+    fn the_parts_of_a_task_are_timed_without_touching_anything() {
+        let desk = Arc::new(crate::pretend::Pretend::new());
+        let system: Arc<dyn System> = desk.clone();
+        let parts = measured(&system, Ok((900.0, 700.0)));
+        assert!(parts.iter().all(|part| part.took.is_ok()), "{parts:?}");
+        assert!(desk.world().sent.is_empty());
+        assert!(desk.world().opened.is_empty());
+        let text = told(&parts, &replies(&rows(FILE_TEXT)));
+        assert!(text.contains("700 ms  Your words into text"), "{text}");
+        assert!(
+            text.contains("A clear command, no AI: about 0.9 s"),
+            "{text}"
+        );
+        assert!(text.contains("With claude-code: about"), "{text}");
+        assert!(
+            text.contains("Most of the time goes to: The AI's replies."),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn what_cannot_be_timed_says_why() {
+        let desk = Arc::new(crate::pretend::Pretend::new());
+        desk.world().front = None;
+        let system: Arc<dyn System> = desk.clone();
+        let parts = measured(&system, Err("the voice files are not here".into()));
+        let text = told(&parts, &[]);
+        assert!(text.contains("(the voice files are not here)"), "{text}");
+        assert!(text.contains("this window may not be seen"), "{text}");
+        assert!(text.contains("A clear command, no AI: not known"), "{text}");
     }
 
     #[test]
