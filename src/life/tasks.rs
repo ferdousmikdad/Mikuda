@@ -217,7 +217,11 @@ fn english(words: &Words, today: i64) -> Option<Ask> {
     match plain.as_slice() {
         ["move" | "put", rest @ ..] => {
             let cut = (1..rest.len()).find(|at| matches!(rest[*at], "to" | "until"))?;
-            let (day, at) = when::day_and_time(&rest[cut + 1..], today)?;
+            let to = &rest[cut + 1..];
+            let (day, at) = when::day_and_time(to, today)?;
+            // "Move it to Friday", said on a Friday, is the next one.
+            let named = to.iter().any(|word| when::a_weekday(word).is_some());
+            let day = day.map(|day| if named && day == today { day + 7 } else { day });
             Some(Ask::Move {
                 which: rest[..cut].join(" "),
                 day,
@@ -602,6 +606,18 @@ mod tests {
             Ok(Said::Do(what)) => Some(format!("do: {what}")),
             Err(why) => Some(crate::tongue::finish(&why, false)),
         }
+    }
+
+    #[test]
+    fn moving_to_the_weekday_of_today_is_next_week() {
+        // Day 0 was a Thursday.
+        let day = |said| match understand(said, 0) {
+            Some(Ask::Move { day, .. }) => day,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(day("move it to Thursday"), Some(7));
+        assert_eq!(day("move it to Friday"), Some(1));
+        assert_eq!(day("move it to today"), Some(0));
     }
 
     #[test]

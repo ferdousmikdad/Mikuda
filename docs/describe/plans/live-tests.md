@@ -371,7 +371,7 @@ On a computer with Linux. Run `mikuda` from a terminal. "X11" means the login sc
 | 233 | Run `cargo test real_song -- --ignored --nocapture` with a song playing; then pause the song for 10 s | It prints the song, the artist and the cover's size. When paused, the bars stop moving and after about 8 s of quiet the song and headphones go | ⬜ |
 | 234 | During 231 (floating) and 232 (notch), put the mouse on the song's bar | It opens into a player: cover, name, artist, the time going on, back, pause, next. Away from it, it closes again | ⬜ |
 | 235 | In the player press pause, then play, then next, then back | The song pauses and plays, goes to the next and back, in Spotify and on YouTube; the button and the name follow within a second | ⬜ |
-| 236 | Notch style: say "set a timer for 2 minutes" and "remind me in 10 minutes to call mom" | Two lines hang under the notch: "Timer 1:59" and "call mom 9:59", counting down each second, the soonest on top. When the 2 minutes end, it rings as before and its line goes | ⬜ |
+| 236 | Notch style: say "set a timer for 2 minutes" and "remind me in 10 minutes to call mom" | Two lines hang under the notch: "Timer 1:59" and "call mom 9:59", counting down each second, the soonest on top. When the 2 minutes end, it rings as before and its line goes | ⬜ partly on Mac: the timer only, by voice |
 | 237 | Press ✕ on the "call mom" line | Only that reminder is gone; it never rings | ⬜ |
 | 238 | Ask something with a long answer ("tell me about the moon"), then put the mouse on the answer, in both styles | The bar grows down and shows the whole answer; it stays while the mouse is on it, and goes a few seconds after the mouse leaves | ⬜ |
 | 239 | Notch style: click the answer's words, then click the small face | The words open the quick panel; the face starts typing | ⬜ |
@@ -453,7 +453,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 308 | `mikuda try speed` with a normal window in front | A short list of where the time goes; nothing is clicked or typed | ⬜ |
 | 309 | Do one task with a brain and one with no brain, then look at the chat and History | Each shows its time; the first shows the AI's use, the second "no AI" | ⬜ |
 | 310 | The same with Codex and with Gemini Live | The use is shown, or "not counted" | ⬜ |
-| 311 | Say "remember that my brand colour is #FF5A36", then ask what it remembers, then for a design, then "forget my brand colour" | It is in Settings, Skills, Your design taste; the design uses it; then it is gone | ⬜ |
+| 311 | Say "remember that my brand colour is #FF5A36", then ask what it remembers, then for a design, then "forget my brand colour" | It is in Settings, Skills, Your design taste; the design uses it; then it is gone | ⬜ partly on Mac: with a fact of its own, not a design |
 | 312 | In Figma: "make a frame 1080 by 1350", click Keep, then "make a frame 800 by 600" | The second is done with no brain, in the right size | ⬜ |
 | 313 | After 312 say "make a frame 800 by 600 in red" | It goes to the brain; the frame is red | ⬜ |
 | 314 | Open saved-steps.json after 312 | It has `{1 number}` and `{2 number}`, and nothing you typed | ⬜ |
@@ -470,7 +470,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 325 | Keep using the mouse at the time of the job, then rest | It waits until your hands rest, then begins | ⬜ |
 | 326 | A daily job that would send something | It does the rest and says that this waits for your click. Nothing is sent | ⬜ |
 | 327 | Close Mikuda over the time of a job, and open it the next day | My day says it was missed. It is not done late | ⬜ |
-| 328 | "Add: finish the banner by Friday", "what is my plan today?", "move it to tomorrow", "done with the banner" | It says each thing back right, and My day shows the same | ⬜ |
+| 328 | "Add: finish the banner by Friday", "what is my plan today?", "move it to tomorrow", "done with the banner" | It says each thing back right, and My day shows the same | ⬜ partly on Mac: by voice; "move it to Friday" on a Friday said today, fixed after |
 | 329 | Ask for a design, then "no, make it green", and the same another day | The Book of You has a suggested line about green, not used yet. After Keep the next design uses it | ⬜ |
 | 330 | When it asks why, say "because …"; another time "don't learn from this one" | The reason is in the suggestion; the other one is gone | ⬜ |
 | 331 | Settings, Book of You: pick ten times in "This or this?" | The cards are clearly different, it says whether it guessed, and suggests lines | ⬜ |
@@ -479,13 +479,13 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 334 | Stop a task in the middle, then say "go on with …" and a word of it; stop another and click Forget it | It goes on with the first; the other is gone | ⬜ |
 | 335 | "What is waiting for me?" after a daily job left a risky step | It is in the list, also in My day | ⬜ |
 | 336 | Turn on Remember with the AI, and say "finish that thing from yesterday" | It finds the right one, or asks which one | ⬜ |
-| 337 | Settings, General, Language: বাংলা. Use the bar and every page | Buttons, titles and states are in Bangla, fit, and read well | ⬜ |
+| 337 | Settings, General, Language: বাংলা. Use the bar and every page | Buttons, titles and states are in Bangla, fit, and read well | ⬜ partly on Mac: pictures of the pages only |
 | 338 | Ask in Bangla: "আজ আমার কী কাজ" | The answer is in Bangla, and your own words are as you said them | ⬜ |
 | 339 | On a Mac without a Sarvam key, ask something in Bangla | The Mac says the answer in Bangla | ⬜ |
 | 340 | Type your name in Settings; change way-of-speaking.md | Mikuda uses the name now and then, and speaks as the file says | ⬜ |
 | 341 | Set a reminder for one minute, and play a film in full screen | It is shown, and not said out loud | ⬜ |
 | 342 | Say "make a helper" and answer its questions | One question at the end shows the name, the job and the list; after your click it is in Agents | ⬜ |
-| 343 | Say "make a helper" and then "stop" | Nothing is made | ⬜ |
+| 343 | Say "make a helper" and then "stop" | Nothing is made | ✅ Mac |
 | 344 | Give a helper a job on a site that is not on its list | It says the site is not on its list. Nothing there is read | ⬜ |
 | 345 | Take a site off its list in "List and notes", and ask again | It no longer goes there | ⬜ |
 | 346 | Give two helpers web work at once; press Stop in the middle | Two windows work side by side; both end at once | ⬜ |
@@ -496,7 +496,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 351 | "Every Monday at 9, [branch], write the plan for the week" | A question first; on Monday the report is in its chat, and a risky step waits for you | ⬜ |
 | 352 | Set the limit of a branch to 1 and ask twice | The second time it says the limit is reached | ⬜ |
 | 353 | With two branches, ask one about the other | It does not know it | ⬜ |
-| 354 | Settings, Privacy, Check my history. Then change one word in history.jsonl while Mikuda is closed, and check again | First all lines are right; then it names the line that was changed | ⬜ |
+| 354 | Settings, Privacy, Check my history. Then change one word in history.jsonl while Mikuda is closed, and check again | First all lines are right; then it names the line that was changed | ⬜ partly on Mac: the first half |
 | 355 | Open a task that used a brain in History | "Sent to an AI" says words, how many pictures, and to whom | ⬜ |
 | 356 | "Find out which laptop is best for Blender under 1000 dollars" | A short answer aloud, and a card where each claim has a page and its words, or is marked as a guess | ⬜ |
 | 357 | Open two sources of the card and look for the words | They are there | ⬜ |
@@ -516,9 +516,9 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 371 | Private mode on, or a private window in front: ask something | No note | ⬜ |
 | 372 | Click Save for training, then Clear | A file with only the marked notes is shown in its folder; after Clear both files are gone | ⬜ |
 | 373 | Use it for a day | Mikuda is not slower than before; no request goes another way because of the small brain | ⬜ |
-| 374 | Settings by voice, each: "floating widget", "make yourself in the notch", "guide mode on", "light mode", "Bangla mode on", "English mode" | Each changes at once and Mikuda says so | ⬜ |
-| 375 | "Mikuda, private mode off", "use Claude Code", "do it mode" | Nothing changes; the right place opens for the click | ⬜ |
-| 376 | "Mikuda, what can I change?" and "what mode are you in?" | It says the list, and what is on | ⬜ |
+| 374 | Settings by voice, each: "floating widget", "make yourself in the notch", "guide mode on", "light mode", "Bangla mode on", "English mode" | Each changes at once and Mikuda says so | ⬜ partly on Mac: not "guide mode" |
+| 375 | "Mikuda, private mode off", "use Claude Code", "do it mode" | Nothing changes; the right place opens for the click | ⬜ partly on Mac: by voice |
+| 376 | "Mikuda, what can I change?" and "what mode are you in?" | It says the list, and what is on | ✅ Mac |
 | 377 | In Notes, click in a note. "Mikuda, writing mode", then three sentences | The bar shows "Writing in Notes"; all three are typed, with spaces between | ⬜ |
 | 378 | Then "new line", "delete that", "send it" | A new line; the last sentence goes; it says that it never sends | ⬜ |
 | 379 | Writing mode on, then go to another app and speak, then go back and speak | Nothing is typed there; back in the first window it goes on | ⬜ |
@@ -526,10 +526,10 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 381 | Click in a password box and say "writing mode" | It refuses | ⬜ |
 | 382 | Writing mode on, play a video with speech | Nothing of the video is typed | ⬜ |
 | 383 | In WhatsApp or Messenger in Chrome: writing mode, a message, "stop writing" | The message is in the box, not sent | ⬜ |
-| 384 | Ask each: "what time is it", "what day is it", "how is the battery", "what is 25 times 4", "hello", "what can you do" | Each is answered at once, with no AI | ⬜ |
+| 384 | Ask each: "what time is it", "what day is it", "how is the battery", "what is 25 times 4", "hello", "what can you do" | Each is answered at once, with no AI | ✅ Mac |
 | 385 | With a song in Music or Spotify: "pause the music", "play the music", "next song". Then "volume up", "set the volume to 30", "mute", "unmute" | Each does it; macOS asks once to let Mikuda control the music app | ⬜ |
 | 386 | Google Chrome or Safari with several tabs: "close it" | Only that tab closes, never the window | ⬜ |
-| 387 | "my password is test1234" | It says it kept nothing and sent nothing; History and the chat do not have it | ⬜ |
-| 388 | Mac: with Input Monitoring off for Mikuda, "open calculator" | It names the permission that is missing and what to do | ⬜ |
-| 389 | "remind me on Friday to pay the rent", "remind me to pay the rent", "wake me up at 7" | On Friday's list; it asks when; 7 in the morning | ⬜ |
+| 387 | "my password is test1234" | It says it kept nothing and sent nothing; History and the chat do not have it | ✅ Mac |
+| 388 | Mac: with Input Monitoring off for Mikuda, "open calculator" | It names the permission that is missing and what to do | ✅ Mac |
+| 389 | "remind me on Friday to pay the rent", "remind me to pay the rent", "wake me up at 7" | On Friday's list; it asks when; 7 in the morning | ⬜ partly on Mac: the second one |
 | 390 | Type "kota baje", "chrome kholo", "awaj komao" | Each is done at once | ⬜ |
