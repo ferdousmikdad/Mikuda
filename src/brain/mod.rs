@@ -19,6 +19,7 @@ pub mod teach;
 pub mod team;
 pub mod times;
 pub mod work;
+mod writing;
 
 #[cfg(test)]
 mod tests;
@@ -1104,11 +1105,15 @@ impl Worker {
             // Only the newest counts.
             // Only a clock's own mark gives way.
             while let Ok(newer) = requests.try_recv() {
-                if !newer.starts_with(daily::DAILY_MARK) {
+                if !newer.starts_with(daily::DAILY_MARK) && newer != crate::writing::MARK {
                     request = newer;
                 }
             }
-            self.one(&mut kept, &request);
+            if request != crate::writing::MARK {
+                self.one(&mut kept, &request);
+            }
+            // Every sentence counts here, not only the newest.
+            self.write_heard();
         }
     }
 
@@ -1176,6 +1181,9 @@ impl Worker {
             self.play_fun(fun, said, request);
             return true;
         }
+        if self.writing_asked(request) {
+            return true;
+        }
         if let Some(change) = setting_words::read(request) {
             self.change_setting(kept, change, request);
             return true;
@@ -1212,6 +1220,7 @@ impl Worker {
             self.run_daily(id);
             return;
         }
+        self.writing_gives_way(request);
         let display = self.service.display();
         if !kept.do_it
             && !kept.repeat_once
@@ -1853,13 +1862,15 @@ impl Worker {
         let start = self.system.now();
         let controls = self.controls.get();
         let done = setting_words::apply(
-            change,
+            change.clone(),
             &setting_words::Here {
                 system: &*self.system,
                 controls: controls.as_deref(),
                 answer_only: &self.answer_only,
                 showing: &self.showing,
                 story: &self.story,
+                small: &self.small,
+                writing: controls.as_ref().is_some_and(|c| c.writing.on()),
             },
         );
         if done.private_now {

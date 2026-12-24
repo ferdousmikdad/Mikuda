@@ -219,6 +219,10 @@ impl System for Windows {
         names::area(x, y)
     }
 
+    fn text_box(&self, _window: &Front) -> Option<super::TextBox> {
+        names::text_box()
+    }
+
     fn things(&self, window: &Front) -> Option<Vec<Thing>> {
         things::in_window(&window.id)
     }

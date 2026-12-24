@@ -311,6 +311,10 @@ impl System for Mac {
         names::menus(window)
     }
 
+    fn text_box(&self, window: &Front) -> Option<super::TextBox> {
+        names::text_box(window)
+    }
+
     fn things(&self, window: &Front) -> Option<Vec<Thing>> {
         names::in_window(window)
     }

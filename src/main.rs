@@ -48,6 +48,7 @@ mod video;
 mod voice;
 mod web;
 mod window;
+mod writing;
 
 #[cfg(test)]
 mod pretend;

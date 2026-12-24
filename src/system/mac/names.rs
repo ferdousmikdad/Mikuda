@@ -20,12 +20,14 @@ use objc2_core_foundation::{
 
 use super::screen::{self, Listed, Screens};
 use crate::{
+    risk,
     screen::Rect,
-    system::{AskBox, Command, Front, Thing, WindowAction, mac_keys, saw},
+    system::{AskBox, Command, Front, TextBox, Thing, WindowAction, mac_keys, saw},
 };
 
 /// For one name.
 const NAME_WAIT: Duration = Duration::from_millis(100);
+const BOX_WAIT: Duration = Duration::from_millis(400);
 /// For a whole window. What was found by `READING` is given.
 const LIST_WAIT: Duration = Duration::from_millis(700);
 const READING: Duration = Duration::from_millis(550);
@@ -68,6 +70,11 @@ unsafe extern "C" {
     fn AXValueGetTypeID() -> usize;
     fn AXValueGetValue(value: &CFType, kind: u32, out: *mut c_void) -> u8;
     fn CFGetTypeID(value: &CFType) -> usize;
+}
+
+#[link(name = "Carbon", kind = "framework")]
+unsafe extern "C" {
+    fn IsSecureEventInputEnabled() -> u8;
 }
 
 type Element = CFRetained<CFType>;
@@ -530,6 +537,48 @@ pub fn in_window(front: &Front) -> Option<Vec<Thing>> {
         let whole = area_of(&window).filter(|area| holds(*area, listed.area));
         reading.inside(&window, whole.unwrap_or(listed.area), 0);
         Some(reading.things)
+    })
+}
+
+/// The box that has the keyboard, by its kind and names. What is in it is
+/// never read.
+pub fn text_box(front: &Front) -> Option<TextBox> {
+    // SAFETY: a plain question. On while a password is typed, in any app.
+    let guarded = unsafe { IsSecureEventInputEnabled() } != 0;
+    if guarded {
+        return Some(TextBox {
+            secret: true,
+            ..TextBox::default()
+        });
+    }
+    let id = front.id.clone();
+    ask(&NAMES, BOX_WAIT, move || {
+        let listed = listed(&id)?;
+        let app = app(listed.pid)?;
+        wake(listed.pid, &app, &listed.app);
+        let element = get(&app, "AXFocusedUIElement")?;
+        let word = |name: &str| get(&element, name).and_then(|value| text(&value));
+        let role = word("AXRole")?;
+        if !["AXTextField", "AXTextArea", "AXComboBox"].contains(&role.as_str()) {
+            return None;
+        }
+        let hints: Vec<String> = [
+            "AXTitle",
+            "AXDescription",
+            "AXPlaceholderValue",
+            "AXHelp",
+            "AXDOMIdentifier",
+        ]
+        .into_iter()
+        .filter_map(word)
+        .collect();
+        let hints = hints.join("; ");
+        Some(TextBox {
+            secret: word("AXSubrole").as_deref() == Some("AXSecureTextField")
+                || risk::secret_field(&hints),
+            lines: role == "AXTextArea",
+            terminal: risk::terminal(&listed.app, &hints),
+        })
     })
 }
 

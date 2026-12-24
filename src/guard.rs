@@ -1163,6 +1163,11 @@ impl Guard {
         })
     }
 
+    /// Whether a real hand pressed a key or a button after this moment.
+    pub fn pressed_since(&self, moment: Duration) -> bool {
+        self.with(|inner, _| inner.last_press.is_some_and(|at| at > moment))
+    }
+
     /// Whether the user's hands have been still for this long.
     pub fn rested(&self, long: Duration) -> bool {
         let now = self.system.now();

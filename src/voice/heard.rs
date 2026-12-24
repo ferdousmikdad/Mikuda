@@ -12,6 +12,8 @@ pub enum Voice {
     /// The name alone: the request comes next.
     Listening,
     Command(String),
+    /// Writing mode is on: the words as they were said, to write or to edit.
+    Write(String),
     Stop,
     /// The conversation is over.
     Bye,
@@ -114,6 +116,12 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
+/// How a call begins, also as Whisper mishears "hey". It counts only with
+/// the name right after it.
+const CALLS: [&str; 10] = [
+    "hey", "hi", "hay", "okay", "ok", "here", "hear", "hello", "he", "yeah",
+];
+
 /// What follows "Hey Mikuda", if the words start with it. Whisper spells the
 /// name in several ways, so near misses count after "hey".
 fn after_name(text: &str) -> Option<&str> {
@@ -121,7 +129,7 @@ fn after_name(text: &str) -> Option<&str> {
     let first = bare(words.next()?);
     let second = words.next().map(bare).unwrap_or_default();
     let third = words.next().map(bare).unwrap_or_default();
-    let greeting = ["hey", "hi", "hay", "okay", "ok"].contains(&first.as_str());
+    let greeting = CALLS.contains(&first.as_str());
     let near = |word: &str, slack| !word.is_empty() && distance(word, "mikuda") <= slack;
     let taken = if first.ends_with("uda") && distance(&first, "heymikuda") <= 3 {
         // Heard as one word, such as "Hamikuda".
@@ -194,6 +202,11 @@ fn is_filler(text: &str) -> bool {
     .contains(&words_of(text).join(" ").as_str())
 }
 
+/// A sound while thinking, which nobody wants in a message.
+fn is_hum(text: &str) -> bool {
+    ["um", "uh", "hmm", "mm", "mhm", "ah", "er", "you"].contains(&words_of(text).join(" ").as_str())
+}
+
 /// What Whisper writes for noise: it learned from videos, so it hears their
 /// endings.
 fn is_made_up(text: &str) -> bool {
@@ -220,7 +233,7 @@ fn is_echo(text: &str, own: &str) -> bool {
 /// What follows a greeting and the name, wherever they are.
 fn name_within(text: &str) -> Option<&str> {
     text.split_whitespace()
-        .filter(|word| ["hey", "hi", "hay", "okay", "ok"].contains(&bare(word).as_str()))
+        .filter(|word| CALLS.contains(&bare(word).as_str()))
         .find_map(|word| {
             let at = word.as_ptr() as usize - text.as_ptr() as usize;
             after_name(&text[at..])
@@ -272,6 +285,8 @@ pub struct How {
     pub drowned: bool,
     /// Mikuda was talking at the same time.
     pub over: bool,
+    /// Writing mode is on, and no other app played sound.
+    pub write: bool,
     /// When the first word came.
     pub began: Duration,
 }
@@ -330,6 +345,10 @@ impl Ears {
                 Some(Voice::Listening)
             }
             Some(rest) => Some(Self::order(rest)),
+            // "Bye" and "thank you" are words of a message here.
+            None if how.write && is_stop(&text) => Some(Voice::Stop),
+            None if how.write && (is_hum(&text) || is_echo(&text, own)) => None,
+            None if how.write => Some(Voice::Write(text)),
             None if how.held || armed || (busy && is_stop(&text)) => Some(Self::order(&text)),
             None if how.follow && !is_filler(&text) && !is_echo(&text, own) => {
                 Some(Self::order(&text))

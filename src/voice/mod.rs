@@ -36,6 +36,7 @@ use crate::{
     guard::{Guard, State},
     system::{Caught, HEAR_RATE, System},
     ui::{Panel, wording},
+    writing::{self, Writing},
 };
 use heard::{Cut, Ears, FOLLOW, How, cut_in, follow_up, hint};
 
@@ -265,6 +266,8 @@ pub struct Controls {
     pub hearing_pc: AtomicBool,
     /// Said "stop" while it did: stop hearing, and sum up what was heard.
     pub enough: AtomicBool,
+    /// Writing mode, and what was said for it.
+    pub writing: Writing,
 }
 
 impl Controls {
@@ -280,6 +283,7 @@ impl Controls {
             reopen: AtomicBool::new(false),
             hearing_pc: AtomicBool::new(false),
             enough: AtomicBool::new(false),
+            writing: Writing::default(),
         }
     }
 
@@ -355,6 +359,7 @@ impl Voice {
         self.switch();
         let audible = self.mouth.as_ref().is_some_and(|mouth| mouth.audible());
         self.watch_state();
+        self.watch_writing(now);
         self.look_at_others(now);
         while let Ok(down) = self.keys.try_recv() {
             self.key(down, now);
@@ -527,6 +532,28 @@ impl Voice {
         }
     }
 
+    /// Writing mode ends on a stop, and by itself when nothing is said.
+    fn watch_writing(&mut self, now: Duration) {
+        if !self.switches.writing.on() {
+            return;
+        }
+        if self.guard.state() == State::Stopped {
+            self.end_writing(wording::WRITING_OVER);
+        } else if self.splitter.talking() {
+            self.switches.writing.heard_at(now);
+        } else if self.switches.writing.idle(now) {
+            self.end_writing(wording::WRITING_IDLE);
+        }
+    }
+
+    fn end_writing(&mut self, why: &'static str) {
+        if self.switches.writing.close().is_some() {
+            use crate::guard::Display;
+            self.panel.note("");
+            self.panel.tell(why);
+        }
+    }
+
     fn forget(&mut self) {
         self.splitter.forget();
         self.cancel_early();
@@ -676,8 +703,10 @@ impl Voice {
             let how = How {
                 held: false,
                 follow: self.follow.is_some() && !self.active(audible) && !self.others_play(now),
-                drowned: self.follow.is_some() && self.others_play(now),
+                drowned: (self.follow.is_some() || self.switches.writing.on())
+                    && self.others_play(now),
                 over: audible,
+                write: self.switches.writing.on() && !self.others_play(now),
                 began: now,
             };
             self.speaking = Some(Speaking {
@@ -793,6 +822,7 @@ impl Voice {
         let how = How {
             held: true,
             began: now,
+            write: self.switches.writing.on(),
             ..How::default()
         };
         match held.early {
@@ -844,7 +874,12 @@ impl Voice {
         let own = own.unwrap_or_default();
         let armed = self.ears.armed_until;
         let meant = self.ears.hear(&text, how, busy, &own, now);
-        if matches!(meant, Some(heard::Voice::Command(_))) && !how.held && self.switches.id.on() {
+        if matches!(
+            meant,
+            Some(heard::Voice::Command(_) | heard::Voice::Write(_))
+        ) && !how.held
+            && self.switches.id.on()
+        {
             let verdict = self.verdict(id);
             if verdict != Some(Verdict::Mine) {
                 // Another voice does not use up the user's turn.
@@ -869,6 +904,13 @@ impl Voice {
         }
         match meant {
             Some(heard::Voice::Command(request)) => self.request(request, now),
+            // It waits in line, and cuts nothing off: the sentence before it
+            // may still be written.
+            Some(heard::Voice::Write(text)) => {
+                if self.switches.writing.say(text, now) {
+                    let _ = self.ask.send(writing::MARK.into());
+                }
+            }
             Some(heard::Voice::Listening) => {
                 self.quiet();
                 if let Some(mouth) = &self.mouth {
@@ -879,7 +921,10 @@ impl Voice {
                     self.ears.armed_until = None;
                 }
             }
-            Some(heard::Voice::Stop) => self.stop(busy),
+            Some(heard::Voice::Stop) => {
+                self.stop(busy);
+                self.end_writing(wording::WRITING_OVER);
+            }
             Some(heard::Voice::Bye) => {
                 self.quiet();
                 self.follow = None;
@@ -971,7 +1016,8 @@ impl Voice {
     /// While a follow-up is open, look every so often whether another app
     /// plays sound.
     fn look_at_others(&mut self, now: Duration) {
-        if self.follow.is_none() || now.saturating_sub(self.others_looked) < OTHERS_LOOK {
+        let open = self.follow.is_some() || self.switches.writing.on();
+        if !open || now.saturating_sub(self.others_looked) < OTHERS_LOOK {
             return;
         }
         self.others_looked = now;
@@ -1010,13 +1056,14 @@ impl Voice {
         // Only once sound really arrives: before that, words would be lost.
         let held = self.held.as_ref().is_some_and(|h| !h.sound.is_empty());
         let learning = self.switches.id.learning();
-        let wanted = held || armed || follow || learning;
+        let writing = self.switches.writing.on() && !active;
+        let wanted = held || armed || follow || learning || writing;
         if wanted && !self.listening {
             self.listening = self.guard.listen(true);
         } else if !wanted && self.listening {
             self.listening = self.guard.listen(false);
         }
-        let shown = held || ((armed || follow || learning) && self.splitter.talking());
+        let shown = held || ((armed || follow || learning || writing) && self.splitter.talking());
         self.panel
             .hearing(shown.then_some((self.level * 500.0).min(100.0) as u8));
     }
@@ -1145,6 +1192,7 @@ pub fn start(
         reopen: AtomicBool::new(false),
         hearing_pc: AtomicBool::new(false),
         enough: AtomicBool::new(false),
+        writing: Writing::default(),
     });
     ours.switches = controls.clone();
     let (end, clock) = (over.clone(), system.clone());
@@ -1199,6 +1247,7 @@ impl Voice {
                 reopen: AtomicBool::new(false),
                 hearing_pc: AtomicBool::new(false),
                 enough: AtomicBool::new(false),
+                writing: Writing::default(),
             }),
             keys,
             ask,

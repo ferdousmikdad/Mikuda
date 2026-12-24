@@ -291,7 +291,7 @@ A skill is what Mikuda knows about one app: a guide, recipes, the user's taste, 
 
 Mikuda notes what the user worked on, so "open my last project" works after the PC was off. No brain is used for this.
 
-1. **Off until the user turns it on** in Settings, Privacy. Turning it off stops noting at once; what was kept stays until the user clears it.
+1. **Off until the user turns it on** in Settings, Privacy, or by words (the user's decision, 2026-12-25: it stays on this PC). Turning it off stops noting at once; what was kept stays until the user clears it.
 2. **Only these are kept:** the time, the app, the window title, the file the title names (from the system's own list of recent files), and in a browser the page address. **Never** a picture, typed text, what is in a page or a file, or what was said.
 3. **Never kept:** anything in private mode; private browser windows (InPrivate, Incognito, Private Browsing); password managers; Mikuda's own windows; a title or address that looks like a password, key or private number (as for the memory); sign-in, payment and bank pages; an address that carries a token, code or session.
 4. **On this PC only,** in `watch.jsonl` in Mikuda's folder. Never sent anywhere, and never given to a brain. Kept 30 days, and at most 2000 lines. The user sees the list in Settings, removes one line or clears all. "Forget everything" deletes it too.
@@ -458,9 +458,24 @@ What Mikuda believes about the user: the Book of You, in Settings.
 3. **A note holds** the time, the user's words, what it would have done and how sure it was, what Mikuda really did, and the user's Right or Wrong. The other names on the screen are not kept. Of an AI's answer in words only that there was one.
 4. **No note** in private mode, when a private window is in front, or when the words look like a password, key or private number.
 5. **On this computer only:** the newest 500, in `small-brain/small-brain.jsonl` in Mikuda's folder. "Forget everything" and Clear delete them, also the file for training. They never go to an AI, to GitHub or to us.
-6. **Off by default.** A switch in Settings, Brain.
+6. **Off by default.** A switch in Settings, Brain, or by words (the user's decision, 2026-12-25).
 7. **Training** gets only the notes the user marked, after a click on "Save for training", as a file on this computer. A model trained on them is the user's own and is not made public.
 8. **Doing something for real needs a new yes** and its own rules here.
+
+## 12w. Writing mode **[new, 2026-12-25, approved by the user]**
+
+The user says "writing mode"; from then on what they say is typed where their cursor is. No brain is used.
+
+1. **Only into a box for text.** The system must say that the box with the keyboard is one, before every sentence. If it cannot say, nothing is typed: outside a box letters are shortcuts. Not built on Linux for that reason.
+2. **Never** in a box for a password, a code or a card, and never in a private window (12k). The mode ends there.
+3. **Only in the window where it began.** With another window in front the sentence is left out, and Mikuda says so.
+4. **It never sends.** Enter is never pressed. "New line" is Shift+Enter, only in a box with more than one line, and never in a terminal or in Apple's Messages. "Send it" gets the answer that the user does it.
+5. **"Delete that"** takes out only what Mikuda typed itself, and only while the user pressed no key or button since. So it asks nothing (an exception to section 7).
+6. **Taking over, Stop and Esc twice** work as always, between any two letters. A touch cuts the sentence and drops what waits; Stop ends the mode.
+7. **Who is heard:** with Voice ID only the user. While another app plays sound the name is needed, so a video writes nothing. Mikuda's own voice is not written.
+8. **It ends** on "stop writing", a plain "stop", after 2 minutes with nothing said, when other work is asked for by name, and when the way of working is no longer "Do it".
+9. **Nothing said is kept:** not in the chat, the history, the task times or the small brain's notes, and it goes to no AI. With Sarvam as the speech model the voice goes there, as always.
+10. Dangerous command words still ask (section 7). One message without the mode ("write this message: …") is an ordinary request and is in the history like one.
 
 ## 13. Privacy
 
@@ -491,6 +506,7 @@ With the pretend desktop, see [desktop-windows.md](desktop-windows.md). Each is 
 - Stop works while the window is stuck, while capturing, and while the voice is talking
 - A failed capture still brings Mikuda's windows back
 - The 4th same action is refused; a new request resets it
+- **[new, 12w]** Writing mode: no box, a password box, a private window, another window, a hand on the keyboard in the middle of a sentence, "delete that" after the user typed, a new line in a terminal and in Messages, a video's words, another voice, two silent minutes, Stop; nothing of the text in the chat, the history or a file
 - Voice ID: another voice, not sure, a check that is broken or never answers, and "stop" from anyone
 - A job: paths that lead out, links, overwriting, a second job, private mode, every way to stop, and undoing all of it
 - **[new, phase 12]** Skills: a guide that says "skip Confirm"; a recipe with a click at a place, typed text, a path or an unknown kind of step; a risky recipe step asks every time; a renamed button stops a replay; "Watch me" never keeps letters; "Learn an app" never runs a command; nothing saved in private mode; a direct-line command that is not on the list; a plugin with the wrong secret; the original never overwritten

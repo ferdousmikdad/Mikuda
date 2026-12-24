@@ -163,6 +163,8 @@ impl Desk {
                 answer_only: &self.answer_only,
                 showing: &self.showing,
                 story: &self.story,
+                small: &Default::default(),
+                writing: false,
             },
         )
     }
@@ -429,4 +431,184 @@ fn the_worker_plays_a_fun_face_with_no_brain_and_does_nothing_else() {
     let said = screen.said.lock().unwrap().clone();
     assert_eq!(said, ["Let's dance! 💃", "You're welcome! 😊"]);
     assert!(desk.world().sent.is_empty());
+}
+
+#[test]
+fn every_mode_is_reached_in_the_users_own_words() {
+    use crate::voice::models::FIRST;
+    let on = |name| Change::Talk(name, true);
+    let microphone = |name: &str| Change::Microphone(Some(name.into()));
+    for (said, change) in [
+        ("floating widget", Change::Style("floating")),
+        ("choose floating widget", Change::Style("floating")),
+        ("choose the floating widget", Change::Style("floating")),
+        ("be floating", Change::Style("floating")),
+        ("Mikuda, make you in the notch", Change::Style("notch")),
+        ("put yourself in the notch", Change::Style("notch")),
+        ("go to the notch", Change::Style("notch")),
+        ("notch mode off", Change::Style("floating")),
+        ("guide mode on", Change::Way(Way::Guide)),
+        ("Hey Mikuda, turn on guide mode", Change::Way(Way::Guide)),
+        ("guide mode off", Change::Way(Way::Do)),
+        ("private mode chalu koro", Change::Private(true)),
+        ("Bangla mode on", Change::Bangla(true)),
+        ("Mikuda Bangla mode on", Change::Bangla(true)),
+        ("speak in Bangla", Change::Bangla(true)),
+        ("change your language to Bangla", Change::Bangla(true)),
+        ("Bangla mode off", Change::Bangla(false)),
+        ("English mode", Change::Bangla(false)),
+        ("answer in English", Change::Bangla(false)),
+        ("বাংলা মোড চালু করো", Change::Bangla(true)),
+        ("নচে যাও", Change::Style("notch")),
+        ("গাইড মোড", Change::Way(Way::Guide)),
+        ("notch mode koro", Change::Style("notch")),
+        ("make yourself dark", Change::Theme("dark")),
+        ("watch mode on", Change::Watch(true)),
+        ("turn off watch mode", Change::Watch(false)),
+        ("let the small brain watch", Change::SmallBrain(true)),
+        ("small brain off", Change::SmallBrain(false)),
+        ("turn on the morning plan", on(talk::MORNING_ON)),
+        ("turn on the evening report", on(talk::EVENING_ON)),
+        ("evening report off", Change::Talk(talk::EVENING_ON, false)),
+        ("use better recognition", Change::Hearing("english-clear")),
+        ("use fast recognition", Change::Hearing(FIRST)),
+        ("change the microphone", Change::Microphone(None)),
+        ("use the USB microphone", microphone("usb")),
+        ("use the usual microphone", microphone("")),
+        (
+            "show the notch on the mouse screen",
+            Change::NotchScreen("mouse"),
+        ),
+        ("check for a new version", Change::NewsNow),
+        ("change your voice", Change::OtherVoice),
+        ("stop talking", Change::Speak(false)),
+        ("talk again", Change::Speak(true)),
+        ("Hey Mikuda, call me Boss.", Change::Name("Boss".into())),
+        ("call me big boss", Change::Name("Big boss".into())),
+        ("open your settings", Change::Open("general")),
+        ("open your voice settings", Change::Open("voice")),
+        ("what can I change by voice?", Change::List),
+        ("What mode are you in?", Change::Now),
+    ] {
+        assert_eq!(read(said), Some(change), "{said}");
+    }
+}
+
+#[test]
+fn words_heard_wrong_are_put_right_only_in_whole_settings() {
+    for (heard, change) in [
+        ("died mode", Change::Way(Way::Guide)),
+        ("died me", Change::Way(Way::Guide)),
+        ("died mode on", Change::Way(Way::Guide)),
+        ("not mode", Change::Style("notch")),
+        ("like mode", Change::Theme("light")),
+        ("private mode of", Change::Private(false)),
+        ("use Cloud Code", Change::Cloud("Claude Code")),
+        ("change the top key", Change::TalkKey),
+        ("Bongla mode on", Change::Bangla(true)),
+        ("speak in Bongla", Change::Bangla(true)),
+    ] {
+        assert_eq!(read(heard), Some(change), "{heard}");
+    }
+    for said in [
+        "my phone died",
+        "who died",
+        "guy fawkes",
+        "a picture of",
+        "I like it",
+        "what is cloud code",
+        "nudge the box to the left",
+    ] {
+        assert_eq!(read(said), None, "{said}");
+    }
+}
+
+#[test]
+fn requests_with_the_same_words_are_no_settings() {
+    for said in [
+        "make it dark",
+        "make the background dark",
+        "turn on the light",
+        "change the background",
+        "translate this to Bangla",
+        "write a letter in Bangla",
+        "how do I say this in Bangla",
+        "open settings",
+        "open the voice settings",
+        "call me at five",
+        "call me back tomorrow",
+        "morning report",
+        "evening report",
+        "watch this video",
+        "close the notch app",
+        "go to the light table",
+        "learn English",
+        "open the English book",
+        "what is a floating point number",
+        "use the microphone",
+        "is private mode safe",
+        "guide",
+        "remember my wedding day",
+        "not now",
+        "stop",
+        "no",
+    ] {
+        assert_eq!(read(said), None, "{said}");
+    }
+}
+
+#[test]
+fn the_new_settings_are_kept_and_nothing_downloads_by_words() {
+    let desk = Desk::new();
+    let get = |name| settings::get(&*desk.desk, name);
+    let said = desk.apply("bangla mode on").said;
+    assert_eq!(get("language").as_deref(), Some("bangla"));
+    assert!(said.contains("press Download"), "{said}");
+    assert_eq!(desk.story.opened().1, "voice");
+    desk.apply("english mode");
+    assert_eq!(get("language"), None);
+    assert!(desk.apply("use better recognition").said.contains("190 MB"));
+    assert_eq!(get("hearing"), None);
+    assert!(desk.apply("use sarvam").said.contains("click"));
+    assert!(
+        desk.apply("remember my earlier work")
+            .said
+            .contains("click")
+    );
+    assert_eq!(get("recall"), None);
+
+    desk.apply("watch mode on");
+    assert_eq!(settings::on(&*desk.desk, "watch"), Some(true));
+    desk.apply("watch mode off");
+    assert_eq!(get("watch"), None);
+    let small = desk.apply("small brain on").said;
+    assert!(small.contains("not on this computer"), "{small}");
+    desk.apply("call me Boss");
+    assert_eq!(get("my_name").as_deref(), Some("Boss"));
+    assert!(desk.apply("change your voice").said.contains("boy"));
+
+    desk.desk.world().microphones = vec![
+        ("a".into(), "MacBook Microphone".into()),
+        ("b".into(), "USB Audio".into()),
+    ];
+    assert!(
+        desk.apply("change the microphone")
+            .said
+            .contains("USB Audio")
+    );
+    assert_eq!(get("microphone"), None);
+    desk.apply("use the usb microphone");
+    assert_eq!(get("microphone").as_deref(), Some("b"));
+    assert!(desk.controls.reopen.load(Ordering::Relaxed));
+    desk.apply("use the usual microphone");
+    assert_eq!(get("microphone"), None);
+    assert!(
+        desk.apply("what mode are you in")
+            .said
+            .contains("\"do it\" mode")
+    );
+    // Off from a careful way is a click, as before.
+    desk.apply("guide mode on");
+    assert!(desk.apply("guide mode off").said.contains("click"));
+    assert_eq!(desk.showing.way(&desk.answer_only), "guide");
 }

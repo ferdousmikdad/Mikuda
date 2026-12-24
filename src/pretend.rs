@@ -15,7 +15,7 @@ use crate::{
     sight::Layer,
     system::{
         Abilities, AskBox, Caught, Files, Front, Launch, OpenWindow, PIECE, Place, Speaker, System,
-        Thing, Touch, WindowAction, saw::Saw,
+        TextBox, Thing, Touch, WindowAction, saw::Saw,
     },
 };
 
@@ -164,6 +164,8 @@ pub struct World {
     /// What Chrome was told about the add-on's helper.
     pub helpers: Vec<(String, PathBuf)>,
     pub browsers_started: u32,
+    /// Where typed letters go.
+    pub text_box: Option<TextBox>,
 }
 
 impl World {
@@ -320,6 +322,7 @@ impl Pretend {
             },
             helpers: Vec::new(),
             browsers_started: 0,
+            text_box: None,
         })))
     }
 
@@ -570,6 +573,10 @@ impl System for Pretend {
     ) -> Option<Vec<crate::system::Command>> {
         let menus = self.world().menus.clone();
         menus.filter(|_| !stop())
+    }
+
+    fn text_box(&self, _window: &Front) -> Option<TextBox> {
+        self.world().text_box
     }
 
     fn name_at(&self, x: i32, y: i32) -> Option<String> {

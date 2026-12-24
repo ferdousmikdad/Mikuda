@@ -254,6 +254,30 @@ pub fn secret_field(hints: &str) -> bool {
     PARTS.iter().any(|part| lower.contains(part)) || has(hints, WORDS)
 }
 
+/// Whether typed lines run as commands here: a terminal, or one inside an
+/// editor by what its box is called.
+pub fn terminal(app: &str, box_name: &str) -> bool {
+    const TERMINALS: &[&str] = &[
+        "terminal",
+        "iterm",
+        "warp",
+        "alacritty",
+        "kitty",
+        "ghostty",
+        "wezterm",
+        "hyper",
+        "tabby",
+        "cmd",
+        "conhost",
+        "powershell",
+        "pwsh",
+        "konsole",
+        "xterm",
+    ];
+    let app = app.to_lowercase();
+    TERMINALS.iter().any(|name| app.contains(name)) || has(box_name, &["terminal", "console"])
+}
+
 pub fn chat_or_mail(app: &str, title: &str) -> bool {
     CHAT_AND_MAIL.contains(&app.to_lowercase().as_str()) || has(title, CHAT_AND_MAIL_TITLES)
 }

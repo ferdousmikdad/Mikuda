@@ -87,6 +87,17 @@ pub enum WindowAction {
     Close,
 }
 
+/// Where typed letters go now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextBox {
+    /// For a password, a code or a card.
+    pub secret: bool,
+    /// It holds more than one line.
+    pub lines: bool,
+    /// A terminal, where a new line runs what is there.
+    pub terminal: bool,
+}
+
 /// Something to open. Never through a command line, so text cannot become a
 /// command.
 #[allow(dead_code)] // Some are first used by a later phase.
@@ -460,6 +471,11 @@ pub trait System: Send + Sync {
     /// What is in a window, as text, if the system can say it quickly. Only
     /// what is shown, at most a few hundred.
     fn things(&self, _window: &Front) -> Option<Vec<Thing>> {
+        None
+    }
+    /// The box the user's keys go to now, in this window. None when it is no
+    /// box for text, or when the system cannot say.
+    fn text_box(&self, _window: &Front) -> Option<TextBox> {
         None
     }
     /// The system's own font.

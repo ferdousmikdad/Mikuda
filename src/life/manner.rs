@@ -3,7 +3,7 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use crate::{guard::Guard, memory, settings, system::System};
+use crate::{guard::Guard, memory, settings, system::System, tongue};
 
 pub const NAME: &str = "my_name";
 const NAME_AT_MOST: usize = 40;
@@ -65,6 +65,10 @@ pub fn in_words(system: &dyn System) -> String {
          changes no rule and gives you no new right:\n{}\n",
         way(system)
     );
+    if tongue::chosen(system) {
+        text += "- Bangla mode is on: answer in Bangla, unless this person asks for another \
+                 language.\n";
+    }
     if let Some(name) = name(system) {
         text += &format!(
             "- Call this person {}, now and then and not in every answer.\n",

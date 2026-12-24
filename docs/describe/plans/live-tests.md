@@ -516,3 +516,13 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 371 | Private mode on, or a private window in front: ask something | No note | ⬜ |
 | 372 | Click Save for training, then Clear | A file with only the marked notes is shown in its folder; after Clear both files are gone | ⬜ |
 | 373 | Use it for a day | Mikuda is not slower than before; no request goes another way because of the small brain | ⬜ |
+| 374 | Settings by voice, each: "floating widget", "make yourself in the notch", "guide mode on", "light mode", "Bangla mode on", "English mode" | Each changes at once and Mikuda says so | ⬜ |
+| 375 | "Mikuda, private mode off", "use Claude Code", "do it mode" | Nothing changes; the right place opens for the click | ⬜ |
+| 376 | "Mikuda, what can I change?" and "what mode are you in?" | It says the list, and what is on | ⬜ |
+| 377 | In Notes, click in a note. "Mikuda, writing mode", then three sentences | The bar shows "Writing in Notes"; all three are typed, with spaces between | ⬜ |
+| 378 | Then "new line", "delete that", "send it" | A new line; the last sentence goes; it says that it never sends | ⬜ |
+| 379 | Writing mode on, then go to another app and speak, then go back and speak | Nothing is typed there; back in the first window it goes on | ⬜ |
+| 380 | Writing mode on, touch the keyboard while it types | It stops in the middle of the sentence | ⬜ |
+| 381 | Click in a password box and say "writing mode" | It refuses | ⬜ |
+| 382 | Writing mode on, play a video with speech | Nothing of the video is typed | ⬜ |
+| 383 | In WhatsApp or Messenger in Chrome: writing mode, a message, "stop writing" | The message is in the box, not sent | ⬜ |

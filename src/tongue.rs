@@ -214,6 +214,8 @@ mod tests {
             wording::NOT_SURE,
             wording::CANNOT_CHECK,
             wording::NO_KEY,
+            wording::WRITING_OVER,
+            wording::WRITING_IDLE,
         ] {
             assert!(bangla(word).is_some(), "{word}");
         }

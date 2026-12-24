@@ -983,6 +983,23 @@ fn perform(
     }
 }
 
+/// Press the same keys again and again, for what Mikuda typed itself. Never
+/// for what a brain asked: this asks nothing. It ends when another window
+/// comes to the front.
+pub fn press_own(guard: &Guard, ticket: Ticket, keys: &[Key], times: usize) -> Result<(), Trouble> {
+    let system = guard.system();
+    let front = system.front();
+    for _ in 0..times {
+        let now = system.front();
+        if now.as_ref().map(|f| &f.id) != front.as_ref().map(|f| &f.id) {
+            return refused("Another window came to the front, so I stopped there.");
+        }
+        press(guard, ticket, keys)?;
+        guard.wait(ticket, LETTER_GAP)?;
+    }
+    Ok(())
+}
+
 /// Mikuda's own app window is in front: go back to the window before it,
 /// or keys would land in the chat box.
 pub fn leave_own(guard: &Guard, ticket: Ticket) -> Result<(), Trouble> {

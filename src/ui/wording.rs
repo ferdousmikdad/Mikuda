@@ -72,6 +72,8 @@ pub const HEARD_NOTHING: &str = "I did not hear any words.";
 pub const SAY_NAME: &str = "Sound is playing, so say \"Mikuda\" first.";
 pub const NO_MICROPHONE: &str =
     "I cannot hear your microphone. Is it plugged in, and am I allowed to use it?";
+pub const WRITING_OVER: &str = "I stopped writing.";
+pub const WRITING_IDLE: &str = "I heard nothing for two minutes, so I stopped writing.";
 pub const NO_EARS: &str = "My ears stopped working. Try again.";
 pub const NO_VOICE: &str = "I lost my voice, so I only write.";
 /// Voice ID.

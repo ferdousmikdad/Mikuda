@@ -1066,3 +1066,63 @@ fn the_chosen_microphone_is_opened_and_a_new_choice_reopens_it() {
     rig.sound(QUIET, 5);
     assert_eq!(rig.desk.world().microphone_device, None);
 }
+
+#[test]
+fn in_writing_mode_every_sentence_is_written_and_a_name_still_calls() {
+    let mut rig = rig(true);
+    let on = |rig: &Rig| rig.voice.switches.writing.on();
+    let now = rig.desk.world().clock;
+    rig.voice.switches.writing.open("1", "notepad", now);
+    for words in ["I am coming late.", "Bye."] {
+        assert_eq!(rig.says(words), Some(writing::MARK.into()));
+        assert_eq!(rig.voice.switches.writing.next().as_deref(), Some(words));
+    }
+    assert_eq!(rig.guard.state(), State::Listening);
+    assert_eq!(rig.says("Hmm."), None);
+    // A call by name is a request, and Whisper may write "here".
+    let said = rig.says("Here Mikuda, dark mode.");
+    assert_eq!(said.as_deref(), Some("dark mode"));
+    assert!(on(&rig) && rig.voice.switches.writing.next().is_none());
+
+    // While a video plays, its words are not written.
+    rig.desk.world().others_playing = true;
+    rig.sound(QUIET, 100);
+    assert_eq!(rig.says("Buy now."), None);
+    assert!(rig.voice.switches.writing.next().is_none());
+    rig.desk.world().others_playing = false;
+    rig.sound(QUIET, 400);
+
+    // A plain "stop" ends it, and so does the Stop button.
+    assert_eq!(rig.says("Stop."), None);
+    assert!(!on(&rig));
+    let now = rig.desk.world().clock;
+    rig.voice.switches.writing.open("1", "notepad", now);
+    rig.guard.stop();
+    rig.tick();
+    assert!(!on(&rig));
+    assert_eq!(rig.says("Not meant for you."), None);
+}
+
+#[test]
+fn writing_mode_ends_when_nothing_is_said_for_two_minutes() {
+    let mut rig = rig(true);
+    let now = rig.desk.world().clock;
+    rig.voice.switches.writing.open("1", "notepad", now);
+    rig.sound(QUIET, 5900);
+    assert!(rig.voice.switches.writing.on());
+    rig.sound(QUIET, 200);
+    assert!(!rig.voice.switches.writing.on());
+    assert_eq!(rig.panel.told(), Some(wording::WRITING_IDLE));
+}
+
+#[test]
+fn only_the_users_voice_writes_when_voice_id_is_on() {
+    let (mut rig, _dir) = rig_with_id(true);
+    let now = rig.desk.world().clock;
+    rig.voice.switches.writing.open("1", "notepad", now);
+    rig.who = Some(90.0);
+    assert_eq!(rig.says("Somebody else talks."), None);
+    assert!(rig.voice.switches.writing.next().is_none());
+    rig.who = Some(0.0);
+    assert_eq!(rig.says("My own words."), Some(writing::MARK.into()));
+}
