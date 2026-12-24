@@ -1,10 +1,11 @@
 #!/bin/sh
 # Builds Mikuda.app and target/installer/Mikuda.dmg. Runs on a Mac.
 #
-# Signed ad hoc, not by Apple: macOS blocks the first start, and the user
-# allows it in System Settings, Privacy & Security, Open Anyway. A changed,
-# unsigned app counts as a new one, so permissions may be asked again after
-# an update.
+# Not signed by Apple: macOS blocks the first start, and the user allows it in
+# System Settings, Privacy & Security, Open Anyway. Signed ad hoc, a changed
+# app counts as a new one, so permissions may be asked again after an update.
+# With a certificate named "Mikuda own signing" in the keychain, made on this
+# Mac, it is signed with that one, and macOS can know the next build again.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
@@ -41,8 +42,10 @@ iconutil -c icns "$work/Mikuda.iconset" -o "$app/Contents/Resources/Mikuda.icns"
 
 # "-" is ad hoc: no Apple account. The same name each time, so macOS can
 # find the permissions it gave.
-codesign --force --sign - --identifier com.ferdousmikdad.mikuda.whisper "$app/Contents/MacOS/whisper-server"
-codesign --force --sign - --identifier com.ferdousmikdad.mikuda "$app"
+who=$(security find-identity -p codesigning 2>/dev/null | awk '/"Mikuda own signing"/ { print $2; exit }')
+who=${who:--}
+codesign --force --timestamp=none --sign "$who" --identifier com.ferdousmikdad.mikuda.whisper "$app/Contents/MacOS/whisper-server"
+codesign --force --timestamp=none --sign "$who" --identifier com.ferdousmikdad.mikuda "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
 # A disk image with the app and a link to Applications, to drag it there.
