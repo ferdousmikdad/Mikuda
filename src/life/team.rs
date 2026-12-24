@@ -945,6 +945,19 @@ pub fn begins(request: &str) -> Option<Draft> {
         {
             return None;
         }
+        // "A helper text under the field", "a branch in git", "a branch called
+        // fix-login": other things with the same name.
+        const GOES_ON: [&str; 22] = [
+            "called", "named", "name", "that", "who", "which", "to", "for", "she", "he", "it",
+            "they", "and", "with", "about", "of", "please", "now", "here", "his", "her", "as",
+        ];
+        let next = plain.get(at + 1);
+        let code = plain
+            .get(at + 2)
+            .is_some_and(|name| name.contains(['-', '/', '_']));
+        if next.is_some_and(|word| !GOES_ON.contains(word)) || code {
+            return None;
+        }
         let making = if plain[at] == "branch" {
             Making::Branch
         } else {

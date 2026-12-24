@@ -274,10 +274,15 @@ pub fn understand(request: &str) -> Option<Ask> {
         (None, Some((begin, at))) => (begin, after, at),
         // "Every day I am tired" is no job.
         (None, None) => {
-            let talks = plain
-                .iter()
-                .any(|word| matches!(*word, "i" | "i'm" | "is" | "are" | "why" | "we" | "you"));
-            return (from == 0 && !talks && plain.len() > used + 1).then_some(Ask::NoTime);
+            let talks = plain.iter().any(|word| {
+                matches!(
+                    *word,
+                    "i" | "i'm" | "is" | "are" | "why" | "we" | "you" | "list"
+                )
+            });
+            // "Daily" may only say which: "daily order report".
+            let asks = plain[0] != "daily" && !bangla::is_banglish(request);
+            return (from == 0 && !talks && asks && plain.len() > used + 1).then_some(Ask::NoTime);
         }
     };
     // "Every evening at 8" is not in the morning.

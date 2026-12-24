@@ -393,7 +393,27 @@ fn timer(words: &str) -> Option<String> {
     Some(format!("set a timer for {count} {unit}{plural}"))
 }
 
-/// Whole commands in Bangla written with English letters.
+/// Words that only Bangla in English letters has.
+const ONLY_BANGLISH: &[&str] = &[
+    "koro", "kore", "koren", "korun", "korte", "korbo", "kholo", "khulo", "khule", "kholen",
+    "khulun", "khola", "jao", "jan", "banao", "baniye", "rakho", "rekhe", "dekhao", "komao",
+    "komaw", "barao", "baraw", "bajao", "thamao", "chalao", "bolo", "likho", "lekho", "khojo",
+    "khujo", "khuje", "pathao", "pathiye", "theke", "diye", "niye", "bondho", "amar", "ektu",
+    "ekta", "oita", "eita",
+];
+
+/// Whether this is Bangla written with English letters. Such words are never
+/// read as an English command: "Rafi er mail ta search koro" is no web search.
+pub fn is_banglish(text: &str) -> bool {
+    let words = super::words::words(text);
+    words
+        .split(' ')
+        .any(|word| ONLY_BANGLISH.contains(&word.trim_matches(['.', ':', ';'])))
+        || words.ends_with(" dao")
+}
+
+/// Whole commands in Bangla written with English letters, as `clean` leaves
+/// them: without "ta", "ektu" and the like, and with "koro" for every "do".
 const BANGLISH: &[(&[&str], &str)] = &[
     (
         &[
@@ -430,23 +450,123 @@ const BANGLISH: &[(&[&str], &str)] = &[
             "niche namo",
             "niche scroll koro",
             "scroll koro",
+            "scroll down koro",
         ],
         "scroll down",
     ),
     (
-        &["upore jao", "upore otho", "upore scroll koro"],
+        &[
+            "upore jao",
+            "upore otho",
+            "upore scroll koro",
+            "scroll up koro",
+        ],
         "scroll up",
     ),
-    (&["copy koro", "eta copy koro"], "copy"),
-    (&["paste koro", "ekhane paste koro"], "paste"),
-    (&["save koro", "eta save koro"], "save"),
-    (&["undo koro"], "undo"),
-    (&["refresh koro", "reload koro"], "refresh"),
-    (&["notun tab kholo", "notun tab"], "new tab"),
-    (&["tab bondho koro", "tab ta bondho koro"], "close tab"),
+    (
+        &[
+            "copy koro",
+            "eta copy koro",
+            "text copy koro",
+            "lekha copy koro",
+        ],
+        "copy",
+    ),
+    (
+        &["paste koro", "ekhane paste koro", "eta paste koro"],
+        "paste",
+    ),
+    (&["cut koro", "eta cut koro"], "cut"),
+    (
+        &[
+            "save koro",
+            "eta save koro",
+            "file save koro",
+            "document save koro",
+        ],
+        "save",
+    ),
+    (
+        &["undo koro", "eta undo koro", "ager obosthay niye jao"],
+        "undo",
+    ),
+    (&["redo koro"], "redo"),
+    (
+        &[
+            "sob select koro",
+            "pura lekha select koro",
+            "sob lekha select koro",
+            "select all koro",
+        ],
+        "select all",
+    ),
+    (
+        &[
+            "refresh koro",
+            "reload koro",
+            "page refresh koro",
+            "page reload koro",
+            "website refresh koro",
+        ],
+        "refresh",
+    ),
+    (
+        &["notun tab kholo", "notun tab", "arekta tab kholo"],
+        "new tab",
+    ),
+    (&["tab bondho koro", "ei tab bondho koro"], "close tab"),
+    (
+        &["bondho kora tab kholo", "ager tab abar kholo"],
+        "reopen tab",
+    ),
     (&["porer tab", "porer tab e jao"], "next tab"),
     (&["ager tab", "ager tab e jao"], "previous tab"),
-    (&["pechone jao", "pichone jao", "back koro"], "go back"),
+    (
+        &[
+            "pechone jao",
+            "pichone jao",
+            "back koro",
+            "back jao",
+            "ager page e jao",
+            "ager page e back jao",
+        ],
+        "go back",
+    ),
+    (&["samne jao", "porer page e jao"], "go forward"),
+    (&["zoom in koro", "zoom koro"], "zoom in"),
+    (&["zoom out koro"], "zoom out"),
+    (
+        &[
+            "desktop e jao",
+            "desktop dekhao",
+            "desktop e fire aso",
+            "sob window minimize koro",
+            "sob window choto koro",
+            "sob minimize koro",
+        ],
+        "show desktop",
+    ),
+    (
+        &["window full screen koro", "window boro koro"],
+        "maximize it",
+    ),
+    (
+        &[
+            "screenshot nao",
+            "screenshot neo",
+            "screen er screenshot nao",
+        ],
+        "take a screenshot",
+    ),
+    (
+        &[
+            "screen lock koro",
+            "computer lock koro",
+            "laptop lock koro",
+            "pc lock koro",
+        ],
+        "lock the screen",
+    ),
     (
         &[
             "awaj barao",
@@ -468,7 +588,17 @@ const BANGLISH: &[(&[&str], &str)] = &[
         "volume down",
     ),
     (
-        &["awaj bondho koro", "sound bondho koro", "mute koro"],
+        &["volume full koro", "sound full koro", "awaj full koro"],
+        "set volume to 100",
+    ),
+    (
+        &[
+            "awaj bondho koro",
+            "sound bondho koro",
+            "mute koro",
+            "sound mute koro",
+            "awaj mute koro",
+        ],
         "mute",
     ),
     (
@@ -477,11 +607,20 @@ const BANGLISH: &[(&[&str], &str)] = &[
             "gan bondho koro",
             "gaan thamao",
             "gan thamao",
+            "gaan pause koro",
+            "gan pause koro",
         ],
         "pause the music",
     ),
     (
-        &["gaan bajao", "gan bajao", "gaan chalao", "gan chalao"],
+        &[
+            "gaan bajao",
+            "gan bajao",
+            "gaan chalao",
+            "gan chalao",
+            "gaan charo",
+            "gan charo",
+        ],
         "play music",
     ),
     (
@@ -490,6 +629,8 @@ const BANGLISH: &[(&[&str], &str)] = &[
             "porer gan",
             "porer gaan bajao",
             "porer gan bajao",
+            "porer gaan dao",
+            "porer gan dao",
         ],
         "next song",
     ),
@@ -497,42 +638,124 @@ const BANGLISH: &[(&[&str], &str)] = &[
         &["timer bondho koro", "timer batil koro"],
         "cancel the timer",
     ),
-    (&["ki ki khola ache"], "what is open"),
+    (&["ki ki khola ache", "ki ki khola ase"], "what is open"),
     (
-        &["kemon acho", "tumi kemon acho", "kemon aso"],
+        &["kemon acho", "tumi kemon acho", "kemon aso", "kemon asen"],
         "how are you",
     ),
     (&["tumi ke", "tomar nam ki", "tomar naam ki"], "who are you"),
     (
-        &["tumi ki ki paro", "tumi ki paro", "ki korte paro"],
+        &[
+            "tumi ki ki paro",
+            "tumi ki paro",
+            "ki korte paro",
+            "tumi ki korte paro",
+        ],
         "what can you do",
     ),
 ];
 
+/// "Arey, Figma ta ektu khule dao toh" as "figma kholo".
+fn clean(text: &str) -> String {
+    const SMALL: &[&str] = &[
+        "ta", "ti", "toh", "to", "ektu", "ekbar", "ekhon", "ekhuni", "bhai", "arey", "are",
+        "accha", "acha", "plz", "please", "ekta", "na",
+    ];
+    // "Na" at the end only asks: "kholo na". Before that it is a "no".
+    let words = super::words::words(text);
+    let all: Vec<&str> = words.split(' ').collect();
+    let last = all.len().saturating_sub(1);
+    let mut words: Vec<&str> = all
+        .iter()
+        .enumerate()
+        .filter(|(at, word)| !SMALL.contains(word) || (**word == "na" && *at != last))
+        .map(|(_, word)| *word)
+        .collect();
+    if words.first() == Some(&"ei") && words.len() > 2 {
+        words.remove(0);
+    }
+    let words = words.join(" ");
+    for (said, plain) in [
+        (" kore dao", " koro"),
+        (" kore den", " koro"),
+        (" kore din", " koro"),
+        (" kore rakho", " koro"),
+        (" koren", " koro"),
+        (" korun", " koro"),
+        (" kor", " koro"),
+        (" refresh dao", " refresh koro"),
+        (" khule dao", " kholo"),
+        (" khule den", " kholo"),
+        (" khulo", " kholo"),
+        (" khulun", " kholo"),
+        (" kholen", " kholo"),
+        (" khol", " kholo"),
+        (" open koro", " kholo"),
+        (" chalu koro", " kholo"),
+        (" bariye dao", " barao"),
+        (" komiye dao", " komao"),
+        (" niye nao", " nao"),
+    ] {
+        if let Some(rest) = words.strip_suffix(said) {
+            let words = format!("{rest}{plain}");
+            // "Open kore dao" is "open koro" first.
+            return match words
+                .strip_suffix(" open koro")
+                .or_else(|| words.strip_suffix(" chalu koro"))
+            {
+                Some(rest) => format!("{rest} kholo"),
+                None => words,
+            };
+        }
+    }
+    words
+}
+
+/// "5 minute er timer dao", "five minute timer set koro".
+fn banglish_timer(words: &str) -> Option<String> {
+    let rest = [" timer dao", " timer set koro", " timer kholo", " timer"]
+        .iter()
+        .find_map(|end| words.strip_suffix(end))?;
+    let rest = rest.strip_suffix(" er").unwrap_or(rest);
+    let (count, unit) = rest.rsplit_once(' ')?;
+    let count = super::timers::number(count)?;
+    let unit = match unit {
+        "second" | "seconds" => "seconds",
+        "minute" | "minutes" | "min" => "minutes",
+        "ghonta" | "ghontar" | "hour" | "hours" => "hours",
+        _ => return None,
+    };
+    Some(format!("set a timer for {count} {unit}"))
+}
+
 /// "chrome ta kholo", "youtube e bangla gaan search koro". An app's name must
 /// still be one that is known, so other words change nothing.
 fn banglish(text: &str) -> Option<String> {
-    let words = super::words::words(text);
-    let mut words = words.as_str();
-    loop {
-        let before = words;
-        for start in ["ektu ", "ekhon ", "accha ", "bhai "] {
-            words = words.strip_prefix(start).unwrap_or(words);
-        }
-        for end in [" to", " ektu", " ekhon", " bhai", " plz"] {
-            words = words.strip_suffix(end).unwrap_or(words);
-        }
-        if words == before {
-            break;
-        }
-    }
-    let words = [" kore dao", " kore den", " koren", " korun", " kor"]
-        .iter()
-        .find_map(|end| Some(format!("{} koro", words.strip_suffix(end)?)))
-        .unwrap_or_else(|| words.to_owned());
+    let words = clean(text);
     let words = words.as_str();
     if let Some((_, english)) = BANGLISH.iter().find(|(said, _)| said.contains(&words)) {
         return Some((*english).into());
+    }
+    if let Some(timer) = banglish_timer(words) {
+        return Some(timer);
+    }
+    // Only with the place named: anything else may be looked for in an app,
+    // in the files or in the mail.
+    for (place, english) in [
+        ("youtube e ", "search youtube for "),
+        ("google e ", "search "),
+    ] {
+        let Some(rest) = words.strip_prefix(place) else {
+            continue;
+        };
+        let query = [" search koro", " khojo", " khujo", " khuje dao"]
+            .iter()
+            .find_map(|verb| rest.strip_suffix(verb))
+            .or_else(|| rest.strip_prefix("search koro "))?;
+        // "This" is something on the screen.
+        let here = ["eta", "eita", "oita", "ei", "oi", "amar"];
+        return (!query.split(' ').any(|word| here.contains(&word)))
+            .then(|| format!("{english}{query}"));
     }
     let ends = |verbs: &[&str]| {
         verbs.iter().find_map(|verb| {
@@ -541,42 +764,21 @@ fn banglish(text: &str) -> Option<String> {
         })
     };
     let bare = |name: &str| -> String {
-        if ["eta", "eita", "ei ta", "ei window"].contains(&name) {
+        let name = ["taskbar theke ", "desktop theke "]
+            .iter()
+            .find_map(|from| name.strip_prefix(from))
+            .unwrap_or(name);
+        if ["eta", "eita", "window"].contains(&name) {
             return "it".into();
         }
-        [" ta", " ti", " te", " e"]
+        [" te", " e", " app", " er"]
             .iter()
             .find_map(|end| name.strip_suffix(end))
             .unwrap_or(name)
             .to_owned()
     };
-    if let Some(query) = ends(&["search koro", "khojo", "khuje dao"]) {
-        for (site, english) in [
-            ("youtube e ", "search youtube for "),
-            ("youtube a ", "search youtube for "),
-            ("google e ", "search "),
-            ("google a ", "search "),
-        ] {
-            if let Some(query) = query.strip_prefix(site) {
-                return Some(format!("{english}{query}"));
-            }
-        }
-        return Some(format!("search {query}"));
-    }
     for (verbs, english) in [
-        (
-            &[
-                "kholo",
-                "khulo",
-                "khule dao",
-                "khule den",
-                "khulun",
-                "khol",
-                "open koro",
-                "chalu koro",
-            ][..],
-            "open",
-        ),
+        (&["kholo"][..], "open"),
         (&["bondho koro", "close koro"][..], "close"),
         (&["choto koro", "minimize koro"][..], "minimize"),
         (&["boro koro", "maximize koro"][..], "maximize"),
@@ -642,6 +844,19 @@ pub fn english(text: &str) -> Option<String> {
             if let Some(query) = strip_start(query, site) {
                 return Some(format!("{english}{query}"));
             }
+        }
+        // "ভলিউম ২ বইটা", "রাফির মেইল": something of the user's own, never a
+        // question for the web.
+        let own = |word: &str| {
+            ["টা", "টি", "গুলো", "গুলা"]
+                .iter()
+                .any(|end| word.ends_with(end))
+                || ["মেইল", "ইমেইল", "ফাইল", "ফোল্ডার", "ছবি", "আমার", "এই", "মেসেজ"]
+                    .iter()
+                    .any(|start| word.starts_with(start))
+        };
+        if query.split(' ').any(own) {
+            return None;
         }
         return Some(format!("search {query}"));
     }
@@ -807,6 +1022,46 @@ mod tests {
             english("ক্রোমটা বড\u{09BC} করো").as_deref(),
             Some("maximize chrome")
         );
+    }
+
+    #[test]
+    fn bangla_in_english_letters_is_read_with_its_small_words() {
+        for (said, wanted) in [
+            ("Figma ta ektu kholo toh.", "open figma"),
+            ("arey bhai, Chrome ta ekbar open kore dao", "open chrome"),
+            ("taskbar theke Figma ta open koro", "open figma"),
+            ("awaj ta ektu komao", "volume down"),
+            ("volume full kore dao", "set volume to 100"),
+            ("notun ekta tab kholo", "new tab"),
+            ("ei page ta refresh dao", "refresh"),
+            ("ekta five minute timer dao", "set a timer for 5 minutes"),
+            ("10 minute er timer dao", "set a timer for 10 minutes"),
+            ("sob window minimize kore dao", "show desktop"),
+            (
+                "Google e search koro WordPress plugin",
+                "search wordpress plugin",
+            ),
+            (
+                "youtube e bangla gaan search koro",
+                "search youtube for bangla gaan",
+            ),
+            ("eta bondho koro", "close it"),
+        ] {
+            assert_eq!(english(said).as_deref(), Some(wanted), "{said}");
+        }
+        // Not clear where: never a web search.
+        for said in [
+            "Rafi er mail ta search koro",
+            "file ta khuje pacchi na, ektu search kore dao",
+            "Google e eta search koro",
+            "naam diye file ta search koro",
+            "tab ta bondho koro na, thak",
+        ] {
+            assert_eq!(english(said), None, "{said}");
+            assert!(is_banglish(said), "{said}");
+        }
+        assert!(!is_banglish("search for the best phone"));
+        assert!(!is_banglish("open google sheets"));
     }
 
     #[test]

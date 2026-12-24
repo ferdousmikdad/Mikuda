@@ -533,3 +533,5 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 388 | Mac: with Input Monitoring off for Mikuda, "open calculator" | It names the permission that is missing and what to do | ✅ Mac |
 | 389 | "remind me on Friday to pay the rent", "remind me to pay the rent", "wake me up at 7" | On Friday's list; it asks when; 7 in the morning | ⬜ partly on Mac: the second one |
 | 390 | Type "kota baje", "chrome kholo", "awaj komao" | Each is done at once | ⬜ |
+| 391 | Say it in other words: "skip song", "it is too loud", "give me a 5 minute timer", "change the volume to 30", "take me to YouTube", "open whats app" | Each does the same as the short command, with no AI | ⬜ |
+| 392 | In Banglish: "Figma ta ektu kholo toh", "notun ekta tab kholo", "sound ta mute koro" | Done at once. A longer wish, such as "Rafi er mail ta search koro", goes to the brain and never to a web search | ⬜ |

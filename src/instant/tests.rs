@@ -1779,3 +1779,84 @@ fn a_password_said_by_mistake_goes_nowhere() {
             .all(|line| !line.text.contains("hunter2"))
     );
 }
+
+/// Said in many ways, by many kinds of people: a small command is known in
+/// all of them, and a bigger wish with the same words is left to the brain.
+#[test]
+fn small_commands_in_other_words_and_bigger_wishes_left_alone() {
+    let rig = setup();
+    {
+        let mut world = rig.desk.world();
+        world.open = vec![crate::system::OpenWindow {
+            id: "1".into(),
+            title: "Cats - Google Chrome".into(),
+            app: "Google Chrome".into(),
+            minimized: false,
+            front: true,
+            elsewhere: false,
+        }];
+        let app = |name: &str| (name.to_owned(), crate::system::Launch::App(name.to_owned()));
+        world.apps = ["google chrome", "whatsapp", "visual studio code", "figma"]
+            .into_iter()
+            .chain(["adobe photoshop 2025"])
+            .map(app)
+            .collect();
+    }
+    let instant = rig_instant(&rig);
+    std::thread::sleep(Duration::from_millis(30));
+    let shown = |order: &Order| match order {
+        Order::Timer(ask) => format!("{ask:?}"),
+        Order::Command(command) => format!("{command:?}"),
+    };
+    for (other, usual) in [
+        ("open whats app", "open whatsapp"),
+        ("open photo shop", "open photoshop"),
+        ("launch adobe photoshop", "open photoshop"),
+        ("open vscode", "open vs code"),
+        ("get figma open", "open figma"),
+        ("figma ta ektu kholo toh", "open figma"),
+        ("take me to youtube", "open youtube"),
+        ("find cats on youtube", "search youtube for cats"),
+        ("whats todays date", "what's today's date"),
+        ("how much charge is left", "battery"),
+        ("a bit louder", "volume up"),
+        ("it is too loud", "volume down"),
+        ("change the volume to 30", "volume 30"),
+        ("give me a 5 minute timer", "timer 5 minutes"),
+        ("back to the top", "go to the top"),
+        ("exit chrome", "quit chrome"),
+        ("ctrl z", "press ctrl z"),
+        ("close this page", "close this tab"),
+        ("previous page", "go back"),
+        ("hide everything", "show desktop"),
+    ] {
+        let known = instant.understand(usual);
+        assert!(known.is_some(), "{usual}");
+        assert_eq!(
+            instant.understand(other).as_ref().map(shown),
+            known.as_ref().map(shown),
+            "{other}"
+        );
+    }
+    for bigger in [
+        "make the volume chart bigger",
+        "undo the merge",
+        "copy this and paste it in notes",
+        "close all my tabs",
+        "next song in my playlist should be calm",
+        "type of cloth for summer",
+        "google analytics open last month",
+        "search Rafi's mail",
+        "Rafi er mail ta search koro",
+        "রাফির মেইল খোঁজো",
+        "go to the desktop version of this site",
+        "reload the css only",
+        "exit full screen",
+        "find cats",
+        "figma khule notun design banao",
+        "kota baje meeting",
+        "set the sound to 30 in the video",
+    ] {
+        assert!(instant.understand(bigger).is_none(), "{bigger}");
+    }
+}

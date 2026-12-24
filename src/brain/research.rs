@@ -89,6 +89,10 @@ impl Cards {
 
 /// "Research …", "find out which …": what to look for.
 pub fn asked(request: &str) -> Option<String> {
+    // "Research paper ta kholo" is about a file.
+    if instant::bangla::is_banglish(request) {
+        return None;
+    }
     let words = instant::words::words(request);
     const STARTS: [&str; 13] = [
         "research ",

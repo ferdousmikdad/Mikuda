@@ -1293,7 +1293,9 @@ impl Worker {
         let request = asked_behind.as_deref().unwrap_or(request);
         // A daily job is nothing but work for the brain: its words change no
         // setting and forget nothing.
-        if !kept.only_work() && self.before_work(kept, request, unfinished.is_some()) {
+        if !kept.only_work()
+            && self.before_work(kept, instant::said::bare(request), unfinished.is_some())
+        {
             return;
         }
         // A change of what was just made says what the user likes.

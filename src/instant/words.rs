@@ -54,6 +54,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("edge", "microsoft edge"),
     ("calc", "calculator"),
     ("vs code", "visual studio code"),
+    ("vscode", "visual studio code"),
     ("windows settings", "settings"),
 ];
 /// Endings that make a single word a website rather than, say, a file name.
@@ -442,7 +443,7 @@ fn literal(text: &str) -> Option<&str> {
     }
     let lower = format!("{} ", text.to_lowercase());
     let vague = [
-        "in ", "into ", "on ", "a ", "an ", "the ", "my ", "out ", "it ", "this ", "that ",
+        "in ", "into ", "on ", "of ", "a ", "an ", "the ", "my ", "out ", "it ", "this ", "that ",
     ];
     let joined = [" and ", " then ", " in ", " into "];
     (!text.is_empty()
@@ -589,7 +590,10 @@ fn by_short_name(name: &str, apps: &[(String, Launch)]) -> Option<String> {
             _ => app.to_owned(),
         }
     };
-    let mut fits = apps.iter().filter(|(app, _)| short(app) == name);
+    // "adobe photoshop" is it too, and "photo shop", as it is often heard.
+    let one = |name: &str| name.replace(' ', "");
+    let name = one(&short(name));
+    let mut fits = apps.iter().filter(|(app, _)| one(&short(app)) == name);
     let (only, _) = fits.next()?;
     fits.next().is_none().then(|| only.clone())
 }
@@ -600,6 +604,14 @@ fn open(name: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Option
     let site_name = match name {
         "you tube" | "you-tube" => "youtube",
         "g mail" | "g-mail" => "gmail",
+        "chat gpt" => "chatgpt",
+        "git hub" => "github",
+        "face book" => "facebook",
+        "linked in" => "linkedin",
+        "whats app" => "whatsapp",
+        "what's app" => "whatsapp",
+        "pin interest" => "pinterest",
+        "tik tok" => "tiktok",
         _ => name,
     };
     let site = SITES
@@ -607,6 +619,12 @@ fn open(name: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Option
         .find(|(site, _)| *site == site_name)
         .map(|(_, url)| (*url).to_owned())
         .or_else(|| website(name));
+    // "whats app" is the app where there is one.
+    let name = if apps.iter().any(|(app, _)| app == site_name) {
+        site_name
+    } else {
+        name
+    };
     let known = |name: &str| {
         window(name, windows).is_some() || apps.iter().any(|(app, _)| app == alias(name))
     };
@@ -686,6 +704,10 @@ fn bare_request(words: &str) -> &str {
     let mut words = words;
     loop {
         let before = words;
+        // "Well done" is praise.
+        if words.starts_with("well done") {
+            return words;
+        }
         for start in BEFORE {
             words = words.strip_prefix(start).unwrap_or(words);
         }
@@ -713,9 +735,16 @@ fn bare_name(name: &str) -> &str {
     let name = ["um ", "uh ", "the ", "my ", "up "]
         .iter()
         .fold(name, |name, word| name.strip_prefix(word).unwrap_or(name));
-    [" app", " application", " window", " program"]
-        .iter()
-        .fold(name, |name, word| name.strip_suffix(word).unwrap_or(name))
+    [
+        " app",
+        " application",
+        " window",
+        " program",
+        " website",
+        " site",
+    ]
+    .iter()
+    .fold(name, |name, word| name.strip_suffix(word).unwrap_or(name))
 }
 
 /// As a web form sends it: letters stay, a space is "+", the rest is "%" and
@@ -758,7 +787,11 @@ fn search(words: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Opt
         }
         rest = then;
     }
+    // "find cats on youtube": with no place it may be about a file.
+    let there = rest.ends_with(" on youtube") || rest.ends_with(" on google");
     let mut query = [
+        "find ",
+        "look for ",
         "search youtube for ",
         "search google for ",
         "search on google for ",
@@ -771,6 +804,9 @@ fn search(words: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Opt
     .iter()
     .find_map(|verb| {
         let query = rest.strip_prefix(verb)?;
+        if !there && ["find ", "look for "].contains(verb) {
+            return None;
+        }
         if verb.contains("youtube") {
             site = "youtube";
         }
@@ -788,9 +824,37 @@ fn search(words: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Opt
             (query, site) = (left, place);
         }
     }
-    let here = query
-        .split(' ')
-        .any(|word| ["this", "here", "my"].contains(&word));
+    // "Google sheets", "google drive": a place, not a question.
+    if rest.starts_with("google ")
+        && [
+            "sheets",
+            "docs",
+            "drive",
+            "ads",
+            "analytics",
+            "forms",
+            "play",
+            "pay",
+            "photo",
+            "maps",
+            "slides",
+            "calendar",
+            "meet",
+            "photos",
+            "chrome",
+        ]
+        .contains(&query.split(' ').next().unwrap_or(""))
+    {
+        return None;
+    }
+    let here = query.split(' ').any(|word| {
+        // Mail and files are the user's own, never a question for the web.
+        [
+            "this", "here", "my", "mail", "mails", "email", "emails", "inbox", "file", "files",
+            "folder", "chat", "chats", "messages",
+        ]
+        .contains(&word)
+    });
     let inside = [" in ", " on "].iter().any(|joint| {
         query.rsplit_once(joint).is_some_and(|(_, name)| {
             let name = bare_name(name);
@@ -939,6 +1003,24 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
             }
             _ => {}
         }
+        match words {
+            "close this page" | "close the page" => {
+                return Some(Command::Keys(keys("mod+w", around.main_key)));
+            }
+            "go to the previous page"
+            | "previous page"
+            | "last page"
+            | "go back to the last page" => {
+                return Some(Command::Keys(keys("alt+left", around.main_key)));
+            }
+            "bookmark this page" | "bookmark this" | "bookmark the page" => {
+                return Some(Command::Keys(keys("mod+d", around.main_key)));
+            }
+            "new window" | "open a new window" | "open new window" => {
+                return Some(Command::Keys(keys("mod+n", around.main_key)));
+            }
+            _ => {}
+        }
     }
     // In File Explorer "undo that" is about files, so the files come first.
     if let Some(ask) = files::parse(words, text, windows, around.can_undo, around.desktop) {
@@ -976,6 +1058,21 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
     }
     if let Some((_, chord)) = SHORTCUTS.iter().find(|(phrase, _)| *phrase == words) {
         return Some(Command::Keys(keys(chord, around.main_key)));
+    }
+    // Windows has no keys for these that a program may press.
+    if around.main_key == "cmd" {
+        match words {
+            "take a screenshot"
+            | "take screenshot"
+            | "screenshot"
+            | "take a picture of the screen"
+            | "capture the screen" => return Some(Command::Keys("cmd+shift+3".into())),
+            "lock the screen" | "lock screen" | "lock my screen" | "lock the computer"
+            | "lock my computer" | "lock my mac" | "lock the mac" | "lock my laptop" => {
+                return Some(Command::Keys("ctrl+cmd+q".into()));
+            }
+            _ => {}
+        }
     }
     if let Some(chord) = words
         .strip_prefix("press ")
@@ -1035,6 +1132,10 @@ pub fn done(command: &Command) -> String {
     match command {
         Command::Scroll(delta) if *delta < 0 => "Scrolled down.".into(),
         Command::Scroll(_) => "Scrolled up.".into(),
+        Command::Keys(chord) if chord == "cmd+shift+3" => {
+            "Took a screenshot. Look on your desktop.".into()
+        }
+        Command::Keys(chord) if chord == "ctrl+cmd+q" => "Locking the screen.".into(),
         Command::Keys(chord) => format!("Pressed {chord}."),
         Command::Type(_) => "Typed it.".into(),
         Command::Open { label, .. } => format!("Opened {label}."),

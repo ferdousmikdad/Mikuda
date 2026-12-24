@@ -8,6 +8,7 @@ pub mod direct;
 pub mod everyday;
 pub mod files;
 pub mod repeat;
+pub mod said;
 pub mod timers;
 pub mod words;
 
@@ -188,7 +189,13 @@ impl Instant {
     pub fn understand(&self, request: &str) -> Option<Order> {
         // A clear Bangla command is read as the English one.
         let english = bangla::english(request);
+        if english.is_none() && bangla::is_banglish(request) {
+            return None;
+        }
         let request = english.as_deref().unwrap_or(request);
+        // Another way to say a short command.
+        let usual = said::usual(&words::words(request));
+        let request = usual.as_deref().unwrap_or(request);
         if let Some(trail) = &self.trail
             && let Some(want) = trail::asked(&words::words(request))
         {

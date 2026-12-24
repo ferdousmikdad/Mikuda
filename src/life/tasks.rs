@@ -134,25 +134,52 @@ fn split_when(words: &Words, from: usize, to: usize, today: i64) -> Option<Ask> 
 fn english(words: &Words, today: i64) -> Option<Ask> {
     let plain = words.as_strs();
     let all = plain.len();
-    let add: [&[&str]; 9] = [
+    let add: [&[&str]; 14] = [
         &["add", "a", "task", "to"],
         &["add", "a", "new", "task"],
         &["add", "a", "task"],
         &["add", "the", "task"],
         &["add", "task"],
         &["new", "task"],
+        &["add", "a", "to", "do"],
+        &["add", "a", "to-do"],
+        &["add", "a", "todo"],
+        &["add", "to", "my", "to-do", "list"],
+        &["add", "to", "my", "to", "do", "list"],
         &["add", "to", "my", "tasks"],
         &["add", "to", "my", "list"],
         &["add", "to", "my", "plan"],
     ];
+    // "Add a task list to the page" is about a design or a program.
+    let part = |start: &&&[&str]| {
+        start.ends_with(&["task"])
+            && plain.get(start.len()).is_some_and(|next| {
+                matches!(
+                    *next,
+                    "list" | "bar" | "manager" | "board" | "card" | "page" | "app"
+                )
+            })
+    };
+    if add
+        .iter()
+        .find(|start| plain.starts_with(start))
+        .is_some_and(|start| part(&start))
+    {
+        return None;
+    }
     if let Some(start) = add.iter().find(|start| plain.starts_with(start)) {
         return split_when(words, start.len(), all, today);
     }
     if words.said[0].eq_ignore_ascii_case("add:") {
         return split_when(words, 1, all, today);
     }
-    let ends: [&[&str]; 6] = [
+    let ends: [&[&str]; 11] = [
         &["to", "my", "to-do", "list"],
+        &["to", "my", "to", "do", "list"],
+        &["on", "my", "to", "do", "list"],
+        &["on", "my", "to-do", "list"],
+        &["on", "my", "todo", "list"],
+        &["on", "my", "list"],
         &["to", "my", "todo", "list"],
         &["to", "my", "task", "list"],
         &["to", "my", "tasks"],
@@ -181,11 +208,17 @@ fn english(words: &Words, today: i64) -> Option<Ask> {
     // The plan.
     let bare: Vec<String> = plain
         .iter()
-        .map(|word| word.replace(['\'', '’'], ""))
+        .flat_map(|word| {
+            // "to-do" and "todo" are "to do".
+            match word.replace(['\'', '’'], "").as_str() {
+                "to-do" | "todo" => vec!["to".to_owned(), "do".to_owned()],
+                word => vec![word.to_owned()],
+            }
+        })
         .collect();
     let bare: Vec<&str> = bare.iter().map(String::as_str).collect();
     // `true`: also with no day.
-    let plans: [(&[&str], bool); 17] = [
+    let plans: [(&[&str], bool); 25] = [
         (&["whats", "my", "plan"], true),
         (&["what", "is", "my", "plan"], true),
         (&["whats", "the", "plan"], true),
@@ -195,6 +228,14 @@ fn english(words: &Words, today: i64) -> Option<Ask> {
         (&["show", "my", "tasks"], true),
         (&["what", "are", "my", "tasks"], true),
         (&["whats", "on", "my", "list"], true),
+        (&["what", "is", "on", "my", "list"], true),
+        (&["whats", "on", "my", "to", "do", "list"], true),
+        (&["what", "is", "on", "my", "to", "do", "list"], true),
+        (&["show", "my", "to", "do", "list"], true),
+        (&["show", "me", "my", "to", "do", "list"], true),
+        (&["open", "my", "to", "do", "list"], true),
+        (&["show", "my", "list"], true),
+        (&["show", "me", "my", "list"], true),
         (&["whats", "on", "my", "plan"], true),
         (&["my", "plan"], true),
         (&["my", "tasks"], true),

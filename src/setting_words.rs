@@ -259,7 +259,7 @@ pub fn plain(text: &str) -> String {
             words.drain(..start.len());
         }
     }
-    for end in [&["please"][..], &["for", "me"], &["please"]] {
+    for end in [&["please"][..], &["for", "me"], &["please"], &["now"]] {
         if words.ends_with(end) {
             words.truncate(words.len() - end.len());
         }
@@ -503,7 +503,8 @@ fn read_loosely(words: &str) -> Option<Change> {
         "dark" | "night" if mine => Change::Theme(if on { "dark" } else { "light" }),
         "light" | "day" if mine => Change::Theme(if on { "light" } else { "dark" }),
         "private" | "privacy" if mine => Change::Private(on),
-        "bangla" if mine || said.speak => Change::Bangla(on),
+        "bangla" if mine || said.speak || words == "switch to bangla" => Change::Bangla(on),
+        "english" if words == "switch to english" => Change::Bangla(false),
         "english" if mine || said.speak => Change::Bangla(!on),
         "guide" | "guidance" if said.mode => Change::Way(if on { Way::Guide } else { Way::Do }),
         "show only" | "only show" if said.mode => Change::Way(if on { Way::Show } else { Way::Do }),
@@ -763,7 +764,9 @@ fn name_said(request: &str) -> Option<String> {
                 .join(" ")
         ));
     }
-    let asked = words.strip_prefix("call me ")?;
+    let asked = words
+        .strip_prefix("you can call me ")
+        .or_else(|| words.strip_prefix("call me "))?;
     const NOT_NAMES: &[&str] = &[
         "at", "in", "on", "when", "back", "later", "now", "if", "after", "before", "tomorrow",
         "today", "tonight", "a", "an", "the", "by", "from", "with", "every", "once", "again",
@@ -835,6 +838,7 @@ fn read_plain(words: &str) -> Option<Change> {
         | "read your answers out loud"
         | "unmute yourself"
         | "unmute your voice"
+        | "voice on"
         | "talk out loud" => return Some(Change::Speak(true)),
         "dont speak answers"
         | "dont speak your answers"
@@ -848,6 +852,9 @@ fn read_plain(words: &str) -> Option<Change> {
         | "stop reading answers out loud"
         | "mute yourself"
         | "mute your voice"
+        | "be silent"
+        | "voice off"
+        | "dont speak"
         | "answer silently"
         | "answer in text only" => return Some(Change::Speak(false)),
         _ => {}
@@ -896,7 +903,11 @@ fn read_plain(words: &str) -> Option<Change> {
         _ => {}
     }
     // Look.
-    let look = chosen(words, &["use", "switch to", "change to", "turn on", "go"]).unwrap_or(words);
+    let look = chosen(
+        words,
+        &["use", "switch to", "change to", "turn on", "go", "make it"],
+    )
+    .unwrap_or(words);
     match look {
         "dark theme" | "dark mode" | "dark look" => return Some(Change::Theme("dark")),
         "light theme" | "light mode" | "light look" => {
@@ -965,7 +976,16 @@ fn read_plain(words: &str) -> Option<Change> {
     let moded = way.strip_suffix(" mode");
     let marked = verb.is_some() || moded.is_some();
     match moded.unwrap_or(way) {
-        "answer only" | "words only" => return Some(Change::Way(Way::Answer)),
+        "answer only"
+        | "words only"
+        | "only answer me"
+        | "just answer me"
+        | "just answer dont touch anything"
+        | "answer dont touch anything"
+        | "answer dont do anything"
+        | "just answer dont do anything" => {
+            return Some(Change::Way(Way::Answer));
+        }
         "show only" => return Some(Change::Way(Way::Show)),
         "guide me" | "guide me through it" | "guide me step by step" => {
             return Some(Change::Way(Way::Guide));

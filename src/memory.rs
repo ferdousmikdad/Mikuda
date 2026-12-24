@@ -47,6 +47,8 @@ pub fn understand(request: &str) -> Option<Ask> {
         "what do you remember",
         "what do you remember about me",
         "what do you know about me",
+        "what have you remembered",
+        "what did you remember",
         "show my memory",
         "show your memory",
         "show memory",
@@ -76,9 +78,12 @@ pub fn understand(request: &str) -> Option<Ask> {
         "remember ",
     ]) {
         let lower = fact.to_ascii_lowercase();
-        let reminder = ["to ", "when ", "what ", "how ", "if ", "where ", "who "]
-            .iter()
-            .any(|start| lower.starts_with(start));
+        let reminder = [
+            "to ", "when ", "what ", "how ", "if ", "where ", "who ", "me on ", "me in ",
+            "me for ", "me next ",
+        ]
+        .iter()
+        .any(|start| lower.starts_with(start));
         let only = ["", "that", "this", "it", "me", "me?"].contains(&lower.as_str());
         if reminder || only || fact.ends_with('?') {
             return None;
@@ -163,6 +168,8 @@ pub fn tells_secret(request: &str) -> bool {
             let rest = lower[at + name.len()..].trim_start();
             let value = rest
                 .strip_prefix("is ")
+                .or_else(|| rest.strip_prefix("hocche "))
+                .or_else(|| rest.strip_prefix("holo "))
                 .or_else(|| rest.strip_prefix(':'))
                 .or_else(|| rest.strip_prefix('='));
             let value = value.map(|value| value.trim_matches([' ', '.', '?', '!']));
