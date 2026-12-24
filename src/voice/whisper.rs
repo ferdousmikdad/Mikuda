@@ -14,7 +14,7 @@ use std::{
 };
 
 use super::{
-    Unwanted,
+    Unwanted, heard,
     models::{self, Ear, Language},
     sarvam,
 };
@@ -214,6 +214,22 @@ fn ready(
     Ok(ear)
 }
 
+/// Listen a second time to a short call that may be a setting heard wrong,
+/// with the settings' names as the hint. Used only when it is a whole setting
+/// then; anything else stays as it was heard.
+pub(super) fn again(
+    text: String,
+    write: impl FnOnce(&str) -> Result<String, &'static str>,
+) -> String {
+    if !heard::unclear(&text) {
+        return text;
+    }
+    write(heard::SETTINGS_PROMPT)
+        .ok()
+        .filter(|second| heard::is_setting(second))
+        .unwrap_or(text)
+}
+
 /// Do the jobs one after the other. Each writing job gets exactly one
 /// answer, and those that are not needed any more an empty one.
 pub fn run(
@@ -252,6 +268,12 @@ pub fn run(
                     };
                     let written = whisper.as_ref().map(|running| running.write(&sound, hint));
                     let written = written.unwrap_or(Err(wording::NO_EARS));
+                    let written = match (written, &whisper) {
+                        (Ok(text), Some(running)) if language == Language::English => {
+                            Ok(again(text, |hint| running.write(&sound, hint)))
+                        }
+                        (written, _) => written,
+                    };
                     if written.is_err() {
                         // One that fails is started again next time.
                         whisper = None;
@@ -269,6 +291,38 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_unclear_call_is_heard_twice_and_only_a_setting_counts() {
+        let twice = |first: &str, second: &'static str| {
+            let mut asked = false;
+            let text = again(first.into(), |hint| {
+                assert!(!hint.contains("Hey Mikuda"));
+                asked = true;
+                Ok(second.into())
+            });
+            (text, asked)
+        };
+        let setting = "Hey Mikuda, Bangla mode on.";
+        let (text, asked) = twice("Hey Mikuda, song to a dong.", setting);
+        assert!(asked && text == setting);
+        // The second time gave no setting: the first words stay.
+        let first = "Hey Mikuda, order a pizza.";
+        assert_eq!(
+            twice(first, "Hey Mikuda, open a pizza."),
+            (first.into(), true)
+        );
+        // Clear requests, whole settings, and talk that is not for Mikuda.
+        for first in [
+            "Hey Mikuda, open Chrome.",
+            "Hey Mikuda, dark mode.",
+            "I will be there at five.",
+            "Hey Mikuda, I need you to look at the long letter from my school.",
+            "Hey Mikuda.",
+        ] {
+            assert_eq!(twice(first, setting), (first.into(), false), "{first}");
+        }
+    }
 
     #[test]
     fn the_sound_file_is_plain_and_never_too_short() {

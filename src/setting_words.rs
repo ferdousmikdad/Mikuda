@@ -362,6 +362,31 @@ const MISHEARD: &[(&str, &str)] = &[
     ("bangalore", "bangla"),
     ("dot mode", "dark mode"),
     ("modos", "mode off"),
+    ("modov", "mode off"),
+    ("modoff", "mode off"),
+    ("mo gon", "mode on"),
+    ("modon", "mode on"),
+    ("bon glamot", "bangla mode"),
+    ("bonglamot", "bangla mode"),
+    ("banglamor", "bangla mode"),
+    ("banglana", "bangla"),
+    ("bandana", "bangla"),
+    ("bangladesh", "bangla"),
+    ("clog code", "claude code"),
+    ("cloud core", "claude code"),
+    ("top keys", "talk key"),
+    ("knob", "notch"),
+    ("system team", "system theme"),
+    ("widgets", "widget"),
+    ("floating with you", "floating widget"),
+    ("small green", "small brain"),
+    ("evening record", "evening report"),
+    ("morning flag", "morning plan"),
+    ("more", "mode"),
+    ("move", "mode"),
+    ("load", "mode"),
+    ("loads", "mode"),
+    ("nodes", "mode"),
     ("riding", "writing"),
     ("righting", "writing"),
     ("cloud code", "claude code"),
@@ -746,15 +771,23 @@ pub fn read(request: &str) -> Option<Change> {
     if words.is_empty() || words.split(' ').count() > 9 {
         return None;
     }
-    let read = |words: &str| {
-        read_plain(words)
-            .or_else(|| read_whole(words))
-            .or_else(|| read_loosely(words))
-    };
+    let read = as_it_stands;
     read(&words)
         .or_else(|| read(&misheard(&words)?))
         .or_else(|| read(&from_bangla(&words)))
         .or_else(|| name_said(request).map(Change::Name))
+}
+
+fn as_it_stands(words: &str) -> Option<Change> {
+    read_plain(words)
+        .or_else(|| read_whole(words))
+        .or_else(|| read_loosely(words))
+}
+
+/// Whether these are the words of a setting with nothing put right.
+pub fn is_clear(request: &str) -> bool {
+    let words = plain(request);
+    as_it_stands(&words).is_some() || as_it_stands(&from_bangla(&words)).is_some()
 }
 
 fn read_plain(words: &str) -> Option<Change> {

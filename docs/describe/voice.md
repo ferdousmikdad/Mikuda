@@ -144,6 +144,12 @@ Measured on 2026-12-19 with clean recordings of 26 people reading English (mini 
 
 A real room and microphone will probably do worse, and family can sound alike. One check takes 20 to 35 ms, less than Whisper needs. Three other models did worse: CAM++ and ResNet34 of WeSpeaker, and CAM++ trained on VoxCeleb only.
 
+## 9a. Settings heard wrong (2026-12-25)
+
+- "Team Mikuda" and the like count as a call: Whisper base.en writes them for "Hey Mikuda" in a room. Only with the name right after it.
+- A short call that is no setting as it stands, and does not begin like another request, is listened to a second time with the settings' names as the hint. The second text is used only when it is a whole setting. One such sentence takes about 0.3 s more.
+- What is left goes through a list of words Whisper often writes wrong (`MISHEARD` in `src/setting_words.rs`), also only when the whole sentence is then a setting.
+
 ## 10. Mac
 
 Hearing and speaking. Code: `sound.rs`, `speaker.rs`, `library.rs`, `talk_key.rs` and `together.rs` in `src/system/mac`.

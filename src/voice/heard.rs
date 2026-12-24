@@ -118,8 +118,9 @@ fn distance(a: &str, b: &str) -> usize {
 
 /// How a call begins, also as Whisper mishears "hey". It counts only with
 /// the name right after it.
-const CALLS: [&str; 10] = [
-    "hey", "hi", "hay", "okay", "ok", "here", "hear", "hello", "he", "yeah",
+const CALLS: [&str; 17] = [
+    "hey", "hi", "hay", "okay", "ok", "here", "hear", "hello", "he", "yeah", "team", "tim", "kim",
+    "take", "tame", "hate", "name",
 ];
 
 /// What follows "Hey Mikuda", if the words start with it. Whisper spells the
@@ -382,6 +383,42 @@ pub fn hint(names: impl IntoIterator<Item = String>) -> String {
     } else {
         format!("{PROMPT} Open {}.", listed.join(", "))
     }
+}
+
+/// Names the settings, for a second listening.
+pub const SETTINGS_PROMPT: &str = "Commands for the assistant called Mikuda, such as notch mode, \
+     guide mode, light mode, dark mode, Bangla mode on, private mode off, writing mode, floating \
+     widget, use Claude Code.";
+
+/// With so many words after the name it is no setting.
+const SETTING_WORDS: usize = 7;
+
+/// Whether the words after the name are a setting or about writing.
+pub fn is_setting(text: &str) -> bool {
+    let text = clean(text);
+    after_name(&text).is_some_and(|rest| {
+        crate::writing::asked(rest).is_some() || crate::setting_words::read(rest).is_some()
+    })
+}
+
+/// A short call that is no setting, and does not begin as other requests do:
+/// perhaps a setting that was heard wrong.
+pub fn unclear(text: &str) -> bool {
+    const OTHERS: &[&str] = &[
+        "open", "play", "pause", "search", "google", "scroll", "close", "type", "click", "what",
+        "whats", "who", "when", "where", "why", "how", "is", "are", "tell", "find", "set",
+        "remind", "remember", "add", "create", "send", "delete", "save", "copy", "paste", "undo",
+        "minimize", "maximize", "next", "stop", "thanks", "thank", "volume", "download",
+    ];
+    let clean = clean(text);
+    let Some(rest) = after_name(&clean) else {
+        return false;
+    };
+    let words = words_of(rest);
+    (1..=SETTING_WORDS).contains(&words.len())
+        && !OTHERS.contains(&words[0].as_str())
+        && crate::writing::asked(rest).is_none()
+        && !crate::setting_words::is_clear(rest)
 }
 
 /// Keeps a follow-up open while Mikuda works or talks (`active`), then for a

@@ -507,6 +507,10 @@ fn words_heard_wrong_are_put_right_only_in_whole_settings() {
         ("change the top key", Change::TalkKey),
         ("Bongla mode on", Change::Bangla(true)),
         ("speak in Bongla", Change::Bangla(true)),
+        ("Bon Glamot on", Change::Bangla(true)),
+        ("private modov", Change::Private(false)),
+        ("guide more on", Change::Way(Way::Guide)),
+        ("use clog code", Change::Cloud("Claude Code")),
     ] {
         assert_eq!(read(heard), Some(change), "{heard}");
     }
@@ -518,6 +522,11 @@ fn words_heard_wrong_are_put_right_only_in_whole_settings() {
         "I like it",
         "what is cloud code",
         "nudge the box to the left",
+        "tell me more",
+        "one more",
+        "load more",
+        "move the window",
+        "no more",
     ] {
         assert_eq!(read(said), None, "{said}");
     }
