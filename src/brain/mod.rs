@@ -1052,7 +1052,15 @@ impl Worker {
 
     /// Who the brain is, and how it speaks with this user.
     fn introduce(&self, acts: bool) -> String {
-        about(acts, self.system.main_key()) + &crate::life::manner::in_words(&*self.system)
+        let mut text = about(acts, self.system.main_key());
+        // Without this a brain only says that it can't, and not why.
+        if !acts && let Some(why) = self.system.missing() {
+            text += &format!(
+                "\n- Asked to do something on the computer, say in short plain words that you \
+                 can't yet and what the person must do: {why}"
+            );
+        }
+        text + &crate::life::manner::in_words(&*self.system)
     }
 
     /// Nothing remembered yet.
@@ -1240,8 +1248,19 @@ impl Worker {
         if !kept.repeat_once && !kept.do_it && !kept.only_work() {
             let said = kept.said.take();
             let said = said.as_deref().unwrap_or(request);
+            let said = if memory::tells_secret(said) {
+                "(Something private, not kept.)"
+            } else {
+                said
+            };
             self.story.add(Who::You, said, None);
             self.small.begin(&self.system, &self.guard, said);
+        }
+        // A password said by mistake goes nowhere: not to a brain, not to the
+        // history.
+        if memory::tells_secret(request) {
+            display.problem(memory::SECRET_SAID);
+            return;
         }
         // Only for the very next request, and only if it comes soon.
         let now = self.system.now();
@@ -2756,7 +2775,10 @@ impl Worker {
         } else if self.behind() {
             Ok(BACKGROUND_ONLY.into())
         } else {
-            Ok(instant::NOT_ALLOWED.into())
+            Ok(match self.system.missing() {
+                Some(why) => format!("I understood, but I can't do it yet. {why}"),
+                None => instant::NOT_ALLOWED.into(),
+            })
         };
         let mut said = String::new();
         let how = match done {

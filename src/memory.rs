@@ -20,6 +20,9 @@ const TOP: &str = "# Mikuda's memory: what you asked it to remember, one fact pe
                    # Edit or delete freely. Never write passwords here.\n\n";
 
 /// Said when a fact looks private.
+/// Said when a request holds a password or a card number.
+pub const SECRET_SAID: &str = "That holds a password or a private number, so I kept nothing and \
+                               sent nothing. Please type it yourself.";
 pub const PRIVATE: &str = "That looks like a password or a private number, so I did not keep it.";
 
 /// What a request about memory asks.
@@ -131,6 +134,95 @@ pub fn words(text: &str) -> Vec<String> {
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether a request gives a password, a code or a card number away, such as
+/// "my password is …". Only talking about one, as in "reset my password", is
+/// a usual request.
+pub fn tells_secret(request: &str) -> bool {
+    const NAMES: [&str; 14] = [
+        "password",
+        "passcode",
+        "passphrase",
+        "pin",
+        "pin code",
+        "pin number",
+        "otp",
+        "cvv",
+        "cvc",
+        "secret key",
+        "api key",
+        "private key",
+        "card number",
+        "recovery code",
+    ];
+    let lower = request.to_lowercase();
+    let told = NAMES.iter().any(|name| {
+        lower.match_indices(name).any(|(at, _)| {
+            let whole = !lower[..at].ends_with(char::is_alphanumeric);
+            let rest = lower[at + name.len()..].trim_start();
+            let value = rest
+                .strip_prefix("is ")
+                .or_else(|| rest.strip_prefix(':'))
+                .or_else(|| rest.strip_prefix('='));
+            let value = value.map(|value| value.trim_matches([' ', '.', '?', '!']));
+            // "My password is wrong" tells nothing.
+            const NOTHING: &[&str] = &[
+                "wrong",
+                "on",
+                "at",
+                "not",
+                "too",
+                "weak",
+                "strong",
+                "old",
+                "lost",
+                "gone",
+                "expired",
+                "saved",
+                "correct",
+                "incorrect",
+                "invalid",
+                "needed",
+                "required",
+                "missing",
+                "safe",
+                "the",
+                "in",
+                "asked",
+                "forgotten",
+                "never",
+            ];
+            // "What is my password", "check if my password is safe".
+            whole
+                && value.is_some_and(|value| {
+                    !value.is_empty()
+                        && !NOTHING.contains(&value.split([' ', ',']).next().unwrap_or(""))
+                })
+        })
+    });
+    told || card(request)
+}
+
+/// A payment card's number, by the check that all of them pass.
+fn card(text: &str) -> bool {
+    let fits = |digits: &str| {
+        (13..=19).contains(&digits.len())
+            && digits.bytes().any(|b| b != digits.as_bytes()[0])
+            && digits
+                .bytes()
+                .rev()
+                .enumerate()
+                .map(|(at, b)| {
+                    let n = u32::from(b - b'0') * if at % 2 == 1 { 2 } else { 1 };
+                    n / 10 + n % 10
+                })
+                .sum::<u32>()
+                .is_multiple_of(10)
+    };
+    text.split(|c: char| !c.is_ascii_digit() && !matches!(c, ' ' | '-'))
+        .map(|run| run.replace([' ', '-'], ""))
+        .any(|digits| fits(&digits))
 }
 
 /// Whether a fact looks like a password, a key or a private number.
@@ -476,6 +568,34 @@ mod tests {
         assert_eq!(again.all(), ["Favourite browser is Firefox"]);
         assert_eq!(again.clear(), 1);
         assert!(!file.exists());
+    }
+
+    #[test]
+    fn a_secret_that_was_said_is_known_and_talking_about_one_is_fine() {
+        for secret in [
+            "my password is 1234",
+            "My Gmail password is hunter2, log me in",
+            "password: hunter2",
+            "the pin is 4455",
+            "pay with 4111 1111 1111 1111",
+            "my card number is 12",
+        ] {
+            assert!(tells_secret(secret), "{secret}");
+        }
+        for fine in [
+            "reset my password",
+            "my password is wrong, help me",
+            "my card number is on the table",
+            "what is a password manager",
+            "why is my password not working",
+            "open the password page",
+            "shopping is fun",
+            "remember that the spin is 45 degrees",
+            "track parcel 1234567890123",
+            "call 01712345678",
+        ] {
+            assert!(!tells_secret(fine), "{fine}");
+        }
     }
 
     #[test]

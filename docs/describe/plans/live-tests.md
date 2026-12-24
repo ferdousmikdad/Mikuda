@@ -526,3 +526,10 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 381 | Click in a password box and say "writing mode" | It refuses | ⬜ |
 | 382 | Writing mode on, play a video with speech | Nothing of the video is typed | ⬜ |
 | 383 | In WhatsApp or Messenger in Chrome: writing mode, a message, "stop writing" | The message is in the box, not sent | ⬜ |
+| 384 | Ask each: "what time is it", "what day is it", "how is the battery", "what is 25 times 4", "hello", "what can you do" | Each is answered at once, with no AI | ⬜ |
+| 385 | With a song in Music or Spotify: "pause the music", "play the music", "next song". Then "volume up", "set the volume to 30", "mute", "unmute" | Each does it; macOS asks once to let Mikuda control the music app | ⬜ |
+| 386 | Google Chrome or Safari with several tabs: "close it" | Only that tab closes, never the window | ⬜ |
+| 387 | "my password is test1234" | It says it kept nothing and sent nothing; History and the chat do not have it | ⬜ |
+| 388 | Mac: with Input Monitoring off for Mikuda, "open calculator" | It names the permission that is missing and what to do | ⬜ |
+| 389 | "remind me on Friday to pay the rent", "remind me to pay the rent", "wake me up at 7" | On Friday's list; it asks when; 7 in the morning | ⬜ |
+| 390 | Type "kota baje", "chrome kholo", "awaj komao" | Each is done at once | ⬜ |

@@ -181,7 +181,13 @@ impl Life {
                 if said.is_empty() {
                     said.push("Nothing was ticked off today, and that is fine.".into());
                 }
-                format!("Good evening{}. {}{waits}", called(system), said.join(" "))
+                // Asked for in the middle of the day, it is no evening yet.
+                let hello = if now.secs >= 17 * 3600 {
+                    format!("Good evening{}. ", called(system))
+                } else {
+                    String::new()
+                };
+                format!("{hello}{}{waits}", said.join(" "))
             }
         }
     }

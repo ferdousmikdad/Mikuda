@@ -1720,3 +1720,62 @@ fn the_next_screen_says_where_it_is_or_that_there_is_none() {
         other => panic!("{other:?}"),
     }
 }
+
+/// What everyday people say first, on the whole way of a request. None of it
+/// needs a brain.
+#[test]
+fn everyday_words_need_no_brain() {
+    let said = |request: &str| {
+        let rig = setup();
+        rig.desk.world().now_playing = Some(crate::system::Playing {
+            title: "A song".into(),
+            ..Default::default()
+        });
+        worker(&rig, rig_instant(&rig), request);
+        let said = rig.screen.said.lock().unwrap().join(" ");
+        let world = rig.desk.world();
+        (said, world.volume, world.media_pressed.clone())
+    };
+    for (request, answer) in [
+        ("What time is it?", "It is 10:00 AM."),
+        ("How much battery is left?", "The battery is at 80 percent."),
+        ("Hello Mikuda", "Hello! What can I do for you?"),
+        ("What is 15 percent of 2,400?", "15% of 2400 is 360."),
+        ("kota baje", "It is 10:00 AM."),
+        ("এখন কয়টা বাজে?", "এখন 10:00 AM।"),
+        ("wake me up at 7", "I will remind you at 7:00 AM tomorrow."),
+        ("timer 10 minutes", "Timer set for 10 minutes."),
+    ] {
+        assert_eq!(said(request).0, answer, "{request}");
+    }
+    assert_eq!(said("volume up").1, (60, false));
+    assert_eq!(said("awaj komao").1, (40, false));
+    assert_eq!(said("mute").1, (50, true));
+    use crate::system::Media;
+    assert_eq!(said("pause the music").2, [Media::PlayPause]);
+    // The button turns it over: a song that plays is not stopped by "play".
+    assert!(said("play music").2.is_empty());
+}
+
+/// "My password is …" goes to no brain and stays nowhere.
+#[test]
+fn a_password_said_by_mistake_goes_nowhere() {
+    let rig = setup();
+    let (story, history) = worker_with(
+        &rig,
+        rig_instant(&rig),
+        &["my mail password is hunter2, log me in"],
+        false,
+    );
+    assert_eq!(
+        rig.screen.problems.lock().unwrap().as_slice(),
+        [crate::memory::SECRET_SAID]
+    );
+    assert!(history.all().is_empty());
+    assert!(
+        story
+            .since(0)
+            .iter()
+            .all(|line| !line.text.contains("hunter2"))
+    );
+}

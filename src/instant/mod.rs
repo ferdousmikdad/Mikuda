@@ -5,6 +5,7 @@
 pub mod actions;
 pub mod bangla;
 pub mod direct;
+pub mod everyday;
 pub mod files;
 pub mod repeat;
 pub mod timers;
@@ -24,7 +25,7 @@ use crate::{
     act::{self, Action, Request},
     finder::{self, Finder, Searched},
     guard::{Guard, Ticket, Trouble},
-    system::{Launch, System, WindowAction},
+    system::{Launch, Media, System, Volume, WindowAction},
     trail::{self, Trail, Want, What},
 };
 use actions::{Kept, Undone};
@@ -208,8 +209,48 @@ impl Instant {
         if let Some(ask) = timers::parse(&words::words(request)) {
             return Some(Order::Timer(ask));
         }
+        let plain = words::words(request);
+        if let Some(asked) = everyday::read(&plain)
+            && let Some(command) = self.everyday(&asked)
+        {
+            return Some(Order::Command(command));
+        }
         self.around(|around| words::parse(request, around))
             .map(Order::Command)
+    }
+
+    /// `None` where this computer cannot do it, so the brain may try.
+    fn everyday(&self, asked: &everyday::Everyday) -> Option<Command> {
+        match asked {
+            everyday::Everyday::Sound(to) => Some(Command::Sound(*to)),
+            everyday::Everyday::Song(song) => Some(match everyday::button(*song, &*self.system)? {
+                Ok(button) => Command::Song(button),
+                Err(why) => Command::Say(why),
+            }),
+            told => everyday::told(told, &*self.system).map(Command::Say),
+        }
+    }
+
+    /// The sound of the computer, and the new level to say.
+    fn sound(&self, ticket: Ticket, to: Volume) -> Result<String, Trouble> {
+        self.guard.check(ticket)?;
+        let Some(level) = self.system.volume(to) else {
+            return refused("I cannot change the sound of this computer.");
+        };
+        Ok(match to {
+            Volume::Mute => "The sound is off.".into(),
+            Volume::Unmute => "The sound is on.".into(),
+            _ => format!("The volume is {level} percent."),
+        })
+    }
+
+    fn song(&self, ticket: Ticket, button: Media) -> Result<String, Trouble> {
+        self.guard.check(ticket)?;
+        if self.system.media(button) {
+            Ok(words::done(&Command::Song(button)))
+        } else {
+            refused("The music app did not let me do that.")
+        }
     }
 
     /// What to open again from what Watch mode noted. Titles and addresses
@@ -348,6 +389,8 @@ impl Instant {
         match order {
             Order::Timer(ask) => Ok(self.timers.handle(ask)),
             Order::Command(Command::Say(answer)) => Ok(answer),
+            Order::Command(Command::Sound(to)) => self.sound(ticket, to),
+            Order::Command(Command::Song(button)) => self.song(ticket, button),
             Order::Command(Command::File(ask)) => self.files(ticket, ask),
             Order::Command(Command::Reopen { path, .. }) => self.reopen(ticket, path),
             Order::Command(Command::Find(query)) => self.find(ticket, query),
@@ -771,6 +814,8 @@ impl Instant {
             | Command::Reopen { .. }
             | Command::Find(_)
             | Command::Repeat(_)
+            | Command::Sound(_)
+            | Command::Song(_)
             | Command::Continue => {}
         }
         Ok(done)

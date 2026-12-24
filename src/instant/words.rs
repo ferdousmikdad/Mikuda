@@ -7,7 +7,7 @@
 use super::files;
 use crate::{
     act::Action,
-    system::{Launch, OpenWindow, WindowAction},
+    system::{Launch, Media, OpenWindow, Volume, WindowAction},
 };
 
 pub const SCROLL_STEPS: i32 = 5;
@@ -18,8 +18,33 @@ const SITES: &[(&str, &str)] = &[
     ("gmail", "https://mail.google.com"),
     ("github", "https://github.com"),
     ("wikipedia", "https://wikipedia.org"),
+    ("facebook", "https://facebook.com"),
+    ("messenger", "https://messenger.com"),
+    ("instagram", "https://instagram.com"),
+    ("whatsapp", "https://web.whatsapp.com"),
+    ("linkedin", "https://linkedin.com"),
+    ("twitter", "https://x.com"),
+    ("reddit", "https://reddit.com"),
+    ("tiktok", "https://tiktok.com"),
+    ("pinterest", "https://pinterest.com"),
+    ("dribbble", "https://dribbble.com"),
+    ("dribble", "https://dribbble.com"),
+    ("behance", "https://behance.net"),
+    ("canva", "https://canva.com"),
+    ("netflix", "https://netflix.com"),
+    ("amazon", "https://amazon.com"),
+    ("chatgpt", "https://chatgpt.com"),
+    ("stack overflow", "https://stackoverflow.com"),
+    ("google maps", "https://maps.google.com"),
+    ("google drive", "https://drive.google.com"),
+    ("google docs", "https://docs.google.com"),
+    ("google sheets", "https://sheets.google.com"),
+    ("google translate", "https://translate.google.com"),
 ];
 const ALIASES: &[(&str, &str)] = &[
+    ("chrome browser", "google chrome"),
+    ("chrom", "google chrome"),
+    ("crome", "google chrome"),
     // How Whisper has been heard to spell "Figma".
     ("fema", "figma"),
     ("female", "figma"),
@@ -33,7 +58,8 @@ const ALIASES: &[(&str, &str)] = &[
 ];
 /// Endings that make a single word a website rather than, say, a file name.
 const DOMAINS: &[&str] = &[
-    "com", "org", "net", "io", "dev", "app", "ai", "co", "bd", "edu", "gov",
+    "com", "org", "net", "io", "dev", "app", "ai", "co", "bd", "edu", "gov", "uk", "in", "de",
+    "fr", "ca", "au", "eu", "tv", "me", "info", "xyz", "shop", "store", "design", "studio",
 ];
 /// Phrase, then the keys. `mod` is Ctrl, or Command on macOS.
 const SHORTCUTS: &[(&str, &str)] = &[
@@ -58,8 +84,93 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("show desktop", "win+d"),
     ("switch window", "alt+tab"),
 ];
+/// Other ways to say a shortcut or a short command.
+const ALSO: &[(&[&str], &str)] = &[
+    (
+        &[
+            "open a new tab",
+            "open new tab",
+            "open another tab",
+            "a new tab",
+        ],
+        "new tab",
+    ),
+    (
+        &[
+            "close this tab",
+            "close the tab",
+            "close current tab",
+            "close the current tab",
+        ],
+        "close tab",
+    ),
+    (
+        &[
+            "reopen the tab",
+            "reopen closed tab",
+            "reopen the closed tab",
+            "open the closed tab",
+            "reopen the last tab",
+            "open the last closed tab",
+        ],
+        "reopen tab",
+    ),
+    (&["go to the next tab", "go to next tab"], "next tab"),
+    (
+        &["go to the previous tab", "go to previous tab"],
+        "previous tab",
+    ),
+    (
+        &[
+            "refresh the page",
+            "refresh this page",
+            "refresh page",
+            "refresh this",
+            "reload the page",
+            "reload this page",
+            "reload page",
+        ],
+        "refresh",
+    ),
+    (&["copy this", "copy it", "copy that"], "copy"),
+    (
+        &["paste it", "paste this", "paste here", "paste it here"],
+        "paste",
+    ),
+    (
+        &["save this", "save it", "save the file", "save this file"],
+        "save",
+    ),
+    (&["undo that", "undo this", "undo it"], "undo"),
+    (&["redo that", "redo this", "redo it"], "redo"),
+    (&["show the desktop", "show me the desktop"], "show desktop"),
+    (
+        &[
+            "scroll down a little",
+            "scroll down a bit",
+            "scroll down more",
+            "scroll more",
+        ],
+        "scroll down",
+    ),
+    (
+        &["scroll up a little", "scroll up a bit", "scroll up more"],
+        "scroll up",
+    ),
+    (&["zoom in a little", "zoom in more"], "zoom in"),
+    (&["zoom out a little", "zoom out more"], "zoom out"),
+];
+
+/// The short command for one of the other ways to say it.
+fn usual(words: &str) -> &str {
+    ALSO.iter()
+        .find(|(said, _)| said.contains(&words))
+        .map_or(words, |(_, short)| short)
+}
+
 const KEYS: &[&str] = &[
     "ctrl",
+    "cmd",
     "alt",
     "shift",
     "win",
@@ -120,6 +231,10 @@ pub enum Command {
     Find(crate::finder::Query),
     /// To another screen: a full-screen app or a desktop.
     Screen(Side),
+    /// The sound of the computer.
+    Sound(Volume),
+    /// The song another app plays.
+    Song(Media),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,6 +394,32 @@ fn keys(chord: &str, main: &str) -> String {
     chord.replace("mod", main)
 }
 
+/// "control s", "ctrl plus s" and "command s" as `ctrl+s` and `cmd+s`.
+fn chord(said: &str, main: &str) -> String {
+    let said = said
+        .replace(" plus ", "+")
+        .replace("page up", "pageup")
+        .replace("page down", "pagedown")
+        .replace("space bar", "space")
+        .replace("spacebar", "space")
+        .replace(" key", "")
+        .replace(" arrow", "")
+        .replace([' ', '-'], "+");
+    said.split('+')
+        .filter(|key| !key.is_empty())
+        .map(|key| match key {
+            "control" => "ctrl",
+            // Another system has no such key.
+            "command" | "cmd" => main,
+            "option" => "alt",
+            "windows" => "win",
+            "return" => "enter",
+            key => key,
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
 pub fn pressed(chord: &str) -> Option<String> {
     let parts: Vec<String> = chord.split('+').map(|k| k.trim().to_owned()).collect();
     let known = |key: &String| {
@@ -311,11 +452,29 @@ fn literal(text: &str) -> Option<&str> {
 }
 
 fn website(name: &str) -> Option<String> {
+    // A page a developer runs on this computer.
+    if let Some(port) = name
+        .strip_prefix("localhost ")
+        .or_else(|| name.strip_prefix("localhost:"))
+        .map(|port| port.trim_start_matches("port "))
+    {
+        return port
+            .parse::<u16>()
+            .ok()
+            .map(|port| format!("http://localhost:{port}"));
+    }
+    let name = name.strip_prefix("https://").unwrap_or(name);
+    // An address without its lock stays as it was said.
+    let (start, name) = match name.strip_prefix("http://") {
+        Some(rest) => ("http", rest),
+        None => ("https", name),
+    };
+    let name = &name.replace(" dot ", ".").replace(" slash ", "/");
     let host = name.split('/').next()?;
     let (rest, ending) = host.rsplit_once('.')?;
     let plain = |c: char| c.is_ascii_alphanumeric() || "-._/".contains(c);
     (!rest.is_empty() && DOMAINS.contains(&ending) && name.chars().all(plain))
-        .then(|| format!("https://{name}"))
+        .then(|| format!("{start}://{name}"))
 }
 
 /// Lowercase letters and digits with single spaces. Edge puts invisible
@@ -414,6 +573,27 @@ fn title_case(name: &str) -> String {
         .join(" ")
 }
 
+/// An app by its name without its maker and its year: "photoshop" is "adobe
+/// photoshop 2025". Only when just one fits. On a Mac "settings" is called
+/// "system settings".
+fn by_short_name(name: &str, apps: &[(String, Launch)]) -> Option<String> {
+    let short = |app: &str| {
+        let app = ["adobe ", "microsoft ", "google ", "apple ", "system "]
+            .iter()
+            .find_map(|maker| app.strip_prefix(maker))
+            .unwrap_or(app);
+        match app.rsplit_once(' ') {
+            Some((rest, year)) if year.len() == 4 && year.bytes().all(|b| b.is_ascii_digit()) => {
+                rest.to_owned()
+            }
+            _ => app.to_owned(),
+        }
+    };
+    let mut fits = apps.iter().filter(|(app, _)| short(app) == name);
+    let (only, _) = fits.next()?;
+    fits.next().is_none().then(|| only.clone())
+}
+
 /// Switch to it if it is open, and start it if it is not.
 fn open(name: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Option<Command> {
     // Speech often writes these as two words.
@@ -432,6 +612,8 @@ fn open(name: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Option
     };
     let name = if known(name) || site.is_some() {
         name.to_owned()
+    } else if let Some(full) = by_short_name(alias(name), apps) {
+        full
     } else {
         closest(alias(name), apps, windows)?
     };
@@ -470,7 +652,11 @@ fn unspell(text: &str) -> String {
 
 /// "Can you open Figma from the taskbar, please" is "open figma".
 fn bare_request(words: &str) -> &str {
-    const BEFORE: [&str; 24] = [
+    const BEFORE: [&str; 28] = [
+        "uh ",
+        "um ",
+        "er ",
+        "well ",
         "hey ",
         "ok ",
         "okay ",
@@ -524,7 +710,7 @@ fn bare_name(name: &str) -> &str {
         }
         _ => name,
     };
-    let name = ["the ", "my ", "up "]
+    let name = ["um ", "uh ", "the ", "my ", "up "]
         .iter()
         .fold(name, |name, word| name.strip_prefix(word).unwrap_or(name));
     [" app", " application", " window", " program"]
@@ -576,8 +762,10 @@ fn search(words: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Opt
         "search youtube for ",
         "search google for ",
         "search on google for ",
+        "search the web for ",
         "search for ",
         "search ",
+        "look up ",
         "google ",
     ]
     .iter()
@@ -612,11 +800,6 @@ fn search(words: &str, apps: &[(String, Launch)], windows: &[OpenWindow]) -> Opt
     (!query.is_empty() && !here && !inside).then(|| search_url(site, query))?
 }
 
-/// Programs whose windows hold many pages.
-const BROWSERS: [&str; 7] = [
-    "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc",
-];
-
 /// "minimize it", "close Figma".
 fn arrange(words: &str, windows: &[OpenWindow], main: &str) -> Option<Command> {
     let (verb, name) = words.split_once(' ')?;
@@ -636,7 +819,7 @@ fn arrange(words: &str, windows: &[OpenWindow], main: &str) -> Option<Command> {
         && windows
             .iter()
             .find(|w| w.front)
-            .is_some_and(|w| BROWSERS.contains(&w.app.to_lowercase().as_str()))
+            .is_some_and(|w| crate::private::BROWSERS.contains(&w.app.to_lowercase().as_str()))
     {
         return Some(Command::Keys(keys("mod+w", main)));
     }
@@ -729,9 +912,39 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
     // Whisper adds commas and full stops where the speaker paused.
     let words = &words(text);
     let words = words.as_str();
+    // Not the folder: "open the desktop" is that.
+    if usual(words) == "show desktop" {
+        return Some(Command::Keys(keys("win+d", around.main_key)));
+    }
+    // The ends of a page. In a file window the same keys open and close folders.
+    let browser = windows
+        .iter()
+        .find(|w| w.front)
+        .is_some_and(|w| crate::private::BROWSERS.contains(&w.app.to_lowercase().as_str()));
+    if browser {
+        let to = words
+            .strip_prefix("scroll ")
+            .or_else(|| words.strip_prefix("go "));
+        let mac = around.main_key == "cmd";
+        match to {
+            Some("to the bottom" | "to bottom" | "all the way down") => {
+                return Some(Command::Keys(
+                    if mac { "cmd+down" } else { "ctrl+end" }.into(),
+                ));
+            }
+            Some("to the top" | "to top" | "all the way up") => {
+                return Some(Command::Keys(
+                    if mac { "cmd+up" } else { "ctrl+home" }.into(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    // In File Explorer "undo that" is about files, so the files come first.
     if let Some(ask) = files::parse(words, text, windows, around.can_undo, around.desktop) {
         return Some(Command::File(ask));
     }
+    let words = usual(words);
     if let Some(name) = words.strip_prefix("quit ").map(bare_name) {
         // Only an exact name, as for closing.
         let app = window(name, windows)?.app.clone();
@@ -764,8 +977,12 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
     if let Some((_, chord)) = SHORTCUTS.iter().find(|(phrase, _)| *phrase == words) {
         return Some(Command::Keys(keys(chord, around.main_key)));
     }
-    if let Some(chord) = words.strip_prefix("press ") {
-        return pressed(chord).map(Command::Keys);
+    if let Some(chord) = words
+        .strip_prefix("press ")
+        .or_else(|| words.strip_prefix("hit "))
+        .map(|rest| rest.strip_prefix("the ").unwrap_or(rest))
+    {
+        return pressed(&self::chord(chord, around.main_key)).map(Command::Keys);
     }
     if [
         "what is open",
@@ -826,7 +1043,10 @@ pub fn done(command: &Command) -> String {
         Command::Repeat(repeat) => format!("Repeated {}.", repeat.what),
         Command::Continue => "Went on.".into(),
         Command::Reopen { label, .. } => format!("Opened {label}."),
-        Command::Find(_) | Command::Screen(_) => String::new(),
+        Command::Find(_) | Command::Screen(_) | Command::Sound(_) => String::new(),
+        Command::Song(Media::PlayPause) => "Done.".into(),
+        Command::Song(Media::Next) => "Next song.".into(),
+        Command::Song(Media::Previous) => "Previous song.".into(),
         Command::Quit { label, .. } => format!("Closed {label}."),
         Command::Window {
             label,
@@ -875,6 +1095,63 @@ mod tests {
             Some(Command::Open { launch, .. }) => launch.target().into(),
             other => format!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn close_it_closes_only_the_tab_in_every_browser() {
+        for app in ["chrome", "Google Chrome", "Safari", "msedge", "Firefox"] {
+            let open = [OpenWindow {
+                id: "7".into(),
+                title: "Cats".into(),
+                app: app.into(),
+                minimized: false,
+                front: true,
+                elsewhere: false,
+            }];
+            for words in ["close it", "close this", "close this tab"] {
+                assert_eq!(
+                    read(words, &open),
+                    Some(Command::Keys("ctrl+w".into())),
+                    "{app}: {words}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_app_is_found_without_its_maker_and_year() {
+        let app = |name: &str| (name.to_owned(), Launch::App(name.to_owned()));
+        let apps = [
+            app("adobe photoshop 2025"),
+            app("microsoft word"),
+            app("system settings"),
+        ];
+        let around = Around {
+            apps: &apps,
+            windows: &[],
+            main_key: "cmd",
+            can_undo: false,
+            can_continue: false,
+            desktop: false,
+        };
+        for (said, wanted) in [
+            ("open photoshop", "adobe photoshop 2025"),
+            ("open word", "microsoft word"),
+            ("open settings", "system settings"),
+        ] {
+            assert_eq!(opened(parse(said, &around)), wanted, "{said}");
+        }
+        // Two of them: the brain asks or looks.
+        let two = [app("adobe photoshop 2024"), app("adobe photoshop 2025")];
+        let around = Around {
+            apps: &two,
+            ..around
+        };
+        assert_eq!(parse("open photoshop", &around), None);
+        assert_eq!(
+            parse("press command shift s", &around),
+            Some(Command::Keys("cmd+shift+s".into()))
+        );
     }
 
     #[test]

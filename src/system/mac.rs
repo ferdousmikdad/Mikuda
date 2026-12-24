@@ -13,6 +13,7 @@ mod files;
 mod hear;
 mod input;
 mod keychain;
+mod level;
 mod library;
 mod names;
 mod room;
@@ -409,6 +410,39 @@ impl System for Mac {
 
     fn media(&self, key: Media) -> bool {
         song::press(key)
+    }
+
+    fn volume(&self, to: crate::system::Volume) -> Option<u8> {
+        level::volume(to)
+    }
+
+    fn battery(&self) -> Option<(u8, bool)> {
+        level::battery()
+    }
+
+    fn missing(&self) -> Option<String> {
+        // After an update macOS can show a switch as on and still mean the
+        // older Mikuda.
+        let page = |name: &str| {
+            Some(format!(
+                "macOS does not allow it yet. In System Settings, Privacy & Security, {name}: \
+                 turn Mikuda on. If it is on already, remove it with the minus and add it again \
+                 with the plus. Then quit me and open me again."
+            ))
+        };
+        if !allowed::screen() {
+            page("Screen & System Audio Recording")
+        } else if !allowed::control() {
+            page("Accessibility")
+        } else if !allowed::input() {
+            page("Input Monitoring")
+        } else if self.control_checked() != Some(true) {
+            Some("First do the short test in my setup, under Give access.".into())
+        } else if !watch::hand_seen() {
+            Some("Move your mouse a little, then ask me again.".into())
+        } else {
+            None
+        }
     }
 
     fn can_hear_playing(&self) -> bool {

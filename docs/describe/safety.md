@@ -482,6 +482,7 @@ The user says "writing mode"; from then on what they say is typed where their cu
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.
 - The history of requests stays on this computer.
 - The memory is one file on this computer, `memory.md`, that the user can read, edit and delete. Anything that looks like a password, PIN, key, or card, account or phone number is never kept, never sent, and not written to History or the task times. "Forget everything" deletes it with the history.
+- **[new, 2026-12-25]** A request that gives a password, a code or a card number away ("my password is …") goes to no brain and is not kept, not even in the chat. Talking about one ("reset my password") is a usual request.
 - The voiceprint (phase 11d) stays on this computer, locked to the user's Windows account. It is never sent or logged. Recordings made to learn it are never saved. What a refused voice said is not kept.
 - In Background, pictures and text from Mikuda's window go to the chosen brain, also from pages where the user is signed in.
 - Nothing is sent anywhere before the user has chosen a brain.

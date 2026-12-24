@@ -7,6 +7,7 @@ mod decode;
 mod files;
 mod input;
 mod job;
+mod level;
 mod library;
 mod media;
 mod menus;
@@ -272,6 +273,14 @@ impl System for Windows {
 
     fn media(&self, key: crate::system::Media) -> bool {
         media::press(key)
+    }
+
+    fn volume(&self, to: crate::system::Volume) -> Option<u8> {
+        level::volume(to)
+    }
+
+    fn battery(&self) -> Option<(u8, bool)> {
+        level::battery()
     }
 
     fn can_hear_playing(&self) -> bool {

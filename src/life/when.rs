@@ -145,6 +145,44 @@ pub fn say_day(day: i64, today: i64) -> String {
     }
 }
 
+/// "Friday, 25 December 2026".
+pub fn say_date(day: i64) -> String {
+    let (year, month, number) = date(day);
+    format!(
+        "{}, {number} {} {year}",
+        DAYS[weekday(day)],
+        MONTHS[month as usize - 1]
+    )
+}
+
+/// What `say_date` said, in Bangla.
+pub fn date_in_bangla(said: &str) -> Option<String> {
+    const MONTHS_BN: [&str; 12] = [
+        "জানুয়ারি",
+        "ফেব্রুয়ারি",
+        "মার্চ",
+        "এপ্রিল",
+        "মে",
+        "জুন",
+        "জুলাই",
+        "আগস্ট",
+        "সেপ্টেম্বর",
+        "অক্টোবর",
+        "নভেম্বর",
+        "ডিসেম্বর",
+    ];
+    let (day, rest) = said.split_once(", ")?;
+    let day = DAYS.iter().position(|name| *name == day)?;
+    let [number, month, year] = rest.split(' ').collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    let month = MONTHS.iter().position(|name| *name == month)?;
+    Some(format!(
+        "আজ {}, {number} {} {year}।",
+        DAYS_BN[day][0], MONTHS_BN[month]
+    ))
+}
+
 /// "9:30 AM", from minutes since midnight.
 pub fn say_time(minute: u32) -> String {
     let hour = minute / 60 % 24;

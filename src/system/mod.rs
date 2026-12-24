@@ -203,12 +203,39 @@ pub struct Playing {
     pub only_name: bool,
 }
 
-/// A button of the song's player. Only ever pressed by the user's own click.
+/// A button of the song's player. Only ever pressed by the user's own click or
+/// their own words, never by a brain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Media {
     Previous,
     PlayPause,
     Next,
+}
+
+/// A change of the computer's sound. Only ever for the user's own words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Volume {
+    /// By 10 of 100.
+    Up,
+    Down,
+    /// From 0 to 100.
+    To(u8),
+    Mute,
+    Unmute,
+}
+
+impl Volume {
+    /// The new level and whether it is silent, from the level now.
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    pub fn from(self, now: u8) -> (u8, Option<bool>) {
+        match self {
+            Self::Up => (now.saturating_add(10).min(100), Some(false)),
+            Self::Down => (now.saturating_sub(10), None),
+            Self::To(level) => (level.min(100), Some(false)),
+            Self::Mute => (now, Some(true)),
+            Self::Unmute => (now, Some(false)),
+        }
+    }
 }
 
 /// What the user did in the text box.
@@ -523,9 +550,25 @@ pub trait System: Send + Sync {
         None
     }
     /// Press a button of the song's player. Only for the user's own click on
-    /// Mikuda's player. False where it cannot be done.
+    /// Mikuda's player, or their own words. Never for a brain. False where it
+    /// cannot be done.
     fn media(&self, _key: Media) -> bool {
         false
+    }
+    /// Change the computer's sound, and tell the new level from 0 to 100.
+    /// `None` where it cannot be done.
+    fn volume(&self, _to: Volume) -> Option<u8> {
+        None
+    }
+    /// How full the battery is, from 0 to 100, and whether it charges.
+    /// `None` without one.
+    fn battery(&self) -> Option<(u8, bool)> {
+        None
+    }
+    /// Why the screen may not be used here, and what the user can do about
+    /// it. `None` when nothing is known to be missing.
+    fn missing(&self) -> Option<String> {
+        None
     }
     /// Whether `hear_playing` is built here.
     fn can_hear_playing(&self) -> bool {

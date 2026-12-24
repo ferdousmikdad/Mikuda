@@ -717,6 +717,15 @@ fn open_settings(words: &str) -> Option<Place> {
     let rest = ["open ", "show ", "show me ", "go to "]
         .iter()
         .find_map(|verb| words.strip_prefix(verb))?;
+    // Mikuda's own pages. "The history" of a browser is not meant.
+    match rest {
+        "my history" | "your history" | "mikuda history" => return Some("history"),
+        "my day" | "my day page" => return Some("day"),
+        "my agents" | "your agents" | "agents" | "my helpers" | "helpers" => {
+            return Some("agents");
+        }
+        _ => {}
+    }
     let rest = ["your ", "mikuda ", "mikudas "]
         .iter()
         .find_map(|whose| rest.strip_prefix(whose))?;
@@ -738,6 +747,21 @@ fn name_said(request: &str) -> Option<String> {
     let words = plain(request);
     if ["forget my name", "dont call me by my name"].contains(&words.as_str()) {
         return Some(String::new());
+    }
+    // "My name is Rahim" is the same wish; the rest is read as after "me".
+    if let Some(name) = words.strip_prefix("my name is ") {
+        return name_said(&format!(
+            "call me {}",
+            request
+                .split_whitespace()
+                .rev()
+                .take(name.split(' ').count())
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" ")
+        ));
     }
     let asked = words.strip_prefix("call me ")?;
     const NOT_NAMES: &[&str] = &[
@@ -809,7 +833,6 @@ fn read_plain(words: &str) -> Option<Change> {
         | "speak replies"
         | "read answers out loud"
         | "read your answers out loud"
-        | "unmute"
         | "unmute yourself"
         | "unmute your voice"
         | "talk out loud" => return Some(Change::Speak(true)),
@@ -861,6 +884,12 @@ fn read_plain(words: &str) -> Option<Change> {
     .unwrap_or(words);
     match voice.strip_prefix("a ").unwrap_or(voice) {
         "boy voice" | "male voice" | "mans voice" | "man voice" => return Some(Change::Boy(true)),
+        "talk like a boy" | "talk like a man" | "speak like a boy" | "speak like a man" => {
+            return Some(Change::Boy(true));
+        }
+        "talk like a girl" | "talk like a woman" | "speak like a girl" | "speak like a woman" => {
+            return Some(Change::Boy(false));
+        }
         "girl voice" | "female voice" | "womans voice" | "woman voice" => {
             return Some(Change::Boy(false));
         }
@@ -1361,7 +1390,12 @@ pub fn apply(change: Change, here: &Here) -> Done {
         },
         Change::Open(place) => {
             here.story.open(place);
-            said("I opened my settings.")
+            said(match place {
+                "history" => "I opened the history.",
+                "day" => "I opened My day.",
+                "agents" => "I opened Agents.",
+                _ => "I opened my settings.",
+            })
         }
         Change::List => said(LIST),
         Change::Now => said(now(here)),

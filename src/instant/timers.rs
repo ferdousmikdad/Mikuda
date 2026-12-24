@@ -223,6 +223,8 @@ pub fn parse(words: &str) -> Option<Ask> {
     if let Some(rest) = words
         .strip_prefix("set a timer for ")
         .or_else(|| words.strip_prefix("set timer for "))
+        .or_else(|| words.strip_prefix("set timer "))
+        .or_else(|| words.strip_prefix("set a timer of "))
         .or_else(|| words.strip_prefix("timer for "))
         .or_else(|| words.strip_prefix("start a timer for "))
     {
@@ -234,6 +236,45 @@ pub fn parse(words: &str) -> Option<Ask> {
         .and_then(|w| w.strip_suffix(" timer"))
     {
         return set(length(rest)?, "");
+    }
+    // "timer 10 minutes", "10 minute timer".
+    if let Some(after) = words
+        .strip_prefix("timer ")
+        .or_else(|| words.strip_suffix(" timer"))
+        .and_then(length)
+    {
+        return set(after, "");
+    }
+    if let Some(time) = [
+        "set an alarm for ",
+        "set the alarm for ",
+        "set alarm for ",
+        "set an alarm at ",
+        "alarm for ",
+        "alarm at ",
+        "wake me up at ",
+        "wake me at ",
+    ]
+    .iter()
+    .find_map(|start| words.strip_prefix(start))
+    {
+        let about = if words.starts_with("wake") {
+            "wake up"
+        } else {
+            "your alarm"
+        };
+        // "Wake me up at 7" is the morning, also when asked after 7 AM.
+        let morning = |ask| match ask {
+            Ask::At { mut clock, about } if about == "wake up" => {
+                clock.pm = clock.pm.or((1..12).contains(&clock.hour).then_some(false));
+                Ask::At { clock, about }
+            }
+            ask => ask,
+        };
+        // "for 10 minutes" is a length, "for 7 am" a time.
+        return at(time, about)
+            .map(morning)
+            .or_else(|| set(length(time)?, about));
     }
     if let Some(rest) = words.strip_prefix("remind me ") {
         if let Some(rest) = rest.strip_prefix("in ") {

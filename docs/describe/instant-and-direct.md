@@ -13,6 +13,9 @@ Only whole, clear sentences. Anything else goes to the brain.
 | Kind | Examples |
 |---|---|
 | Scroll | "scroll down": 5 steps, at the middle of the front window |
+| Everyday (`src/instant/everyday.rs`) | "what time is it", "what day is it", "how is the battery", "what is 15 percent of 2400" (two numbers only), "hello", "what can you do". Answered on this computer. A battery or clock that cannot be read goes to the brain |
+| Sound and song | "volume up", "set the volume to 50", "mute", "pause the music", "next song". Only for the user's own words, never as a tool of a brain. "Pause" never starts a song. A video in a browser goes to the brain, as its buttons cannot be pressed from outside |
+| Not said when | "remind me to pay the rent" asks when; "set a timer" asks how long; "remind me on Friday to …" goes on Friday's list |
 | Repeat | "scroll down every 20 seconds", "press down every 15 to 20 seconds": only scrolling and moving keys, with no brain; each round checks the same app is in front. Hand pauses, "continue" goes on, Esc twice stops. See safety.md section 9 |
 | Shortcuts | copy, paste, undo, save, new tab, close tab, go back, zoom in, show desktop |
 | Keys | "press ctrl+shift+f5" |
@@ -31,6 +34,7 @@ Only whole, clear sentences. Anything else goes to the brain.
 - The answer does not wait for a picture nobody reads.
 - The apps come from the Start menu list, read in the background at the start.
 - Only the **end** of a window title names the program. A web page about Figma is not Figma. Edge puts invisible letters in its titles; remove them.
+- **Bangla with English letters** ("kota baje", "chrome kholo", "awaj komao") is read the same way.
 - **Bangla:** a clear Bangla command ("ক্রোম খোলো", "নিচে স্ক্রল করো", "৫ মিনিটের টাইমার দাও") is turned into the English one first (`src/instant/bangla.rs`), so the same checks apply. Anything not clear goes to the brain as it was said. The answer comes back in Bangla.
 - Asked from Mikuda's own app window: go back to the window before it first (Alt+Tab, wait 200 ms), or the keys land in the chat box. With no window to go back to, as on the Desktop, looking, opening and switching go on; keys and clicks are refused, and the brain never gets the things in Mikuda's own window.
 

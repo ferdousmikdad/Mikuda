@@ -97,7 +97,52 @@ const PHRASES: &[(&[&str], &str)] = &[
         ],
         "scroll up",
     ),
-    (&["কপি করো"], "copy"),
+    (
+        &[
+            "কয়টা বাজে",
+            "এখন কয়টা বাজে",
+            "কটা বাজে",
+            "এখন কটা বাজে",
+            "সময় কত",
+            "এখন সময় কত",
+        ],
+        "what time is it",
+    ),
+    (
+        &[
+            "আজ কী বার",
+            "আজ কি বার",
+            "আজকে কী বার",
+            "আজকে কি বার",
+            "আজ কত তারিখ",
+            "আজকে কত তারিখ",
+            "আজকের তারিখ কত",
+        ],
+        "what day is it",
+    ),
+    (
+        &["ব্যাটারি কত", "ব্যাটারি কত আছে", "চার্জ কত", "চার্জ কত আছে"],
+        "battery",
+    ),
+    (
+        &["আওয়াজ বাড়াও", "সাউন্ড বাড়াও", "ভলিউম বাড়াও", "শব্দ বাড়াও"],
+        "volume up",
+    ),
+    (
+        &["আওয়াজ কমাও", "সাউন্ড কমাও", "ভলিউম কমাও", "শব্দ কমাও"],
+        "volume down",
+    ),
+    (&["আওয়াজ বন্ধ করো", "সাউন্ড বন্ধ করো", "মিউট করো"], "mute"),
+    (&["গান বন্ধ করো", "গান থামাও", "গানটা বন্ধ করো"], "pause the music"),
+    (&["গান চালাও", "গান বাজাও", "গান চালু করো"], "play music"),
+    (&["পরের গান", "পরের গান চালাও", "পরের গান বাজাও"], "next song"),
+    (&["কেমন আছো", "তুমি কেমন আছো"], "how are you"),
+    (&["তুমি কে", "তোমার নাম কী", "তোমার নাম কি"], "who are you"),
+    (
+        &["তুমি কী করতে পারো", "তুমি কি করতে পারো", "তুমি কী কী পারো"],
+        "what can you do",
+    ),
+    (&["কপি করো", "এটা কপি করো"], "copy"),
     (&["পেস্ট করো"], "paste"),
     (&["কাট করো"], "cut"),
     (&["আনডু করো", "আগের মতো করো"], "undo"),
@@ -348,10 +393,229 @@ fn timer(words: &str) -> Option<String> {
     Some(format!("set a timer for {count} {unit}{plural}"))
 }
 
+/// Whole commands in Bangla written with English letters.
+const BANGLISH: &[(&[&str], &str)] = &[
+    (
+        &[
+            "kota baje",
+            "koyta baje",
+            "koita baje",
+            "somoy koto",
+            "time koto",
+        ],
+        "what time is it",
+    ),
+    (
+        &[
+            "aj ki bar",
+            "ajke ki bar",
+            "aj koto tarikh",
+            "ajke koto tarikh",
+            "ajker tarikh koto",
+        ],
+        "what day is it",
+    ),
+    (
+        &[
+            "charge koto",
+            "charge koto ache",
+            "battery koto",
+            "battery koto ache",
+        ],
+        "battery",
+    ),
+    (
+        &[
+            "niche jao",
+            "niche namo",
+            "niche scroll koro",
+            "scroll koro",
+        ],
+        "scroll down",
+    ),
+    (
+        &["upore jao", "upore otho", "upore scroll koro"],
+        "scroll up",
+    ),
+    (&["copy koro", "eta copy koro"], "copy"),
+    (&["paste koro", "ekhane paste koro"], "paste"),
+    (&["save koro", "eta save koro"], "save"),
+    (&["undo koro"], "undo"),
+    (&["refresh koro", "reload koro"], "refresh"),
+    (&["notun tab kholo", "notun tab"], "new tab"),
+    (&["tab bondho koro", "tab ta bondho koro"], "close tab"),
+    (&["porer tab", "porer tab e jao"], "next tab"),
+    (&["ager tab", "ager tab e jao"], "previous tab"),
+    (&["pechone jao", "pichone jao", "back koro"], "go back"),
+    (
+        &[
+            "awaj barao",
+            "awaz barao",
+            "sound barao",
+            "volume barao",
+            "awaj baraw",
+        ],
+        "volume up",
+    ),
+    (
+        &[
+            "awaj komao",
+            "awaz komao",
+            "sound komao",
+            "volume komao",
+            "awaj komaw",
+        ],
+        "volume down",
+    ),
+    (
+        &["awaj bondho koro", "sound bondho koro", "mute koro"],
+        "mute",
+    ),
+    (
+        &[
+            "gaan bondho koro",
+            "gan bondho koro",
+            "gaan thamao",
+            "gan thamao",
+        ],
+        "pause the music",
+    ),
+    (
+        &["gaan bajao", "gan bajao", "gaan chalao", "gan chalao"],
+        "play music",
+    ),
+    (
+        &[
+            "porer gaan",
+            "porer gan",
+            "porer gaan bajao",
+            "porer gan bajao",
+        ],
+        "next song",
+    ),
+    (
+        &["timer bondho koro", "timer batil koro"],
+        "cancel the timer",
+    ),
+    (&["ki ki khola ache"], "what is open"),
+    (
+        &["kemon acho", "tumi kemon acho", "kemon aso"],
+        "how are you",
+    ),
+    (&["tumi ke", "tomar nam ki", "tomar naam ki"], "who are you"),
+    (
+        &["tumi ki ki paro", "tumi ki paro", "ki korte paro"],
+        "what can you do",
+    ),
+];
+
+/// "chrome ta kholo", "youtube e bangla gaan search koro". An app's name must
+/// still be one that is known, so other words change nothing.
+fn banglish(text: &str) -> Option<String> {
+    let words = super::words::words(text);
+    let mut words = words.as_str();
+    loop {
+        let before = words;
+        for start in ["ektu ", "ekhon ", "accha ", "bhai "] {
+            words = words.strip_prefix(start).unwrap_or(words);
+        }
+        for end in [" to", " ektu", " ekhon", " bhai", " plz"] {
+            words = words.strip_suffix(end).unwrap_or(words);
+        }
+        if words == before {
+            break;
+        }
+    }
+    let words = [" kore dao", " kore den", " koren", " korun", " kor"]
+        .iter()
+        .find_map(|end| Some(format!("{} koro", words.strip_suffix(end)?)))
+        .unwrap_or_else(|| words.to_owned());
+    let words = words.as_str();
+    if let Some((_, english)) = BANGLISH.iter().find(|(said, _)| said.contains(&words)) {
+        return Some((*english).into());
+    }
+    let ends = |verbs: &[&str]| {
+        verbs.iter().find_map(|verb| {
+            let rest = words.strip_suffix(verb)?.strip_suffix(' ')?;
+            (!rest.is_empty()).then(|| rest.to_owned())
+        })
+    };
+    let bare = |name: &str| -> String {
+        if ["eta", "eita", "ei ta", "ei window"].contains(&name) {
+            return "it".into();
+        }
+        [" ta", " ti", " te", " e"]
+            .iter()
+            .find_map(|end| name.strip_suffix(end))
+            .unwrap_or(name)
+            .to_owned()
+    };
+    if let Some(query) = ends(&["search koro", "khojo", "khuje dao"]) {
+        for (site, english) in [
+            ("youtube e ", "search youtube for "),
+            ("youtube a ", "search youtube for "),
+            ("google e ", "search "),
+            ("google a ", "search "),
+        ] {
+            if let Some(query) = query.strip_prefix(site) {
+                return Some(format!("{english}{query}"));
+            }
+        }
+        return Some(format!("search {query}"));
+    }
+    for (verbs, english) in [
+        (
+            &[
+                "kholo",
+                "khulo",
+                "khule dao",
+                "khule den",
+                "khulun",
+                "khol",
+                "open koro",
+                "chalu koro",
+            ][..],
+            "open",
+        ),
+        (&["bondho koro", "close koro"][..], "close"),
+        (&["choto koro", "minimize koro"][..], "minimize"),
+        (&["boro koro", "maximize koro"][..], "maximize"),
+        (&["e jao", "te jao", "jao"][..], "go to"),
+    ] {
+        if let Some(name) = ends(verbs) {
+            return Some(format!("{english} {}", bare(&name)));
+        }
+    }
+    None
+}
+
+/// "১০ মিনিট পর মনে করিয়ে দিও", "আমাকে ৭টায় জাগিয়ে দিও".
+fn later(words: &str) -> Option<String> {
+    let words = strip_start(words, "আমাকে ").unwrap_or(words);
+    let asked = |ends: &[&str]| {
+        ends.iter()
+            .find_map(|end| strip_end(words, end))
+            .map(str::trim)
+    };
+    if let Some(rest) = asked(&["পর মনে করিয়ে দিও", "পরে মনে করিয়ে দিও", "পর মনে করিয়ে দাও"])
+    {
+        return timer(&format!("{rest} টাইমার"));
+    }
+    let hour: u32 = asked(&["জাগিয়ে দিও", "জাগিয়ে দাও", "ডেকে দিও", "ডেকে দাও"])
+        .and_then(|rest| strip_end(rest, "টায়"))?
+        .trim()
+        .parse()
+        .ok()?;
+    Some(format!("wake me up at {hour}"))
+}
+
 /// The English for a Bangla command, if it is a clear one.
 pub fn english(text: &str) -> Option<String> {
-    if !is_bangla(text) || text.contains(['\n', '\r']) {
+    if text.contains(['\n', '\r']) {
         return None;
+    }
+    if !is_bangla(text) {
+        return banglish(text);
     }
     if let Some(typed) = to_type(text) {
         return (!typed.is_empty()).then(|| format!("type \"{typed}\""));
@@ -364,7 +628,7 @@ pub fn english(text: &str) -> Option<String> {
             return Some((*english).into());
         }
     }
-    if let Some(order) = timer(words) {
+    if let Some(order) = later(words).or_else(|| timer(words)) {
         return Some(order);
     }
     // "গুগলে বিড়াল খোঁজো", "ইউটিউবে গান সার্চ করো".
@@ -446,6 +710,19 @@ pub fn answer(said: &str) -> String {
     let fixed = match said {
         "Scrolled down." => Some("নিচে স্ক্রল করেছি।".to_owned()),
         "Scrolled up." => Some("উপরে স্ক্রল করেছি।".to_owned()),
+        "Done." => Some("হয়ে গেছে।".to_owned()),
+        "The sound is off." => Some("আওয়াজ বন্ধ করেছি।".to_owned()),
+        "The sound is on." => Some("আওয়াজ চালু করেছি।".to_owned()),
+        "Next song." => Some("পরের গান।".to_owned()),
+        "Previous song." => Some("আগের গান।".to_owned()),
+        "The song is paused already." => Some("গান থামানোই আছে।".to_owned()),
+        "The song plays already." => Some("গান চলছেই।".to_owned()),
+        "I am fine, thank you! What can I do for you?" => {
+            Some("আমি ভালো আছি, ধন্যবাদ! কী করতে পারি?".to_owned())
+        }
+        "I am Mikuda, your helper on this computer." => {
+            Some("আমি মিকুডা, এই কম্পিউটারে তোমার সহকারী।".to_owned())
+        }
         "Typed it." => Some("লিখে দিয়েছি।".to_owned()),
         "There is no timer." => Some("কোনো টাইমার নেই।".to_owned()),
         "Cancelled the timer." => Some("টাইমার বাতিল করেছি।".to_owned()),
@@ -458,8 +735,27 @@ pub fn answer(said: &str) -> String {
     let open = said
         .strip_prefix("You have ")
         .and_then(|rest| rest.strip_suffix(" open."));
+    let between = |start: &str, end: &str| said.strip_prefix(start)?.strip_suffix(end);
+    let time = between("It is ", ".")
+        .filter(|time| time.ends_with("AM") || time.ends_with("PM"))
+        .map(|time| format!("এখন {time}।"));
+    let day = between("Today is ", ".").and_then(crate::life::when::date_in_bangla);
+    let level = between("The volume is ", " percent.").map(|n| format!("ভলিউম এখন {n}%।"));
+    let battery = said.strip_prefix("The battery is at ").and_then(|rest| {
+        let (n, end) = rest.split_once(" percent")?;
+        let charging = if end == "." {
+            ""
+        } else {
+            ", চার্জ হচ্ছে"
+        };
+        Some(format!("ব্যাটারি {n}%{charging}।"))
+    });
     fixed
         .or(timer)
+        .or(time)
+        .or(day)
+        .or(level)
+        .or(battery)
         .or_else(|| made(said.strip_prefix("Opened "), "খুলেছি।"))
         .or_else(|| made(said.strip_prefix("Switched to "), "এ গিয়েছি।"))
         .or_else(|| made(said.strip_prefix("Now in "), "এ এসেছি।"))

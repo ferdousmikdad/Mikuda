@@ -131,6 +131,8 @@ pub struct World {
     pub calendar: u64,
     /// Seconds since midnight.
     pub local_time: u32,
+    /// The computer's sound, and whether it is off.
+    pub volume: (u8, bool),
     pub open: Vec<OpenWindow>,
     pub apps: Vec<(String, Launch)>,
     pub beeps: u32,
@@ -298,6 +300,7 @@ impl Pretend {
             free_space: None,
             calendar: 1_800_000_000,
             local_time: 10 * 3600,
+            volume: (50, false),
             open: Vec::new(),
             apps: Vec::new(),
             beeps: 0,
@@ -668,6 +671,17 @@ impl System for Pretend {
     fn media(&self, key: crate::system::Media) -> bool {
         self.world().media_pressed.push(key);
         true
+    }
+
+    fn volume(&self, to: crate::system::Volume) -> Option<u8> {
+        let mut world = self.world();
+        let (level, silent) = to.from(world.volume.0);
+        world.volume = (level, silent.unwrap_or(world.volume.1));
+        Some(level)
+    }
+
+    fn battery(&self) -> Option<(u8, bool)> {
+        Some((80, false))
     }
 
     fn now_playing(&self, cover: bool) -> Option<crate::system::Playing> {

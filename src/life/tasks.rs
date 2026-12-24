@@ -164,6 +164,20 @@ fn english(words: &Words, today: i64) -> Option<Ask> {
     {
         return split_when(words, 1, all - end.len(), today);
     }
+    // "Remind me on Friday to pay the rent": a reminder rings within a day and
+    // at a time, so a later day, or one with no time, goes on that day's list.
+    if let ["remind", "me", rest @ ..] = plain.as_slice() {
+        let later = |ask: &Ask| matches!(ask, Ask::Add { day: Some(day), at, .. } if *day > today + 1 || at.is_none());
+        if rest.first() == Some(&"to") {
+            return split_when(words, 3, all, today).filter(later);
+        }
+        let to = rest.iter().position(|word| *word == "to")?;
+        let (day, at) = when::day_and_time(&rest[..to], today)?;
+        let what = words.text(to + 3, all);
+        return (!what.is_empty())
+            .then_some(Ask::Add { what, day, at })
+            .filter(later);
+    }
     // The plan.
     let bare: Vec<String> = plain
         .iter()
@@ -587,6 +601,43 @@ mod tests {
             Ok(Said::Words(said)) => Some(crate::tongue::finish(&said, false)),
             Ok(Said::Do(what)) => Some(format!("do: {what}")),
             Err(why) => Some(crate::tongue::finish(&why, false)),
+        }
+    }
+
+    #[test]
+    fn a_reminder_for_a_later_day_goes_on_that_day() {
+        // Day 0 was a Thursday.
+        let add = |what: &str, day, at| {
+            Some(Ask::Add {
+                what: what.into(),
+                day: Some(day),
+                at,
+            })
+        };
+        for (said, wanted) in [
+            (
+                "remind me on Saturday to pay the rent",
+                add("pay the rent", 2, None),
+            ),
+            (
+                "Remind me to pay the rent on Saturday",
+                add("pay the rent", 2, None),
+            ),
+            (
+                "remind me on Saturday at 5 pm to call Rahim",
+                add("call Rahim", 2, Some(17 * 60)),
+            ),
+        ] {
+            assert_eq!(understand(said, 0), wanted, "{said}");
+        }
+        // These ring, so they are timers.
+        for ring in [
+            "remind me to call mom at 6 pm",
+            "remind me tomorrow at 9 to pay rent",
+            "remind me in 10 minutes to stretch",
+            "remind me to stretch",
+        ] {
+            assert_eq!(understand(ring, 0), None, "{ring}");
         }
     }
 

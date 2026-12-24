@@ -2132,6 +2132,8 @@ function openSettings(name) {
   $("prefs").classList.add("shown");
   $("prefsheet").focus();
 }
+// Mikuda's own pages, as they are asked for in words.
+const PAGES = { history: "past", day: "day", agents: "agents" };
 function openPlace(name) {
   tellWindow("open");
   if (name === "picker" || name === "way") {
@@ -2141,6 +2143,10 @@ function openPlace(name) {
     target.focus();
     target.classList.add("pointed");
     setTimeout(() => target.classList.remove("pointed"), 2500);
+  } else if (PAGES[name]) {
+    if ($("prefs").classList.contains("shown")) { closeSettings(); }
+    closeTask();
+    go(PAGES[name]);
   } else {
     openSettings(name);
   }
