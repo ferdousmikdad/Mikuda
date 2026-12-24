@@ -346,7 +346,7 @@ fn every(words: &[&str]) -> Option<Every> {
     let all = [true; 7];
     let weekdays = [true, true, true, true, true, false, false];
     match words {
-        ["daily", ..] => Some((1, all, "")),
+        ["daily" | "everyday", ..] => Some((1, all, "")),
         ["every" | "each", "single", "day", ..] => Some((3, all, "")),
         ["every" | "each", "day", ..] => Some((2, all, "")),
         ["every" | "each", "morning", ..] => Some((2, all, "morning")),

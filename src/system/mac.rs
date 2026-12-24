@@ -425,7 +425,7 @@ impl System for Mac {
         // older Mikuda.
         let page = |name: &str| {
             Some(format!(
-                "macOS does not allow it yet. In System Settings, Privacy & Security, {name}: \
+                "macOS must allow it first. In System Settings, Privacy & Security, {name}: \
                  turn Mikuda on. If it is on already, remove it with the minus and add it again \
                  with the plus. Then quit me and open me again."
             ))

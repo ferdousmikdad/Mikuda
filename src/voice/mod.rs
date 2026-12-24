@@ -977,6 +977,8 @@ impl Voice {
         }
         if busy {
             self.guard.stop();
+        } else {
+            self.guard.said_stop();
         }
     }
 

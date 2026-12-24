@@ -112,9 +112,16 @@ impl Worker {
         // From the chat of one: only that chat shows it.
         let direct = request.starts_with('@');
         let now = self.system.now();
-        if let Some((draft, at)) = kept.draft.take()
+        // A spoken "stop" since the last question ends it, and a setting said in
+        // the middle is a setting, not an answer.
+        if let Some((draft, at, stops)) = kept.draft.take()
             && now.saturating_sub(at) < WAITS
+            && stops == self.guard.stops()
         {
+            if crate::setting_words::read(request).is_some() {
+                kept.draft = Some((draft, at, stops));
+                return false;
+            }
             self.story.add(Who::You, request, None);
             self.go_on_making(kept, draft, request);
             return true;
@@ -215,7 +222,7 @@ impl Worker {
             question.to_string()
         };
         self.answer("team", request, Ok(said));
-        kept.draft = Some((draft, self.system.now()));
+        kept.draft = Some((draft, self.system.now(), self.guard.stops()));
     }
 
     fn go_on_making(&self, kept: &mut Kept, mut draft: Draft, answer: &str) {
@@ -234,7 +241,7 @@ impl Worker {
                 Ok(folder) => folders.push(folder),
                 Err(why) => {
                     self.answer("team", answer, Err(why));
-                    kept.draft = Some((draft, self.system.now()));
+                    kept.draft = Some((draft, self.system.now(), self.guard.stops()));
                     return;
                 }
             }
@@ -250,7 +257,7 @@ impl Worker {
         });
         if let Err(why) = fine {
             self.answer("team", answer, Err(why));
-            kept.draft = Some((draft, self.system.now()));
+            kept.draft = Some((draft, self.system.now(), self.guard.stops()));
             return;
         }
         self.next_question(kept, draft, answer);

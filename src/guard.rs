@@ -640,10 +640,15 @@ impl Guard {
         self.with(|inner, _| inner.state)
     }
 
-    /// How many times everything was stopped: by Stop, Esc twice, or a
-    /// watcher that failed.
+    /// How many times everything was stopped: by Stop, Esc twice, a spoken
+    /// "stop", or a watcher that failed.
     pub fn stops(&self) -> u64 {
         self.with(|inner, _| inner.stops)
+    }
+
+    /// "Stop" was said while nothing ran. What waits for an answer ends.
+    pub fn said_stop(&self) {
+        self.with(|inner, _| inner.stops += 1);
     }
 
     /// Whether a job or "Watch me" runs beside the work. It never touches the

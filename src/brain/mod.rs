@@ -779,8 +779,9 @@ struct Kept {
     gives: Vec<(String, String)>,
     /// AI answers and tokens of this conversation.
     spent: (u32, times::Used),
-    /// A helper or branch that is being made, and since when.
-    draft: Option<(crate::life::team::Draft, Duration)>,
+    /// A helper or branch that is being made, since when, and how often
+    /// everything was stopped until then.
+    draft: Option<(crate::life::team::Draft, Duration, u64)>,
     /// The chats with helpers and managers, by their id.
     pasts: std::collections::HashMap<String, Vec<Past>>,
 }
@@ -1230,6 +1231,18 @@ impl Worker {
         }
         self.writing_gives_way(request);
         let display = self.service.display();
+        // A password said by mistake goes nowhere: not to a brain, a helper,
+        // the chat or the history.
+        if [Some(request), kept.said.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(memory::tells_secret)
+        {
+            self.story
+                .add(Who::You, "(Something private, not kept.)", None);
+            display.problem(memory::SECRET_SAID);
+            return;
+        }
         if !kept.do_it
             && !kept.repeat_once
             && !kept.only_work()
@@ -1248,19 +1261,8 @@ impl Worker {
         if !kept.repeat_once && !kept.do_it && !kept.only_work() {
             let said = kept.said.take();
             let said = said.as_deref().unwrap_or(request);
-            let said = if memory::tells_secret(said) {
-                "(Something private, not kept.)"
-            } else {
-                said
-            };
             self.story.add(Who::You, said, None);
             self.small.begin(&self.system, &self.guard, said);
-        }
-        // A password said by mistake goes nowhere: not to a brain, not to the
-        // history.
-        if memory::tells_secret(request) {
-            display.problem(memory::SECRET_SAID);
-            return;
         }
         // Only for the very next request, and only if it comes soon.
         let now = self.system.now();
@@ -2776,7 +2778,7 @@ impl Worker {
             Ok(BACKGROUND_ONLY.into())
         } else {
             Ok(match self.system.missing() {
-                Some(why) => format!("I understood, but I can't do it yet. {why}"),
+                Some(why) => format!("I can't do that yet. {why}"),
                 None => instant::NOT_ALLOWED.into(),
             })
         };

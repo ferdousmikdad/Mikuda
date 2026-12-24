@@ -3384,6 +3384,33 @@ fn a_helper_is_made_only_by_a_real_click() {
     );
 }
 
+#[test]
+fn stop_and_settings_are_no_answers_while_a_helper_is_made() {
+    let office = Office::new(Vec::new());
+    // A setting in the middle is done, and the question stays.
+    office.ask(&["make a helper", "private mode on", "Nova"]);
+    assert!(crate::settings::private(&*office.worker.system));
+    assert!(office.told().iter().any(|line| line.contains("one job")));
+    // "Stop" was said: the next words are no name.
+    let office = Office::new(Vec::new());
+    let mut kept = office.worker.fresh();
+    office.worker.one(&mut kept, "make a helper");
+    office.worker.guard.said_stop();
+    office.worker.one(&mut kept, "Nova");
+    assert!(!office.told().iter().any(|line| line.contains("one job")));
+    let office = Office::new(Vec::new());
+    office.ask(&["make a helper", "my password is banana7"]);
+    assert!(
+        office
+            .worker
+            .history
+            .all()
+            .iter()
+            .all(|entry| !entry.request.contains("banana7")),
+        "a password said in the middle is not kept"
+    );
+}
+
 /// Two pages about goats, and a site that wants no programs.
 fn goats(office: &Office) -> Arc<crate::web::pretend::AddOn> {
     use crate::web::pretend::{AddOn, part};

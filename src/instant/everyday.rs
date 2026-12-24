@@ -190,6 +190,9 @@ fn sum(words: &str) -> Option<String> {
         (" - ", "minus"),
         (" divided by ", "divided by"),
     ];
+    // Whisper writes "times four" as "times for".
+    let four = asked.strip_suffix(" for").map(|rest| format!("{rest} 4"));
+    let asked = four.as_deref().unwrap_or(asked);
     let (left, right, what) = DO.iter().find_map(|(sign, what)| {
         let (left, right) = asked.split_once(sign)?;
         Some((value(left)?, value(right)?, *what))
@@ -300,6 +303,7 @@ mod tests {
             ("calculate 10 divided by 4", "10 divided by 4 is 2.5."),
             ("twenty five minus five", "25 minus 5 is 20."),
             ("what is 0.1 plus 0.2", "0.1 plus 0.2 is 0.3."),
+            ("what is 25 times for", "25 times 4 is 100."),
             ("5 divided by 0", "Nothing can be divided by zero."),
         ] {
             assert_eq!(said(asked), answer, "{asked}");
