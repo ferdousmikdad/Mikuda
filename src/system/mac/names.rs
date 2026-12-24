@@ -370,7 +370,7 @@ fn window(app: &CFType, listed: &Listed) -> Option<Element> {
     let all = list(&*get(app, "AXWindows")?);
     let title = |window: &Element| get(window, "AXTitle").and_then(|title| text(&title));
     let same: Vec<Element> = all
-        .into_iter()
+        .iter()
         .filter(|window| {
             area_of(window).is_some_and(|area| {
                 near(area.origin.x, listed.area.origin.x)
@@ -379,12 +379,45 @@ fn window(app: &CFType, listed: &Listed) -> Option<Element> {
                     && near(area.size.height, listed.area.size.height)
             })
         })
+        .cloned()
         .collect();
     // Two at one place: the title decides.
     same.iter()
         .find(|window| title(window).as_deref() == Some(listed.title.trim()))
         .or_else(|| same.first())
         .cloned()
+        .or_else(|| in_full_screen(all, listed))
+}
+
+/// The same place, but beginning higher: a page with its bars.
+fn holds(window: CGRect, page: CGRect) -> bool {
+    let bottom = |area: CGRect| area.origin.y + area.size.height;
+    near(window.origin.x, page.origin.x)
+        && near(window.size.width, page.size.width)
+        && near(bottom(window), bottom(page))
+        && window.origin.y <= page.origin.y
+}
+
+/// In full screen the window list has only the page, without its bars, so the
+/// sizes differ. Then it is the one full-screen window that holds the page.
+fn in_full_screen(all: Vec<Element>, listed: &Listed) -> Option<Element> {
+    let full = |window: &Element| {
+        get(window, "AXFullScreen")
+            .and_then(|yes| yes.downcast_ref::<CFBoolean>().map(CFBoolean::value))
+            == Some(true)
+    };
+    let title = |window: &Element| get(window, "AXTitle").and_then(|title| text(&title));
+    let mut same: Vec<Element> = all
+        .into_iter()
+        .filter(|window| {
+            full(window) && area_of(window).is_some_and(|area| holds(area, listed.area))
+        })
+        .collect();
+    // More than one on different screens: only exactly this title.
+    if same.len() > 1 {
+        same.retain(|window| title(window).as_deref() == Some(listed.title.trim()));
+    }
+    (same.len() == 1).then(|| same.remove(0))
 }
 
 fn listed(id: &str) -> Option<Listed> {
@@ -493,7 +526,9 @@ pub fn in_window(front: &Front) -> Option<Vec<Thing>> {
             reading.menus(&bar);
         }
         let window = window(&app, &listed).or_else(|| get(&app, "AXFocusedWindow"))?;
-        reading.inside(&window, listed.area, 0);
+        // In full screen the listed window is only the page: its bars too.
+        let whole = area_of(&window).filter(|area| holds(*area, listed.area));
+        reading.inside(&window, whole.unwrap_or(listed.area), 0);
         Some(reading.things)
     })
 }

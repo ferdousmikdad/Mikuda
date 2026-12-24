@@ -424,8 +424,74 @@ pub struct Listed {
 }
 
 /// The normal windows on screen, front first. Titles need Screen Recording.
+/// The bars of a full-screen window are not windows of their own.
 pub fn listed() -> Vec<Listed> {
-    autoreleasepool(|_| list())
+    autoreleasepool(|_| {
+        let all = list();
+        let bars = bars(&Screens::now().points, &shapes(&all));
+        all.into_iter()
+            .zip(bars)
+            .filter_map(|(window, bar)| bar.is_none().then_some(window))
+            .collect()
+    })
+}
+
+fn shapes(all: &[Listed]) -> Vec<(i32, CGRect)> {
+    all.iter().map(|one| (one.pid, one.area)).collect()
+}
+
+/// In full screen macOS cuts some windows, such as Chrome's, into the page and
+/// the bars above it, each a window in its list. For every bar: which window
+/// it belongs to.
+///
+/// Only when the pieces are as wide as the screen, begin at its very top,
+/// where no usual window can be, and end at its bottom.
+fn bars(screens: &[Points], all: &[(i32, CGRect)]) -> Vec<Option<usize>> {
+    const OFF: f64 = 2.0;
+    let mut found = vec![None; all.len()];
+    for screen in screens {
+        let bottom = |area: &CGRect| area.origin.y + area.size.height;
+        let wide = |area: &CGRect| {
+            (area.origin.x - screen.x).abs() <= OFF
+                && (area.size.width - screen.width).abs() <= OFF
+                && area.origin.y >= screen.y - OFF
+        };
+        for (main, (pid, page)) in all.iter().enumerate() {
+            let is_page = wide(page)
+                && page.origin.y > screen.y + OFF
+                && page.size.height >= screen.height / 2.0
+                && (bottom(page) - screen.y - screen.height).abs() <= OFF;
+            if !is_page {
+                continue;
+            }
+            let above: Vec<usize> = (0..all.len())
+                .filter(|&i| {
+                    let (owner, area) = &all[i];
+                    owner == pid
+                        && wide(area)
+                        && area.size.height <= screen.height / 3.0
+                        && area.origin.y < page.origin.y - OFF
+                })
+                .collect();
+            // Together they must fill everything above the page.
+            let mut filled = screen.y;
+            while let Some(more) = above
+                .iter()
+                .map(|&i| &all[i].1)
+                .filter(|area| area.origin.y <= filled + OFF)
+                .map(bottom)
+                .find(|end| *end > filled + OFF)
+            {
+                filled = more;
+            }
+            if filled >= page.origin.y - OFF {
+                for i in above {
+                    found[i] = Some(main);
+                }
+            }
+        }
+    }
+    found
 }
 
 /// A smaller window on another screen is a tooltip or a part of another one.
@@ -538,6 +604,7 @@ pub fn layers() -> Option<Vec<Layer>> {
             .map(|screen| screen.width * screen.height)
             .fold(0.0, f64::max);
         let mut found = Vec::new();
+        let mut places = Vec::new();
         for entry in entries(options)? {
             let level = number(&entry, "kCGWindowLayer").unwrap_or(0.0);
             let seen = number(&entry, "kCGWindowAlpha").unwrap_or(1.0);
@@ -554,6 +621,8 @@ pub fn layers() -> Option<Vec<Layer>> {
             {
                 continue;
             }
+            // A menu can never be taken for a window or its bar.
+            places.push((if level == 0.0 { window.pid } else { -1 }, window.area));
             found.push(Layer {
                 id: window.number.to_string(),
                 program: window.pid as u32,
@@ -563,6 +632,13 @@ pub fn layers() -> Option<Vec<Layer>> {
                 part: level != 0.0,
                 owner: None,
             });
+        }
+        // The bars of a full-screen window belong to it.
+        for (i, page) in bars(&screens.points, &places).into_iter().enumerate() {
+            if let Some(page) = page {
+                found[i].part = true;
+                found[i].owner = Some(found[page].id.clone());
+            }
         }
         Some(found)
     })
@@ -613,19 +689,37 @@ fn listed_from(entry: &NSDictionary<NSString, objc2::runtime::AnyObject>) -> Opt
     })
 }
 
+fn both(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    Rect {
+        x,
+        y,
+        width: (a.x + a.width).max(b.x + b.width) - x,
+        height: (a.y + a.height).max(b.y + b.height) - y,
+    }
+}
+
 pub fn front() -> Option<Front> {
     let (pid, name) = autoreleasepool(|_| {
         let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
         let name = app.localizedName().map(|name| name.to_string());
         Some((app.processIdentifier(), name.unwrap_or_default()))
     })?;
-    let window = listed().into_iter().find(|window| window.pid == pid)?;
     let screens = Screens::now();
+    let all = autoreleasepool(|_| list());
+    let bars = bars(&screens.points, &shapes(&all));
+    let at = (0..all.len()).find(|&i| all[i].pid == pid && bars[i].is_none())?;
+    // With its bars, when it is in full screen.
+    let mut area = screens.rect(all[at].area);
+    for (i, _) in bars.iter().enumerate().filter(|(_, of)| **of == Some(at)) {
+        area = both(area, screens.rect(all[i].area));
+    }
+    let window = all.into_iter().nth(at)?;
     Some(Front {
         id: window.number.to_string(),
         app: name,
         title: window.title,
-        area: screens.rect(window.area),
+        area,
         // A Mac app that runs as another user still takes our input.
         elevated: false,
     })
@@ -726,6 +820,66 @@ pub fn notch(monitor: &Monitor) -> Option<Rect> {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCREEN: Points = Points {
+        x: 0.0,
+        y: 0.0,
+        width: 1440.0,
+        height: 900.0,
+        scale: 1.0,
+    };
+
+    fn at(pid: i32, x: f64, y: f64, width: f64, height: f64) -> (i32, CGRect) {
+        let origin = CGPoint { x, y };
+        (
+            pid,
+            CGRect {
+                origin,
+                size: CGSize { width, height },
+            },
+        )
+    }
+
+    #[test]
+    fn the_bars_of_a_full_screen_window_belong_to_it() {
+        // As Chrome was on a real Mac.
+        let chrome = [
+            at(7, 0.0, 0.0, 1440.0, 158.0),
+            at(7, 0.0, 0.0, 1440.0, 41.0),
+            at(7, 0.0, 41.0, 1440.0, 81.0),
+            at(7, 0.0, 122.0, 1440.0, 778.0),
+        ];
+        assert_eq!(bars(&[SCREEN], &chrome), [Some(3), Some(3), Some(3), None]);
+        assert_eq!(bars(&[SCREEN], &chrome[1..]), [Some(2), Some(2), None]);
+    }
+
+    #[test]
+    fn other_windows_are_never_taken_for_a_bar() {
+        let none = |all: &[(i32, CGRect)]| {
+            assert!(bars(&[SCREEN], all).iter().all(Option::is_none), "{all:?}");
+        };
+        let page = at(7, 0.0, 122.0, 1440.0, 778.0);
+        // Another app's.
+        none(&[at(8, 0.0, 0.0, 1440.0, 122.0), page]);
+        // Under the menu bar: two usual windows, one above the other.
+        none(&[at(7, 0.0, 30.0, 1440.0, 92.0), page]);
+        // Not as wide, or a hole between them.
+        none(&[at(7, 0.0, 0.0, 700.0, 122.0), page]);
+        none(&[at(7, 0.0, 0.0, 1440.0, 60.0), page]);
+        // Too high for a bar.
+        none(&[
+            at(7, 0.0, 0.0, 1440.0, 400.0),
+            at(7, 0.0, 400.0, 1440.0, 500.0),
+        ]);
+        // One whole window, and nothing at all.
+        none(&[at(7, 0.0, 0.0, 1440.0, 900.0)]);
+        none(&[]);
+    }
+}
+
+#[cfg(test)]
 mod speed {
     use super::*;
 
@@ -748,6 +902,29 @@ mod speed {
                 );
             }
             assert!(!(there && here.contains(&window.number)));
+        }
+    }
+
+    /// Only reads sizes, no titles: `cargo test real_bars -- --ignored --nocapture`
+    #[test]
+    #[ignore = "reads the real window list"]
+    fn real_bars_are_found() {
+        let all = list_with(CGWindowListOption::OptionAll);
+        for (i, of) in bars(&Screens::now().points, &shapes(&all))
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(of) = of {
+                let (bar, page) = (&all[i], &all[of]);
+                println!(
+                    "{}: bar at {}, {} high, of the page at {}, {} high",
+                    bar.app,
+                    bar.area.origin.y,
+                    bar.area.size.height,
+                    page.area.origin.y,
+                    page.area.size.height
+                );
+            }
         }
     }
 
