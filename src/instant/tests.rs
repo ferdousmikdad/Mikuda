@@ -1825,6 +1825,7 @@ fn small_commands_in_other_words_and_bigger_wishes_left_alone() {
         ("give me a 5 minute timer", "timer 5 minutes"),
         ("back to the top", "go to the top"),
         ("exit chrome", "quit chrome"),
+        ("quick chrome", "quit chrome"),
         ("ctrl z", "press ctrl z"),
         ("close this page", "close this tab"),
         ("previous page", "go back"),

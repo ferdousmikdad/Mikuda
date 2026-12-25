@@ -393,7 +393,7 @@ fn window(app: &CFType, listed: &Listed) -> Option<Element> {
         .find(|window| title(window).as_deref() == Some(listed.title.trim()))
         .or_else(|| same.first())
         .cloned()
-        .or_else(|| in_full_screen(all, listed))
+        .or_else(|| in_full_screen(app, all, listed))
 }
 
 /// The same place, but beginning higher: a page with its bars.
@@ -405,14 +405,49 @@ fn holds(window: CGRect, page: CGRect) -> bool {
         && window.origin.y <= page.origin.y
 }
 
+fn full(window: &CFType) -> bool {
+    get(window, "AXFullScreen")
+        .and_then(|yes| yes.downcast_ref::<CFBoolean>().map(CFBoolean::value))
+        == Some(true)
+}
+
+/// Which of these titles is the wanted one: the same, or the only one that
+/// goes on with a dash and the name of its app.
+fn the_one(titles: &[String], wanted: &str) -> Option<usize> {
+    if wanted.is_empty() {
+        return None;
+    }
+    let only = |fits: &dyn Fn(&str) -> bool| {
+        let mut found = (0..titles.len()).filter(|&at| fits(&titles[at]));
+        let first = found.next()?;
+        found.next().is_none().then_some(first)
+    };
+    if titles.iter().any(|title| title == wanted) {
+        return only(&|title| title == wanted);
+    }
+    only(&|title| {
+        title
+            .strip_prefix(wanted)
+            .is_some_and(|rest| rest.starts_with(" - ") || rest.starts_with(" – "))
+    })
+}
+
+/// In full screen a window takes no close and no minimize. Bring it out first.
+fn out_of_full_screen(window: &CFType) {
+    if !full(window) || !set(window, "AXFullScreen", CFBoolean::new(false)) {
+        return;
+    }
+    let until = Instant::now() + SLIDE;
+    while full(window) && Instant::now() < until {
+        thread::sleep(Duration::from_millis(50));
+    }
+    // macOS still slides for a moment after it says so.
+    thread::sleep(Duration::from_millis(700));
+}
+
 /// In full screen the window list has only the page, without its bars, so the
 /// sizes differ. Then it is the one full-screen window that holds the page.
-fn in_full_screen(all: Vec<Element>, listed: &Listed) -> Option<Element> {
-    let full = |window: &Element| {
-        get(window, "AXFullScreen")
-            .and_then(|yes| yes.downcast_ref::<CFBoolean>().map(CFBoolean::value))
-            == Some(true)
-    };
+fn in_full_screen(app: &CFType, all: Vec<Element>, listed: &Listed) -> Option<Element> {
     let title = |window: &Element| get(window, "AXTitle").and_then(|title| text(&title));
     let mut same: Vec<Element> = all
         .into_iter()
@@ -420,9 +455,22 @@ fn in_full_screen(all: Vec<Element>, listed: &Listed) -> Option<Element> {
             full(window) && area_of(window).is_some_and(|area| holds(area, listed.area))
         })
         .collect();
-    // More than one on different screens: only exactly this title.
+    // More than one on different screens: only this title. A browser may add
+    // its own name to it here.
     if same.len() > 1 {
-        same.retain(|window| title(window).as_deref() == Some(listed.title.trim()));
+        let titles: Vec<String> = same
+            .iter()
+            .map(|window| title(window).unwrap_or_default())
+            .collect();
+        if let Some(at) = the_one(&titles, listed.title.trim()) {
+            return Some(same.remove(at));
+        }
+        // The window in front is also the one the app says has the keys.
+        if screen::front().is_none_or(|front| front.id != listed.number.to_string()) {
+            return None;
+        }
+        let keys = get(app, "AXFocusedWindow")?;
+        same.retain(|window| **window == *keys);
     }
     (same.len() == 1).then(|| same.remove(0))
 }
@@ -809,9 +857,15 @@ pub fn act(action: WindowAction, id: &str) -> bool {
                     set(&app, "AXFrontmost", yes);
                     came_forward(id)
                 }
-                WindowAction::Minimize => set(&window, "AXMinimized", yes),
+                WindowAction::Minimize => {
+                    out_of_full_screen(&window);
+                    set(&window, "AXMinimized", yes)
+                }
                 WindowAction::Maximize => fill(&window, &listed),
-                WindowAction::Close => press(&*get(&window, "AXCloseButton")?, "AXPress"),
+                WindowAction::Close => {
+                    out_of_full_screen(&window);
+                    press(&*get(&window, "AXCloseButton")?, "AXPress")
+                }
             })
         };
         done().unwrap_or(false)
@@ -941,6 +995,23 @@ mod tests {
             Some(rect(50.0, 60.0, 50.0, 40.0))
         );
         assert_eq!(overlap(shown, rect(0.0, 100.0, 10.0, 10.0)), None);
+    }
+
+    #[test]
+    fn two_full_screen_windows_are_told_apart_by_title() {
+        let all = |titles: &[&str]| titles.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>();
+        let two = all(&[
+            "Cats - YouTube - Google Chrome - Rahim",
+            "Inbox - Google Chrome",
+        ]);
+        assert_eq!(the_one(&two, "Cats - YouTube"), Some(0));
+        assert_eq!(the_one(&two, "Inbox"), Some(1));
+        assert_eq!(the_one(&two, "Cat"), None);
+        assert_eq!(the_one(&two, ""), None);
+        assert_eq!(the_one(&all(&["Inbox", "Inbox - Mail"]), "Inbox"), Some(0));
+        // Which of two is meant is not known.
+        assert_eq!(the_one(&all(&["Inbox", "Inbox"]), "Inbox"), None);
+        assert_eq!(the_one(&all(&["New - A", "New - B"]), "New"), None);
     }
 
     #[test]

@@ -570,6 +570,10 @@ fn place(words: &str) -> Option<String> {
     {
         return Some(format!("press {words}"));
     }
+    if let Some(what) = words.strip_prefix("reopened ") {
+        let what = format!("reopen {what}");
+        return Some(usual(&what).unwrap_or(what));
+    }
     if words == "open whats app" {
         return Some("open whatsapp".into());
     }
@@ -604,6 +608,7 @@ mod tests {
             ),
             ("wake me at 7 in the morning", "wake me at 7 am"),
             ("take me to youtube", "open youtube"),
+            ("reopened the tab i closed", "reopen tab"),
         ] {
             assert_eq!(usual(said).as_deref(), Some(short), "{said}");
         }

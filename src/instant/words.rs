@@ -1027,7 +1027,12 @@ pub fn parse(text: &str, around: &Around) -> Option<Command> {
         return Some(Command::File(ask));
     }
     let words = usual(words);
-    if let Some(name) = words.strip_prefix("quit ").map(bare_name) {
+    // Whisper writes "quit Calculator" as "Quick Calculator".
+    if let Some(name) = words
+        .strip_prefix("quit ")
+        .or_else(|| words.strip_prefix("quick "))
+        .map(bare_name)
+    {
         // Only an exact name, as for closing.
         let app = window(name, windows)?.app.clone();
         let ids = windows
