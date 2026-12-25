@@ -11,10 +11,10 @@
 <meta property="og:url" content="https://mikuda.ferdousmikdad.com/docs">
 {{head}}
 <div class="docs col">
-<aside aria-label="On this page"><a href="#install">Install</a><a href="#setup">First setup</a><a href="#voice">Voice</a><a href="#commands">Commands</a><a href="#brains">Brains</a><a href="#ways">Ways of working</a><a href="#stop">Stop and confirm</a><a href="#background">Background</a><a href="#more">Memory, jobs, skills</a><a href="#privacy">Privacy</a><a href="#problems">Problems</a><a href="#remove">Remove</a></aside>
+<aside aria-label="On this page"><a href="#install">Install</a><a href="#mac">Install on a Mac</a><a href="#setup">First setup</a><a href="#voice">Voice</a><a href="#commands">Commands</a><a href="#brains">Brains</a><a href="#ways">Ways of working</a><a href="#stop">Stop and confirm</a><a href="#background">Background</a><a href="#more">Memory, jobs, skills</a><a href="#privacy">Privacy</a><a href="#problems">Problems</a><a href="#remove">Remove</a></aside>
 <main id="main">
 <h1>Mikuda docs</h1>
-<p>How to use the Windows beta. The Mac version is early; its install steps are on the <a href="/#questions">download page</a>. Parts marked <span class="tag">Early</span> are built, but not tested enough yet.</p>
+<p>How to use the Windows beta. The Mac version is early; its install steps are under <a href="#mac">Install on a Mac</a>. Parts marked <span class="tag">Early</span> are built, but not tested enough yet.</p>
 
 <h2 id="install">Install</h2>
 <p>You need Windows 10 or 11, 64-bit.</p>
@@ -33,8 +33,17 @@
 <p>To check the file first, run this in PowerShell in your Downloads folder, and compare the result with the SHA-256 on the <a href="/#download">download page</a>:</p>
 <p class="note"><code>Get-FileHash .\Mikuda-Setup.exe</code></p>
 
+<h2 id="mac">Install on a Mac</h2>
+<p>Mikuda is not signed by Apple yet, so macOS stops the first start once. You allow it one time.</p>
+<ol class="pics">
+  <li><div class="pic" aria-hidden="true"><img src="/img/mikuda-idle.png" alt="" width="46" height="46"><i class="to"></i><span class="fold"></span></div><b>Open Mikuda.dmg.</b> Pull Mikuda onto the Applications folder.</li>
+  <li><div class="pic" aria-hidden="true"><span class="ask"><b>“Mikuda” Not Opened</b><em class="on">Done</em><em>Move to Trash</em></span></div><b>Open Mikuda from Applications.</b> macOS stops it. Press <b>Done</b>, not Move to Trash.</li>
+  <li><div class="pic" aria-hidden="true"><span class="ask"><b>Privacy &amp; Security</b><small>“Mikuda” was blocked to protect your Mac.</small><em class="on">Open Anyway</em></span></div><b>Open System Settings, Privacy &amp; Security.</b> Scroll down to Security and press <b>Open Anyway</b>.</li>
+  <li><div class="pic" aria-hidden="true"><img src="/img/mikuda-done.png" alt="" width="64" height="64"></div><b>Say yes once more.</b> Mikuda opens and guides you with its voice.</li>
+</ol>
+
 <h2 id="setup">First setup</h2>
-<p>A short setup opens by itself. You choose a brain, see what is sent, allow the microphone, get the voice, and choose how Mikuda works with you. You can change every answer later in Settings (<kbd>Ctrl</kbd> + <kbd>,</kbd>).</p>
+<p>A short setup opens by itself, and Mikuda tells you with its own voice what to do. It gets its voice, asks for what it needs one by one, lets you try talking, shows how you stop it, and helps you choose a brain. Claude and ChatGPT can be downloaded and connected there with a click. You can close it and go on later, and change every answer in Settings (<kbd>Ctrl</kbd> + <kbd>,</kbd>).</p>
 
 <h2 id="voice">Voice</h2>
 <p>In the voice step, or in Settings, Voice, press <b>Download</b> under “Get the voice”. It is 564 MB: the Whisper speech model, the Kokoro voice and a Voice ID model. On a Mac it is 519 MB, without Voice ID. Every file is checked. Then quit Mikuda from its icon near the clock and open it again.</p>

@@ -49,10 +49,20 @@ codesign --force --timestamp=none --sign "$who" --identifier com.ferdousmikdad.m
 codesign --verify --deep --strict --verbose=2 "$app"
 
 # A disk image with the app and a link to Applications, to drag it there.
-mkdir "$work/disk"
+# Finder lays out its window: Mikuda left, Applications right, and an arrow in
+# the picture behind them. If Finder may not be asked, it is a plain window.
+mkdir -p "$work/disk/.background"
 cp -R "$app" "$work/disk/"
 ln -s /Applications "$work/disk/Applications"
-hdiutil create -volname Mikuda -srcfolder "$work/disk" -ov -format UDZO "$out/Mikuda.dmg"
+cp installer/mac/disk.png "$work/disk/.background/disk.png"
+hdiutil create -volname Mikuda -srcfolder "$work/disk" -ov -format UDRW "$work/open.dmg" >/dev/null
+# In a folder of its own, so a "Mikuda" disk that is open already stays.
+mkdir "$work/mount"
+hdiutil attach "$work/open.dmg" -mountpoint "$work/mount" -noautoopen -noverify >/dev/null
+osascript installer/mac/disk.applescript "$work/mount" || echo "Finder did not lay out the window: it stays plain."
+sync
+hdiutil detach "$work/mount" >/dev/null || { sleep 3; hdiutil detach "$work/mount" -force >/dev/null; }
+hdiutil convert "$work/open.dmg" -format UDZO -ov -o "$out/Mikuda.dmg" >/dev/null
 hash=$(shasum -a 256 "$out/Mikuda.dmg" | cut -d ' ' -f 1)
 echo "$hash  Mikuda.dmg" > "$out/Mikuda.dmg.sha256"
 echo "$out/Mikuda.dmg"
