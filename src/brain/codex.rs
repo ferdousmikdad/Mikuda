@@ -60,6 +60,7 @@ persistence = "none"
 
 pub fn find() -> Option<PathBuf> {
     on_path("codex")
+        .or_else(|| super::get::own_codex(crate::system::current()).filter(|file| file.is_file()))
 }
 
 /// Codex's own home inside Mikuda's folder, with its settings written.

@@ -496,7 +496,7 @@ fn history_saved_steps_and_switches_need_a_real_press() {
 
 #[test]
 fn the_first_setup_keeps_its_answers_and_never_shows_a_key() {
-    let (desk, _, window, asked) = window();
+    let (desk, _, window, _) = window();
     let dir = tempfile::tempdir().unwrap();
     desk.world().folder = Some(dir.path().to_owned());
     let at = |what: &str| format!("/{}/{what}", window.secret);
@@ -516,7 +516,6 @@ fn the_first_setup_keeps_its_answers_and_never_shows_a_key() {
         ("way", "show"),
         ("shared", "screen"),
         ("setup-done", ""),
-        ("first-try", ""),
     ] {
         assert_eq!(window.answer(&post(&at(what), body)).status, 403, "{what}");
     }
@@ -570,9 +569,6 @@ fn the_first_setup_keeps_its_answers_and_never_shows_a_key() {
         "{story:?}"
     );
 
-    assert_eq!(window.answer(&post(&at("first-try"), "")).status, 200);
-    assert_eq!(asked.try_recv().unwrap(), FIRST_TRY_INSTANT);
-    assert!(window.parts.showing.once.load(Ordering::Relaxed));
     assert_eq!(window.answer(&post(&at("setup-done"), "")).status, 200);
     assert_eq!(setup(&window)["done"], true);
     let state: Value = serde_json::from_slice(&window.answer(&get(&at("state"))).body).unwrap();
@@ -606,6 +602,60 @@ fn the_quick_panel_is_the_same_page_made_small() {
     );
     // No inline styles: the page's rules allow only its own.
     assert!(!PAGE.contains(" style=\""));
+}
+
+/// Before macOS lets Mikuda see the user's hands a press cannot be noticed.
+/// Then only what is harmless works, and only in the first setup.
+#[test]
+fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
+    let (desk, _, window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    desk.world().input_allowed = Some(false);
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let status = |what: &str, body: &str| window.answer(&post(&at(what), body)).status;
+    assert_eq!(status("setup-step", "access"), 200);
+    assert_eq!(status("mic-test", "stop"), 200);
+    for (what, body) in [
+        ("ai-get", "codex"),
+        ("ai-connect", "claude-code"),
+        ("practice", "{}"),
+        ("shared", "screen"),
+        ("brain", "claude-code"),
+        ("setup-done", ""),
+        ("ask", "open notepad"),
+        ("private", "off"),
+    ] {
+        assert_eq!(status(what, body), 403, "{what}");
+    }
+    let view = window.answer(&get(&at("setup"))).body;
+    let view: Value = serde_json::from_slice(&view).unwrap();
+    assert_eq!(view["step"], "access");
+    settings::set(&*desk, &[("setup", Some("done".into()))]).unwrap();
+    assert_eq!(status("setup-step", "brain"), 403, "only in the setup");
+}
+
+#[test]
+fn the_guide_speaks_and_its_page_is_whole() {
+    let (_, _, window, _) = window();
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let clip = window.answer(&get(&at("clip/hello?bn=0")));
+    assert_eq!((clip.status, clip.kind), (200, "audio/ogg"));
+    assert_eq!(window.answer(&get(&at("clip/../page"))).status, 404);
+    let page = String::from_utf8(window.page().body).unwrap();
+    assert!(!page.contains("/*GUIDE"), "a part is missing");
+    assert!(page.contains("Which language do you speak?"));
+    // Each thing the guide looks up is in the page.
+    for id in GUIDE
+        .split("$(\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+    {
+        assert!(PAGE.contains(&format!("id=\"{id}\"")), "{id}");
+    }
+    for step in SETUP_STEPS {
+        assert!(GUIDE.contains(&format!("\n    {step}(box)")), "{step}");
+    }
 }
 
 /// Each place in the bar on the left has its own list, and each settings
@@ -1162,7 +1212,9 @@ fn a_page_to_look_at() {
     let dir = tempfile::tempdir().unwrap();
     let (desk, _, mut window, _) = window();
     desk.world().folder = Some(dir.path().to_owned());
-    settings::set(&*desk, &[("setup", Some("done".into()))]).unwrap();
+    if std::env::var_os("LOOK_SETUP").is_none() {
+        settings::set(&*desk, &[("setup", Some("done".into()))]).unwrap();
+    }
     if let Ok(language) = std::env::var("LOOK_LANGUAGE") {
         settings::set(&*desk, &[("language", Some(language))]).unwrap();
     }
@@ -1208,6 +1260,7 @@ fn a_page_to_look_at() {
     story.lead_to(&team_chat(&window, "Orla"), "Gave this to @Orla.");
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
+    window.port = port;
     std::fs::write("/tmp/mikuda-look", format!("{port} {}", window.secret)).unwrap();
     let until = std::time::Instant::now() + Duration::from_secs(90);
     listener.set_nonblocking(true).unwrap();

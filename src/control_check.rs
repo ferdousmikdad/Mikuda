@@ -16,6 +16,18 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// In pixels. A place in points may be one Retina pixel off.
 const CLOSE: i32 = 4;
 const PLACES: [(f32, f32); 2] = [(0.35, 0.45), (0.65, 0.55)];
+/// How long the pointer stays at each place the first time, so that the user
+/// can follow it.
+const STAY: Duration = Duration::from_millis(900);
+
+/// How far the check is, for who shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum At {
+    /// The pointer arrived at this place, counted from 0.
+    Place(usize),
+    /// Now the user's hand must stop it.
+    YourTurn,
+}
 
 pub const PASSED: &str =
     "The control test passed: your hand stops me. I can use this computer now.";
@@ -41,18 +53,28 @@ fn go(guard: &Guard, ticket: Ticket, place: (f32, f32)) -> Result<(), Trouble> {
     Ok(())
 }
 
-fn steps(guard: &Guard, display: &dyn Display, ticket: Ticket) -> Result<(), (bool, Trouble)> {
+fn steps(
+    guard: &Guard,
+    display: &dyn Display,
+    ticket: Ticket,
+    places: &[(f32, f32)],
+    stay: Duration,
+    tell: &dyn Fn(At),
+) -> Result<(), (bool, Trouble)> {
     let first = || -> Result<(), Trouble> {
         display.step("Take your hands off");
         guard.wait_for_hands_off(ticket)?;
-        PLACES
-            .iter()
-            .try_for_each(|place| go(guard, ticket, *place))
+        places.iter().enumerate().try_for_each(|(number, place)| {
+            go(guard, ticket, *place)?;
+            tell(At::Place(number));
+            guard.wait(ticket, stay)
+        })
     };
     first().map_err(|why| (false, why))?;
     display.step("Now move the mouse to stop me");
+    tell(At::YourTurn);
     let until = guard.system().now() + PATIENCE;
-    for place in PLACES.iter().cycle() {
+    for place in places.iter().cycle() {
         if guard.system().now() >= until {
             break;
         }
@@ -63,11 +85,38 @@ fn steps(guard: &Guard, display: &dyn Display, ticket: Ticket) -> Result<(), (bo
 
 /// What to tell the user. Saved only when it passed.
 pub fn run(guard: &Guard, display: &dyn Display) -> Result<&'static str, String> {
+    run_at(guard, display, &PLACES, Duration::ZERO, true, &|_| {})
+}
+
+/// The same over places the user looks at, such as the practice list in the
+/// first setup. With `keep` off nothing is saved: that is only a try.
+pub fn practice(
+    guard: &Guard,
+    display: &dyn Display,
+    places: &[(f32, f32)],
+    keep: bool,
+    tell: &dyn Fn(At),
+) -> Result<&'static str, String> {
+    let on_it = |(x, y): &(f32, f32)| (0.0..=1.0).contains(x) && (0.0..=1.0).contains(y);
+    if !(2..=6).contains(&places.len()) || !places.iter().all(on_it) {
+        return Err("I cannot see the list. Move my window to the middle, and try again.".into());
+    }
+    run_at(guard, display, places, STAY, keep, tell)
+}
+
+fn run_at(
+    guard: &Guard,
+    display: &dyn Display,
+    places: &[(f32, f32)],
+    stay: Duration,
+    keep: bool,
+    tell: &dyn Fn(At),
+) -> Result<&'static str, String> {
     let system = guard.system();
     system.checking_control(true);
     let done = guard.begin(Source::User).map(|ticket| {
         display.title("Control test");
-        let done = steps(guard, display, ticket);
+        let done = steps(guard, display, ticket, places, stay, tell);
         // Read before finishing changes it.
         let state = guard.state();
         guard.finish(ticket);
@@ -76,7 +125,9 @@ pub fn run(guard: &Guard, display: &dyn Display) -> Result<&'static str, String>
     system.checking_control(false);
     match done? {
         (Err((true, Trouble::Ended)), State::Paused) => {
-            settings::set(system, &[("control_checked", Some("true".into()))])?;
+            if keep {
+                settings::set(system, &[("control_checked", Some("true".into()))])?;
+            }
             // What is allowed is asked again.
             system.checking_control(false);
             Ok(PASSED)
@@ -118,6 +169,26 @@ mod tests {
         assert_eq!(run(&guard, &*screen), Ok(PASSED));
         assert_eq!(saved(&desk).as_deref(), Some("true"));
         assert_eq!(guard.state(), State::Paused);
+    }
+
+    #[test]
+    fn the_practice_list_is_the_same_check_over_its_own_places() {
+        let (desk, screen, guard) = rig();
+        let _dir = folder(&desk);
+        let rows = [(0.4, 0.4), (0.4, 0.5), (0.4, 0.6)];
+        let seen = std::cell::RefCell::new(Vec::new());
+        let tell = |at| seen.borrow_mut().push(at);
+        desk.later(ms(16_000), user(Hand::Move { dx: 60, dy: 0 }));
+        assert_eq!(practice(&guard, &*screen, &rows, false, &tell), Ok(PASSED));
+        assert_eq!(saved(&desk), None, "a try saves nothing");
+        assert_eq!(
+            *seen.borrow(),
+            [At::Place(0), At::Place(1), At::Place(2), At::YourTurn]
+        );
+        for wrong in [&rows[..1], &[(0.4, 0.4), (1.4, 0.5)]] {
+            assert!(practice(&guard, &*screen, wrong, true, &tell).is_err());
+        }
+        assert_eq!(saved(&desk), None);
     }
 
     #[test]

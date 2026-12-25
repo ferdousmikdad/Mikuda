@@ -744,7 +744,7 @@ fn open_settings(words: &str) -> Option<Place> {
 }
 
 /// "Call me Boss". Not "call me at five", which is for the brain.
-fn name_said(request: &str) -> Option<String> {
+pub fn name_said(request: &str) -> Option<String> {
     let words = plain(request);
     if ["forget my name", "dont call me by my name"].contains(&words.as_str()) {
         return Some(String::new());

@@ -120,14 +120,12 @@ Your name	তোমার নাম
 Save	জমা রাখো
 Show the file	ফাইলটি দেখাও
 First setup	প্রথম সাজানো
-The six short steps from the first start.	প্রথমবারের ছয়টি ছোট ধাপ।
 Run it again	আবার করো
 Quit Mikuda	মিকুডা বন্ধ করো
 Quit	বন্ধ করো
 Wake word	ডাকার নাম
 Say "Mikuda" to start talking.	কথা শুরু করতে "মিকুডা" বলো।
 Speak answers	উত্তর বলে শোনাও
-Speak replies	উত্তর বলে শোনাও
 Replies are read out loud.	উত্তর পড়ে শোনানো হয়।
 Text to speech	লেখা থেকে কথা
 Speech to text	কথা থেকে লেখা
@@ -153,18 +151,10 @@ Back	পেছনে
 Skip	পরে করব
 Next	পরের ধাপ
 Finish	শেষ
-Give access	অনুমতি দাও
-Mikuda asks your computer for only what it needs, so it can hear you and see that you are there.	মিকুডা শুধু যা দরকার তা-ই চায়, যাতে তোমাকে শুনতে পায় আর বুঝতে পারে তুমি আছো।
 Choose a brain	মস্তিষ্ক বেছে নাও
-The brain understands what you ask. Each one says what it costs, and where your data goes.	তুমি যা বলো মস্তিষ্ক তা বোঝে। প্রতিটির নিচে লেখা আছে খরচ কত, আর তোমার তথ্য কোথায় যায়।
 What is sent	কী পাঠানো হয়
-Exactly what leaves this PC, when, and to whom.	এই কম্পিউটার থেকে কী যায়, কখন, আর কার কাছে।
 Your voice	তোমার কণ্ঠ
-Choose how Mikuda hears you, then tap or hold the talk key and speak.	মিকুডা কীভাবে শুনবে বেছে নাও, তারপর কথা বলার বোতাম চেপে কথা বলো।
-How it works with you	তোমার সাথে যেভাবে কাজ করবে
-Choose how much Mikuda may do. You can stop it at any moment.	মিকুডা কতটা করতে পারবে বেছে নাও। যেকোনো সময় থামাতে পারবে।
 Try it	করে দেখো
-A safe first task that changes nothing on your PC.	নিরাপদ প্রথম কাজ, কম্পিউটারে কিছুই বদলায় না।
 Use my mouse	আমার মাউস ব্যবহার করো
 Mikuda moves the pointer and types while you watch. Touch the mouse and it pauses.	তুমি দেখবে, মিকুডা মাউস চালাবে আর লিখবে। মাউস ছুঁলেই থামবে।
 It points at what it would do on the screen, step by step, and changes nothing.	কী করত তা স্ক্রিনে ধাপে ধাপে দেখায়, কিছুই বদলায় না।
@@ -173,12 +163,7 @@ It works on web pages in its own Chrome window. Your mouse and keyboard stay you
 It answers in words and never uses the computer.	শুধু কথায় উত্তর দেয়, কম্পিউটার ব্যবহার করে না।
 The window in front	সামনের উইন্ডো
 The brain sees the window in front of you, so it can help in any app. Never the windows beside it.	মস্তিষ্ক তোমার সামনের উইন্ডোটি দেখে, তাই যেকোনো অ্যাপে সাহায্য করতে পারে। পাশের উইন্ডো কখনো দেখে না।
-I understand what is sent	কী পাঠানো হয় বুঝেছি
-You cannot skip this step while a cloud brain is chosen.	অনলাইন মস্তিষ্ক বেছে নিলে এই ধাপ বাদ দেওয়া যায় না।
-No brain is chosen, so nothing is sent anywhere. Only instant commands work, on this PC.	কোনো মস্তিষ্ক বাছা হয়নি, তাই কিছুই পাঠানো হয় না। শুধু সহজ আদেশ কাজ করে, এই কম্পিউটারেই।
-The local model runs on this PC. Nothing leaves it: not your words, not your screen.	এই মস্তিষ্ক তোমার কম্পিউটারেই চলে। তোমার কথা বা স্ক্রিন কিছুই বাইরে যায় না।
 Control test	নিয়ন্ত্রণ পরীক্ষা
-Control stays off until this passed. Take your hands off: Mikuda moves only the pointer. When its bar says so, move the mouse to stop it.	এটা পাস না হলে নিয়ন্ত্রণ বন্ধ থাকে। হাত সরাও: মিকুডা শুধু মাউসের তীর নাড়াবে। বারে লেখা এলে মাউস নেড়ে থামাও।
 Microphone	মাইক্রোফোন
 Talk key	কথা বলার বোতাম
 Change	বদলাও
@@ -191,8 +176,6 @@ Remove	সরাও
 Private mode	গোপন মোড
 The screen and voice never leave this PC. Only the local model and instant commands work.	স্ক্রিন আর কণ্ঠ কখনো এই কম্পিউটারের বাইরে যায় না। শুধু নিজের মস্তিষ্ক আর সহজ আদেশ কাজ করে।
 Run it	চালাও
-The answer appears here.	উত্তর এখানে আসবে।
-Every answer here can be changed later in Settings.	এখানের সব উত্তর পরে সেটিংসে বদলানো যায়।
 Lines	কথাগুলো
 No lines yet.	এখনো কিছু নেই।
 This or this?	এটা, না এটা?
@@ -393,3 +376,115 @@ to see what you can press.	কী কী চাপা যায় তা দে
 works on web pages in Mikuda's own Chrome window while your mouse and keyboard stay free.	মিকুডার নিজের ক্রোম জানালায় কাজ করে, তোমার মাউস ও কিবোর্ড খালি থাকে।
 answers in words and never looks at the screen. All are beside the message box.	কথায় উত্তর দেয়, স্ক্রিন কখনো দেখে না। সব লেখার ঘরের পাশেই আছে।
 searches your tasks, saved steps and every command.	তোমার কাজ, জমা ধাপ আর সব আদেশ খোঁজে।
+Hi, I'm Mikuda. I live on your computer, and I help you with your work. Which language do you speak?	হাই, আমি মিকুডা। আমি তোমার কম্পিউটারে থাকি, আর তোমার কাজে সাহায্য করি। তুমি কোন ভাষায় কথা বলো?
+First, I need my ears and my voice. They are free, and they stay on your computer. Press Download.	আগে আমার কান আর কণ্ঠ দরকার। এগুলো ফ্রি, আর তোমার কম্পিউটারেই থাকে। নামাও চাপো।
+They are on the way. We can go on while they download.	ওগুলো আসছে। ততক্ষণে আমরা এগিয়ে যেতে পারি।
+Now, let me hear you. Press Allow, and say yes to your computer.	এবার আমাকে তোমার কথা শুনতে দাও। অনুমতি চাপো, তারপর কম্পিউটারকে হ্যাঁ বলো।
+To help you, I need the mouse and the keys. Press Open. Find Mikuda in the list, and turn it on.	তোমাকে সাহায্য করতে আমার মাউস আর কিবোর্ড লাগবে। খোলো চাপো। তালিকায় মিকুডা খুঁজে চালু করো।
+Let me see your hands too, so I stop when you move. Turn on Mikuda in this list.	তোমার হাতও আমাকে বুঝতে দাও, যাতে তুমি নড়লেই আমি থামি। এই তালিকায় মিকুডা চালু করো।
+And the last one. Let me see the screen, so I know what you are working on. Turn on Mikuda here.	আর এটাই শেষ। আমাকে স্ক্রিন দেখতে দাও, যাতে বুঝি তুমি কী করছ। এখানে মিকুডা চালু করো।
+Thank you! I must start again now. I will be right back, at this same place.	ধন্যবাদ! এখন আমাকে আবার চালু হতে হবে। এখনই ফিরে আসছি, ঠিক এই জায়গায়।
+Can I hear you? Say anything, and watch the bars.	তোমার কথা কি শুনতে পাচ্ছি? কিছু একটা বলো, আর দাগগুলো দেখো।
+I hear you well.	তোমার কথা ভালোই শুনছি।
+This is how you talk to me. Hold these keys, tell me your name, and let go.	আমার সাথে এভাবে কথা বলো। এই বোতামগুলো চেপে ধরো, তোমার নাম বলো, তারপর ছেড়ে দাও।
+Now ask me something small. Hold the keys, and say: what time is it?	এবার ছোট কিছু জিজ্ঞেস করো। বোতামগুলো চেপে ধরে বলো: কয়টা বাজে?
+I can use your computer too. Press Start, take your hands off, and watch the pointer.	আমি তোমার কম্পিউটারও চালাতে পারি। শুরু চাপো, হাত সরাও, আর পয়েন্টার দেখো।
+Now move your mouse. That always stops me.	এবার তোমার মাউস নাড়াও। এতে আমি সব সময় থেমে যাই।
+See? You are always the boss.	দেখলে? সব সময় তুমিই বস।
+For bigger work I need a bigger brain. Pick one. You can also do this later.	বড় কাজের জন্য আমার বড় মস্তিষ্ক লাগবে। একটা বেছে নাও। এটা পরেও করতে পারো।
+Before we start, this is what leaves your computer, and when.	শুরুর আগে দেখে নাও, তোমার কম্পিউটার থেকে কী যায়, আর কখন যায়।
+You are ready. What shall we do first?	তুমি তৈরি। প্রথমে কী করব?
+Turn on Mikuda in this list	এই তালিকায় মিকুডা চালু করো
+Welcome	স্বাগতম
+My ears and my voice	আমার কান আর কণ্ঠ
+Let me help you	আমাকে সাহায্য করতে দাও
+Can I hear you?	শুনতে পাচ্ছি কি?
+Talk to me	আমার সাথে কথা বলো
+Ask me something	কিছু জিজ্ঞেস করো
+I can use your computer	আমি তোমার কম্পিউটার চালাতে পারি
+You are ready	তুমি তৈরি
+Only a try: nothing is changed	শুধু মহড়া: কিছুই বদলায় না
+Sound off	শব্দ বন্ধ
+Sound on	শব্দ চালু
+Continue	এগিয়ে যাও
+Later	পরে
+Try again	আবার চেষ্টা করো
+Allow	অনুমতি দাও
+Start	শুরু
+Start again	আবার চালু হও
+One moment…	একটু দাঁড়াও…
+About three minutes. You can close this and go on later.	প্রায় তিন মিনিট লাগবে। বন্ধ করে পরেও এগোতে পারো।
+Hearing and voice	কান আর কণ্ঠ
+Hearing	কান
+Free. They stay on this computer, and every file is checked.	ফ্রি। এগুলো এই কম্পিউটারেই থাকে, আর প্রতিটি ফাইল যাচাই করা হয়।
+Continue while it downloads	নামতে থাকুক, এগিয়ে যাও
+Less than a minute left	এক মিনিটেরও কম বাকি
+About {} min left	আর প্রায় {} মিনিট
+Getting my voice	আমার কণ্ঠ আসছে
+My voice is here	আমার কণ্ঠ এসে গেছে
+So I can hear you. Your voice becomes text on this computer.	যাতে তোমার কথা শুনতে পাই। তোমার কথা এই কম্পিউটারেই লেখা হয়ে যায়।
+So I can click, type, and read the names of buttons.	যাতে ক্লিক করতে, লিখতে আর বোতামের নাম পড়তে পারি।
+So I see your hands, and stop when you move.	যাতে তোমার হাত বুঝি, আর তুমি নড়লেই থামি।
+So I see what you work on. I record no video.	যাতে দেখি তুমি কী করছ। আমি কোনো ভিডিও রাখি না।
+Is it on in the list, and still nothing happens? Take Mikuda out of the list with the minus button, then press Open again.	তালিকায় চালু আছে, তবু কিছু হচ্ছে না? মাইনাস বোতামে মিকুডাকে তালিকা থেকে সরাও, তারপর আবার খোলো চাপো।
+It is on already	এটা চালুই আছে
+Your computer tells me what you allowed only when I start again. It takes a few seconds.	তুমি কী অনুমতি দিলে, আবার চালু হলে তবেই কম্পিউটার আমাকে জানায়। কয়েক সেকেন্ড লাগবে।
+I will be right back…	এখনই ফিরে আসছি…
+Say: hello Mikuda	বলো: হ্যালো মিকুডা
+The usual microphone	সাধারণ মাইক্রোফোন
+No bars? Choose another microphone.	দাগ নড়ছে না? অন্য মাইক্রোফোন বেছে নাও।
+I heard nothing yet.	এখনো কিছু শুনিনি।
+I cannot open the microphone.	মাইক্রোফোন খুলতে পারছি না।
+Listen again	আবার শোনো
+Hold both keys, speak, and let go.	বোতামগুলো চেপে ধরো, বলো, তারপর ছেড়ে দাও।
+I am listening…	শুনছি…
+Did I write it right?	নামটা ঠিক লিখেছি?
+I hear you! And what is your name?	শুনতে পাচ্ছি! তোমার নাম কী?
+I hear you! You can write your name below.	শুনতে পাচ্ছি! নিচে তোমার নাম লিখতে পারো।
+I heard you well! For that I need a bigger brain. We choose one soon.	ভালোই শুনেছি! ওটার জন্য আমার বড় মস্তিষ্ক লাগবে। একটু পরেই একটা বেছে নেব।
+This needs no AI and no internet.	এতে কোনো AI বা ইন্টারনেট লাগে না।
+Look at the list	তালিকাটা দেখি
+Move to the next line	পরের লাইনে যাই
+Stop when you say so	তুমি বললেই থামি
+Watch the pointer	পয়েন্টার দেখো
+Move your mouse now!	এখন তোমার মাউস নাড়াও!
+Press Esc twice, and I stop at once, from anywhere.	দুবার Esc চাপো, যেকোনো জায়গা থেকে আমি সাথে সাথে থামব।
+Before I send, pay or delete, I ask. Only your own click is a yes.	পাঠানো, টাকা দেওয়া বা মোছার আগে আমি জিজ্ঞেস করি। শুধু তোমার নিজের ক্লিকই হ্যাঁ।
+You moved too early. Start the test again, and wait until I ask.	একটু আগেই নড়ে গেছ। আবার শুরু করো, আর আমি বলা পর্যন্ত অপেক্ষা করো।
+I did not notice your hand, so control stays off. Start the test again.	তোমার হাত বুঝতে পারিনি, তাই নিয়ন্ত্রণ বন্ধ থাকল। আবার শুরু করো।
+Uses your Claude plan. Very good at long work.	তোমার Claude প্ল্যান লাগে। লম্বা কাজে খুব ভালো।
+Uses your ChatGPT plan.	তোমার ChatGPT প্ল্যান লাগে।
+A free amount each day, with a key from Google.	প্রতিদিন কিছুটা ফ্রি, Google-এর একটা চাবি লাগে।
+Free, on this computer	ফ্রি, এই কম্পিউটারে
+Nothing leaves this computer. Slower, and for simple work.	এই কম্পিউটার থেকে কিছুই যায় না। ধীর, আর সহজ কাজের জন্য।
+More	আরও
+OpenRouter, DeepSeek, Command Code, or your own server.	OpenRouter, DeepSeek, Command Code, বা তোমার নিজের সার্ভার।
+Open Settings	সেটিংস খোলো
+Settings are not part of the try.	মহড়ায় সেটিংস নেই।
+Downloading…	নামছে…
+Downloaded	নেমে গেছে
+Connected	যুক্ত হয়েছে
+Waiting…	অপেক্ষা করছি…
+Waiting for your browser	তোমার ব্রাউজারের অপেক্ষায়
+Sign in on the page that opened, then come back here. I never see your password.	যে পাতা খুলেছে সেখানে সাইন ইন করো, তারপর এখানে ফিরে এসো। তোমার পাসওয়ার্ড আমি কখনো দেখি না।
+Make a free key at aistudio.google.com, and paste it here. Google may learn from what you send on the free amount.	aistudio.google.com-এ একটা ফ্রি চাবি বানাও, আর এখানে বসাও। ফ্রি ব্যবহারে তুমি যা পাঠাও, তা থেকে Google শিখতে পারে।
+What	কী
+When	কখন
+To whom	কার কাছে
+Never	কখনো না
+Only while a task you asked for runs. Nothing is sent between tasks.	শুধু তোমার দেওয়া কাজ চলার সময়। কাজের মাঝখানে কিছু পাঠানো হয় না।
+Your voice: it becomes text on this computer first. Your history, saved steps, settings and keys.	তোমার কণ্ঠ: আগে এই কম্পিউটারেই লেখা হয়ে যায়। তোমার ইতিহাস, রাখা ধাপ, সেটিংস আর চাবি।
+Your request, and pictures and text of the window in front, go to Anthropic.	তোমার অনুরোধ, আর সামনের উইন্ডোর ছবি ও লেখা Anthropic-এর কাছে যায়।
+Your request, and pictures and text of the window in front, go to OpenAI.	তোমার অনুরোধ, আর সামনের উইন্ডোর ছবি ও লেখা OpenAI-এর কাছে যায়।
+I understand	বুঝেছি
+Open the calculator	ক্যালকুলেটর খোলো
+Remind me in 10 minutes to drink water	১০ মিনিট পর পানি খেতে মনে করিয়ে দিও
+Show me how to make the text on my screen bigger	স্ক্রিনের লেখা কীভাবে বড় করব দেখাও
+What day is it?	আজ কী বার?
+End the try	মহড়া শেষ করো
+My voice is still on its way. You can write to me until it is here.	আমার কণ্ঠ এখনো আসছে। ততক্ষণ আমাকে লিখতে পারো।
+My voice is here: try it now	আমার কণ্ঠ এসে গেছে: এখনই দেখো
+The short steps from the first start.	প্রথমবারের ছোট ধাপগুলো।
+Try as a new user	নতুন মানুষের মতো দেখো
+See and hear the first start as someone new does. Downloads and sign-ins are pretend, and nothing is changed.	নতুন কেউ প্রথমবার যেমন দেখে ও শোনে, তেমন দেখো। ডাউনলোড আর সাইন ইন সাজানো, কিছুই বদলায় না।
+Touch the mouse or a key, and I pause.	মাউস বা কোনো বোতাম ছুঁলেই আমি থামি।

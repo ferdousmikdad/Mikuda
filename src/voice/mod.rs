@@ -389,7 +389,9 @@ impl Voice {
 
     /// Follow the switches of the app window.
     fn switch(&mut self) {
-        let wake = self.switches.wake.load(Ordering::Relaxed);
+        // The first setup says "Mikuda" out loud itself.
+        let wake = self.switches.wake.load(Ordering::Relaxed)
+            && !crate::window::guide::is_open(self.system.now());
         if wake != self.wake {
             self.wake = wake;
             if wake {

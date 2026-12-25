@@ -162,29 +162,42 @@ A small card that opens from the character or the tray icon, about 380 wide. Fro
 
 **Show only steps Mikuda really knows.** Never invent coming steps. Write steps in plain words: "Clicked the search box", not "click 0.4 0.2".
 
-## 8. First setup (phase 9)
+## 8. First setup (phase 9, made new in phase 28)
 
-One window, about 900 × 720. At the top a picture band with our cloud, then small marks showing which of 6 steps this is, a big title, one sentence, the content, and Back, Skip and the main button at the bottom. Draw our own scenes with the character; a good idea is the character doing what the step is about.
+It fills Mikuda's window and shows **one thing at a time**: the character, a title, one sentence, the thing itself, and one big button. **Mikuda says the sentence out loud**, and it is always written too. Code: `src/window/guide.rs`, `guide.js` and `guide.css`; the page puts them in.
 
-| Step | It must explain | The user can |
-|---|---|---|
-| 1. Give access | Only what Mikuda needs: the microphone, and on Mac also Input Monitoring so it can tell your hands from its own | Open the right settings page, see "allowed" or "not yet" |
-| 2. Choose a brain | Each card says in one line what it is, what it costs, and **where data goes**. Shows whether you are signed in | Pick one, check again |
-| 3. What is sent | In plain words: what leaves this PC, when, and to whom. For a local model: nothing | Share the whole screen or one app. **Cannot be skipped** before a cloud brain |
-| 4. Voice | Hold the keys and talk. The words stay on this PC | Change the key, speak replies on or off, choose the voice, hear a test |
-| 5. How it works with you | The ways of working, Esc twice to stop, and what it asks about first | Choose one, turn on private mode |
-| 6. Try it | A safe first task that changes nothing | Run it, or finish |
+| Screen | What happens |
+|---|---|
+| 1. Hello | English or বাংলা |
+| 2. Ears and voice | Download, with a bar for the voice and one for hearing, MB of MB, and the time left. It goes on while the user goes on, then small at the bottom |
+| 3. Access | One permission at a time, with why. The next comes by itself. Words and an arrow stand beside the system's settings window. At the end Mikuda starts again once and comes back here |
+| 4. Microphone | Bars that move with the voice. Only the loudness is measured; no sound is kept |
+| 5. Talk | Hold the talk key and say your name. Mikuda greets you with it; it can be corrected |
+| 6. Ask | "What time is it?", with no AI |
+| 7. Hands | The pointer goes down a small list; the user's own mouse stops it. **This is the control test** (`safety.md`) |
+| 8. Brain | Claude, ChatGPT, Gemini, a free one on this computer, or more. One button: Download, then Connect, then Continue. "Later" is always there |
+| 9. What is sent | Only for a cloud brain, and then it **cannot be skipped** |
+| 10. Ready | Three first tasks to click |
 
-- The answers can be changed later in settings.
-- Write all sentences new, short and friendly.
+- **Order:** what is here already is left out. Talk and Ask wait until the voice is here, so they may come after the brain.
+- **Going on:** closed or started again in the middle, it opens at the same screen (`setup_step`), and the voice download goes on where it was.
+- **Try as a new user** (Settings, General): the same screens with pretend downloads, permissions and sign-ins. It changes no setting, and the practice list counts for nothing. The microphone, the talking and the pointer are real.
+- Private mode and the ways of working are in Settings. The usual way is "Use my mouse".
 
-**Built in phase 9:** a sheet over the main window, not a window of its own, in the same glass style as Settings. It opens by itself until it is finished once, and again from Settings or Ctrl+K. The band draws our character, in the mood of the step, beside a drawing of what the step is about. Step 2 has "one app only" as "coming later": only the whole screen can be shared yet. Step 5 offers "Use my mouse", "Show only" and "Answer only"; Guide and Background say "later". Step 6 runs its first try in show only, once, and offers "Start with Windows".
+**The guide's voice:** 18 short sentences, in `LINES` in `guide.rs`. In English they are recorded with Mikuda's own voice (Kokoro, Apache 2.0) and come with the program (320 KB), as it must speak before any download. In Bangla a Mac's own voice says them, live; its recordings may not be given away. Without such a voice they are only written. After a change of a sentence:
+
+```
+MIKUDA_GUIDE=/tmp/guide MIKUDA_PROGRAM=target/debug/mikuda cargo test the_guides_voice_is_recorded -- --ignored
+ffmpeg -channel_layout mono -i X.wav -af "loudnorm=I=-18:TP=-2,aformat=channel_layouts=mono" -ar 48000 -c:a libopus -b:a 32k -application voip assets/guide/X.ogg
+```
+
+The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 
 **Show only (small part, phase 9):** instant commands that act say they did not; a brain gets no hands and is asked to say, in a few numbered steps, what it would do. It is also the third choice beside the message box.
 
-**Show only and Guide (phase 11a):** beside the message box are now Do it, Show only, Guide and Answer only, and the same four are in step 5 and Ctrl+K. Background joined them in phase 11e. Show only and Guide point on the screen (section 4); see `plans/features.md` section 5.
+**Show only and Guide (phase 11a):** beside the message box are now Do it, Show only, Guide and Answer only, and the same four are in Ctrl+K. Background joined them in phase 11e. Show only and Guide point on the screen (section 4); see `plans/features.md` section 5.
 
-**Background (phase 11e):** a fifth way, between Guide and Answer only, also in step 5 and Ctrl+K. Settings has a part "Background" with whether the add-on is connected, the steps to add it, and why Chrome warns. In the quick panel the five ways have their own row above the message. While it works, the bar says "site · step", and our cursor is not shown, as there is nothing of it on the user's screen.
+**Background (phase 11e):** a fifth way, between Guide and Answer only, also in Ctrl+K. Settings has a part "Background" with whether the add-on is connected, the steps to add it, and why Chrome warns. In the quick panel the five ways have their own row above the message. While it works, the bar says "site · step", and our cursor is not shown, as there is nothing of it on the user's screen.
 
 ## 9. How to test
 

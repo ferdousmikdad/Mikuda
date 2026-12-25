@@ -437,7 +437,7 @@ impl System for Mac {
         } else if !allowed::input() {
             page("Input Monitoring")
         } else if self.control_checked() != Some(true) {
-            Some("First do the short test in my setup, under Give access.".into())
+            Some("First do the short test in my setup: Settings, First setup, Run it again.".into())
         } else if !watch::hand_seen() {
             Some("Move your mouse a little, then ask me again.".into())
         } else {
@@ -465,6 +465,35 @@ impl System for Mac {
 
     fn video_tool(&self) -> Option<&'static str> {
         Some("yt-dlp_macos")
+    }
+
+    fn ai_build(&self) -> Option<crate::brain::get::Build> {
+        Some(if cfg!(target_arch = "aarch64") {
+            crate::brain::get::Build {
+                claude: "darwin-arm64",
+                codex: "aarch64-apple-darwin",
+            }
+        } else {
+            crate::brain::get::Build {
+                claude: "darwin-x64",
+                codex: "x86_64-apple-darwin",
+            }
+        })
+    }
+
+    fn signed_by(&self, file: &std::path::Path, maker: &str) -> Result<(), String> {
+        let rule = format!("=anchor apple generic and certificate leaf[subject.OU] = \"{maker}\"");
+        let right = std::process::Command::new("/usr/bin/codesign")
+            .args(["--verify", "--strict", "-R", &rule])
+            .arg(file)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        right
+            .then_some(())
+            .ok_or("Its maker's signature is not right, so I do not use it.".into())
     }
 
     fn make_runnable(&self, file: &std::path::Path) -> Result<(), String> {
@@ -539,6 +568,12 @@ impl System for Mac {
     /// ones wait for them, and a sentence took 9 s instead of 0.6 s.
     fn quick_cores(&self) -> usize {
         sound::quick_cores().unwrap_or(4)
+    }
+
+    fn settings_in_front(&self) -> Option<Rect> {
+        allowed::settings_are_in_front()
+            .then(screen::front)?
+            .map(|front| front.area)
     }
 
     fn microphone_allowed(&self) -> Option<bool> {

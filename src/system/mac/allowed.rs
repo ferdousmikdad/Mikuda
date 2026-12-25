@@ -33,6 +33,15 @@ pub fn input() -> bool {
     CGPreflightListenEventAccess()
 }
 
+pub fn settings_are_in_front() -> bool {
+    use objc2_app_kit::NSWorkspace;
+    objc2::rc::autoreleasepool(|_| {
+        let app = NSWorkspace::sharedWorkspace().frontmostApplication();
+        app.and_then(|app| app.bundleIdentifier())
+            .is_some_and(|id| id.to_string() == "com.apple.systempreferences")
+    })
+}
+
 /// No shell: a fixed address given to `open`.
 fn page(name: &str) -> Result<(), String> {
     let opened = Command::new("/usr/bin/open")

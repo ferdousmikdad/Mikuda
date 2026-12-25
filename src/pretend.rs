@@ -148,6 +148,8 @@ pub struct World {
     pub secrets: Vec<(String, String)>,
     pub starts_with_system: bool,
     pub microphone_allowed: Option<bool>,
+    /// Whether it may see the user's hands.
+    pub input_allowed: Option<bool>,
     pub opened_microphone_settings: u32,
     /// Another app plays sound.
     pub others_playing: bool,
@@ -309,6 +311,7 @@ impl Pretend {
             secrets: Vec::new(),
             starts_with_system: false,
             microphone_allowed: Some(true),
+            input_allowed: None,
             opened_microphone_settings: 0,
             others_playing: false,
             now_playing: None,
@@ -813,6 +816,10 @@ impl System for Pretend {
     fn start_with_system(&self, on: bool) -> Result<(), String> {
         self.world().starts_with_system = on;
         Ok(())
+    }
+
+    fn input_allowed(&self) -> Option<bool> {
+        self.world().input_allowed
     }
 
     fn microphone_allowed(&self) -> Option<bool> {

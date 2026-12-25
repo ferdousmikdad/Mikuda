@@ -535,3 +535,18 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 390 | Type "kota baje", "chrome kholo", "awaj komao" | Each is done at once | ⬜ |
 | 391 | Say it in other words: "skip song", "it is too loud", "give me a 5 minute timer", "change the volume to 30", "take me to YouTube", "open whats app" | Each does the same as the short command, with no AI | ⬜ partly on Mac: time, battery, timer, by voice |
 | 392 | In Banglish: "Figma ta ektu kholo toh", "notun ekta tab kholo", "sound ta mute koro" | Done at once. A longer wish, such as "Rafi er mail ta search koro", goes to the brain and never to a web search | ⬜ |
+| 393 | Settings, General, "Try as a new user": go through all screens with the sound on | Mikuda says each sentence; downloads and sign-ins look real; at the end nothing is changed | ⬜ |
+| 394 | In the try: hold Option + Space, say your name; then ask the time | It greets you by name, then says the time. Your name in Settings is the same as before | ⬜ |
+| 395 | In the try: press Start on the practice list, hands off, then move the mouse when asked | The pointer stops at each line, and stops at once when you move | ⬜ |
+| 396 | In the try: choose বাংলা | All screens and the voice are in Bangla; after the try the language is as before | ⬜ |
+| 397 | In the try: say nothing at the microphone, then speak | The bars move only when you speak, and it goes on by itself | ⬜ |
+| 398 | New Mac user: open the disk image | Mikuda's face, an arrow and the Applications folder; Mikuda can be pulled over | ⬜ |
+| 399 | New Mac user: first start, choose the language, press Download, then Continue while it downloads | Both bars move with MB and time left; the small bar stays at the bottom | ⬜ |
+| 400 | New Mac user: allow all four, one by one | The next one comes by itself; blue words and an arrow stand beside System Settings; Mikuda starts again once and goes on at the same place | ⬜ |
+| 401 | New Mac user: turn the internet off during the download, then on, and press Try again | It says why it stopped, then goes on where it was | ⬜ |
+| 402 | New Mac user: the real practice list | Afterwards "open calculator" and clicking work: the control test counts | ⬜ |
+| 403 | New Mac user without Claude: Download, Connect, sign in in the browser | It says Connected, and Continue leads to What is sent | ⬜ |
+| 404 | New Mac user without Codex: the same with ChatGPT | The same | ⬜ |
+| 405 | Close Mikuda in the middle of the setup and open it again | It goes on at the same screen | ⬜ |
+| 406 | Finish the setup with a click on "Open the calculator" | The calculator opens | ⬜ |
+| 407 | Windows: the first setup from start to end | The same screens, without the Mac's permissions | ⬜ |

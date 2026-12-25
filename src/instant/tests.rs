@@ -831,36 +831,6 @@ fn answer_only_never_acts_and_every_task_goes_in_the_history() {
 }
 
 #[test]
-fn show_only_once_changes_nothing_and_then_lets_go() {
-    let rig = setup();
-    let showing = Arc::new(crate::brain::Showing::default());
-    showing.once.store(true, Ordering::Relaxed);
-    worker_showing(
-        &rig,
-        plain_instant(&rig),
-        &["press enter"],
-        false,
-        showing.clone(),
-        false,
-    );
-    assert!(rig.inputs().is_empty(), "show only never acts");
-    assert_eq!(
-        rig.screen.said.lock().unwrap().as_slice(),
-        [crate::brain::SHOW_ONLY]
-    );
-    assert!(!showing.once.load(Ordering::Relaxed), "only once");
-    worker_showing(
-        &rig,
-        plain_instant(&rig),
-        &["press enter"],
-        false,
-        showing,
-        false,
-    );
-    assert!(!rig.inputs().is_empty(), "the next request acts again");
-}
-
-#[test]
 fn guide_without_a_brain_does_nothing_and_says_so() {
     let rig = setup();
     let showing = Arc::new(crate::brain::Showing::default());

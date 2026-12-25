@@ -19,7 +19,7 @@ Phase N5. Everything runs on this PC, unless the user chooses Sarvam for Bangla 
 
 Switches: wake word on or off, speak replies on or off, girl or boy voice, only answer to my voice (section 9). Follow-ups need the wake word switched on.
 
-**Get the voice** (`src/voice/pack.rs`): one click in the setup or Settings > Voice gets every missing file from GitHub and Hugging Face, 564 MB in all (on a Mac 519 MB with the English speech model). Each has a fixed size and SHA-256 in the program, and only the files named there are unpacked, never `espeak-ng-data` (GPL). Nothing is downloaded without the click.
+**Get the voice** (`src/voice/pack.rs`): one click in the setup or Settings > Voice gets every missing file from GitHub and Hugging Face, 564 MB in all (on a Mac 519 MB with the English speech model). Each has a fixed size and SHA-256 in the program, and only the files named there are unpacked, never `espeak-ng-data` (GPL). Nothing is downloaded without the click. A download that broke off goes on where it was, also after a restart; Stop throws it away.
 
 ## 2. Microphone
 
@@ -54,7 +54,7 @@ Switches: wake word on or off, speak replies on or off, girl or boy voice, only 
 
 ### 4a. Choosing the model (2026-12-19)
 
-Settings > Voice > Speech to text, and the setup's voice step. Code: `src/voice/models.rs`, `src/voice/sarvam.rs`.
+Settings > Voice > Speech to text. Code: `src/voice/models.rs`, `src/voice/sarvam.rs`.
 
 | Choice | File | Size | Note |
 |---|---|---|---|

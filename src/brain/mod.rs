@@ -6,6 +6,7 @@ pub mod claude_code;
 pub mod codex;
 mod days;
 mod figma;
+pub mod get;
 mod learning;
 pub mod link;
 pub mod live;
@@ -52,8 +53,11 @@ use crate::{
     setting_words, settings,
     skills::Skills,
     system::System,
-    web,
-    window::story::{Story, Who},
+    tongue, web,
+    window::{
+        guide,
+        story::{Story, Who},
+    },
 };
 use claude_code::ClaudeCode;
 use codex::Codex;
@@ -674,8 +678,6 @@ pub struct Worker {
 pub struct Showing {
     /// Show only, chosen by the user, for every request.
     pub always: AtomicBool,
-    /// Show only for the next request: the first try in the setup.
-    pub once: AtomicBool,
     /// Guide, chosen by the user, for every request.
     pub guide: AtomicBool,
     /// Show only, for the request being done now.
@@ -1144,6 +1146,46 @@ impl Worker {
         instant.ends();
     }
 
+    /// The first setup teaches talking: what is said there is answered by the
+    /// lesson and does no work. True when it was.
+    fn in_lesson(&self, request: &str) -> bool {
+        let Some(teaching) = guide::teaching(self.system.now()) else {
+            return false;
+        };
+        self.story.add(Who::You, request, None);
+        let said = match teaching.lesson {
+            guide::Lesson::Talk => match guide::name_in(request) {
+                Some(name) => {
+                    let kept = teaching.only_a_try
+                        || crate::life::manner::set_name(&*self.system, &name).is_ok();
+                    if kept {
+                        format!("Hi, {}! Nice to meet you.", tongue::own(&name))
+                    } else {
+                        "I hear you! You can write your name below.".into()
+                    }
+                }
+                None => "I hear you! And what is your name?".into(),
+            },
+            guide::Lesson::Ask => match self.system.local_time() {
+                Some(now) if guide::asks_time(request) => {
+                    format!("It is {}.", crate::life::when::say_time(now / 60))
+                }
+                _ => "I heard you well! For that I need a bigger brain. We choose one soon.".into(),
+            },
+        };
+        let bangla = tongue::chosen(&*self.system) || instant::bangla::is_bangla(request);
+        let said = match tongue::bangla(&said) {
+            Some(whole) if bangla => whole.to_owned(),
+            _ if bangla && teaching.lesson == guide::Lesson::Ask => instant::bangla::answer(&said),
+            _ => tongue::finish(&said, bangla),
+        };
+        let display = self.service.display();
+        display.say(&said);
+        display.finished();
+        self.story.add(Who::Mikuda, &said, None);
+        true
+    }
+
     /// The task is done. Go back if the request asked for it.
     fn come_back(&self, ticket: Ticket) {
         if let Some(instant) = &self.instant {
@@ -1243,6 +1285,9 @@ impl Worker {
             display.problem(memory::SECRET_SAID);
             return;
         }
+        if self.in_lesson(request) {
+            return;
+        }
         if !kept.do_it
             && !kept.repeat_once
             && !kept.only_work()
@@ -1250,9 +1295,8 @@ impl Worker {
         {
             return;
         }
-        let once = !kept.only_work() && self.showing.once.swap(false, Ordering::Relaxed);
         let lesson = !kept.only_work() && self.is_lesson(kept, request);
-        let show = !kept.do_it && (once || lesson || self.showing.always.load(Ordering::Relaxed));
+        let show = !kept.do_it && (lesson || self.showing.always.load(Ordering::Relaxed));
         self.showing.now.store(show, Ordering::Relaxed);
         let guide = !show && !kept.do_it && self.showing.guide.load(Ordering::Relaxed);
         self.showing.guiding.store(guide, Ordering::Relaxed);

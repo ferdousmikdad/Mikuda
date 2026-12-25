@@ -8,6 +8,7 @@
 //! works without one.
 
 mod about;
+pub mod guide;
 pub mod story;
 
 use std::{
@@ -27,7 +28,11 @@ use serde_json::{Value, json};
 use tiny_skia::{Color, Pixmap};
 
 use crate::{
-    brain::{self, Choice, Showing, link, local_files},
+    brain::{
+        self, Choice, Showing,
+        get::{self, Ai},
+        link, local_files,
+    },
     character::{
         art::Head,
         face::{Face, Mood, character},
@@ -75,6 +80,9 @@ const QUIET: Duration = Duration::from_secs(120);
 /// The longest side of the screen picture.
 const SCREEN: u32 = 960;
 const PAGE: &str = include_str!("page.html");
+/// The first setup, in files of its own: put into the page.
+const GUIDE: &str = include_str!("guide.js");
+const GUIDE_LOOK: &str = include_str!("guide.css");
 /// The looks the page may have.
 /// The most Watch mode lines the window shows.
 const WATCH_SHOWN: usize = 200;
@@ -87,11 +95,6 @@ const VOICE_TEST: &str = "Hi, I am Mikuda. This is how I sound.";
 /// Told once, when Background is chosen for the first time.
 const FIRST_BACKGROUND: &str = "Background: I work in my own Chrome window. Your mouse stays \
                                 yours. Stop is always on the bar.";
-/// The first try in the setup with a brain: it looks and says what it would
-/// do, and changes nothing.
-const FIRST_TRY: &str = "Show me how you would open Notepad and write a short shopping list.";
-/// The first try with no brain: an instant command that changes nothing.
-const FIRST_TRY_INSTANT: &str = "what time is it";
 
 pub struct Answer {
     pub status: u16,
@@ -307,6 +310,11 @@ pub struct Parts {
     pub quit: Arc<AtomicBool>,
 }
 
+/// The screens of the first setup, for going on after a restart.
+const SETUP_STEPS: [&str; 10] = [
+    "hello", "ears", "access", "test", "talk", "ask", "hands", "brain", "sent", "ready",
+];
+
 struct Quiet {
     /// Quiet time, counted in steps of at most a second, so a PC that slept
     /// does not count as a quiet page.
@@ -326,6 +334,7 @@ pub struct Window {
     quiet: Mutex<Quiet>,
     closing: AtomicBool,
     working: AtomicUsize,
+    guide: Arc<guide::Guide>,
 }
 
 impl Window {
@@ -371,6 +380,7 @@ impl Window {
             }),
             closing: AtomicBool::new(false),
             working: AtomicUsize::new(0),
+            guide: Arc::default(),
         }
     }
 
@@ -474,7 +484,8 @@ impl Window {
         if let Some(nonce) = &answer.nonce {
             head.push_str(&format!(
                 "Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}'; \
-                 style-src 'nonce-{nonce}'; img-src 'self'; connect-src 'self'; \
+                 style-src 'nonce-{nonce}'; img-src 'self'; media-src 'self'; \
+                 connect-src 'self'; \
                  base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n"
             ));
         }
@@ -589,7 +600,34 @@ impl Window {
             ("GET", "memory") => self.memory(),
             ("GET", "day") => self.day(),
             ("GET", "you") => self.you(),
-            ("GET", "words") => self.words(),
+            ("GET", "words") => self.words(query == "bn=1"),
+            ("GET", "guide") => {
+                let now = self.parts.system.now();
+                guide::teach(guide::read(query), now);
+                guide::opened((query != "closed=1").then_some(now));
+                let mut view = self.guide.view(now);
+                // Asked only while it is shown: it starts a program.
+                if query.split('&').any(|pair| pair == "ais=1") {
+                    view["ais"] = get::view(&self.parts.system);
+                }
+                Answer::json(&view)
+            }
+            ("GET", clip) if clip.starts_with("clip/") => {
+                let bangla = match query {
+                    "bn=1" => true,
+                    "bn=0" => false,
+                    _ => tongue::chosen(&*self.parts.system),
+                };
+                match guide::sound(&*self.parts.system, &clip[5..], bangla) {
+                    Some((kind, body)) => Answer {
+                        status: 200,
+                        kind,
+                        body,
+                        nonce: None,
+                    },
+                    None => Answer::text(404, "Not here."),
+                }
+            }
             ("GET", "watch") => self.watch(),
             ("GET", "sight") => self.sight(),
             ("GET", "sight-picture") => match self.parts.guard.eyes.sent().picture {
@@ -634,6 +672,9 @@ impl Window {
             .filter(|theme| THEMES.contains(&theme.as_str()))
             .unwrap_or_else(|| "system".into());
         let page = PAGE
+            .replace("/*GUIDE-LOOK*/", GUIDE_LOOK)
+            .replace("/*GUIDE*/", GUIDE)
+            .replace("/*GUIDE-WORDS*/{}", &guide::words())
             .replace("{{NONCE}}", &nonce)
             .replace("{{SECRET}}", &self.secret)
             .replace("{{MODE}}", mode)
@@ -819,6 +860,10 @@ impl Window {
         let voice = voice::settings::Settings::saved(system);
         Answer::json(&json!({
             "done": settings::get(system, "setup").as_deref() == Some("done"),
+            "step": settings::get(system, "setup_step"),
+            "wantsVoice": settings::on(system, "setup_voice") == Some(true),
+            "bangla": tongue::chosen(system),
+            "name": manner::name(system),
             "system": system.name(),
             "brains": brains,
             "codex": brain::codex::preferences(system),
@@ -839,6 +884,8 @@ impl Window {
             "shared": settings::get(system, "shared").as_deref() == Some("screen"),
             "microphone": system.microphone_allowed(),
             "input": system.input_allowed(),
+            // Allowed, and it works: without this a restart is needed.
+            "hands": self.parts.guard.heard_any(),
             "screen": system.screen_allowed(),
             "control": system.control_allowed(),
             "controlTest": system.control_checked(),
@@ -968,9 +1015,11 @@ impl Window {
     }
 
     /// Mikuda's own words in Bangla, when chosen, and the user's name.
-    fn words(&self) -> Answer {
+    /// With `bangla` the words come although it is not chosen: for "Try as a
+    /// new user", which changes nothing.
+    fn words(&self, bangla: bool) -> Answer {
         let system = &*self.parts.system;
-        let bangla = tongue::chosen(system);
+        let bangla = bangla || tongue::chosen(system);
         let words: Value = if bangla {
             tongue::pairs()
                 .map(|(english, bangla)| (english.to_owned(), Value::from(bangla)))
@@ -1245,6 +1294,78 @@ impl Window {
         }
     }
 
+    /// In the first setup, before the system lets Mikuda see the user's hands,
+    /// a press cannot be noticed. Until then only these work without one: they
+    /// cannot act, send anything of the user, or change what Mikuda may do.
+    fn before_access(&self, what: &str, body: &str) -> bool {
+        let system = &*self.parts.system;
+        let harmless = match what {
+            "language" | "setup-step" | "restart" => true,
+            // Mikuda's own checked files, from fixed addresses.
+            "voice-files" => matches!(body, "start" | "stop"),
+            // Only how loud it is.
+            "mic-test" => true,
+            _ => false,
+        };
+        harmless
+            && (system.input_allowed() == Some(false)
+                // Allowed a moment ago, but the watcher begins at a restart.
+                || system.input_allowed().is_some() && !self.parts.guard.heard_any())
+            && settings::get(system, "setup").as_deref() != Some("done")
+    }
+
+    fn show_where(&self, done: fn(&dyn System) -> Option<bool>) {
+        guide::show_where(self.parts.system.clone(), self.parts.panel.clone(), done);
+    }
+
+    /// The user starts the practice list of the first setup.
+    fn practice(&self, body: &str) -> Answer {
+        let guard = &self.parts.guard;
+        let system = &self.parts.system;
+        let asked: Value = serde_json::from_str(body).unwrap_or_default();
+        let places: Vec<(f32, f32)> = asked["places"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|at| Some((at[0].as_f64()? as f32, at[1].as_f64()? as f32)))
+            .collect();
+        if let Some(why) = self.no_test_now() {
+            return why;
+        }
+        if !self.guide.begin() {
+            return Answer::text(409, "It is running already.");
+        }
+        let keep = asked["try"] != true && system.control_checked().is_some();
+        let (guard, panel, guide) = (guard.clone(), self.parts.panel.clone(), self.guide.clone());
+        thread::spawn(move || {
+            let tell = |at| guide.at(at);
+            let done = control_check::practice(&guard, &panel, &places, keep, &tell);
+            // Not paused: the guide goes on at once.
+            guard.stop();
+            guide.end(done.map(|_| ()));
+        });
+        Answer::text(200, "")
+    }
+
+    /// Why the pointer may not be moved for a test now.
+    fn no_test_now(&self) -> Option<Answer> {
+        let system = &self.parts.system;
+        if [
+            system.screen_allowed(),
+            system.control_allowed(),
+            system.input_allowed(),
+        ]
+        .contains(&Some(false))
+        {
+            return Some(Answer::text(409, "Allow the rows above first."));
+        }
+        let free = matches!(
+            self.parts.guard.state(),
+            State::Ready | State::Paused | State::Stopped
+        );
+        (!free).then(|| Answer::text(409, "I am busy. Stop me first, or wait."))
+    }
+
     fn post(&self, what: &str, body: &str) -> Answer {
         let Parts {
             system,
@@ -1280,17 +1401,20 @@ impl Window {
                 return answered(system.open_microphone_settings());
             }
             ("input-settings", _) => {
+                self.show_where(|system| system.input_allowed());
                 return answered(system.open_input_settings());
             }
             ("screen-settings", _) => {
+                self.show_where(|system| system.screen_allowed());
                 return answered(system.open_screen_settings());
             }
             ("control-settings", _) => {
+                self.show_where(|system| system.control_allowed());
                 return answered(system.open_control_settings());
             }
             _ => {}
         }
-        if !guard.pressed_lately() {
+        if !guard.pressed_lately() && !self.before_access(what, body) {
             return Answer::text(
                 403,
                 if guard.heard_any() {
@@ -1931,9 +2055,16 @@ impl Window {
             ("hearing-download", id) => answered(models::download(system.clone(), id)),
             ("voice-files", "stop") => {
                 pack::stop(&**system, pack::PACK);
-                Answer::text(200, "")
+                answered(settings::set(&**system, &[("setup_voice", None)]))
             }
-            ("voice-files", _) => answered(pack::download(system.clone())),
+            ("voice-files", _) => {
+                let begun = pack::download(system.clone());
+                if begun.is_ok() && settings::get(&**system, "setup").as_deref() != Some("done") {
+                    // After a restart in the setup it goes on by itself.
+                    let _ = settings::set(&**system, &[("setup_voice", Some("true".into()))]);
+                }
+                answered(begun)
+            }
             ("hearing-stop", id) => {
                 pack::stop(&**system, id);
                 Answer::text(200, "")
@@ -1963,17 +2094,8 @@ impl Window {
                 if system.control_checked().is_none() {
                     return Answer::text(409, "No control test is needed here.");
                 }
-                if [
-                    system.screen_allowed(),
-                    system.control_allowed(),
-                    system.input_allowed(),
-                ]
-                .contains(&Some(false))
-                {
-                    return Answer::text(409, "Allow the rows above first.");
-                }
-                if !matches!(guard.state(), State::Ready | State::Paused | State::Stopped) {
-                    return Answer::text(409, "I am busy. Stop me first, or wait.");
+                if let Some(why) = self.no_test_now() {
+                    return why;
                 }
                 let (guard, panel) = (guard.clone(), self.parts.panel.clone());
                 thread::spawn(move || match control_check::run(&guard, &panel) {
@@ -1988,25 +2110,37 @@ impl Window {
                 });
                 Answer::text(200, "")
             }
-            ("first-try", _) => {
-                if !matches!(guard.state(), State::Ready | State::Stopped) {
-                    return Answer::text(409, "I am busy. Stop me first, or wait.");
-                }
-                let ready = self.parts.brains
-                    && Choice::saved(&**system).is_some_and(|choice| {
-                        brain::choices(&**system)
-                            .iter()
-                            .any(|(one, problem)| one == &choice && problem.is_none())
-                    });
-                let request = if ready { FIRST_TRY } else { FIRST_TRY_INSTANT };
-                self.parts.showing.once.store(true, Ordering::Relaxed);
-                if let Some(ask) = &*self.parts.ask.lock().unwrap_or_else(|e| e.into_inner()) {
-                    let _ = ask.send(request.into());
-                }
-                Answer::text(200, request)
+            ("setup-done", _) => answered(settings::set(
+                &**system,
+                &[
+                    ("setup", Some("done".into())),
+                    ("setup_step", None),
+                    ("setup_voice", None),
+                ],
+            )),
+            ("setup-step", step) if SETUP_STEPS.contains(&step) => answered(settings::set(
+                &**system,
+                &[("setup_step", Some(step.into()))],
+            )),
+            ("mic-test", "start") => answered(self.guide.listen(system)),
+            ("mic-test", _) => {
+                self.guide.stop_listening();
+                Answer::text(200, "")
             }
-            ("setup-done", _) => {
-                answered(settings::set(&**system, &[("setup", Some("done".into()))]))
+            ("practice", body) => self.practice(body),
+            ("ai-get", name) => match Ai::read(name) {
+                Some(ai) => answered(get::download(system, ai)),
+                None => Answer::text(404, "I do not know that one."),
+            },
+            ("ai-connect", name) => match Ai::read(name) {
+                Some(ai) => answered(get::connect(system, ai)),
+                None => Answer::text(404, "I do not know that one."),
+            },
+            ("ai-stop", name) => {
+                if let Some(ai) = Ai::read(name) {
+                    get::stop(ai);
+                }
+                Answer::text(200, "")
             }
             ("style", style) if STYLES.contains(&style) => {
                 answered(settings::set(&**system, &[("style", Some(style.into()))]))
@@ -2041,7 +2175,12 @@ fn voice_files(system: &dyn System) -> Value {
     }
     let download = pack::progress(system, pack::PACK)
         .map(|going| json!({"got": going.got, "total": going.total, "problem": going.problem}));
-    json!({"size": models::size_in_words(size), "download": download})
+    json!({
+        "size": models::size_in_words(size),
+        "bytes": size,
+        "pieces": pack::pieces(system),
+        "download": download,
+    })
 }
 
 /// The speech models, for the settings and the first setup.

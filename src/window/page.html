@@ -348,26 +348,7 @@ div.learned { padding-left: 0; font-family: ui-monospace, Consolas, monospace; }
 .keepask button { padding: 3px 12px; font-size: 12px; }
 #palette { align-items: flex-start; padding-top: 12vh; }
 
-/* The first setup: one sheet, six steps. */
-#setup .sheet { width: min(900px, 96vw); height: min(720px, 96vh); display: flex; flex-direction: column; animation: rise var(--move) ease-out; }
-#setupsheet:focus { outline: none; }
-.band { position: relative; height: 170px; flex: none; background: linear-gradient(165deg, rgb(14, 120, 255), rgb(84, 162, 255) 55%, rgb(178, 216, 255)); overflow: hidden; }
-.scene { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; fill: #fff; }
-.scene .prop { display: none; }
-.scene .prop.shown { display: inline; }
-.band img { position: absolute; top: 50%; left: 50%; width: 124px; height: 124px; transform: translate(-130%, -50%); filter: drop-shadow(0 10px 18px rgba(0, 40, 110, .3)); }
-.marks { display: flex; gap: 6px; justify-content: center; padding: 16px 0 0; }
-.marks span { width: 30px; height: 4px; border-radius: 2px; background: var(--line); }
-.marks span.done { background: var(--blue); opacity: .45; }
-.marks span.now { background: var(--blue); }
-.steptext { padding: 14px 32px 0; display: flex; flex-direction: column; gap: 4px; }
-.steptext .count { font-size: 12px; color: var(--quiet); font-weight: 600; }
-.steptext h2 { font-size: 24px; }
-.steptext p { color: var(--quiet); }
-#setupbody { flex: 1; overflow-y: auto; padding: 16px 32px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-#setupbody > div { display: flex; flex-direction: column; gap: 12px; }
-#setupfoot { display: flex; gap: 8px; align-items: center; padding: 12px 32px; border-top: 1px solid var(--line); }
-#setupnote { color: var(--red); font-size: 13px; }
+/*GUIDE-LOOK*/
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .choice { text-align: left; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--card); display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: border-color var(--move), box-shadow var(--move); }
 .choice:hover { border-color: var(--quiet); }
@@ -397,18 +378,6 @@ div.learned { padding-left: 0; font-family: ui-monospace, Consolas, monospace; }
 .facts2 { display: grid; grid-template-columns: 90px 1fr; gap: 8px 14px; padding: 12px 0; }
 .facts2 dt { color: var(--quiet); font-weight: 600; }
 .facts2 dd { margin: 0; }
-.stage { position: relative; height: 270px; border: 1px solid var(--line); border-radius: 14px; background: var(--well); overflow: hidden; margin-bottom: 12px; }
-.stage [hidden] { display: none; }
-.stagebar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: var(--blue); color: #fff; border-radius: 99px; padding: 6px 16px; font-size: 12.5px; white-space: nowrap; }
-.stagemail { position: absolute; left: 12%; right: 12%; top: 54px; bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
-.stagefield { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 31px; }
-.stagefield.tall { flex: 1; }
-.stagesend { align-self: flex-start; background: var(--blue); color: #fff; border-radius: 8px; padding: 6px 18px; }
-.stagehand { position: absolute; left: 50%; top: 40%; width: 0; height: 0; border-left: 14px solid var(--ink, #fff); border-bottom: 14px solid transparent; filter: drop-shadow(0 1px 2px #000); transition: left 700ms ease, top 700ms ease; }
-.stageask { position: absolute; right: 14%; bottom: 24px; width: 260px; background: var(--card); border: 2px solid var(--blue); border-radius: 12px; padding: 10px 14px; font-size: 13px; }
-.stageask p { margin: 0 0 8px; }
-.stageask button { margin-right: 8px; }
-.trysaid { white-space: pre-wrap; padding: 12px 0; }
 .talkkey { display: flex; gap: 6px; }
 .talkkey input { width: 140px; }
 #palette .sheet { width: min(620px, 92%); background: var(--card); animation: rise var(--move) ease-out; }
@@ -735,7 +704,8 @@ body.quick .ways button svg { display: none; }
           <form class="switch" id="nameform"><label for="myname">What Mikuda calls you</label><span class="row"><input id="myname" maxlength="40" placeholder="Your name"><button type="submit" class="small">Save</button></span></form>
           <div class="switch"><span>How Mikuda speaks<br><span class="quiet small">A warm brother in short words. Change way-of-speaking.md as you like; it changes no rule.</span></span><button type="button" id="wayshow">Show the file</button></div>
           <div class="switch"><span>Start with the computer<br><span class="quiet small" id="startupwhy">Mikuda opens when you sign in.</span></span><button type="button" id="startup" role="switch" aria-checked="false" aria-label="Start with the computer" disabled></button></div>
-          <div class="switch"><span>First setup<br><span class="quiet small">The six short steps from the first start.</span></span><button type="button" id="setupagain">Run it again</button></div>
+          <div class="switch"><span>First setup<br><span class="quiet small">The short steps from the first start.</span></span><button type="button" id="setupagain">Run it again</button></div>
+          <div class="switch"><span>Try as a new user<br><span class="quiet small">See and hear the first start as someone new does. Downloads and sign-ins are pretend, and nothing is changed.</span></span><button type="button" id="setuptry">Try it</button></div>
         </div>
         <div class="card"><div class="switch"><span>Quit Mikuda<br><span class="quiet small">Closes everything. The tray icon goes too.</span></span><button type="button" id="quit" class="danger">Quit</button></div></div>
       </section>
@@ -918,55 +888,25 @@ body.quick .ways button svg { display: none; }
   </div>
 </div>
 
-<div id="setup" class="veil" role="dialog" aria-label="First setup" aria-modal="true">
-  <div class="sheet" id="setupsheet" tabindex="-1">
-    <div class="band">
-      <svg class="scene" viewBox="0 0 900 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <g opacity=".22"><ellipse cx="90" cy="150" rx="140" ry="44"/><ellipse cx="230" cy="166" rx="130" ry="36"/><ellipse cx="820" cy="22" rx="150" ry="40"/><ellipse cx="700" cy="168" rx="170" ry="30"/></g>
-        <g opacity=".35"><circle cx="160" cy="40" r="3"/><circle cx="760" cy="120" r="2.5"/><circle cx="610" cy="30" r="2"/><circle cx="300" cy="64" r="2"/></g>
-        <g class="prop" id="prop0" transform="translate(470 34)">
-          <rect x="0" y="16" width="86" height="60" rx="12" opacity=".95"/><rect x="100" y="0" width="86" height="60" rx="12" opacity=".7"/><rect x="200" y="22" width="86" height="60" rx="12" opacity=".5"/>
-          <rect x="12" y="30" width="44" height="7" rx="3.5" fill="rgb(14,120,255)"/><rect x="12" y="44" width="62" height="5" rx="2.5" fill="rgb(150,190,240)"/><rect x="12" y="55" width="50" height="5" rx="2.5" fill="rgb(150,190,240)"/>
-          <circle cx="70" cy="64" r="9" fill="rgb(30,170,104)"/><path d="M65 64l4 4 7-8" stroke="#fff" stroke-width="2.4" fill="none"/>
-        </g>
-        <g class="prop" id="prop1" transform="translate(470 30)">
-          <rect x="0" y="10" width="120" height="80" rx="10" opacity=".95"/><rect x="10" y="20" width="100" height="58" rx="5" fill="rgb(120,180,255)"/><rect x="50" y="90" width="20" height="14" fill="#fff" opacity=".9"/>
-          <path d="M138 50h70" stroke="#fff" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" fill="none"/>
-          <path d="M222 70a22 22 0 0 1 4-43 30 30 0 0 1 56 6 20 20 0 0 1 2 37z" opacity=".95"/>
-          <rect x="240" y="44" width="26" height="22" rx="4" fill="rgb(14,120,255)"/><path d="M245 44v-6a8 8 0 0 1 16 0v6" stroke="rgb(14,120,255)" stroke-width="3.4" fill="none"/>
-        </g>
-        <g class="prop" id="prop2" transform="translate(500 22)">
-          <rect x="34" y="0" width="52" height="84" rx="26" opacity=".95"/><path d="M14 58a46 46 0 0 0 92 0" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="56" y="104" width="8" height="22" rx="4"/>
-          <circle cx="170" cy="62" r="34" fill="rgb(30,170,104)"/><path d="M154 62l11 11 21-23" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>
-        <g class="prop" id="prop3" transform="translate(470 30)" fill="none" stroke="#fff" stroke-linecap="round">
-          <path d="M10 55h0" stroke-width="10"/><path d="M40 30v50M70 12v86M100 34v42M130 20v70M160 40v30M190 26v58M220 46v18M250 36v38" stroke-width="10" opacity=".9"/>
-        </g>
-        <g class="prop" id="prop4" transform="translate(480 26)">
-          <path d="M20 10l0 78 20-18 14 32 14-6-14-31 27-2z" stroke="rgb(14,120,255)" stroke-width="4" stroke-linejoin="round"/>
-          <rect x="120" y="44" width="66" height="50" rx="10" opacity=".95"/><rect x="200" y="44" width="66" height="50" rx="10" opacity=".95"/>
-          <text x="153" y="76" text-anchor="middle" font-size="20" font-weight="700" fill="rgb(14,120,255)" font-family="Segoe UI, sans-serif">Esc</text><text x="233" y="76" text-anchor="middle" font-size="20" font-weight="700" fill="rgb(14,120,255)" font-family="Segoe UI, sans-serif">Esc</text>
-        </g>
-        <g class="prop" id="prop5" transform="translate(490 22)">
-          <path d="M60 0l10 34 34 10-34 10-10 34-10-34-34-10 34-10z" opacity=".95"/><path d="M150 40l6 20 20 6-20 6-6 20-6-20-20-6 20-6z" opacity=".75"/><path d="M228 12l4 12 12 4-12 4-4 12-4-12-12-4 12-4z" opacity=".6"/>
-          <circle cx="220" cy="92" r="24" fill="rgb(30,170,104)"/><path d="M209 92l8 8 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>
-      </svg>
-      <img id="setupface" alt="">
-    </div>
-    <div class="marks" id="marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-    <div class="steptext">
-      <span class="count" id="stepcount"></span>
-      <h2 id="steptitle"></h2>
-      <p id="stepline"></p>
-    </div>
+<div id="setup" role="dialog" aria-label="First setup" aria-modal="true">
+  <div id="guidetop">
+    <span id="guidetry" hidden>Only a try: nothing is changed</span>
+    <div id="guidedots" aria-hidden="true"></div>
+    <button type="button" id="guidemute" class="plain small">Sound off</button>
+    <button type="button" id="guideclose" class="plain small">Close</button>
+  </div>
+  <div id="setupsheet" tabindex="-1">
+    <img id="guideface" alt="">
+    <h2 id="guidetitle"></h2>
+    <p id="guidesay" aria-live="polite"></p>
     <div id="setupbody"></div>
-    <div id="setupfoot">
-      <button type="button" id="setupback">Back</button>
-      <span class="grow" id="setupnote" role="status"></span>
-      <button type="button" id="setupskip" class="plain">Skip</button>
-      <button type="button" id="setupnext" class="main">Next</button>
-    </div>
+  </div>
+  <div id="guidecorner" role="status" hidden></div>
+  <div id="setupfoot">
+    <button type="button" id="setupback">Back</button>
+    <span class="grow" id="setupnote" role="status"></span>
+    <button type="button" id="setupskip" class="plain">Skip</button>
+    <button type="button" id="setupnext" class="main">Continue</button>
   </div>
 </div>
 
@@ -1168,8 +1108,7 @@ function closeFold(whose, took) {
   fold.head.textContent = (took >= 1000 ? "Worked for " + seconds(took) + " · " : "") + many + (fold.bad ? " · " + fold.bad + " not done" : "");
 }
 function add(line, chat) {
-  if (line.who === "you" && line.number > tryFrom && $("heardwords") && $("setup").classList.contains("shown")) { trying = true; $("heardwords").textContent = "I heard: \"" + line.text + "\""; }
-  if (trying && line.number > tryFrom && line.who === "mikuda" && $("trysaid")) { $("trysaid").textContent = line.text; }
+  if (!line.chat || line.chat === "mikuda") { setupGuide.heard(line); }
   const whose = line.chat || "mikuda";
   stamp(chat);
   if (isStep(line)) {
@@ -1859,7 +1798,7 @@ function show(now) {
   $("state").textContent = name;
   $("me").title = "Mikuda: " + name;
   $("lamp").className = "lamp " + (now.problem ? "bad" : LAMPS[now.state] || "");
-  $("doing").textContent = now.words || (now.acts ? "" : (setup && setup.controlTest != null ? "I only answer here. To let me use this computer, open First setup, Give access." : "I only answer here. I am not allowed to use this computer yet."));
+  $("doing").textContent = now.words || (now.acts ? "" : (setup && setup.controlTest != null ? "I only answer here. To let me use this computer, open First setup." : "I only answer here. I am not allowed to use this computer yet."));
   if (now.state !== state) {
     state = now.state;
     running = state === "running" ? Date.now() : null;
@@ -1915,7 +1854,6 @@ function show(now) {
     setupSeen = true;
     if (!now.setupDone) { openSetup(); }
   }
-  if (trying && now.problem && $("trysaid")) { $("trysaid").textContent = now.problem; }
   const voice = now.voice;
   for (const id of ["wake", "speak"]) {
     $(id).disabled = !voice.ready || (id === "speak" && !voice.canSpeak);
@@ -2169,17 +2107,7 @@ $("closeprefs").addEventListener("click", closeSettings);
 $("prefs").addEventListener("click", (event) => { if (event.target === $("prefs")) { closeSettings(); } });
 
 /* The first setup, and the settings it shares with the Settings sheet. */
-let setup = null, step = 0, setupSeen = false, trying = false, tryFrom = 0;
-const STEPS = [
-  ["Give access", "Mikuda asks your computer for only what it needs, so it can hear you and see that you are there.", "listening", 2],
-  ["Choose a brain", "The brain understands what you ask. Each one says what it costs, and where your data goes.", "thinking", 0],
-  ["What is sent", "Exactly what leaves this PC, when, and to whom.", "asking", 1],
-  ["Your voice", "Choose how Mikuda hears you, then tap or hold the talk key and speak.", "listening", 3],
-  ["How it works with you", "Choose how much Mikuda may do. You can stop it at any moment.", "working", 4],
-  ["Try it", "A safe first task that changes nothing on your PC.", "done", 5],
-];
-// The step that says what is sent; a cloud brain needs a yes here.
-const SENT = 2;
+let setup = null, setupSeen = false;
 const WAYS = [
   ["do", "Use my mouse", "Mikuda moves the pointer and types while you watch. Touch the mouse and it pauses."],
   ["show", "Show only", "It points at what it would do on the screen, step by step, and changes nothing."],
@@ -2211,7 +2139,6 @@ async function refresh() {
   const got = await get("setup");
   if (got) { setup = got; }
   if (!setup) { return; }
-  if ($("setup").classList.contains("shown")) { drawStep(); }
   if ($("prefs").classList.contains("shown")) { fillSettings(); }
 }
 
@@ -2273,149 +2200,8 @@ function keyRow(which) {
   return row;
 }
 
-function brainCards() {
-  const box = el("div");
-  if (!setup.brains.length) {
-    box.append(el("p", "quiet", "Only instant commands work in this mode. Nothing is sent anywhere."));
-    return box;
-  }
-  const picks = el("div", "picks");
-  picks.setAttribute("role", "radiogroup");
-  picks.setAttribute("aria-label", "Brain");
-  for (const brain of setup.brains) {
-    const card = el("div", "choice");
-    card.setAttribute("role", "radio");
-    card.tabIndex = 0;
-    card.setAttribute("aria-checked", brain.chosen ? "true" : "false");
-    card.setAttribute("aria-disabled", brain.problem ? "true" : "false");
-    card.append(el("b", null, brain.title), el("span", null, brain.cost), el("span", "data", "Where data goes: " + brain.data));
-    card.append(brain.problem ? stateMark("no", brain.problem) : stateMark("ok", brain.chosen ? "Chosen" : "Ready"));
-    if (brain.name === "claude") { card.append(keyRow("claude")); }
-    if (brain.name === "gemini-live") { card.append(keyRow("gemini")); }
-    const pick = async () => { if (!brain.problem && await change("brain", brain.name) != null) { refresh(); } };
-    card.addEventListener("click", pick);
-    card.addEventListener("keydown", (event) => { if (event.target === card && (event.key === " " || event.key === "Enter")) { event.preventDefault(); pick(); } });
-    picks.append(card);
-  }
-  const again = el("button", null, "Check again");
-  again.type = "button";
-  again.addEventListener("click", refresh);
-  const row = el("div", "row");
-  row.append(again, el("span", "quiet small", "Installed Claude Code or Codex, or signed in? Check again. OpenRouter, Command Code, OpenAI, DeepSeek and your own server are in Settings, Brain."));
-  box.append(picks, row);
-  return box;
-}
-
 function chosenBrain() { return setup.brains.find((brain) => brain.chosen); }
 function mustAgree() { const brain = chosenBrain(); return !!(brain && brain.cloud && !setup.shared); }
-
-function sentStep() {
-  const box = el("div");
-  const brain = chosenBrain();
-  const card = el("div", "card");
-  if (!brain) {
-    card.append(el("p", null, "No brain is chosen, so nothing is sent anywhere. Only instant commands work, on this PC."));
-    box.append(card);
-    return box;
-  }
-  if (!brain.cloud) {
-    card.append(el("p", null, "The local model runs on this PC. Nothing leaves it: not your words, not your screen."));
-    box.append(card);
-    return box;
-  }
-  const facts = el("dl", "facts2");
-  for (const [name, value] of [
-    ["What", brain.data],
-    ["When", "Only while a task you asked for runs. Nothing is sent between tasks."],
-    ["To whom", brain.title + ", under its own terms."],
-    ["Never", "Your voice: it becomes text on this PC first. Your history, saved steps, settings and keys."],
-  ]) { facts.append(el("dt", null, name), el("dd", null, value)); }
-  card.append(facts);
-  const share = el("div", "picks");
-  const whole = el("div", "choice");
-  whole.setAttribute("aria-checked", setup.shared ? "true" : "false");
-  whole.append(el("b", null, "The window in front"), el("span", "data", "The brain sees the window in front of you, so it can help in any app. Never the windows beside it."));
-  const one = el("div", "choice");
-  one.setAttribute("aria-disabled", "true");
-  one.append(el("b", null, "One app only"), el("span", "data", "Only that app's window is seen."), stateMark("off", "Coming later"));
-  share.append(whole, one);
-  const agree = el("div", "card");
-  agree.append(switchRow("I understand what is sent", "You cannot skip this step while a cloud brain is chosen.", setup.shared, false, async (on) => {
-    if (await change("shared", on ? "screen" : "none") != null) { refresh(); }
-  }));
-  whole.addEventListener("click", async () => { if (!setup.shared && await change("shared", "screen") != null) { refresh(); } });
-  box.append(card, share, agree);
-  return box;
-}
-
-/* The answer is given outside this page, so look for it a while. */
-let accessPoll = null;
-function pollAccess(left) {
-  clearTimeout(accessPoll);
-  if (!left || STEPS[step][0] !== "Give access" || !$("setup").classList.contains("shown")) { return; }
-  accessPoll = setTimeout(async () => { await refresh(); pollAccess(left - 1); }, 1500);
-}
-function accessRow(name, why, allowed, page) {
-  const row = el("div", "switch");
-  const words = el("span", null, name);
-  words.append(el("br"), el("span", "quiet small", why));
-  const right = el("div", "row");
-  right.append(allowed === true ? stateMark("ok", "Allowed") : allowed === false ? stateMark("no", "Not yet") : stateMark("off", "Cannot tell"));
-  const open = el("button", null, allowed === false ? "Allow" : "Open settings");
-  open.type = "button";
-  open.addEventListener("click", async () => { if (await change(page) != null) { pollAccess(40); } });
-  right.append(open);
-  row.append(words, right);
-  return row;
-}
-
-/* Mikuda may act only after the user's hand stopped it once. */
-function testRow() {
-  const row = el("div", "switch");
-  const words = el("span", null, "Control test");
-  words.append(el("br"), el("span", "quiet small", "Control stays off until this passed. Take your hands off: Mikuda moves only the pointer. When its bar says so, move the mouse to stop it."));
-  const right = el("div", "row");
-  const ready = setup.screen && setup.control && setup.input;
-  right.append(setup.controlTest ? stateMark("ok", setup.acts ? "Control is on" : "Passed") : stateMark("no", "Not yet"));
-  const start = smallButton(setup.controlTest ? "Test again" : "Start test", async () => { if (await change("control-test") != null) { pollAccess(40); } }, setup.controlTest ? null : "main");
-  start.disabled = !ready;
-  right.append(start);
-  row.append(words, right);
-  return row;
-}
-
-function allowStep() {
-  const card = el("div", "card");
-  if (setup.input !== null) {
-    card.append(accessRow("Input Monitoring", "So Mikuda can tell your own mouse and keys from its own. Without it, it cannot act.", setup.input, "input-settings"));
-  }
-  if (setup.screen !== null) {
-    card.append(accessRow("Screen Recording", "So Mikuda can see the screen while it works for you. It records no video.", setup.screen, "screen-settings"));
-  }
-  if (setup.control !== null) {
-    card.append(accessRow("Accessibility", "So Mikuda can click, type, and read the names of buttons.", setup.control, "control-settings"));
-  }
-  if (setup.microphone !== null) {
-    card.append(accessRow("Microphone", "So you can talk to Mikuda. The sound becomes text on this PC.", setup.microphone, "microphone-settings"));
-  } else {
-    const none = el("div", "switch");
-    const words = el("span", null, "Microphone");
-    words.append(el("br"), el("span", "quiet small", "Voice is not built for this computer yet, so Mikuda does not use the microphone. Type your requests for now."));
-    none.append(words);
-    card.append(none);
-  }
-  if (setup.controlTest !== null) { card.append(testRow()); }
-  const again = el("button", null, "Check again");
-  again.type = "button";
-  again.addEventListener("click", refresh);
-  const more = el("p", "quiet small", setup.controlTest === null
-    ? "Nothing else is needed. Mikuda sees the screen and uses the mouse only while you watch, and only when you ask. After you allow something, you may need to start Mikuda again."
-    : "Mikuda sees the screen and uses the mouse only while you watch, and only when you ask. After you allow something, quit Mikuda and open it again. If a row stays at Not yet although it is on in System Settings, remove Mikuda from that list with the minus button and allow it again.");
-  const box = el("div");
-  box.append(card, el("div", "row"), more);
-  box.children[1].append(again);
-  return box;
-}
 
 function voiceRows(card) {
   const voice = setup.voice;
@@ -2450,15 +2236,12 @@ function voiceRows(card) {
 }
 
 /* Text to speech: the voice that reads the answers. */
-function speakRows(card, withSpeak) {
+function speakRows(card) {
   const voice = setup.voice;
   if (!voice.speaks) {
     card.append(el("p", "quiet small", "Answers are only shown here. Speaking them is not built for this computer yet."));
     return;
   }
-  if (withSpeak) card.append(switchRow("Speak replies", !voice.ready ? "Voice is off in this mode." : voice.here ? "Replies are read out loud." : "Get the voice first.", voice.speak && voice.here, !voice.ready || !voice.here, async (on) => {
-    if (await change("switch", "speak " + (on ? "on" : "off")) != null) { refresh(); }
-  }));
   const kokoro = el("div", "switch");
   const about = el("span", "grow");
   about.append(el("b", null, "Kokoro"), el("br"), el("span", "quiet small", "Speaks English on this computer: free, private, and with no internet. Bangla answers use Sarvam with a key, or the Mac's own Bangla voice."));
@@ -2487,11 +2270,6 @@ function speakRows(card, withSpeak) {
 }
 
 /* Whisper, the voice and the Voice ID model: one click fetches them all. */
-function filesBox() {
-  const box = el("div", "filesbox");
-  drawFiles(box);
-  return box;
-}
 function drawFiles(box) {
   box.replaceChildren();
   if (!setup) { return; }
@@ -2528,11 +2306,6 @@ function smallButton(label, then, className) {
   button.type = "button";
   button.addEventListener("click", (event) => { event.stopPropagation(); then(); });
   return button;
-}
-function hearingBox() {
-  const box = el("div", "card hearbox");
-  drawHearing(box);
-  return box;
 }
 function drawHearing(box) {
   box.replaceChildren();
@@ -2581,7 +2354,6 @@ async function pollHearing() {
   const got = await get("setup");
   if (got) { setup = got; }
   document.querySelectorAll(".filesbox").forEach(drawFiles);
-  document.querySelectorAll(".saybox").forEach((box) => { box.replaceChildren(); speakRows(box, true); });
   if ($("prefs").classList.contains("shown")) { $("setsay").replaceChildren(); speakRows($("setsay")); }
   document.querySelectorAll(".hearbox").forEach(drawHearing);
 }
@@ -2877,120 +2649,10 @@ function addModelBox() {
   return box;
 }
 
-function voiceStep() {
-  const box = el("div");
-  const card = el("div", "card");
-  voiceRows(card);
-  const say = el("div", "card saybox");
-  speakRows(say, true);
-  box.append(filesBox(), card, el("h3", null, "Text to speech"), say, el("h3", null, "Speech to text"), hearingBox(), el("p", "quiet small", "A new talk key is used from the next start. With a model on this PC, your sound never leaves it. You can add your own model later in Settings, Voice."));
-  return box;
-}
-
-function wayCards() {
-  const picks = el("div", "picks");
-  picks.setAttribute("role", "radiogroup");
-  picks.setAttribute("aria-label", "Way of working");
-  for (const [way, title, line] of WAYS) {
-    const card = el("div", "choice");
-    card.setAttribute("role", "radio");
-    card.tabIndex = 0;
-    card.setAttribute("aria-checked", setup.way === way ? "true" : "false");
-    card.append(el("b", null, title), el("span", "data", line));
-    const pick = async () => { if (await change("way", way) != null) { refresh(); } };
-    card.addEventListener("click", pick);
-    card.addEventListener("keydown", (event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); pick(); } });
-    picks.append(card);
-  }
-  return picks;
-}
-
 function privateRow() {
   return switchRow("Private mode", "The screen and voice never leave this PC. Only the local model and instant commands work.", setup.private, false, async (on) => {
     if (await change("private", on ? "on" : "off") != null) { refresh(); }
   });
-}
-
-function wayStep() {
-  const box = el("div");
-  const facts = el("div", "card");
-  for (const [bold, rest] of [
-    ["Touch the mouse or keyboard", " and it pauses at once."],
-    ["Esc twice stops it,", " at any moment, from anywhere."],
-    ["It asks first", " before anything risky, like deleting, sending or paying. You say yes with a real click on Mikuda, never by voice."],
-  ]) { const line = el("p"); line.append(el("b", null, bold), rest); facts.append(line); }
-  const more = el("div", "card");
-  more.append(privateRow());
-  box.append(wayCards(), el("p", "quiet small", "For Background, the steps to add it to Chrome are in Settings, Background."), facts, more);
-  return box;
-}
-
-/* "See it work": a small show drawn here. No AI, no key, nothing real. */
-let showOver = null;
-function seeIt() {
-  const box = $("setupbody");
-  let over = false;
-  showOver = () => { over = true; showOver = null; };
-  const wait = (time) => new Promise((done) => setTimeout(done, time));
-  const stage = el("div", "stage");
-  const bar = el("div", "stagebar", "Mikuda: Looking at the window");
-  const mail = el("div", "stagemail");
-  const to = el("div", "stagefield"), words = el("div", "stagefield tall"), send = el("div", "stagesend", "Send");
-  mail.append(el("b", null, "New mail"), to, words, send);
-  const hand = el("div", "stagehand");
-  const ask = el("div", "stageask");
-  ask.hidden = true;
-  stage.append(bar, mail, hand, ask);
-  const foot = el("div", "row");
-  const end = async (said) => {
-    if (showOver) { showOver(); }
-    bar.textContent = said;
-    hand.hidden = ask.hidden = true;
-    foot.replaceChildren(smallButton("See it again", seeIt), smallButton("Now choose your AI", () => goStep(1), "main"));
-  };
-  foot.append(smallButton("Stop", () => end("Stopped. Esc twice does the same, at any moment.")), el("span", "quiet small", "This is a drawing. Nothing on your computer is used, and nothing is sent."));
-  box.replaceChildren(stage, foot);
-  const go = async (thing, said) => {
-    bar.textContent = "Mikuda: " + said;
-    const area = stage.getBoundingClientRect(), at = thing.getBoundingClientRect();
-    hand.style.left = at.left - area.left + Math.min(40, at.width / 2) + "px";
-    hand.style.top = at.top - area.top + at.height / 2 + "px";
-    await wait(800);
-  };
-  const type = async (field, text) => {
-    for (const letter of text) { if (over) { return; } field.textContent += letter; await wait(35); }
-  };
-  (async () => {
-    await wait(900);
-    if (over) { return; }
-    await go(to, "Clicking To");
-    await type(to, "rina@example.com");
-    if (over) { return; }
-    await go(words, "Writing the mail");
-    await type(words, "Hi Rina, the banner is ready. Shall we talk at 4?");
-    if (over) { return; }
-    await go(send, "Waiting for your click");
-    if (over) { return; }
-    ask.hidden = false;
-    ask.replaceChildren(el("p", null, "Send this mail? Mikuda always asks before it sends, pays or deletes."),
-      smallButton("Confirm", () => end("Sent, in this drawing only. That is how Mikuda works."), "main"),
-      smallButton("No", () => end("Not sent. Mikuda does it only after your click.")));
-  })();
-}
-
-/* The first sentence, said or typed. */
-function sayRow() {
-  const card = el("div", "card");
-  card.append(el("p", null, setup.voice.ready
-    ? "Tap " + setup.voice.key + ", and say: \"What time is it?\" Then try \"Open calculator\". Bangla works too: \"কয়টা বাজে\"."
-    : "The voice is not here yet. Get it in the step Your voice; it starts by itself when it has arrived. You can go on without it."));
-  if (setup.voice.ready) {
-    const heard = el("p", "quiet", "What I hear appears here.");
-    heard.id = "heardwords";
-    tryFrom = after;
-    card.append(heard);
-  }
-  return card;
 }
 
 function newsRow() {
@@ -3059,101 +2721,9 @@ function drawSmall() {
   box.append(list, foot, el("p", "quiet small", "Save for training puts only the notes you marked in a file on this computer. Clear deletes all notes."));
 }
 
-function tryStep() {
-  const box = el("div");
-  box.append(sayRow());
-  const brain = chosenBrain();
-  const ready = brain && !brain.problem;
-  const card = el("div", "card");
-  card.append(el("p", null, ready
-    ? "Mikuda asks " + brain.title + " how it would open Notepad and write a shopping list. It is in show only, so nothing on your PC changes."
-    : "With no brain ready, Mikuda tries an instant command that changes nothing: \"what time is it\"."));
-  const run = el("button", "main", "Run it");
-  run.type = "button";
-  run.addEventListener("click", async () => {
-    tryFrom = after;
-    const asked = await change("first-try");
-    if (asked != null) { trying = true; $("trysaid").textContent = "Working on: " + asked; }
-  });
-  const said = el("div", "trysaid quiet");
-  said.id = "trysaid";
-  said.textContent = "The answer appears here.";
-  const row = el("div", "row");
-  row.append(run);
-  card.append(row, said);
-  box.append(card);
-  if (setup.startup !== null) {
-    const start = el("div", "card");
-    start.append(switchRow("Start with the computer", "Mikuda opens when you sign in.", setup.startup, false, async (on) => {
-      if (await change("startup", on ? "on" : "off") != null) { refresh(); }
-    }));
-    box.append(start);
-  }
-  if (setup.news.offered) { const news = el("div", "card"); news.append(newsRow()); box.append(news); }
-  box.append(el("p", "quiet small", "Every answer here can be changed later in Settings."));
-  return box;
-}
-
-function firstStep() {
-  const box = el("div"), card = el("div", "card"), row = el("div", "switch"), words = el("span", "grow");
-  words.append(el("b", null, "New here?"), el("br"), el("span", "quiet small", "Watch Mikuda do a small job in a drawing. No AI, no key, nothing is sent."));
-  row.append(words, smallButton("See it work", seeIt, "main"));
-  card.append(row);
-  box.append(card, allowStep());
-  return box;
-}
-
-const BUILDERS = [firstStep, brainCards, sentStep, voiceStep, wayStep, tryStep];
-
-function drawStep() {
-  // A show that runs is not drawn over.
-  if (showOver && step === 0) { return; }
-  const [title, line, face, prop] = STEPS[step];
-  $("stepcount").textContent = "Step " + (step + 1) + " of " + STEPS.length;
-  $("steptitle").textContent = title;
-  $("stepline").textContent = line;
-  $("setupface").src = base + "face/" + face;
-  document.querySelectorAll("#marks span").forEach((mark, index) => {
-    mark.className = index === step ? "now" : index < step ? "done" : "";
-  });
-  document.querySelectorAll(".scene .prop").forEach((prop) => prop.classList.toggle("shown", prop.id === "prop" + prop));
-  const scroll = $("setupbody").scrollTop;
-  $("setupbody").replaceChildren(BUILDERS[step]());
-  $("setupbody").scrollTop = scroll;
-  $("setupback").hidden = step === 0;
-  const blocked = step === SENT && mustAgree();
-  $("setupskip").hidden = blocked || step === STEPS.length - 1;
-  $("setupnext").disabled = blocked;
-  $("setupnext").textContent = step === STEPS.length - 1 ? "Finish" : "Next";
-}
-
-function goStep(to) {
-  // Never past "what is sent" with a cloud brain and no yes.
-  if (to > SENT && step <= SENT && setup && mustAgree()) { to = SENT; }
-  if (showOver) { showOver(); }
-  step = Math.max(0, Math.min(STEPS.length - 1, to));
-  $("setupnote").textContent = "";
-  $("setupbody").scrollTop = 0;
-  drawStep();
-}
-
-async function openSetup() {
-  closeSettings();
-  if (showOver) { showOver(); }
-  step = 0;
-  trying = false;
-  $("setup").classList.add("shown");
-  $("setupsheet").focus();
-  await refresh();
-}
-function closeSetup() { if (showOver) { showOver(); } $("setup").classList.remove("shown"); trying = false; }
-$("setupback").addEventListener("click", () => goStep(step - 1));
-$("setupskip").addEventListener("click", () => goStep(step + 1));
-$("setupnext").addEventListener("click", async () => {
-  if (step < STEPS.length - 1) { goStep(step + 1); return; }
-  if (await change("setup-done") != null) { closeSetup(); $("text").focus(); }
-});
+/*GUIDE*/
 $("setupagain").addEventListener("click", openSetup);
+$("setuptry").addEventListener("click", () => setupGuide.open(true));
 
 /* The parts of the Settings sheet that come from the setup. */
 function fillSettings() {
@@ -3805,6 +3375,20 @@ function inBangla(node) {
   }
   for (const child of node.childNodes) { inBangla(child); }
 }
+let watchesWords = false;
+function putInBangla(words) {
+  bangla = words;
+  document.documentElement.lang = "bn";
+  inBangla(document.body);
+  if (watchesWords) { return; }
+  watchesWords = true;
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      if (change.type === "characterData") { inBangla(change.target); }
+      for (const node of change.addedNodes) { inBangla(node); }
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
 async function loadWords() {
   const got = await get("words");
   if (!got) { return; }
@@ -3812,16 +3396,7 @@ async function loadWords() {
   for (const button of document.querySelectorAll("[data-language]")) {
     button.setAttribute("aria-pressed", (button.dataset.language === "bangla") === got.bangla ? "true" : "false");
   }
-  if (!got.bangla) { return; }
-  bangla = got.words;
-  document.documentElement.lang = "bn";
-  inBangla(document.body);
-  new MutationObserver((changes) => {
-    for (const change of changes) {
-      if (change.type === "characterData") { inBangla(change.target); }
-      for (const node of change.addedNodes) { inBangla(node); }
-    }
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  if (got.bangla) { putInBangla(got.words); }
 }
 async function setLanguage(name) {
   // The page starts again in that language.
@@ -3863,6 +3438,7 @@ const COMMANDS = [
   ["Background: work in its own Chrome window, my mouse stays free", goBehind],
   ["Answer only: words, never act", () => post("way", "answer")],
   ["First setup", () => openSetup()],
+  ["Try the first setup as a new user", () => setupGuide.open(true)],
   ["See the screen here, on or off", () => { go("screen"); $("see").click(); }],
   ["Change the theme", nextTheme],
   ["Clear history", () => { go("past"); $("clear").focus(); }],
@@ -3945,7 +3521,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     if ($("palette").classList.contains("shown")) { closePalette(); }
     else if ($("prefs").classList.contains("shown")) { closeSettings(); }
-    else if ($("setup").classList.contains("shown")) { closeSetup(); }
+    else if ($("setup").classList.contains("shown")) { setupGuide.close(); }
     else if (shownTask >= 0) { closeTask(); }
     else if (quick) { tellWindow("hide quick"); }
   }

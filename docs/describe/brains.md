@@ -46,6 +46,16 @@ Settings > Brain lists every brain, with Use. Under it, "Connect any other AI":
 - Private mode refuses all of these but a server on this computer itself.
 - Command Code is used through its key, not through its `cmd` program, which brings its own tools: Mikuda could not limit it to Mikuda's tools.
 
+## 2c. Getting Claude Code and Codex inside Mikuda (phase 28)
+
+`src/brain/get.rs`. In the first setup: Download, then Connect. No terminal.
+
+- **Download:** only from the maker's own address (`downloads.claude.ai`, `releases.openai.com`), the newest version, about 200 MB. It is used only when its SHA-256 is the one in the maker's list and, on a Mac, when the maker signed it. Claude Code then installs itself the maker's own way, so it keeps itself up to date. Codex goes into Mikuda's own folder.
+- **Connect:** Mikuda starts the maker's own sign-in (`claude auth login`, `codex login`), which opens the browser. **Mikuda never sees a password, a code or a token**, and has no sign-in page of its own. Codex has a sign-in only for Mikuda, in Mikuda's folder.
+- One that is installed and signed in already shows "Connected".
+- On a Mac and on Windows with an Intel or AMD chip. Not on Linux yet.
+- **Before a public release, ask Anthropic** whether an app may fetch Claude Code for the user. Their terms let a user sign in to the unchanged Claude Code; they do not speak of the fetching.
+
 ## 3. Pictures
 
 Longest side, JPEG quality 85. Since phase F2 most clicks are by name from the list of things, so the picture matters less; it still matters for what the list does not name.

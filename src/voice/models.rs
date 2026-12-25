@@ -401,6 +401,13 @@ pub fn stop(id: &str) {
     }
 }
 
+/// How big a download is, once that is known.
+pub(crate) fn set_total(id: &str, total: u64) {
+    if let Some(going) = going().get_mut(id) {
+        going.progress.total = total;
+    }
+}
+
 /// Whether it is downloading now.
 pub fn is_going(id: &str) -> bool {
     progress(id).is_some_and(|progress| progress.problem.is_none())
@@ -474,7 +481,8 @@ pub(crate) fn begin(
     Ok(())
 }
 
-/// Fetch a file, check it and put it in its place.
+/// Fetch a file, check it and put it in its place. What an earlier try left,
+/// also before Mikuda was closed, is not fetched again.
 pub(crate) fn grab(
     url: &str,
     to: &Path,
@@ -485,16 +493,31 @@ pub(crate) fn grab(
 ) -> Result<(), String> {
     let agent = agent();
     let mut open = |from| open(&agent, url, from);
+    let before = left(to, size);
     let mut steady = Steady {
         open: &mut open,
         stop,
         size,
-        got: 0,
+        got: before,
         reader: None,
         tries: 0,
         wait: Duration::from_secs(1),
     };
-    save(&mut steady, to, size, sha256, stop, tell)
+    save_on(&mut steady, to, before, size, sha256, stop, tell)
+}
+
+/// How much of this file an earlier try left. Its check number is still
+/// counted over all of it, so a wrong beginning is never used.
+fn left(to: &Path, size: u64) -> u64 {
+    fs::metadata(part_of(to))
+        .map(|part| part.len())
+        .ok()
+        .filter(|got| *got < size)
+        .unwrap_or(0)
+}
+
+fn part_of(to: &Path) -> PathBuf {
+    to.with_extension("part")
 }
 
 /// No limit for the whole download, as a slow line may take an hour. But a
@@ -592,9 +615,23 @@ impl Read for Steady<'_> {
 const STOPPED: &str = "Download stopped.";
 
 /// Write it beside its place, check it, and only then put it in its place.
+#[cfg(test)]
 pub(crate) fn save(
     from: &mut dyn Read,
     to: &Path,
+    size: u64,
+    sha256: &str,
+    stop: &AtomicBool,
+    tell: &dyn Fn(u64),
+) -> Result<(), String> {
+    save_on(from, to, 0, size, sha256, stop, tell)
+}
+
+/// The same, after the first `before` bytes that are there already.
+fn save_on(
+    from: &mut dyn Read,
+    to: &Path,
+    before: u64,
     size: u64,
     sha256: &str,
     stop: &AtomicBool,
@@ -604,17 +641,40 @@ pub(crate) fn save(
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder).map_err(|_| "I cannot write the model's folder.")?;
     }
-    let part = to.with_extension("part");
+    const NO_FILE: &str = "I cannot write the model's file.";
+    let part = part_of(to);
+    // A line that broke off keeps what came. Stopped or wrong, it goes.
+    let mut keep = false;
     let result = (|| {
-        let mut out = fs::File::create(&part).map_err(|_| "I cannot write the model's file.")?;
         let mut hash = Sha256::new();
         let mut piece = vec![0; PIECE];
-        let mut got = 0_u64;
+        let mut out = if before == 0 {
+            fs::File::create(&part).map_err(|_| NO_FILE)?
+        } else {
+            let mut old = fs::File::open(&part).map_err(|_| NO_FILE)?;
+            loop {
+                let count = old.read(&mut piece).map_err(|_| NO_FILE)?;
+                if count == 0 {
+                    break;
+                }
+                hash.update(&piece[..count]);
+            }
+            tell(before);
+            fs::OpenOptions::new()
+                .append(true)
+                .open(&part)
+                .map_err(|_| NO_FILE)?
+        };
+        let mut got = before;
         loop {
             if stop.load(Ordering::Relaxed) {
                 return Err(STOPPED.to_owned());
             }
-            let count = from.read(&mut piece).map_err(|why| why.to_string())?;
+            let count = from.read(&mut piece).map_err(|why| {
+                let why = why.to_string();
+                keep = why == BROKE_OFF && got > 0;
+                why
+            })?;
             if count == 0 {
                 break;
             }
@@ -643,7 +703,9 @@ pub(crate) fn save(
             fs::rename(&part, to).map_err(|_| "I could not put the model in its place.".into())
         }
         Err(why) => {
-            let _ = fs::remove_file(&part);
+            if !keep {
+                let _ = fs::remove_file(&part);
+            }
             Err(why)
         }
     }
@@ -677,6 +739,50 @@ mod tests {
         let path = dir.join(name);
         fs::write(&path, b"lmgg and the rest").unwrap();
         path
+    }
+
+    #[test]
+    fn a_download_goes_on_where_an_earlier_one_broke_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let to = dir.path().join("model.bin");
+        let whole = b"all of the model".to_vec();
+        let sum: String = Sha256::digest(&whole)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        let size = whole.len() as u64;
+        struct Broken(Vec<u8>);
+        impl Read for Broken {
+            fn read(&mut self, piece: &mut [u8]) -> io::Result<usize> {
+                if self.0.is_empty() {
+                    return Err(io::Error::other(BROKE_OFF));
+                }
+                piece[..self.0.len()].copy_from_slice(&self.0);
+                Ok(std::mem::take(&mut self.0).len())
+            }
+        }
+        let stop = AtomicBool::new(false);
+        let mut first = Broken(whole[..6].to_vec());
+        assert!(save(&mut first, &to, size, &sum, &stop, &|_| {}).is_err());
+        assert_eq!(left(&to, size), 6);
+        let mut rest = &whole[6..];
+        save_on(&mut rest, &to, 6, size, &sum, &stop, &|_| {}).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), whole);
+        assert_eq!(left(&to, size), 0);
+
+        // A wrong beginning is found by the check number, and goes.
+        fs::remove_file(&to).unwrap();
+        fs::write(part_of(&to), b"wrong!").unwrap();
+        let mut rest = &whole[6..];
+        assert!(save_on(&mut rest, &to, 6, size, &sum, &stop, &|_| {}).is_err());
+        assert!(!to.exists() && !part_of(&to).exists());
+
+        // The user's own Stop leaves nothing.
+        fs::write(part_of(&to), &whole[..6]).unwrap();
+        stop.store(true, Ordering::Relaxed);
+        let mut rest = &whole[6..];
+        assert!(save_on(&mut rest, &to, 6, size, &sum, &stop, &|_| {}).is_err());
+        assert!(!part_of(&to).exists());
     }
 
     #[test]

@@ -35,6 +35,7 @@
 | 25 | Design apps, direct (approved 2026-12-23) | safety 12t | 🟦 |
 | 26 | An easy start (approved 2026-12-23) | safety 12u | 🟦 |
 | 27 | The small brain, only watching (approved 2026-12-23) | safety 12v | 🟦 |
+| 28 | A first start with a guide (approved 2026-12-26) | look 8, brains 2c, safety 12x | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -42,7 +43,7 @@
 - **Next:** test live together, starting with Stop, Esc, taking over and Confirm.
 - **Careful:** a push to main also puts the website online, and makes a public release when the version in `Cargo.toml` is new (0.5.1 is out already). Raise the version only after the live tests.
 - **Then:** the next release. Linux comes after it (decided).
-- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 328 not tried.
+- **Live tests:** 35 passed, 1 failed (133, pasting a design in Figma), 2 skipped, 343 not tried.
 - **Uploaded on 2026-12-23:** everything here and in `mikuda-skills`. Since then only committed here, not uploaded. The newest Photoshop Expert (0.3.0) is pinned for Get and Update.
 
 ## 1. Rules
@@ -138,6 +139,19 @@
 - [x] Settings by voice and typing: only safer changes; the rest opens the place to click (built: live test 65)
 
 **Done when:** a new user can set it up without reading anything.
+
+### 28: A first start with a guide
+- [x] Ten screens with Mikuda's voice, in place of the six steps (built: live tests 393, 396, 399)
+- [x] The voice download with bars and time left; it goes on after a break (built: live tests 399, 401)
+- [x] One permission at a time, and words beside the settings window (built: live test 400)
+- [x] Microphone bars, saying a name, a first question (built: live tests 394, 397)
+- [x] The practice list, which is the control test (built: live tests 395, 402)
+- [x] Claude and ChatGPT: download and connect with clicks (built: live tests 403, 404)
+- [x] Try as a new user (built: live test 393)
+- [x] The window of the disk image, and a picture guide for "Open Anyway" on the site (built: live test 398)
+- [ ] OpenCode as a free brain, only if it can be kept to Mikuda's tools
+
+**Done when:** someone who never saw Mikuda starts it, talks to it and connects an AI without help.
 
 ### 10: Faster, more exact
 - [x] List of buttons from Windows (built in F2, F3 and F8: live tests 36, 44, 48)
@@ -564,3 +578,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-25 | live test, many kinds of people | **Live on the user's Mac,** 28 sentences from the speakers into the microphone. **Found and fixed:** while "make a helper" asks its questions a spoken "stop" did not end them, and a setting such as "private mode on" was taken as an answer; a password said there was kept in the history; Whisper writes "times four" as "times for"; "everyday at 9" as one word was no daily job. **Bangla:** about 190 more texts of the window were still in English. In My day the buttons stand under their task. **Checked:** tests, clippy on Mac and for Windows, pictures of the pages. **Waits for the user:** macOS keeps Input Monitoring for an older Mikuda, so nothing that uses the mouse or keyboard could be tried |
 | 2026-12-25 | a thousand commands | **Asked for by the user.** 1,271 sentences written by an AI (only for testing, not in git) and about 1,050 new ones (many also with "um", "okay", "could you … for me") went the whole way of a request on the pretend desktop. **Found:** clear Banglish went to a web search, also "search Rafi's mail", so private words could reach a search page; 132 of 734 easy ones went to the brain although a small command does them; "add a task" and settings did not know "um" and "okay"; eight bigger wishes were taken as small commands ("make a branch in git", "type of cloth"). **Fixed:** a Banglish reader that leaves the unclear to the brain (`src/instant/bangla.rs`), one table of other ways to say it, whole sentences only (`src/instant/said.rs`), polite words dropped at one place, and mail and files are never a question for the web. **Now:** 2,172 of 2,176 as expected; of 312 bigger wishes none does a wrong thing; of the 1,271, 31 are done with no brain, all rightly, and the rest go to the brain. The set was used for the fixing, so new sentences will do worse. **Size:** no library. **Checked:** tests, clippy on Mac and for Windows. **Not tested:** what the brain makes of the longer ones; Linux |
 | 2026-12-25 | live test, round 3 | **On the user's Mac,** 31 more sentences by voice on the new build. **Found and fixed:** Whisper writes "um, dark mode" as "I'm Dark Mode"; two of the tests for real files were behind the code (the Photoshop skill checks 31 commands now, and Whisper is given as a program). **Checked with the real computer:** the small brain's answers, zip and unzip, screens, speakers, two voices told apart, Whisper and Kokoro together, the Photoshop skill against a pretend Photoshop, OpenRouter's and Command Code's lists. **Not tested:** asking GitHub for a newer release (its limit for one hour was used up); all that opens, clicks, types or changes the sound, as macOS still keeps Input Monitoring from Mikuda. A sentence said while Mikuda still talks gets no answer |
+| 2026-12-26 | 28 | **Asked for by the user:** a first start that guides by voice from install to the first task, AI programs fetched inside Mikuda, and a way to see it as a new user. **Built:** all of phase 28 above except OpenCode. The old six steps, "See it work" and the first try in show only are gone. **Size:** the 18 recorded sentences add 320 KB; no new library. **Checked:** all tests, clippy, a build check for Windows; every screen looked at, most in both languages, in a browser with pretend answers; the real Codex fetched from its maker, its number and signature right, and its connection answers Mikuda. **Not tested:** anything on a real first start (permissions, restart, the words beside System Settings, the disk image's look), the real sign-ins from Mikuda, the real Claude Code download, Windows, and Linux was not built. |

@@ -60,6 +60,8 @@ fn app(browser: &Path, address: &str) -> Result<(), String> {
         .arg(format!("--user-data-dir={}", profile.display()))
         .args([
             "--no-first-run",
+            // The first setup speaks at once.
+            "--autoplay-policy=no-user-gesture-required",
             "--no-default-browser-check",
             "--hide-crash-restore-bubble",
             "--disable-extensions",

@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 39] = [
+pub const NAMES: [&str; 41] = [
     // The small brain only watches: see `small::watch`.
     "small_brain",
     // A new version: see `news`.
@@ -64,6 +64,10 @@ pub const NAMES: [&str; 39] = [
     "way",
     "shared",
     "setup",
+    // Where the first setup goes on after Mikuda started again, and "true"
+    // while the voice files are wanted.
+    "setup_step",
+    "setup_voice",
     // "true" once the user asked for the Chrome add-on.
     "add_on",
     // Which Photoshop script the user added: see `photoshop`.

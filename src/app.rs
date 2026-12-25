@@ -426,6 +426,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
         };
         match window::Window::open(parts) {
             Ok((ours, first)) => {
+                crate::voice::pack::go_on(&system);
                 match system.app_window(&first, &ours.quick_address(), shell_tx.clone()) {
                     Ok(own) => native = own,
                     Err(why) => eprintln!("{why} Mikuda runs without its window."),

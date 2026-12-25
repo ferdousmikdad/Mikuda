@@ -445,11 +445,10 @@ What Mikuda believes about the user: the Book of You, in Settings.
 ## 12u. A new version **[new, 2026-12-23, approved by the user]**
 
 1. **What is asked:** the number of the newest release, from Mikuda's own page on GitHub, at most once a day. Nothing about the user is sent; GitHub sees the internet address, as any site does.
-2. **When:** only after the first setup, which shows the switch. Never in private mode, never while Mikuda works, never when it is switched off.
+2. **When:** only after the first setup, whose last screen shows the switch. Never in private mode, never while Mikuda works, never when it is switched off.
 3. **Clicks:** Mikuda tells of a version once. "Get it" fetches the file, "Install" opens it and Mikuda closes. Nothing is fetched or opened by itself.
 4. **The file** must come from Mikuda's own releases, with a known size and SHA-256. Both are checked when it arrives, and the SHA-256 once more just before it is opened. A wrong file is deleted.
 5. **What this does not stop:** the check number comes from GitHub too. It protects from a broken or changed file, not from someone who took over the GitHub account. Only signed files would, and signing waits (roadmap).
-6. **"See it work"** in the setup is only a drawing in Mikuda's own window. It uses no AI, no mouse, no screen, and sends nothing.
 
 ## 12v. The small brain, only watching **[new, 2026-12-24, approved by the user]**
 
@@ -476,6 +475,14 @@ The user says "writing mode"; from then on what they say is typed where their cu
 8. **It ends** on "stop writing", a plain "stop", after 2 minutes with nothing said, when other work is asked for by name, and when the way of working is no longer "Do it".
 9. **Nothing said is kept:** not in the chat, the history, the task times or the small brain's notes, and it goes to no AI. With Sarvam as the speech model the voice goes there, as always.
 10. Dangerous command words still ask (section 7). One message without the mode ("write this message: …") is an ordinary request and is in the history like one.
+
+## 12x. The first setup **[new, 2026-12-26, approved by the user]**
+
+1. **Before the first permission** Mikuda cannot see the user's hands, so it cannot know that a click is real. Then only this works without one, and only until the setup is finished: the language, the screen it is at, starting Mikuda again, getting or stopping its own checked voice files, and measuring how loud the microphone is. Nothing of it acts, sends anything of the user, or changes what Mikuda may do. The settings pages of the system could always be opened.
+2. **The practice list is the control test.** It passes only when the user's own hand stops the pointer. In "Try as a new user" it is never saved.
+3. **Lessons:** what is said on the two talking screens is answered by the lesson and starts no work. A lesson ends 4 s after its page is gone.
+4. **"What is sent"** cannot be skipped with a cloud brain.
+5. **Programs of AI makers** are fetched and signed in to only after a click (`brains.md`, 2c).
 
 ## 13. Privacy
 

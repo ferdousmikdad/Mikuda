@@ -36,7 +36,7 @@ macOS asks for each, and each has its own page in System Settings:
 
 A listener that only reads. macOS **switches it off** if it is too slow. Treat that as "I cannot see the user's hands" and stop.
 
-**The control test** (`src/control_check.rs`, in the setup's Give access). Until it passed on this Mac, `Abilities` is "no" and Mikuda does not act. It goes through the guard: Mikuda moves only the pointer to two places and checks that it arrived, then asks the user to move the mouse. It passes only when that real hand paused it. Nobody moving within 20 s, another program's input, or Stop do not pass. It is kept in the setting `control_checked`. Also each time Mikuda starts, it must have seen a real hand once before it acts. It does not check clicks and typing.
+**The control test** (`src/control_check.rs`, in the setup's practice list). Until it passed on this Mac, `Abilities` is "no" and Mikuda does not act. It goes through the guard: Mikuda moves only the pointer to two places and checks that it arrived, then asks the user to move the mouse. It passes only when that real hand paused it. Nobody moving within 20 s, another program's input, or Stop do not pass. It is kept in the setting `control_checked`. Also each time Mikuda starts, it must have seen a real hand once before it acts. It does not check clicks and typing.
 
 ## 5. Windows on screen
 

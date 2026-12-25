@@ -337,6 +337,13 @@ impl System for Windows {
         format!("set {name}={value}\n    {command}")
     }
 
+    fn ai_build(&self) -> Option<crate::brain::get::Build> {
+        cfg!(target_arch = "x86_64").then_some(crate::brain::get::Build {
+            claude: "win32-x64",
+            codex: "x86_64-pc-windows-msvc.exe",
+        })
+    }
+
     fn local_engine(&self) -> Option<LocalEngine> {
         cfg!(target_arch = "x86_64").then_some(LocalEngine::WindowsVulkan)
     }

@@ -491,6 +491,10 @@ pub trait System: Send + Sync {
     fn notch(&self, _monitor: &Monitor) -> Option<Rect> {
         None
     }
+    /// Where the system's own settings window is, while it is in front.
+    fn settings_in_front(&self) -> Option<Rect> {
+        None
+    }
     /// Where the thing at a place is, if the system knows it quickly.
     fn area_at(&self, _x: i32, _y: i32) -> Option<Rect> {
         None
@@ -689,6 +693,16 @@ pub trait System: Send + Sync {
     /// release names it. None where it is not built.
     fn video_tool(&self) -> Option<&'static str> {
         None
+    }
+    /// How the makers of Claude Code and Codex name their programs for this
+    /// computer. None where Mikuda cannot get them.
+    fn ai_build(&self) -> Option<crate::brain::get::Build> {
+        None
+    }
+    /// An error when this program was changed, or was signed by someone else.
+    /// Only a Mac can tell so far; elsewhere only the check number counts.
+    fn signed_by(&self, _file: &Path, _maker: &str) -> Result<(), String> {
+        Ok(())
     }
     /// Let a program that was downloaded and checked be run. Only a Mac needs
     /// this.

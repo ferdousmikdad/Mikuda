@@ -14,7 +14,7 @@ use std::{
 };
 
 use super::{LIST, MAC_LIBRARY, MODEL, TOKENS, VOICES, WINDOWS_LIBRARY, models, who::WHO_MODEL};
-use crate::system::System;
+use crate::{settings, system::System};
 
 /// Its name among the downloads.
 pub const PACK: &str = "voice-files";
@@ -143,6 +143,19 @@ pub fn size(system: &dyn System) -> u64 {
         + english(system).map_or(0, |model| model.size)
 }
 
+/// What is still to be fetched, in that order: for hearing or for the voice,
+/// and its bytes.
+pub fn pieces(system: &dyn System) -> Vec<(&'static str, u64)> {
+    gone(system)
+        .iter()
+        .map(|part| match part.place {
+            Place::Whisper => ("hearing", part.size),
+            Place::Voice => ("voice", part.size),
+        })
+        .chain(english(system).map(|model| ("hearing", model.size)))
+        .collect()
+}
+
 /// Fetches a file, checks it and puts it in its place.
 type Grab<'a> =
     dyn Fn(&str, &Path, u64, &str, &AtomicBool, &dyn Fn(u64)) -> Result<(), String> + 'a;
@@ -194,14 +207,18 @@ fn unpack(
     tell: &dyn Fn(u64),
     grab: &Grab,
 ) -> Result<(), String> {
-    let archive = fresh.join("archive");
+    // Beside the folder that is made new each time, so that what came of it
+    // before Mikuda was closed still counts.
+    let archive = into.join(format!("{}.archive", &part.sha256[..12]));
     grab(part.url, &archive, part.size, part.sha256, stop, tell)?;
     let names: Vec<String> = part
         .files
         .iter()
         .map(|file| format!("{inside}/{file}"))
         .collect();
-    system.unpack(&archive, &names, fresh)?;
+    let unpacked = system.unpack(&archive, &names, fresh);
+    let _ = fs::remove_file(&archive);
+    unpacked?;
     if stop.load(Ordering::Relaxed) {
         return Err("Download stopped.".into());
     }
@@ -241,6 +258,17 @@ pub fn stop(system: &dyn System, id: &str) {
     models::stop(id);
     if let Some(other) = twin(system, id) {
         models::stop(other);
+    }
+}
+
+/// The first setup began this download, and Mikuda had to start again in
+/// between: it goes on by itself.
+pub fn go_on(system: &Arc<dyn System>) {
+    if settings::on(&**system, "setup_voice") == Some(true)
+        && settings::get(&**system, "setup").as_deref() != Some("done")
+        && size(&**system) > 0
+    {
+        let _ = download(system.clone());
     }
 }
 
