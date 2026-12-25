@@ -149,7 +149,7 @@
 - [x] Claude and ChatGPT: download and connect with clicks (built: live tests 403, 404)
 - [x] Try as a new user (built: live test 393)
 - [x] The window of the disk image, and a picture guide for "Open Anyway" on the site (built: live test 398)
-- [ ] OpenCode as a free brain, only if it can be kept to Mikuda's tools
+- [ ] OpenCode as a free brain, only if it can be kept to Mikuda's tools (tried on 2026-12-26, not added: its free service refused the first question, "Free usage limit reached", so the test could not be done; and its next version names its rules differently, so a "no" written for one may not hold in the other)
 
 **Done when:** someone who never saw Mikuda starts it, talks to it and connects an AI without help.
 
