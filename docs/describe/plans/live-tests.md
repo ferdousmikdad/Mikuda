@@ -352,7 +352,7 @@ On a computer with Linux. Run `mikuda` from a terminal. "X11" means the login sc
 | # | Run | Look for | Result |
 |---|---|---|---|
 | 221 | With Mikuda idle, play a song on YouTube or Spotify for 10 s; keep it playing for 2 minutes; then pause it | After about 4 s headphones go on, the eyes close and the head nods, notes float up, and the bar says "Vibing to your song 🎶" once. After 1 minute it dances with the headphones on for about 15 s each minute. About 8 s after the pause the headphones come off. Mikuda's own spoken answers never put them on | ⬜ |
-| 222 | Say or type "Mikuda, dance"; then "be cool"; then "thank you" | "Let's dance! 💃" and it swings side to side for about 12 s; "Feeling cool 😎" with sunglasses for about 30 s; "You're welcome! 😊" with smiling eyes and pink cheeks. No brain is used (History shows no brain time); nothing is clicked or typed | ⬜ |
+| 222 | Say or type "Mikuda, dance"; then "be cool"; then "thank you" | "Let's dance! 💃" and it swings side to side for about 12 s; "Feeling cool 😎" with sunglasses for about 30 s; "You're welcome! 😊" with smiling eyes and pink cheeks. No brain is used (History shows no brain time); nothing is clicked or typed | ⬜ partly on Mac: the words, by voice; the face not looked at |
 | 223 | Say "নাচো" and "ধন্যবাদ" | The same as "dance" and "thank you" | ⬜ |
 | 224 | Leave Mikuda unused for 10 minutes, with no song playing; then move the mouse over it | It gets sleepy: eyes nearly shut, Z's float up, and the bar says "Zzz… call me when you need me". With the mouse over it, it wakes at once | ⬜ |
 | 225 | During a fun face, ask for real work ("open calculator"); and during the song of 221 | The fun face goes away at once and the usual moods show (listening, thinking, working, done). After the work, it is happy for about 5 s, then the song's headphones come back | ⬜ |
@@ -477,7 +477,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 332 | When a kind is ready, let it go one step up, and ask for a design | It does as the step says. After you change it, the step goes down | ⬜ |
 | 333 | My day: turn on Morning plan and Evening report, and use the computer the next morning and after 18:00 | Each is said once, short and right, and not while you work with Mikuda | ⬜ |
 | 334 | Stop a task in the middle, then say "go on with …" and a word of it; stop another and click Forget it | It goes on with the first; the other is gone | ⬜ |
-| 335 | "What is waiting for me?" after a daily job left a risky step | It is in the list, also in My day | ⬜ |
+| 335 | "What is waiting for me?" after a daily job left a risky step | It is in the list, also in My day | ⬜ partly on Mac: with nothing waiting |
 | 336 | Turn on Remember with the AI, and say "finish that thing from yesterday" | It finds the right one, or asks which one | ⬜ |
 | 337 | Settings, General, Language: বাংলা. Use the bar and every page | Buttons, titles and states are in Bangla, fit, and read well | ⬜ partly on Mac: pictures of the pages only |
 | 338 | Ask in Bangla: "আজ আমার কী কাজ" | The answer is in Bangla, and your own words are as you said them | ⬜ |
@@ -533,5 +533,5 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 388 | Mac: with Input Monitoring off for Mikuda, "open calculator" | It names the permission that is missing and what to do | ✅ Mac |
 | 389 | "remind me on Friday to pay the rent", "remind me to pay the rent", "wake me up at 7" | On Friday's list; it asks when; 7 in the morning | ⬜ partly on Mac: the second one |
 | 390 | Type "kota baje", "chrome kholo", "awaj komao" | Each is done at once | ⬜ |
-| 391 | Say it in other words: "skip song", "it is too loud", "give me a 5 minute timer", "change the volume to 30", "take me to YouTube", "open whats app" | Each does the same as the short command, with no AI | ⬜ |
+| 391 | Say it in other words: "skip song", "it is too loud", "give me a 5 minute timer", "change the volume to 30", "take me to YouTube", "open whats app" | Each does the same as the short command, with no AI | ⬜ partly on Mac: time, battery, timer, by voice |
 | 392 | In Banglish: "Figma ta ektu kholo toh", "notun ekta tab kholo", "sound ta mute koro" | Done at once. A longer wish, such as "Rafi er mail ta search koro", goes to the brain and never to a web search | ⬜ |

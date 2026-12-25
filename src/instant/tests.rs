@@ -1860,3 +1860,12 @@ fn small_commands_in_other_words_and_bigger_wishes_left_alone() {
         assert!(instant.understand(bigger).is_none(), "{bigger}");
     }
 }
+
+/// Whisper writes "um, dark mode" as "I'm Dark Mode".
+#[test]
+fn um_heard_as_i_am_is_still_the_setting() {
+    use crate::setting_words::{Change, read};
+    assert!(matches!(read("I'm Dark Mode"), Some(Change::Theme("dark"))));
+    assert!(read("I'm in a dark room").is_none());
+    assert!(read("I'm in the mode").is_none());
+}

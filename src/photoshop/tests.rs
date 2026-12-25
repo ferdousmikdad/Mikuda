@@ -699,7 +699,7 @@ fn the_real_script_tests_itself_makes_the_example_and_knows_it_again() {
     });
     assert_eq!(
         (&tested["good"], &tested["tried"]),
-        (&json!(true), &json!(25)),
+        (&json!(true), &json!(31)),
         "{tested}"
     );
     until(|| rig.guard.state() == State::Ready);

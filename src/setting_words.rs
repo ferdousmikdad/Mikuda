@@ -799,6 +799,11 @@ pub fn read(request: &str) -> Option<Change> {
         return None;
     }
     let read = as_it_stands;
+    // Whisper writes "um, dark mode" as "I'm Dark Mode".
+    let words = match words.strip_prefix("im ") {
+        Some(mode) if mode.ends_with(" mode") && read_plain(mode).is_some() => mode.to_owned(),
+        _ => words,
+    };
     read(&words)
         .or_else(|| read(&misheard(&words)?))
         .or_else(|| read(&from_bangla(&words)))

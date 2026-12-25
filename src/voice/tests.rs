@@ -665,10 +665,11 @@ fn real_files_understand_each_other() {
         .join("target/release")
         .join(crate::brain::program("mikuda"));
     let start = Instant::now();
+    let program = ears_file(&*system).unwrap();
     let folder = whisper_folder(&*system).unwrap();
     let english = folder.join("ggml-base.en.bin");
     let whisper =
-        whisper::Whisper::start(&*system, &folder, &english, models::Language::English).unwrap();
+        whisper::Whisper::start(&*system, &program, &english, models::Language::English).unwrap();
     println!("Whisper is ready after {:?}", start.elapsed());
     for boy in [false, true] {
         let folder = voice_folder(&*system).unwrap();
