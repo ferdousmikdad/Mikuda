@@ -569,7 +569,16 @@ fn the_first_setup_keeps_its_answers_and_never_shows_a_key() {
         "{story:?}"
     );
 
-    assert_eq!(window.answer(&post(&at("setup-done"), "")).status, 200);
+    // It ends without the voice: the chat says so, once.
+    desk.world().knows_voices = true;
+    assert!(!setup(&window)["voiceFiles"].is_null());
+    for _ in 0..2 {
+        assert_eq!(window.answer(&post(&at("setup-done"), "")).status, 200);
+    }
+    let told = window.story.since(0);
+    let told = told.iter().filter(|line| line.text == NO_VOICE_YET);
+    assert_eq!(told.count(), 1);
+    assert!(crate::tongue::bangla(NO_VOICE_YET).is_some());
     assert_eq!(setup(&window)["done"], true);
     let state: Value = serde_json::from_slice(&window.answer(&get(&at("state"))).body).unwrap();
     assert_eq!(state["setupDone"], true);
@@ -1212,6 +1221,11 @@ fn a_page_to_look_at() {
     let dir = tempfile::tempdir().unwrap();
     let (desk, _, mut window, _) = window();
     desk.world().folder = Some(dir.path().to_owned());
+    // Without the voice files, as after a setup that skipped them.
+    if std::env::var_os("LOOK_NO_VOICE").is_some() {
+        desk.world().knows_voices = true;
+        desk.world().input_allowed = Some(false);
+    }
     if std::env::var_os("LOOK_SETUP").is_none() {
         settings::set(&*desk, &[("setup", Some("done".into()))]).unwrap();
     }
@@ -1271,7 +1285,23 @@ fn a_page_to_look_at() {
         };
         stream.set_nonblocking(false).unwrap();
         let mut asked = [0; 4096];
-        let count = std::io::Read::read(&mut stream, &mut asked).unwrap_or(0);
+        let mut count = std::io::Read::read(&mut stream, &mut asked).unwrap_or(0);
+        // A browser may send what it posts after the rest.
+        let whole = |asked: &[u8]| {
+            let text = String::from_utf8_lossy(asked).to_lowercase();
+            let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                return false;
+            };
+            let length = head.split("content-length: ").nth(1);
+            let length = length.and_then(|rest| rest.lines().next()?.trim().parse().ok());
+            body.len() >= length.unwrap_or(0)
+        };
+        while !whole(&asked[..count]) {
+            match std::io::Read::read(&mut stream, &mut asked[count..]) {
+                Ok(more) if more > 0 => count += more,
+                _ => break,
+            }
+        }
         let answer = window.answer(&asked[..count]);
         let head = format!(
             "HTTP/1.1 {} OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",

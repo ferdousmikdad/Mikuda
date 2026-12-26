@@ -550,3 +550,6 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 405 | Close Mikuda in the middle of the setup and open it again | It goes on at the same screen | ⬜ |
 | 406 | Finish the setup with a click on "Open the calculator" | The calculator opens | ⬜ |
 | 407 | Windows: the first setup from start to end | The same screens, without the Mac's permissions | ⬜ |
+| 408 | Finish the first setup without the voice | The last screen says "I cannot hear or speak yet" with Download; after "Finish without my voice" the chat says it too | ⬜ |
+| 409 | Settings, Voice, without the voice files: double-click Download beside Wake word | It downloads and does not stop; the switches say the voice is on its way, and can be turned on when it is here | ⬜ |
+| 410 | Close Mikuda during that download and open it again, with the setup done | The download goes on by itself | ⬜ |

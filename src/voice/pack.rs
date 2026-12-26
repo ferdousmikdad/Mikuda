@@ -261,15 +261,23 @@ pub fn stop(system: &dyn System, id: &str) {
     }
 }
 
-/// The first setup began this download, and Mikuda had to start again in
-/// between: it goes on by itself.
+/// The user began this download, and Mikuda had to start again in between:
+/// it goes on by itself, unless they stopped it.
 pub fn go_on(system: &Arc<dyn System>) {
-    if settings::on(&**system, "setup_voice") == Some(true)
-        && settings::get(&**system, "setup").as_deref() != Some("done")
-        && size(&**system) > 0
-    {
+    if still_wanted(&**system) {
         let _ = download(system.clone());
     }
+}
+
+fn still_wanted(system: &dyn System) -> bool {
+    if settings::on(system, "setup_voice") != Some(true) {
+        return false;
+    }
+    let missing = size(system) > 0;
+    if !missing {
+        let _ = settings::set(system, &[("setup_voice", None)]);
+    }
+    missing
 }
 
 /// Start fetching all that is missing, beside everything else.
@@ -333,6 +341,18 @@ mod tests {
         // One file gone: only its part comes again.
         fs::remove_file(dir.path().join("voice").join(TOKENS)).unwrap();
         assert_eq!(size(&desk), 349_886_476);
+    }
+
+    #[test]
+    fn a_wanted_voice_goes_on_after_a_restart_also_when_the_setup_is_done() {
+        let (desk, _dir) = desk();
+        settings::set(&desk, &[("setup", Some("done".into()))]).unwrap();
+        assert!(!still_wanted(&desk), "nobody asked for it");
+        settings::set(&desk, &[("setup_voice", Some("true".into()))]).unwrap();
+        assert!(still_wanted(&desk));
+        install(&desk, &AtomicBool::new(false), &|_| {}, &pretend_grab).unwrap();
+        assert!(!still_wanted(&desk));
+        assert_eq!(settings::get(&desk, "setup_voice"), None, "it is here");
     }
 
     #[test]

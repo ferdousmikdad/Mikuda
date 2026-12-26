@@ -65,7 +65,7 @@ pub const NAMES: [&str; 41] = [
     "shared",
     "setup",
     // Where the first setup goes on after Mikuda started again, and "true"
-    // while the voice files are wanted.
+    // while the voice files are wanted, also after the setup.
     "setup_step",
     "setup_voice",
     // "true" once the user asked for the Chrome add-on.

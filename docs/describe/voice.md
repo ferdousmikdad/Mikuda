@@ -161,6 +161,6 @@ Hearing and speaking. Code: `sound.rs`, `speaker.rs`, `library.rs`, `talk_key.rs
 - **Only the quick cores** are used. On an M1 with all 8 a sentence took 9 s; with the 4 quick ones 0.5 to 0.6 s, with other programs busy.
 - Whisper ends with Mikuda, even if Mikuda is killed: a small shell waits at a pipe that closes with us.
 - **Voice:** the same Kokoro files and voice process as on Windows (`src/system/voice_process.rs`), with sherpa-onnx's library for both kinds of Mac (21 MB). On an M1 it is ready in 4 to 6 s, then a short sentence takes 0.4 to 1.9 s, with up to 500 MB of memory.
-- **Without the voice files it still hears.** Answers are only shown then, and "Speak answers" cannot be switched on. After the download it speaks without a new start.
+- **Without the voice files it still hears.** Answers are only shown then, and "Speak answers" cannot be switched on; it says why, with Download beside it. After the download it speaks without a new start.
 - **Speakers:** Audio Queues, 120 ms ahead, open only while there is something to say. A cut closes them, which also drops what the device holds.
 - **Not built:** Voice ID. "Hey Mikuda" can be switched on, but was not tried.

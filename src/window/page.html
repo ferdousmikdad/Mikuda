@@ -714,8 +714,8 @@ body.quick .ways button svg { display: none; }
         <h2>Voice</h2>
         <div class="filesbox" id="setfiles"></div>
         <div class="card">
-          <div class="switch"><span>Wake word<br><span class="quiet small">Say "Mikuda" to start talking.</span></span><button id="wake" type="button" role="switch" aria-checked="false" aria-label="Wake word"></button></div>
-          <div class="switch"><span>Speak answers<br><span class="quiet small" id="speakwhy">Replies are read out loud.</span></span><button id="speak" type="button" role="switch" aria-checked="false" aria-label="Speak answers"></button></div>
+          <div class="switch"><span>Wake word<br><span class="quiet small" id="wakewhy">Say "Mikuda" to start talking.</span></span><button type="button" id="wakeget" hidden>Download</button><button id="wake" type="button" role="switch" aria-checked="false" aria-label="Wake word"></button></div>
+          <div class="switch"><span>Speak answers<br><span class="quiet small" id="speakwhy">Replies are read out loud.</span></span><button type="button" id="speakget" hidden>Download</button><button id="speak" type="button" role="switch" aria-checked="false" aria-label="Speak answers"></button></div>
         </div>
         <div class="card" id="setvoice"></div>
         <h3>Say it</h3>
@@ -1859,7 +1859,8 @@ function show(now) {
     $(id).disabled = !voice.ready || (id === "speak" && !voice.canSpeak);
     $(id).setAttribute("aria-checked", !$(id).disabled && voice[id] ? "true" : "false");
   }
-  $("speakwhy").textContent = voice.ready && !voice.canSpeak ? "Get the voice first: press Download above." : "Replies are read out loud.";
+  voiceNow = voice;
+  whyLocked();
   $("talk").disabled = !voice.ready;
   $("voicewhy").textContent = voice.ready ? "" : voice.why;
   if (!quick) { showVoiceId(voice.ready ? voice.id : null); }
@@ -2020,7 +2021,24 @@ $("background").addEventListener("click", goBehind);
 $("answeronly").addEventListener("click", () => post("way", "answer"));
 $("figmashow").addEventListener("click", () => post("figma-show"));
 $("addonshow").addEventListener("click", () => post("addon-show"));
+/* A switch that cannot be turned on says why, with the way out beside it. */
+let voiceNow = null;
+function whyLocked() {
+  if (!voiceNow) { return; }
+  const files = setup && setup.voiceFiles, down = files && files.download, going = !!down && !down.problem;
+  for (const [id, free] of [["wake", "Say \"Mikuda\" to start talking."], ["speak", "Replies are read out loud."]]) {
+    const locked = !voiceNow.ready || (id === "speak" && !voiceNow.canSpeak);
+    const why = !locked ? free
+      : going ? "The voice is on its way. Then you can turn this on."
+      : files ? "This needs the voice, and it is not on this computer yet."
+      : voiceNow.why || "The voice is not ready yet.";
+    if ($(id + "why").textContent !== why) { $(id + "why").textContent = why; }
+    $(id + "get").hidden = !locked || !files || going;
+  }
+}
+async function getVoiceFiles() { if (await change("voice-files", "start") != null) { pollHearing(); } }
 for (const id of ["wake", "speak"]) {
+  $(id + "get").addEventListener("click", getVoiceFiles);
   $(id).addEventListener("click", () => {
     const on = $(id).getAttribute("aria-checked") !== "true";
     post("switch", id + (on ? " on" : " off"));
@@ -2131,6 +2149,7 @@ async function change(what, body) {
     const answer = await fetch(base + what, { method: "POST", body: body || "", cache: "no-store" });
     const text = await answer.text();
     if (!answer.ok) { $("setupnote").textContent = $("depnote").textContent = text; if (!$("setup").classList.contains("shown")) { note(text); } return null; }
+    if (what === "hearing-download" || what === "local-download" || (what === "voice-files" && body === "start")) { begunAt = Date.now(); }
     return text;
   } catch (_) { $("setupnote").textContent = "Mikuda does not answer."; return null; }
 }
@@ -2288,10 +2307,10 @@ function drawFiles(box) {
     const down = files.download;
     if (down && !down.problem) {
       const part = down.total ? Math.floor(down.got * 100 / down.total) : 0;
-      right.append(el("span", "quiet small", "Downloading " + part + "%"), smallButton("Stop", () => change("voice-files", "stop")));
+      right.append(el("span", "quiet small", "Downloading " + part + "%"), stopButton(() => change("voice-files", "stop")));
     } else {
       if (down) { words.append(el("br"), el("span", "state no", down.problem)); }
-      right.append(smallButton("Download", async () => { if (await change("voice-files", "start") != null) { pollHearing(); } }, "main"));
+      right.append(smallButton("Download", getVoiceFiles, "main"));
     }
   }
   row.append(words, right);
@@ -2305,6 +2324,17 @@ function smallButton(label, then, className) {
   const button = el("button", className || null, label);
   button.type = "button";
   button.addEventListener("click", (event) => { event.stopPropagation(); then(); });
+  return button;
+}
+/* Stop stands where Download was, so the second half of a double click must
+   not end what the first half began. */
+let begunAt = 0;
+function stopButton(then) {
+  const button = smallButton("Stop", then), wait = begunAt + 1500 - Date.now();
+  if (wait > 0) {
+    button.disabled = true;
+    setTimeout(() => { button.disabled = false; }, wait);
+  }
   return button;
 }
 function drawHearing(box) {
@@ -2326,7 +2356,7 @@ function drawHearing(box) {
     } else if (down && !down.problem) {
       going = true;
       const part = down.total ? Math.floor(down.got * 100 / down.total) : 0;
-      right.append(el("span", "quiet small", "Downloading " + part + "%"), smallButton("Stop", () => change("hearing-stop", model.id)));
+      right.append(el("span", "quiet small", "Downloading " + part + "%"), stopButton(() => change("hearing-stop", model.id)));
     } else if (model.kind === "download" && model.problem) {
       if (down && down.problem) { words.append(el("br"), el("span", "state no", down.problem)); }
       right.append(smallButton("Download", async () => { if (await change("hearing-download", model.id) != null) { pollHearing(); } }, "main"));
@@ -2354,6 +2384,7 @@ async function pollHearing() {
   const got = await get("setup");
   if (got) { setup = got; }
   document.querySelectorAll(".filesbox").forEach(drawFiles);
+  whyLocked();
   if ($("prefs").classList.contains("shown")) { $("setsay").replaceChildren(); speakRows($("setsay")); }
   document.querySelectorAll(".hearbox").forEach(drawHearing);
 }
@@ -2362,7 +2393,7 @@ let localPoll = null;
 function downloadState(id, down, words, right, label) {
   if (down && !down.problem) {
     const part = down.total ? Math.floor(down.got * 100 / down.total) : 0;
-    right.append(el("span", "quiet small", part >= 100 ? "Finishing" : "Downloading " + part + "%"), smallButton("Stop", () => change("local-stop", id)));
+    right.append(el("span", "quiet small", part >= 100 ? "Finishing" : "Downloading " + part + "%"), stopButton(() => change("local-stop", id)));
     return;
   }
   if (down) { words.append(el("br"), el("span", "state no", down.problem)); }
@@ -2743,6 +2774,7 @@ function fillSettings() {
   say.replaceChildren();
   speakRows(say);
   drawFiles($("setfiles"));
+  whyLocked();
   drawHearing($("setears"));
   $("setearsadd").replaceChildren(addModelBox());
   drawLocal();

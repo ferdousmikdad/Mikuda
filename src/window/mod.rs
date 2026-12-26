@@ -79,6 +79,8 @@ const AT_ONCE: usize = 16;
 const QUIET: Duration = Duration::from_secs(120);
 /// The longest side of the screen picture.
 const SCREEN: u32 = 960;
+/// Told in the chat when the first setup ends without the voice.
+const NO_VOICE_YET: &str = "I cannot hear or speak yet. Get my voice in Settings, Voice.";
 const PAGE: &str = include_str!("page.html");
 /// The first setup, in files of its own: put into the page.
 const GUIDE: &str = include_str!("guide.js");
@@ -2059,8 +2061,8 @@ impl Window {
             }
             ("voice-files", _) => {
                 let begun = pack::download(system.clone());
-                if begun.is_ok() && settings::get(&**system, "setup").as_deref() != Some("done") {
-                    // After a restart in the setup it goes on by itself.
+                if begun.is_ok() {
+                    // After a restart it goes on by itself.
                     let _ = settings::set(&**system, &[("setup_voice", Some("true".into()))]);
                 }
                 answered(begun)
@@ -2110,14 +2112,20 @@ impl Window {
                 });
                 Answer::text(200, "")
             }
-            ("setup-done", _) => answered(settings::set(
-                &**system,
-                &[
-                    ("setup", Some("done".into())),
-                    ("setup_step", None),
-                    ("setup_voice", None),
-                ],
-            )),
+            // A voice that is still on its way stays wanted.
+            ("setup-done", _) => {
+                let first = settings::get(&**system, "setup").as_deref() != Some("done");
+                let ended = settings::set(
+                    &**system,
+                    &[("setup", Some("done".into())), ("setup_step", None)],
+                );
+                let coming = pack::progress(&**system, pack::PACK)
+                    .is_some_and(|going| going.problem.is_none());
+                if first && ended.is_ok() && pack::size(&**system) > 0 && !coming {
+                    self.story.add(Who::Note, NO_VOICE_YET, None);
+                }
+                answered(ended)
+            }
             ("setup-step", step) if SETUP_STEPS.contains(&step) => answered(settings::set(
                 &**system,
                 &[("setup_step", Some(step.into()))],

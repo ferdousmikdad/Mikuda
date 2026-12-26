@@ -180,7 +180,9 @@ It fills Mikuda's window and shows **one thing at a time**: the character, a tit
 | 10. Ready | Three first tasks to click |
 
 - **Order:** what is here already is left out. Talk and Ask wait until the voice is here, so they may come after the brain.
-- **Going on:** closed or started again in the middle, it opens at the same screen (`setup_step`), and the voice download goes on where it was.
+- **Going on:** closed or started again in the middle, it opens at the same screen (`setup_step`), and the voice download goes on where it was, also when the setup is done.
+- **Without the voice:** the last screen says "I cannot hear or speak yet", with Download beside it, and the button is "Finish without my voice". The chat says it once more. In Settings, Voice, a locked switch says why and has its own Download.
+- **Double clicks:** Stop, which stands where Download was, waits 1.5 s, and the guide's big button half a second after its words change.
 - **Try as a new user** (Settings, General): the same screens with pretend downloads, permissions and sign-ins. It changes no setting, and the practice list counts for nothing. The microphone, the talking and the pointer are real.
 - Private mode and the ways of working are in Settings. The usual way is "Use my mouse".
 

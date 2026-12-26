@@ -34,12 +34,16 @@ const setupGuide = (() => {
     if (fake) { return false; }
     try { return (await fetch(base + what, { method: "POST", body: body || "", cache: "no-store" })).ok; } catch (_) { return false; }
   }
+  /* The button changes under the hand: the second half of a double click must
+     not press what it became. */
+  let changedAt = 0;
   function main(label, then, off) {
     const button = $("setupnext");
+    if (button.textContent !== label) { changedAt = Date.now(); }
     button.textContent = label;
     button.disabled = !!off;
     button.hidden = !label;
-    button.onclick = then || (() => next());
+    button.onclick = () => { if (Date.now() - changedAt > 500) { (then || next)(); } };
   }
   function skip(label) { $("setupskip").textContent = label || ""; $("setupskip").hidden = !label; $("setupskip").onclick = () => next(); }
 
@@ -234,7 +238,8 @@ const setupGuide = (() => {
     if (wasGoing && now.here) { cornerDone = Date.now(); }
     wasGoing = now.going;
     const said = Date.now() - cornerDone < 5000;
-    box.hidden = name === "ears" || !(now.going || now.problem || said);
+    // The last screen has its own card for a voice that did not come.
+    box.hidden = name === "ears" || !(now.going || (now.problem && name !== "ready") || said);
     if (box.hidden) { return; }
     box.replaceChildren();
     if (now.going) {
@@ -671,16 +676,35 @@ const setupGuide = (() => {
           card.append(row);
         }
         if (card.childNodes.length) { box.append(card); }
-        if (!done.has("talk") && setup.microphone !== null) {
-          const later = el("p", "quiet small gcenter", "My voice is still on its way. You can write to me until it is here.");
-          box.append(later);
-          live = () => {
-            later.hidden = canTalk() || !voice().going;
-            // It came while this screen was open.
-            if (fits("talk") && !waiting) { waiting = true; box.prepend(smallButton("My voice is here: try it now", () => go("talk"), "main")); }
-          };
-        }
       }
+      // Nobody ends the setup without the voice and does not know it.
+      const card = el("div", "gcard");
+      card.hidden = true;
+      box.prepend(card);
+      let was = "";
+      live = () => {
+        const now = voice();
+        const kind = now.here || !now.can ? "" : now.going ? "going" : "gone";
+        if (kind !== was || (kind === "gone" && card.dataset.problem !== (now.problem || ""))) {
+          card.replaceChildren();
+          card.hidden = !kind;
+          card.dataset.problem = now.problem || "";
+          if (kind === "going") {
+            card.append(el("span", "quiet small", "My voice is still on its way. You can write to me until it is here."));
+          } else if (kind === "gone") {
+            const row = el("div", "row"), words = el("div", "grow");
+            words.append(el("b", null, "I cannot hear or speak yet"), " ", el("span", "quiet small", now.size), el("br"),
+              el("span", "quiet small", "My voice is not on this computer. Without it you can only write to me."));
+            row.append(words, smallButton("Download", getVoice, "main"));
+            card.append(row);
+            if (now.problem) { card.append(el("span", "state no", now.problem)); }
+          }
+          main(fake ? "End the try" : kind === "gone" ? "Finish without my voice" : "Finish", () => finish(""));
+        }
+        was = kind;
+        // It came while this screen was open.
+        if (!fake && !done.has("talk") && fits("talk") && !waiting) { waiting = true; box.prepend(smallButton("My voice is here: try it now", () => go("talk"), "main")); }
+      };
       look("done");
       say("ready");
       skip("");
