@@ -3,7 +3,6 @@
 
 use serde_json::{Value, json};
 
-use super::AIS;
 use crate::apps::wire::{Ask, Reply, Wire};
 
 const API: &str = "https://api.cloudflare.com/client/v4";
@@ -110,21 +109,13 @@ impl<'a> Account<'a> {
         &self,
         first: bool,
         owner: &str,
-        ais: &[&str],
+        ais: &Value,
         secret: Option<(&str, &str)>,
     ) -> Result<(), String> {
-        let list: Vec<Value> = AIS
-            .iter()
-            .filter(|ai| ais.contains(&ai.id))
-            .map(|ai| {
-                json!({"id": ai.id, "name": ai.title, "url": ai.url, "model": ai.model,
-                       "form": ai.form})
-            })
-            .collect();
         let mut bindings = vec![
             json!({"type": "durable_object_namespace", "name": "HOME", "class_name": "Home"}),
             json!({"type": "plain_text", "name": "OWNER", "text": owner}),
-            json!({"type": "plain_text", "name": "AIS", "text": Value::from(list).to_string()}),
+            json!({"type": "plain_text", "name": "AIS", "text": ais.to_string()}),
         ];
         if let Some((id, key)) = secret {
             let name = format!("AI_{id}");
@@ -220,7 +211,7 @@ mod tests {
         let account = Account::new(&wire, &token).unwrap();
         assert!(!account.there().unwrap());
         account
-            .put(true, "mark", &["DEEPSEEK"], Some(("DEEPSEEK", "sk-1")))
+            .put(true, "mark", &json!([]), Some(("DEEPSEEK", "sk-1")))
             .unwrap();
         let address = account.open().unwrap();
         assert!(address.starts_with("https://mikuda-home.m"), "{address}");

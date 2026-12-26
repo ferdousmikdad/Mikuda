@@ -54,7 +54,7 @@ const cloudPage = (() => {
       line.append(el("span", "quiet small", "AI in the cloud"), pick);
       card.append(line, quiet("The key of this AI goes to your cloud too, and is kept there as a secret."));
     } else {
-      card.append(quiet("No AI key is saved here yet. You can add one later: DeepSeek, OpenRouter or Claude, in Settings, Brain."));
+      card.append(quiet("No AI key is saved here yet. You can add one later: DeepSeek, ChatGPT, Gemini, Claude or OpenRouter, in Settings, Brain."));
     }
     if (got.there) {
       card.append(el("p", "state no", got.problem), quiet("Paste the key again and use it: what it keeps stays, and this computer gets a new key for it."), smallButton("Use the one that is there", () => go(true)));

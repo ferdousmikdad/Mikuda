@@ -385,7 +385,7 @@ export class Home {
     const answer = await fetch(ai.url, {
       method: "POST",
       headers: { "content-type": "application/json", ...(claude ? { "x-api-key": key, "anthropic-version": "2023-06-01" } : { authorization: "Bearer " + key }) },
-      body: JSON.stringify({ model: ai.model, max_tokens: 4000, messages: [{ role: "user", content: words }] }),
+      body: JSON.stringify({ model: ai.model, [ai.form === "gpt" ? "max_completion_tokens" : "max_tokens"]: ai.form === "gpt" ? 8000 : 4000, messages: [{ role: "user", content: words }] }),
       signal: AbortSignal.timeout(100_000),
     });
     if (answer.status === 401 || answer.status === 403) { throw plain("The AI does not accept its key."); }

@@ -28,6 +28,8 @@ The computer is the host while it is on. When it is off, the user's own small cl
 
 The user makes a free Cloudflare account, presses "Open Cloudflare" (the page for a key opens with only "Workers scripts" and "Account settings: read" chosen), and pastes the key once. Mikuda puts the program there, gives the account a free address if it has none, waits until it answers, and sets 100 AI answers a day. The key and the computer's own key are in the safe store. The cloud knows only the mark (SHA-256) of each device's key.
 
+The AI there is DeepSeek, ChatGPT, Gemini, Claude or OpenRouter, with the key and the model that are in Settings, Brain. The first is the usual one; with more than one, the phone can choose for each job while the computer is off.
+
 "Remove my cloud" empties it and deletes the program there.
 
 ## How one host is kept

@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     apps::wire::{self, Ask, Wire},
+    brain::link::{self, Service},
     keys::{self, Key},
     settings,
     system::System,
@@ -40,17 +41,21 @@ pub struct Ai {
     pub id: &'static str,
     pub title: &'static str,
     pub url: &'static str,
+    /// When the user connected no model of it in Settings, Brain. Empty: one
+    /// must be connected first.
     pub model: &'static str,
+    pub service: Option<Service>,
     pub form: &'static str,
     pub key: Key,
 }
 
-pub const AIS: [Ai; 3] = [
+pub const AIS: [Ai; 5] = [
     Ai {
         id: "DEEPSEEK",
         title: "DeepSeek",
         url: "https://api.deepseek.com/chat/completions",
         model: "deepseek-flash",
+        service: Some(Service::DeepSeek),
         form: "openai",
         key: Key::DeepSeek,
     },
@@ -59,6 +64,7 @@ pub const AIS: [Ai; 3] = [
         title: "OpenRouter",
         url: "https://openrouter.ai/api/v1/chat/completions",
         model: "openrouter/auto",
+        service: Some(Service::OpenRouter),
         form: "openai",
         key: Key::OpenRouter,
     },
@@ -67,10 +73,44 @@ pub const AIS: [Ai; 3] = [
         title: "Claude",
         url: "https://api.anthropic.com/v1/messages",
         model: "claude-haiku-5-5",
+        service: None,
         form: "claude",
         key: Key::Claude,
     },
+    Ai {
+        id: "OPENAI",
+        title: "ChatGPT",
+        url: "https://api.openai.com/v1/chat/completions",
+        model: "",
+        service: Some(Service::OpenAi),
+        form: "gpt",
+        key: Key::OpenAi,
+    },
+    Ai {
+        id: "GEMINI",
+        title: "Gemini",
+        url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        model: "gemini-flash-latest",
+        service: Some(Service::Gemini),
+        form: "openai",
+        key: Key::Gemini,
+    },
 ];
+
+impl Ai {
+    /// The model the user connected, else the usual small one.
+    pub fn model(&self, system: &dyn System) -> String {
+        link::kept(system)
+            .into_iter()
+            .find(|link| Some(link.service) == self.service)
+            .map_or_else(|| self.model.into(), |link| link.model)
+    }
+
+    /// Whether it can work there: its key is here, and a model is known.
+    fn ready(&self, system: &dyn System) -> bool {
+        keys::found(system, self.key).is_some() && !self.model(system).is_empty()
+    }
+}
 
 /// That many bytes nobody can guess, as letters.
 pub fn random(count: usize) -> String {
@@ -200,7 +240,9 @@ impl Cloud {
         if owner.len() != 64 {
             return Err("This computer could not make a key.".into());
         }
-        let chosen = AIS.iter().find(|one| one.id == ai);
+        let chosen = AIS
+            .iter()
+            .find(|one| one.id == ai && one.ready(&*self.system));
         let key = chosen.and_then(|one| keys::get(&*self.system, one.key));
         let ais: Vec<&str> = chosen
             .filter(|_| key.is_some())
@@ -214,7 +256,7 @@ impl Cloud {
         // Kept before it is used, so nothing there is ever without its key.
         let kept = json!({"owner": owner, "token": token});
         self.system.keep_secret(SECRET, Some(&kept.to_string()))?;
-        account.put(!there, &mark(&owner), &ais, secret)?;
+        account.put(!there, &mark(&owner), &self.listed(&ais), secret)?;
         let address = account.open()?;
         for look in 0.. {
             let reply = self.wire.send(&Ask::get(format!("{address}/hello")));
@@ -249,14 +291,34 @@ impl Cloud {
             .ok_or("I do not know that AI.")?;
         let key =
             keys::get(&*self.system, one.key).ok_or("Add its key in Settings, Brain first.")?;
+        if one.model(&*self.system).is_empty() {
+            return Err("Connect a model of it in Settings, Brain first.".into());
+        }
         let (owner, token) = self.keys().ok_or("There is no cloud yet.")?;
         let mut all = self.ais();
         all.retain(|ai| *ai != one.id);
         // The newest is the first choice.
         all.insert(0, one.id);
         let account = Account::new(&*self.wire, &token)?;
-        account.put(false, &mark(&owner), &all, Some((one.id, key.reveal())))?;
+        account.put(
+            false,
+            &mark(&owner),
+            &self.listed(&all),
+            Some((one.id, key.reveal())),
+        )?;
         settings::set(&*self.system, &[(THERE, Some(all.join(",")))])
+    }
+
+    /// The AIs as the cloud needs them, the first choice first.
+    fn listed(&self, ids: &[&str]) -> Value {
+        let known = |id: &&str| AIS.iter().find(|one| one.id == *id);
+        ids.iter()
+            .filter_map(known)
+            .map(|ai| {
+                json!({"id": ai.id, "name": ai.title, "url": ai.url, "form": ai.form,
+                       "model": ai.model(&*self.system)})
+            })
+            .collect()
     }
 
     fn ais(&self) -> Vec<&'static str> {
@@ -341,7 +403,7 @@ impl Cloud {
             .iter()
             .map(|one| {
                 json!({"id": one.id, "title": one.title, "there": ours.contains(&one.id),
-                       "key": keys::found(system, one.key).is_some()})
+                       "key": one.ready(system)})
             })
             .collect();
         let state = self.lock();
@@ -352,5 +414,37 @@ impl Cloud {
             "chats": settings::on(system, CHATS) != Some(false),
             "phone_jobs": settings::on(system, PHONE_JOBS) == Some(true),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pretend::Pretend;
+
+    #[test]
+    fn a_model_the_user_connected_is_the_one_that_works_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let desk = Arc::new(Pretend::new());
+        desk.world().folder = Some(dir.path().to_owned());
+        let cloud = Cloud::new(desk.clone());
+        let gpt = AIS.iter().find(|one| one.id == "OPENAI").unwrap();
+        keys::keep(&*desk, Key::OpenAi, Some("sk-test-123456")).unwrap();
+        // With no model of it, it is not guessed.
+        assert!(!gpt.ready(&*desk));
+        assert!(
+            cloud
+                .add_ai("OPENAI")
+                .unwrap_err()
+                .contains("Connect a model")
+        );
+        let links = "openai sees gpt-x\ndeepseek blind deep-y".to_string();
+        settings::set(&*desk, &[("links", Some(links))]).unwrap();
+        assert!(gpt.ready(&*desk));
+        let listed = cloud.listed(&["DEEPSEEK", "OPENAI", "CLAUDE"]);
+        assert_eq!(listed[0]["model"], "deep-y");
+        assert_eq!(listed[1]["model"], "gpt-x");
+        assert_eq!(listed[1]["form"], "gpt");
+        assert!(listed[2]["model"].as_str().unwrap().starts_with("claude"));
     }
 }

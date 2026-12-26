@@ -31,6 +31,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get linked => cloud != null;
   bool get pcOn => cloud?.now['pc'] == true;
+  List<String> get ais => ((cloud?.now['ais'] as List?) ?? const []).cast<String>();
   bool get speaks => store.settings['speak'] != false;
 
   Future<void> open() async {
@@ -143,7 +144,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// What the user typed or said.
-  Future<void> ask(String said, {String? kind, String helper = '', bool aloud = false}) async {
+  Future<void> ask(String said, {String? kind, String helper = '', String ai = '', bool aloud = false}) async {
     said = said.trim();
     if (said.isEmpty) {
       return;
@@ -174,7 +175,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       here(t('Link a cloud first, in Settings. Without it I only do tasks and reminders.'));
       return _changed();
     }
-    final job = store.ask(kind ?? kindOf(said), said, helper: helper, now: at);
+    final job = store.ask(kind ?? kindOf(said), said, helper: helper, ai: ai, now: at);
     if (aloud) {
       _aloud.add(job['id'] as String);
     }

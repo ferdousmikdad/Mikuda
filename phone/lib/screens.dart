@@ -102,6 +102,9 @@ class _AskLineState extends State<AskLine> {
   final text = TextEditingController();
   String? chosen;
 
+  /// The AI in the cloud for this one. The computer uses its own.
+  String ai = '';
+
   @override
   void dispose() {
     text.dispose();
@@ -109,7 +112,7 @@ class _AskLineState extends State<AskLine> {
   }
 
   void go(String said, {bool aloud = false}) {
-    widget.app.ask(said, kind: widget.helper.isEmpty ? chosen : chosen ?? 'ask', helper: widget.helper, aloud: aloud);
+    widget.app.ask(said, kind: widget.helper.isEmpty ? chosen : chosen ?? 'ask', helper: widget.helper, ai: ai, aloud: aloud);
     text.clear();
     setState(() => chosen = null);
   }
@@ -130,6 +133,10 @@ class _AskLineState extends State<AskLine> {
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final one in kinds.entries)
                   Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(t(one.value)), selected: kind == one.key, onSelected: (_) => setState(() => chosen = one.key))),
+                // Which AI, when the cloud has more than one.
+                if (kind != 'pc' && !app.pcOn && app.ais.length > 1)
+                  for (final one in app.ais)
+                    Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(avatar: const Icon(Icons.auto_awesome, size: 16), label: Text(one), selected: (ai.isEmpty ? app.ais.first : ai) == one, onSelected: (_) => setState(() => ai = one))),
               ]),
             ),
           Row(children: [
