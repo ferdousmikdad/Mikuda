@@ -1,0 +1,60 @@
+//! The window's part of the user's own cloud and phone. Every change here
+//! came from a real press (`safety.md` 12z).
+
+use serde_json::Value;
+
+use super::{Answer, Window, answered};
+use crate::{
+    cloud::{CHATS, PHONE_JOBS, deploy},
+    guard::State,
+    settings,
+    system::Launch,
+};
+
+pub fn ours(what: &str) -> bool {
+    what.starts_with("cloud-") || what.starts_with("phone-")
+}
+
+impl Window {
+    pub(super) fn change_cloud(&self, what: &str, body: &str) -> Answer {
+        let system = &*self.parts.system;
+        let cloud = &self.parts.life.cloud;
+        let form: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+        let text = |name: &str| form[name].as_str().unwrap_or_default();
+        let switch = |name: &str, value: Option<&str>| {
+            settings::set(system, &[(name, value.map(str::to_owned))])
+        };
+        // To end something always works.
+        if settings::private(system) && !matches!(what, "cloud-remove" | "cloud-stop") {
+            return Answer::text(409, settings::PRIVATE);
+        }
+        answered(match what {
+            "cloud-help" => system.open(&Launch::Website(deploy::KEY_PAGE.into())),
+            "cloud-begin" => cloud.begin(text("token"), text("ai"), form["again"] == true),
+            "cloud-link" => {
+                return match cloud.link() {
+                    Ok(made) => Answer::text(200, &made.to_string()),
+                    Err(why) => Answer::text(409, &why),
+                };
+            }
+            "cloud-unlink" => cloud.unlink(body),
+            "cloud-limit" => match body.trim().parse() {
+                Ok(a_day) => cloud.limit(a_day),
+                Err(_) => Err("Write a number.".into()),
+            },
+            "cloud-chats" => switch(CHATS, (body == "off").then_some("false")),
+            "cloud-phone-jobs" => switch(PHONE_JOBS, (body == "on").then_some("true")),
+            "cloud-ai" => cloud.add_ai(body),
+            "cloud-stop" => cloud.stop_all(),
+            "cloud-remove" => cloud.remove(),
+            "phone-go" => {
+                if !matches!(self.parts.guard.state(), State::Ready | State::Stopped) {
+                    return Answer::text(409, "I am busy. Stop me first, or wait.");
+                }
+                cloud.phone_go(body).map(|request| self.send_on(&request))
+            }
+            "phone-no" => cloud.phone_no(body),
+            _ => return Answer::text(404, "Not here."),
+        })
+    }
+}

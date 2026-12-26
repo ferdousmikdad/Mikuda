@@ -46,7 +46,8 @@ fn rig(mut plays: Vec<Play>, on: &str, change: &str, answer: fn(&Asked) -> Reply
     settings::set(&*desk, &[("apps", list(on)), ("apps_change", list(change))]).unwrap();
     let apps = Arc::new(Apps::with(desk.clone(), wire.clone()));
     let timers = Arc::new(Timers::new(desk.clone()));
-    office.worker.life = Arc::new(Life::with(&*desk, timers, apps));
+    let cloud = Arc::new(crate::cloud::Cloud::new(desk.clone()));
+    office.worker.life = Arc::new(Life::with(&*desk, timers, apps, cloud));
     Rig { office, wire }
 }
 

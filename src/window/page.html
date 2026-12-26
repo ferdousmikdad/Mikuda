@@ -330,6 +330,9 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .part.shown { display: flex; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .stack h3 { margin: 4px 0 0; }
+.stack svg.linkcode { display: block; width: 220px; height: 220px; margin: 12px 0; border-radius: 12px; }
+.stack .linkcode path { fill: #000; stroke: none; }
+.stack .linkcode path:first-child { fill: #fff; }
 .stack .keyrow, .stack .card > button { margin: 0 0 12px; }
 .item textarea { width: 100%; resize: vertical; font-size: 13px; margin-top: 6px; }
 .part h2 { font-size: 18px; padding-right: 40px; }
@@ -669,6 +672,7 @@ body.quick .ways button svg { display: none; }
       <button type="button" data-part="skills"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>Skills</button>
       <button type="button" data-part="you"><svg viewBox="0 0 24 24"><path d="M5 5.5A2 2 0 0 1 7 3.5h12v14H7a2 2 0 0 0-2 2zM5 19.5a2 2 0 0 0 2 1.5h12"/><path d="M9.5 9.5c.8-1.4 2.5-.9 2.5.4 0-1.3 1.7-1.8 2.5-.4.7 1.3-2.5 3.5-2.5 3.5s-3.2-2.2-2.5-3.5z"/></svg>Book of You</button>
       <button type="button" data-part="apps"><svg viewBox="0 0 24 24"><path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/></svg>Connections</button>
+      <button type="button" data-part="cloud"><svg viewBox="0 0 24 24"><path d="M7 18.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.7-1.2A4.6 4.6 0 0 1 17 18.5z"/></svg>Phone and cloud</button>
       <button type="button" data-part="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17 14.2a5.5 5.5 0 0 1 3.5 4.8"/></svg>People</button>
       <button type="button" data-part="background"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6.5 6.8v.1M9 6.8v.1"/></svg>Background</button>
       <button type="button" data-part="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Privacy</button>
@@ -828,6 +832,11 @@ body.quick .ways button svg { display: none; }
       <section class="part" id="part-apps">
         <h2>Connections</h2>
         <div class="stack" id="setapps"></div>
+      </section>
+
+      <section class="part" id="part-cloud">
+        <h2>Phone and cloud</h2>
+        <div class="stack" id="setcloud"></div>
       </section>
 
       <section class="part" id="part-people">
@@ -1669,6 +1678,7 @@ async function loadDay() {
       open.addEventListener("click", async () => { await loadAgents(); go("agents"); showChat(one.kind + ":" + one.id); });
       buttons.push(open, dayButton("Seen", "team-seen", one.id));
     }
+    if (one.kind === "phone") { buttons.push(dayButton("Do it now", "phone-go", one.id), dayButton("Do not do it", "phone-no", one.id, true)); }
     if (one.kind === "job") { buttons.push(dayButton("Show", "job-recycle", "")); }
     if (one.kind === "you" || one.kind === "people") {
       const open = el("button", "small", "Open");
@@ -2112,6 +2122,7 @@ function part(name) {
   if (name === "apps" || name === "people" || name === "brains") { appsPage.load(); }
   for (const section of document.querySelectorAll(".part")) { section.classList.toggle("shown", section.id === "part-" + name); }
   if (name === "skills") { loadSkills(); loadPhotoshop(); }
+  if (name === "cloud") { setTimeout(cloudPage.load, 0); }
 }
 function openSettings(name) {
   before = document.activeElement;
@@ -3057,6 +3068,7 @@ async function loadYou() {
   }
 }
 /*APPS-PAGE*/
+/*CLOUD-PAGE*/
 /* Skills: what Mikuda knows about each app, in files on this PC. */
 function flash(button) {
   const was = button.textContent;

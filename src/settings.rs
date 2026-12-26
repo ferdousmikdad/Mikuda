@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 46] = [
+pub const NAMES: [&str; 50] = [
     // The small brain only watches: see `small::watch`.
     "small_brain",
     // A new version: see `news`.
@@ -75,6 +75,12 @@ pub const NAMES: [&str; 46] = [
     "follow_ups",
     "follow_days",
     "second_look",
+    // The user's own cloud: its address, its AIs, and what the user allowed.
+    // See `cloud`.
+    "cloud",
+    "cloud_ais",
+    "cloud_chats",
+    "cloud_phone_jobs",
     // "true" once the user asked for the Chrome add-on.
     "add_on",
     // Which Photoshop script the user added: see `photoshop`.

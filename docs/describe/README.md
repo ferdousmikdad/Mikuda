@@ -19,6 +19,7 @@ Plain words, no code. A new chat builds from these.
 | [background.md](background.md) | Working in its own Chrome window, with an add-on | 11e |
 | [skills.md](skills.md) | Knowing apps: guides, recipes, taste, direct lines | 12 |
 | [apps.md](apps.md) | Connected apps: mail, calendar, files, people, powers | 29 |
+| [cloud.md](cloud.md) | The user's own cloud and phone | 31 to 34 |
 | [../skills/README.md](../skills/README.md) | Photoshop Expert: the plan for the skill, its plugin and its own repo | 12 (S6) |
 | [program.md](program.md) | Starting, app window, settings, health check | N1, N6 |
 | [mac.md](mac.md), [linux.md](linux.md) | The other systems | N8, N9 |

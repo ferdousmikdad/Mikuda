@@ -44,6 +44,19 @@ pub struct Source {
     pub words: String,
 }
 
+impl Source {
+    pub fn new(url: &str, title: &str, words: &str) -> Self {
+        Self {
+            url: url.into(),
+            title: title.into(),
+            words: flat(words),
+        }
+    }
+}
+
+/// Pages another host has read already, and who is told when all are read.
+pub(super) type Pages<'a> = (Vec<(Source, String)>, &'a dyn Fn(&[(Source, String)]));
+
 #[derive(Clone, Debug, PartialEq)]
 struct Claim {
     text: String,
@@ -395,6 +408,22 @@ impl Worker {
         question: &str,
         used: &mut (u32, times::Used),
     ) -> Result<(String, String, Vec<Source>), String> {
+        let none: Pages = (Vec::new(), &|_| {});
+        self.research_on(kept, choice, ticket, hands, question, used, none)
+    }
+
+    /// The same, going on from pages that were read already.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn research_on(
+        &self,
+        kept: &mut Kept,
+        choice: &Choice,
+        ticket: crate::guard::Ticket,
+        hands: &Hands,
+        question: &str,
+        used: &mut (u32, times::Used),
+        (have, read_all): Pages,
+    ) -> Result<(String, String, Vec<Source>), String> {
         let until = self.system.now() + ALL_LIMIT;
         // A brain with no tools, and nothing of this chat.
         let mut own = self.fresh();
@@ -412,19 +441,27 @@ impl Worker {
                     Err("The AI did not answer.".into())
                 }
             };
+            let mut sources = have;
             // Sites the user named come first.
             let mut urls: Vec<String> = crate::reach::sites_in(question)
                 .iter()
                 .map(|site| format!("https://{site}/"))
                 .collect();
             let page = search(question);
-            let results = match self.read_one(ticket, hands, &page) {
-                Ok((_, _, results)) => results,
-                Err(Trouble::Ended) => return Err(String::new()),
-                Err(Trouble::Refused(_)) => Vec::new(),
+            let begun = !sources.is_empty();
+            let results = if begun {
+                Vec::new()
+            } else {
+                match self.read_one(ticket, hands, &page) {
+                    Ok((_, _, results)) => results,
+                    Err(Trouble::Ended) => return Err(String::new()),
+                    Err(Trouble::Refused(_)) => Vec::new(),
+                }
             };
             urls.extend(results);
-            if picks(&urls).is_empty() {
+            if begun {
+                urls.clear();
+            } else if picks(&urls).is_empty() {
                 self.story.add(
                     Who::Note,
                     "I could not search, so the AI named the pages to read.",
@@ -436,7 +473,6 @@ impl Worker {
                     line.split_whitespace().next().map(str::to_owned)
                 }));
             }
-            let mut sources: Vec<(Source, String)> = Vec::new();
             for url in picks(&urls) {
                 if sources.len() == PAGES_AT_MOST || self.system.now() > until {
                     break;
@@ -452,6 +488,9 @@ impl Worker {
             }
             if sources.is_empty() {
                 return Err(NOTHING_READ.into());
+            }
+            if !begun {
+                read_all(&sources);
             }
             self.service.display().step("Reading what the pages say");
             self.guard.eyes.sent_words(&*self.system);

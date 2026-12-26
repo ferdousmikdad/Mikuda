@@ -4,6 +4,7 @@ mod apps;
 mod blanks;
 mod brain;
 mod character;
+mod cloud;
 mod control_check;
 mod craft;
 mod doctor;

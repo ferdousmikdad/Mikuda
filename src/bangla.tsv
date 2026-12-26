@@ -566,3 +566,48 @@ Make it on this computer	এই কম্পিউটারে বানাও
 What was made	যা বানানো হয়েছে
 Sharing out work needs Do it or Background: choose one beside the message box.	কাজ ভাগ করতে Do it বা Background দরকার: লেখার বাক্সের পাশে একটি বেছে নাও।
 What was made is kept. Say "go on with" and a word of it.	যা বানানো হয়েছে তা রাখা আছে। "go on with" আর তার একটি শব্দ বলো।
+Phone and cloud	ফোন ও ক্লাউড
+With your own cloud, Mikuda answers on your phone also when this computer is off. It lives in your own free Cloudflare account, and only you have the key.	নিজের ক্লাউড থাকলে এই কম্পিউটার বন্ধ থাকলেও মিকুডা তোমার ফোনে উত্তর দেয়। এটা তোমার নিজের ফ্রি Cloudflare অ্যাকাউন্টে থাকে, আর চাবি শুধু তোমার কাছে।
+What goes there: your chats, tasks, helpers, results, and what waits for your yes.	ওখানে যায়: তোমার চ্যাট, কাজ, সহকারী, ফলাফল, আর যা তোমার হ্যাঁ-এর অপেক্ষায় আছে।
+Never: passwords, pictures of the screen, your files, the people book, or anything from private mode.	কখনো যায় না: পাসওয়ার্ড, স্ক্রিনের ছবি, তোমার ফাইল, মানুষের বই, বা প্রাইভেট মোডের কিছু।
+The cloud must be able to read what its helpers work on.	ক্লাউডের সহকারীরা যা নিয়ে কাজ করে, ক্লাউডকে তা পড়তে পারতে হয়।
+The free plan is enough for one person. The AI costs what its maker asks.	একজনের জন্য ফ্রি প্ল্যানই যথেষ্ট। এআই-এর খরচ তার নির্মাতা যা নেয় তাই।
+Setting up your cloud. This takes one or two minutes.	তোমার ক্লাউড তৈরি হচ্ছে। এক-দুই মিনিট লাগবে।
+Make a free account at cloudflare.com, if you have none.	cloudflare.com-এ একটি ফ্রি অ্যাকাউন্ট খোলো, যদি না থাকে।
+Click the button. Cloudflare opens with the right boxes filled in. Press Continue, then Create Token.	বোতামে ক্লিক করো। ঠিক ঘরগুলো পূরণ করা অবস্থায় Cloudflare খুলবে। Continue চাপো, তারপর Create Token।
+Copy the key it shows, and paste it here.	যে চাবি দেখায় সেটা কপি করে এখানে বসাও।
+Open Cloudflare	Cloudflare খোলো
+Set it up	তৈরি করো
+AI in the cloud	ক্লাউডের এআই
+The key of this AI goes to your cloud too, and is kept there as a secret.	এই এআই-এর চাবিও তোমার ক্লাউডে যায়, আর সেখানে গোপন রাখা হয়।
+No AI key is saved here yet. You can add one later: DeepSeek, OpenRouter or Claude, in Settings, Brain.	এখানে এখনো কোনো এআই চাবি নেই। পরে যোগ করতে পারো: DeepSeek, OpenRouter বা Claude, সেটিংসের ব্রেইন পাতায়।
+There is a Mikuda cloud in this account already.	এই অ্যাকাউন্টে আগে থেকেই একটি মিকুডা ক্লাউড আছে।
+Paste the key again and use it: what it keeps stays, and this computer gets a new key for it.	চাবিটা আবার বসিয়ে এটাই ব্যবহার করো: যা রাখা আছে তা থাকবে, আর এই কম্পিউটার নতুন চাবি পাবে।
+Use the one that is there	যেটা আছে সেটাই ব্যবহার করো
+No phone is linked yet.	এখনো কোনো ফোন যুক্ত নেই।
+Unlink	বিচ্ছিন্ন করো
+Open Mikuda on your phone, press Link, and point it at this picture. It works once, for 10 minutes.	ফোনে মিকুডা খোলো, যুক্ত করো চাপো, আর এই ছবির দিকে ধরো। একবারই কাজ করে, ১০ মিনিট ধরে।
+No camera? Send yourself this line and paste it in the app:	ক্যামেরা নেই? এই লাইনটা নিজেকে পাঠিয়ে অ্যাপে বসাও:
+Link a phone	ফোন যুক্ত করো
+Phones	ফোন
+Your cloud	তোমার ক্লাউড
+Works when this computer is off.	এই কম্পিউটার বন্ধ থাকলে কাজ করে।
+Not reached	পাওয়া যায়নি
+Looking	দেখছি
+Private mode is on: nothing goes to your cloud.	প্রাইভেট মোড চালু: তোমার ক্লাউডে কিছু যায় না।
+AI answers a day	দিনে এআই উত্তর
+Share my chats	আমার চ্যাট শেয়ার করো
+What we say here can be read on your phone too. Not in private mode.	এখানে যা বলি তা তোমার ফোনেও পড়া যায়। প্রাইভেট মোডে নয়।
+Jobs from my phone may begin by themselves	ফোনের কাজ নিজে থেকে শুরু হতে পারে
+Only when nobody uses this computer, and only on web pages in the background. What is risky waits for your click.	শুধু যখন কেউ এই কম্পিউটার ব্যবহার করছে না, আর শুধু পেছনে ওয়েব পাতায়। ঝুঁকির কিছু তোমার ক্লিকের অপেক্ষায় থাকে।
+Stop all work in the cloud	ক্লাউডের সব কাজ থামাও
+In your cloud	তোমার ক্লাউডে আছে
+Put its key there	এর চাবি ওখানে রাখো
+No key here	এখানে চাবি নেই
+Deletes everything that is kept there, and unlinks your phones. What is on this computer stays.	ওখানে রাখা সব মুছে যায়, আর ফোনগুলো বিচ্ছিন্ন হয়। এই কম্পিউটারের কিছু মোছে না।
+Remove my cloud	আমার ক্লাউড সরাও
+Do it now	এখন করো
+Do not do it	এটা কোরো না
+Cloudflare does not accept that key. Make it again with the button.	Cloudflare এই চাবি নেয় না। বোতাম দিয়ে আবার বানাও।
+That does not look like a key.	এটা চাবির মতো দেখায় না।
+Your cloud did not answer. Is the internet on?	তোমার ক্লাউড উত্তর দেয়নি। ইন্টারনেট কি চালু?

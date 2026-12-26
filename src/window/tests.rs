@@ -687,7 +687,7 @@ fn every_place_and_settings_section_has_its_own_part() {
         assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
     }
     let parts = named("data-part=\"");
-    assert_eq!(parts.len(), 12);
+    assert_eq!(parts.len(), 13);
     for part in parts {
         assert!(PAGE.contains(&format!("id=\"part-{part}\"")), "{part}");
     }
@@ -1289,7 +1289,36 @@ fn a_page_to_look_at() {
         settings::set(&*desk, &[("language", Some(language))]).unwrap();
     }
     let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
-    let life = Arc::new(crate::life::Life::new(desk.clone(), timers));
+    let mut life = crate::life::Life::new(desk.clone(), timers);
+    if std::env::var_os("LOOK_CLOUD").is_some() {
+        use crate::apps::wire::pretend::{Pretended, json as says};
+        let wire = Pretended::new(|ask| {
+            let what = ask.url.rsplit('/').next().unwrap();
+            says(
+                200,
+                match what {
+                    "now" => json!({"pc": true, "asks": 12, "limit": 100, "version": 1}),
+                    "devices" => {
+                        json!({"devices": [{"id": "a", "name": "Pixel", "seen": 1_790_000_000_000_u64}]})
+                    }
+                    "new" => json!({"code": "a".repeat(32), "minutes": 10}),
+                    _ => json!({}),
+                },
+            )
+        });
+        let on = Some("https://mikuda-home.me.workers.dev".into());
+        settings::set(
+            &*desk,
+            &[("cloud", on), ("cloud_ais", Some("DEEPSEEK".into()))],
+        )
+        .unwrap();
+        let keys = r#"{"owner": "x", "token": "t"}"#;
+        desk.world().secrets.push(("own-cloud".into(), keys.into()));
+        life.cloud = Arc::new(crate::cloud::Cloud::with(desk.clone(), Arc::new(wire)));
+        let link = life.cloud.link().unwrap().to_string();
+        std::fs::write("/tmp/mikuda-link", link).unwrap();
+    }
+    let life = Arc::new(life);
     let keys = Keys {
         sites: vec!["admin.shop.example".into(), "mail.example.com".into()],
         folders: vec!["/Users/me/Documents/Bills".into()],

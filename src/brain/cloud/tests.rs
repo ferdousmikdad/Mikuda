@@ -1,0 +1,566 @@
+//! The user's cloud and phone, from the look of the computer to the answer.
+//! The cloud here is a small pretend one. The real program is tested in
+//! `cloud/test.mjs`, and together with this side by
+//! `with_the_real_program`, which is started by `cloud/together.mjs`.
+
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+
+use super::super::tests::{Office, only_says as says};
+use crate::{
+    apps::{
+        Apps,
+        sign::Keys,
+        wire::{
+            Ask, Reply, Wire,
+            pretend::{Pretended, json as answers},
+        },
+    },
+    cloud::{Cloud, host::MARK},
+    instant::timers::Timers,
+    life::Life,
+    settings,
+};
+
+/// The part of the cloud this side needs, in memory.
+#[derive(Default)]
+struct There {
+    rev: u64,
+    items: Vec<(u64, String, String, Value)>,
+    beats: Vec<Value>,
+    asked: Vec<String>,
+}
+
+impl There {
+    fn put(&mut self, kind: &str, id: &str, data: Value) {
+        self.rev += 1;
+        self.items.retain(|one| one.1 != kind || one.2 != id);
+        self.items.push((self.rev, kind.into(), id.into(), data));
+    }
+
+    fn one(&self, kind: &str, id: &str) -> Option<Value> {
+        let mut all = self.items.iter();
+        let one = all.find(|one| one.1 == kind && one.2 == id)?;
+        (!one.3.is_null()).then(|| one.3.clone())
+    }
+
+    fn all(&self, kind: &str) -> Vec<Value> {
+        let all = self
+            .items
+            .iter()
+            .filter(|one| one.1 == kind && !one.3.is_null());
+        all.map(|one| one.3.clone()).collect()
+    }
+
+    fn job(&mut self, id: &str, kind: &str, what: &str, data: Value) {
+        let job = json!({"id": id, "kind": kind, "what": what, "state": "open", "lease": "",
+                         "data": data, "step": 0});
+        self.put("job", id, job);
+    }
+
+    fn answer(&mut self, ask: &Ask) -> Reply {
+        let path = ask
+            .url
+            .trim_start_matches("https://home.example/")
+            .to_owned();
+        self.asked.push(path.clone());
+        assert_eq!(ask.header("Authorization"), Some("Bearer owner-key"));
+        let body: Value = serde_json::from_slice(&ask.body).unwrap_or_default();
+        if let Some(since) = path.strip_prefix("sync?since=") {
+            let since: u64 = since.parse().unwrap();
+            let items: Vec<Value> = self
+                .items
+                .iter()
+                .filter(|one| one.0 > since)
+                .map(|(_, kind, id, data)| json!({"kind": kind, "id": id, "data": data, "gone": data.is_null()}))
+                .collect();
+            return answers(
+                200,
+                json!({"items": items, "rev": self.rev, "top": self.rev, "first": 0}),
+            );
+        }
+        match path.as_str() {
+            "sync" => {
+                for item in body["items"].as_array().unwrap() {
+                    let text = |name: &str| item[name].as_str().unwrap().to_owned();
+                    self.put(&text("kind"), &text("id"), item["data"].clone());
+                }
+            }
+            "beat" => self.beats.push(body),
+            "jobs/claim" => {
+                let fits = |job: &Value| {
+                    let can = body["can"]
+                        .as_array()
+                        .is_some_and(|can| can.contains(&job["kind"]));
+                    job["state"] == "open" && (body["id"] == job["id"] || can)
+                };
+                let Some(mut job) = self.all("job").into_iter().find(fits) else {
+                    return answers(200, json!({ "job": null }));
+                };
+                (job["state"], job["lease"]) = ("going".into(), "lease-1".into());
+                let id = job["id"].as_str().unwrap().to_owned();
+                self.put("job", &id, job.clone());
+                return answers(200, json!({ "job": job }));
+            }
+            "jobs/save" => {
+                let id = body["id"].as_str().unwrap();
+                let mut job = self.one("job", id).unwrap();
+                if job["state"] != "going" || job["lease"] != body["lease"] {
+                    return answers(409, json!({"why": "That job is no longer yours."}));
+                }
+                for name in ["state", "result", "why", "data", "step", "sources"] {
+                    if !body[name].is_null() {
+                        job[name] = body[name].clone();
+                    }
+                }
+                self.put("job", id, job);
+            }
+            "stop" => {
+                let id = body["id"].as_str().unwrap();
+                let mut job = self.one("job", id).unwrap();
+                job["state"] = "stopped".into();
+                self.put("job", id, job);
+            }
+            other => panic!("{other}"),
+        }
+        answers(200, json!({}))
+    }
+}
+
+struct Rig {
+    office: Office,
+    there: Arc<Mutex<There>>,
+    mails: Arc<Pretended>,
+}
+
+const CAN: [&str; 4] = ["write", "plan", "marketing", "ask"];
+
+/// Gmail connected and allowed to send, and a cloud that is on.
+fn rig(answers_: &[&str], wire: impl FnOnce(Arc<Mutex<There>>) -> (Arc<dyn Wire>, String)) -> Rig {
+    let mut plays = Vec::new();
+    if !answers_.is_empty() {
+        plays.push(says("Red, blue."));
+        plays.extend(answers_.iter().map(|one| says(one)));
+    }
+    let mut office = Office::new(plays);
+    let desk = office.desk.clone();
+    let keys = Keys {
+        access: "good".into(),
+        ..Keys::default()
+    };
+    keys.keep(&*desk, "gmail").unwrap();
+    let there = Arc::new(Mutex::new(There::default()));
+    let (wire, address) = wire(there.clone());
+    let on = |text: &str| Some(text.to_owned());
+    let all = [
+        ("apps", on("gmail")),
+        ("apps_change", on("gmail")),
+        ("cloud", on(&address)),
+    ];
+    settings::set(&*desk, &all).unwrap();
+    desk.world().secrets.push((
+        "own-cloud".into(),
+        r#"{"owner": "owner-key", "token": "t"}"#.into(),
+    ));
+    let mails = Arc::new(Pretended::new(|_| {
+        answers(200, json!({"id": "m1", "threadId": "t1"}))
+    }));
+    let apps = Arc::new(Apps::with(desk.clone(), mails.clone()));
+    let timers = Arc::new(Timers::new(desk.clone()));
+    let cloud = Arc::new(Cloud::with(desk.clone(), wire));
+    office.worker.life = Arc::new(Life::with(&*desk, timers, apps, cloud));
+    Rig {
+        office,
+        there,
+        mails,
+    }
+}
+
+fn pretend(answers: &[&str]) -> Rig {
+    rig(answers, |there| {
+        let wire = Pretended::new(move |ask| there.lock().unwrap().answer(ask));
+        (Arc::new(wire), "https://home.example".into())
+    })
+}
+
+impl Rig {
+    fn life(&self) -> &Life {
+        &self.office.worker.life
+    }
+
+    /// One look, and the work it gave.
+    fn look(&self, can: &[&'static str]) -> Vec<String> {
+        let work = Mutex::new(Vec::new());
+        let life = self.life();
+        let guard = &self.office.worker.guard;
+        let ask = |one: String| work.lock().unwrap().push(one);
+        life.cloud.tick(life, &self.office.story, guard, can, &ask);
+        work.into_inner().unwrap()
+    }
+
+    fn there(&self) -> std::sync::MutexGuard<'_, There> {
+        self.there.lock().unwrap()
+    }
+}
+
+#[test]
+fn tasks_and_chats_go_over_and_come_back_once() {
+    let rig = pretend(&[]);
+    let now = crate::life::when::Moment::now(&*rig.office.desk).unwrap();
+    let task = rig.life().tasks.add("Call Rafi", None, None, now).unwrap();
+    rig.office
+        .story
+        .add(crate::window::story::Who::You, "hello there", None);
+    rig.office.story.add(
+        crate::window::story::Who::You,
+        "my card number is 4111 1111 1111 1111",
+        None,
+    );
+    rig.look(&[]);
+    assert_eq!(
+        rig.there().one("task", &task.id).unwrap()["what"],
+        "Call Rafi"
+    );
+    let chats = rig.there().all("chat");
+    assert_eq!(chats.len(), 1, "{chats:?}");
+    // Nothing new: nothing is sent.
+    let rev = rig.there().rev;
+    rig.look(&[]);
+    rig.look(&[]);
+    assert_eq!(rig.there().rev, rev);
+    // The phone ticks it off, adds one, and one nobody may add.
+    let mut done = rig.there().one("task", &task.id).unwrap();
+    done["done"] = now.day.into();
+    rig.there().put("task", &task.id, done);
+    rig.there().put(
+        "task",
+        "ph-1",
+        json!({"id": "ph-1", "what": "Feed the goats", "at": 540}),
+    );
+    rig.there().put(
+        "task",
+        "ph-2",
+        json!({"id": "ph-2", "what": "my password is blue"}),
+    );
+    rig.look(&[]);
+    let all = rig.life().tasks.all();
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(all[0].done, Some(now.day));
+    assert_eq!(all[1].at, Some(540));
+    // Deleted here, gone there.
+    rig.life().tasks.drop_one("ph-1").unwrap();
+    rig.look(&[]);
+    assert!(rig.there().one("task", "ph-1").is_none());
+    assert_eq!(rig.life().tasks.all().len(), 1);
+    // A restart knows what is there already.
+    let again = crate::cloud::host::Host::new(&*rig.office.desk);
+    drop(again);
+}
+
+#[test]
+fn nothing_of_private_mode_goes_there() {
+    let rig = pretend(&[]);
+    rig.look(&[]);
+    settings::set(&*rig.office.desk, &[("private", Some("true".into()))]).unwrap();
+    rig.office
+        .story
+        .add(crate::window::story::Who::You, "a secret plan", None);
+    rig.there().asked.clear();
+    rig.look(&CAN);
+    rig.look(&CAN);
+    // Only once: this computer is off.
+    assert_eq!(rig.there().asked, ["beat"]);
+    assert_eq!(rig.there().beats.last().unwrap()["off"], true);
+    settings::set(&*rig.office.desk, &[("private", None)]).unwrap();
+    rig.look(&[]);
+    assert!(rig.there().all("chat").is_empty(), "also not later");
+}
+
+#[test]
+fn a_question_from_the_phone_is_answered_here_while_this_is_on() {
+    let rig = pretend(&["Your goats are fine."]);
+    rig.there().job("j1", "ask", "How are my goats?", json!({}));
+    let work = rig.look(&CAN);
+    assert_eq!(work, [format!("{MARK}j1")]);
+    assert!(rig.look(&CAN).is_empty(), "one at a time");
+    rig.office.ask(&[&work[0]]);
+    let job = rig.there().one("job", "j1").unwrap();
+    assert_eq!(job["state"], "done");
+    assert_eq!(job["result"], "Your goats are fine.");
+    rig.look(&CAN);
+    assert!(
+        !rig.office
+            .told()
+            .iter()
+            .any(|line| line.contains("in your cloud"))
+    );
+}
+
+#[test]
+fn research_goes_on_from_the_pages_another_host_read() {
+    let rig = pretend(&["ANSWER: Three litres.\n- Three litres | 1 | about three litres of milk"]);
+    let pages = json!({"pages": [{"url": "https://goats.example/", "title": "Goats",
+                                  "words": "A goat gives about three litres of milk a day."}]});
+    rig.there().job("j1", "research", "How much milk?", pages);
+    let work = rig.look(&["research"]);
+    rig.office.ask(&[&work[0]]);
+    let job = rig.there().one("job", "j1").unwrap();
+    let result = job["result"].as_str().unwrap();
+    assert!(result.contains("✓ Three litres [1]"), "{job}");
+    assert_eq!(job["sources"][0]["url"], "https://goats.example/");
+}
+
+#[test]
+fn stopped_on_the_phone_or_closed_here_ends_it_here() {
+    let rig = pretend(&[]);
+    rig.there().job("j1", "ask", "One", json!({}));
+    rig.look(&CAN);
+    rig.life().cloud.begins("j1").unwrap();
+    let stopped = |rig: &Rig, state: &str| {
+        let mut job = rig.there().one("job", "j1").unwrap();
+        job["state"] = state.into();
+        rig.there().put("job", "j1", job);
+    };
+    stopped(&rig, "stopped");
+    crate::system::System::sleep(&*rig.office.desk, std::time::Duration::from_secs(40));
+    rig.look(&CAN);
+    assert!(rig.life().cloud.begins("j1").is_none());
+    // The computer closes in the middle: the job is open for the cloud.
+    stopped(&rig, "open");
+    let guard = &rig.office.worker.guard;
+    let ticket = guard.begin_talking().unwrap();
+    guard.finish(ticket);
+    rig.look(&CAN);
+    rig.life().cloud.bye();
+    assert_eq!(rig.there().one("job", "j1").unwrap()["state"], "open");
+    assert_eq!(rig.there().beats.last().unwrap()["off"], true);
+}
+
+#[test]
+fn a_yes_on_the_phone_sends_exactly_that_and_once() {
+    let rig = pretend(&[]);
+    let outbox = &rig.life().apps.outbox;
+    let put = |body: &str| {
+        let data = json!({"to": "rafi@x.example", "subject": "Prices", "body": body});
+        outbox
+            .put("gmail", ("Rafi <rafi@x.example>", ""), body, data, 9)
+            .unwrap()
+    };
+    let sent = || {
+        rig.mails
+            .urls()
+            .iter()
+            .filter(|url| url.contains("/send"))
+            .count()
+    };
+    let yes = |rig: &Rig, id: &str, ago: u64| {
+        let mut wait = rig.there().one("wait", id).unwrap();
+        let now = crate::system::System::calendar(&*rig.office.desk) * 1000;
+        (wait["state"], wait["decided"]) = ("yes".into(), (now - ago).into());
+        rig.there().put("wait", id, wait);
+    };
+    let one = put("Hello Rafi");
+    rig.look(&[]);
+    // The words changed here after the phone showed them.
+    let shown = rig.there().one("wait", &one.id).unwrap();
+    assert_eq!(shown["words"], "Hello Rafi");
+    yes(&rig, &one.id, 0);
+    outbox.change(&one.id, "Another price").unwrap();
+    rig.look(&[]);
+    assert_eq!(sent(), 0, "not what the user saw");
+    assert_eq!(
+        rig.there().one("wait", &one.id).unwrap()["words"],
+        "Another price"
+    );
+    // An old yes is asked again.
+    yes(&rig, &one.id, 100_000_000);
+    rig.look(&[]);
+    assert_eq!(sent(), 0);
+    assert_eq!(rig.there().one("wait", &one.id).unwrap()["state"], "waits");
+    yes(&rig, &one.id, 0);
+    rig.look(&[]);
+    assert_eq!(sent(), 1);
+    assert_eq!(rig.there().one("wait", &one.id).unwrap()["state"], "sent");
+    yes(&rig, &one.id, 0);
+    rig.look(&[]);
+    assert_eq!(sent(), 1, "twice");
+    // A no takes it away in both places.
+    let two = put("Never mind");
+    rig.look(&[]);
+    let mut wait = rig.there().one("wait", &two.id).unwrap();
+    wait["state"] = "no".into();
+    rig.there().put("wait", &two.id, wait);
+    rig.look(&[]);
+    assert!(rig.there().one("wait", &two.id).is_none());
+    assert_eq!(sent(), 1);
+    // WhatsApp needs this computer.
+    let three = outbox
+        .put(
+            "whatsapp",
+            ("Rafi", ""),
+            "Hi",
+            json!({"phone": "+8801", "body": "Hi"}),
+            9,
+        )
+        .unwrap();
+    rig.look(&[]);
+    assert_eq!(rig.there().one("wait", &three.id).unwrap()["here"], true);
+    yes(&rig, &three.id, 0);
+    rig.look(&[]);
+    assert_eq!(
+        rig.there().one("wait", &three.id).unwrap()["state"],
+        "waits"
+    );
+}
+
+/// The step 9 of the plan: the phone asks for something that needs the
+/// computer, and the computer wakes.
+#[test]
+fn a_job_for_the_computer_waits_for_it_and_for_the_users_word() {
+    let rig = pretend(&["The banner is ready."]);
+    rig.there().job("j1", "pc", "Make a banner", json!({}));
+    assert!(rig.look(&CAN).is_empty(), "never by itself unless allowed");
+    let now = crate::life::when::Moment::now(&*rig.office.desk).unwrap();
+    let waits = rig.life().waiting(now, None);
+    assert!(
+        waits
+            .iter()
+            .any(|one| one.kind == "phone" && one.id == "j1")
+    );
+    // It is still known after a restart.
+    let again = Cloud::new(rig.office.desk.clone());
+    assert_eq!(again.phone_jobs(), [("j1".into(), "Make a banner".into())]);
+    let work = rig.life().cloud.phone_go("j1").unwrap();
+    rig.office.ask(&[&work]);
+    let job = rig.there().one("job", "j1").unwrap();
+    assert_eq!(job["state"], "done", "{job} {:?}", rig.office.told());
+    assert_eq!(job["result"], "The banner is ready.");
+    assert!(rig.life().cloud.phone_jobs().is_empty());
+}
+
+#[test]
+fn with_the_users_switch_a_phone_job_begins_when_nobody_is_there() {
+    let rig = pretend(&[]);
+    settings::set(
+        &*rig.office.desk,
+        &[("cloud_phone_jobs", Some("true".into()))],
+    )
+    .unwrap();
+    rig.there().job("j1", "pc", "Check my page", json!({}));
+    assert_eq!(rig.look(&[]), [format!("{MARK}j1")]);
+    // The user is there now, so the next one waits.
+    let rig = pretend(&[]);
+    settings::set(
+        &*rig.office.desk,
+        &[("cloud_phone_jobs", Some("true".into()))],
+    )
+    .unwrap();
+    rig.there().job("j2", "pc", "Check my page", json!({}));
+    rig.office
+        .desk
+        .now_happens(crate::pretend::user(crate::guard::Hand::Key));
+    assert!(rig.look(&[]).is_empty());
+}
+
+/// The real program in Cloudflare's runner, and this side of it.
+#[test]
+#[ignore = "started by cloud/together.mjs"]
+fn with_the_real_program() {
+    struct Near;
+    impl Wire for Near {
+        fn send(&self, ask: &Ask) -> Result<Reply, String> {
+            let near = std::env::var("MIKUDA_NEAR").unwrap();
+            let url = ask.url.replace("https://home.example", &near);
+            let agent = ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build()
+                .new_agent();
+            let mut request = ureq::http::Request::builder().method(ask.method).uri(url);
+            for (name, value) in &ask.headers {
+                request = request.header(*name, value);
+            }
+            let mut got = agent
+                .run(request.body(&ask.body[..]).unwrap())
+                .map_err(|e| e.to_string())?;
+            Ok(Reply {
+                status: got.status().as_u16(),
+                headers: Vec::new(),
+                body: got.body_mut().read_to_vec().unwrap(),
+            })
+        }
+    }
+    let rig = rig(&["Fine, thank you."], |_| {
+        (Arc::new(Near), "https://home.example".into())
+    });
+    let cloud = &rig.life().cloud;
+    let ask = |what: &str, body: Option<Value>| {
+        let mut ask = body.map_or(Ask::get(format!("https://home.example/{what}")), |body| {
+            Ask::json(format!("https://home.example/{what}"), &body)
+        });
+        ask = ask.signed("owner-key");
+        Near.send(&ask).unwrap().json().unwrap()
+    };
+    let now = crate::life::when::Moment::now(&*rig.office.desk).unwrap();
+    let task = rig.life().tasks.add("Call Rafi", None, None, now).unwrap();
+    rig.look(&CAN);
+    let items = ask("sync?since=0", None);
+    assert!(
+        items["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|one| one["id"] == task.id.as_str()),
+        "{items}"
+    );
+    // While this is on, it answers.
+    let made = ask("jobs", Some(json!({"kind": "ask", "what": "How are you?"})));
+    let id = made["job"]["id"].as_str().unwrap().to_owned();
+    let work = rig.look(&CAN);
+    assert_eq!(work, [format!("{MARK}{id}")], "{:?}", cloud.view());
+    rig.office.ask(&[&work[0]]);
+    let state = |id: &str| {
+        let all = ask("sync?since=0", None);
+        let one = all["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["id"] == id)
+            .unwrap();
+        one["data"].clone()
+    };
+    assert_eq!(state(&id)["result"], "Fine, thank you.");
+    // It closes in the middle of the next: the cloud ends it.
+    let made = ask("jobs", Some(json!({"kind": "write", "what": "A post"})));
+    let id = made["job"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(rig.look(&CAN), [format!("{MARK}{id}")]);
+    cloud.begins(&id).unwrap();
+    cloud.bye();
+    for _ in 0..50 {
+        if state(&id)["state"] == "done" {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert_eq!(state(&id)["result"], "From the cloud");
+    // Back again, it is told once.
+    rig.look(&[]);
+    rig.look(&[]);
+    let told = rig.office.told();
+    assert_eq!(
+        told.iter()
+            .filter(|line| line.contains("From the cloud"))
+            .count(),
+        1,
+        "{told:?}"
+    );
+    cloud.look();
+    assert_eq!(cloud.view()["now"]["asks"], 1);
+    let link = cloud.link().unwrap();
+    assert!(
+        link["link"]
+            .as_str()
+            .unwrap()
+            .starts_with("mikuda://link?u=https%3A")
+    );
+}

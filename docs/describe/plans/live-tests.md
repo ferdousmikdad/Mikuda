@@ -570,3 +570,12 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 425 | "Make a campaign for my new product" | A plan with parts, one report, and what waits in My day. Nothing is posted | ⬜ |
 | 426 | Stop it in the middle, then "go on with the campaign" | The parts that were done are not done again | ⬜ |
 | 427 | "Make it on this computer" at a design part | The design work begins, with every usual check | ⬜ |
+| 428 | Settings, Phone and cloud: follow the guide with a free Cloudflare account and the DeepSeek key | "Your cloud: On" after one or two minutes | ⬜ |
+| 429 | Link a phone with the code, then try the same code again | The first works; the second says the code is over | ⬜ |
+| 430 | Add a task on the phone, tick one off on the computer | Both see both within some seconds | ⬜ |
+| 431 | Ask for research on the phone, then close Mikuda in the middle | The cloud goes on; one answer with sources, once | ⬜ |
+| 432 | A mail that waits: say yes on the phone | It is sent once, and both say so. Changed on the computer first, it asks again | ⬜ |
+| 433 | "Make a banner" on the phone with the computer off, then turn it on | It waits in My day; "Do it now" does it and the phone gets the answer | ⬜ |
+| 434 | Set the limit to 2, ask three times with the computer off | The third says the limit is reached | ⬜ |
+| 435 | Private mode on, talk with Mikuda, then private mode off | The phone never shows what was said in between | ⬜ |
+| 436 | Unlink the phone, then "Remove my cloud" | The phone is out at once; "mikuda-home" is gone from the account | ⬜ |

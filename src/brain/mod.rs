@@ -4,6 +4,7 @@
 mod apps;
 pub mod chat;
 pub mod claude_code;
+pub mod cloud;
 pub mod codex;
 mod days;
 mod figma;
@@ -1119,7 +1120,10 @@ impl Worker {
             // Only the newest counts.
             // Only a clock's own mark gives way.
             while let Ok(newer) = requests.try_recv() {
-                if !newer.starts_with(daily::DAILY_MARK) && newer != crate::writing::MARK {
+                if !newer.starts_with(daily::DAILY_MARK)
+                    && !newer.starts_with(crate::cloud::host::MARK)
+                    && newer != crate::writing::MARK
+                {
                     request = newer;
                 }
             }
@@ -1278,6 +1282,10 @@ impl Worker {
         }
         if let Some(id) = request.strip_prefix(daily::DAILY_MARK) {
             self.run_daily(id);
+            return;
+        }
+        if let Some(id) = request.strip_prefix(crate::cloud::host::MARK) {
+            self.run_cloud(kept, id);
             return;
         }
         self.writing_gives_way(request);

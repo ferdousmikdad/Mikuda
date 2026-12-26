@@ -1,0 +1,214 @@
+//! A job from the user's phone, done here while this computer is on
+//! (`safety.md` 12z, 5). Words and public pages, or a request like any other
+//! that needs this computer.
+
+use serde_json::{Value, json};
+
+use super::{Choice, Kept, Worker, quoted_long, research::Source, times};
+use crate::{
+    cloud::host::{How, Job},
+    guard::{State as Now, Ticket},
+    hands::Hands,
+    settings,
+    system::System,
+    window::story::Who,
+};
+
+/// Most letters of one page that are kept for another host.
+const LETTERS: usize = 6000;
+
+/// The kinds this computer could do now, for the cloud to know.
+pub fn can(system: &dyn System, guard: &crate::guard::Guard, web: bool) -> Vec<&'static str> {
+    if guard.state() != Now::Ready || Choice::saved(system).is_none() {
+        return Vec::new();
+    }
+    let mut all = vec!["write", "plan", "marketing", "ask"];
+    if web && system.abilities().browse {
+        all.push("research");
+    }
+    all
+}
+
+fn role(kind: &str) -> &'static str {
+    match kind {
+        "write" => "Write the whole text, ready to use.",
+        "plan" => "Make a short plan with steps and days.",
+        "marketing" => "You help to sell. Write plainly and honestly.",
+        _ => "Answer in a few short sentences.",
+    }
+}
+
+fn pages_of(data: &Value) -> Vec<(Source, String)> {
+    let text = |one: &Value, name: &str| one[name].as_str().unwrap_or_default().to_owned();
+    let all = data["pages"].as_array().into_iter().flatten();
+    all.map(|one| {
+        let words = text(one, "words");
+        let source = Source::new(&text(one, "url"), &text(one, "title"), &words);
+        (source, words)
+    })
+    .collect()
+}
+
+impl Worker {
+    pub(super) fn run_cloud(&self, kept: &mut Kept, id: &str) {
+        let Some(job) = self.life.cloud.begins(id) else {
+            return;
+        };
+        let how = self.cloud_job(kept, &job);
+        if let How::Done(result, _) = &how {
+            self.story.add(Who::Note, result, None);
+        }
+        self.life.cloud.ended(&job, how);
+    }
+
+    fn cloud_job(&self, kept: &mut Kept, job: &Job) -> How {
+        let way = self.showing.way(&self.answer_only);
+        if settings::private(&*self.system) || !self.brains {
+            return How::Back;
+        }
+        let from = format!("From your phone: {}", job.what);
+        if job.kind == "pc" {
+            if !matches!(way, "do" | "background") {
+                return How::Back;
+            }
+            self.story.add(Who::Note, &from, None);
+            return self.phone_request(job);
+        }
+        let Some(choice) = Choice::saved(&*self.system) else {
+            return How::Back;
+        };
+        let Ok(ticket) = self.guard.begin_talking() else {
+            return How::Back;
+        };
+        if self.guard.only_behind(ticket).is_err() {
+            return How::Back;
+        }
+        self.story.add(Who::Note, &from, None);
+        let start = self.system.now();
+        let mut used = (0, times::Used::default());
+        let done = if job.kind == "research" {
+            self.cloud_research(kept, &choice, ticket, job, &mut used)
+        } else {
+            let words = self.cloud_words(job);
+            self.only_words(kept, &choice, ticket, &words, &mut used)
+                .map(|text| (text, Vec::new()))
+        };
+        let took = self.system.now().saturating_sub(start);
+        kept.ended = Some(self.system.now());
+        let (how, name, said) = match done {
+            Ok((text, sources)) => {
+                self.guard.finish(ticket);
+                (How::Done(text.clone(), sources), "finished", text)
+            }
+            Err(why) if why.is_empty() => (How::Stopped, "stopped", why),
+            Err(why) => {
+                self.guard.give_up(ticket, &why);
+                (How::Failed(why.clone()), "error", why)
+            }
+        };
+        let task = times::Task {
+            replies: used.0,
+            used: used.1,
+            ..times::Task::plain("phone", &job.what, took, name)
+        };
+        self.record(&task, &said, Vec::new());
+        how
+    }
+
+    /// The same words the cloud would use, so an answer does not depend on
+    /// where it was made.
+    fn cloud_words(&self, job: &Job) -> String {
+        let mut said = match self.life.team.helper(&job.helper) {
+            Some(helper) => self.life.team.in_words(&helper),
+            None => "You are Mikuda, the person's friendly assistant.".into(),
+        };
+        if job.kind == "ask" {
+            let today = crate::life::when::Moment::now(&*self.system).map_or(0, |now| now.day);
+            let open: Vec<String> = self
+                .life
+                .tasks
+                .open()
+                .iter()
+                .map(|t| t.said(today))
+                .collect();
+            if !open.is_empty() {
+                said += &format!("\nTheir open tasks: {}", quoted_long(&open.join("; ")));
+            }
+        }
+        format!(
+            "{said}\n\n{} Answer in the person's language, with only the work itself. Give no \
+             price, date, name or fact that is not here: write [ ] where the person must fill \
+             it in. You cannot send, post, pay or open anything: say so if it is asked.\n\nThe \
+             person asks: {}",
+            role(&job.kind),
+            quoted_long(&job.what)
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn cloud_research(
+        &self,
+        kept: &mut Kept,
+        choice: &Choice,
+        ticket: Ticket,
+        job: &Job,
+        used: &mut (u32, times::Used),
+    ) -> Result<(String, Vec<(String, String)>), String> {
+        let hands = Hands::new(self.guard.clone(), self.service.display().clone(), None)
+            .behind(self.service.web().clone());
+        // The pages are read: another host need not read them again.
+        let step = |pages: &[(Source, String)]| {
+            let pages: Vec<Value> = pages
+                .iter()
+                .map(|(source, words)| {
+                    let words: String = words.chars().take(LETTERS).collect();
+                    json!({"url": source.url, "title": source.title, "words": words})
+                })
+                .collect();
+            self.life.cloud.step(job, 2, &json!({ "pages": pages }));
+        };
+        let have = pages_of(&job.data);
+        let found = self.research_on(kept, choice, ticket, &hands, &job.what, used, (have, &step));
+        hands.let_go();
+        let (said, card, sources) = found?;
+        let sources = sources
+            .into_iter()
+            .map(|one| (one.url, one.title))
+            .collect();
+        Ok((format!("{said}\n\n{card}"), sources))
+    }
+
+    /// A request that needs this computer. By itself it works like a daily
+    /// job: on web pages only, and what is risky is left for the user. After
+    /// a click here it is a request like any other.
+    fn phone_request(&self, job: &Job) -> How {
+        let before = self.story.since(0).last().map_or(0, |line| line.number);
+        let mut own = self.fresh();
+        own.alone = !job.clicked;
+        self.one_here(&mut own, &job.what);
+        self.showing
+            .behind
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        let waits = self.guard.take_left();
+        if matches!(self.guard.state(), Now::Stopped | Now::Paused) {
+            return How::Stopped;
+        }
+        let answer = own.past.last().map(|past| past.answer.clone()).or_else(|| {
+            let lines = self.story.since(before).into_iter().rev();
+            let mut said = lines.filter(|line| line.who == Who::Mikuda);
+            said.next().map(|line| line.text)
+        });
+        match (answer, own.unfinished) {
+            (Some(mut answer), None) => {
+                if !waits.is_empty() {
+                    answer += &format!("\nWaiting for your click: {}.", waits.join("; "));
+                }
+                How::Done(answer, Vec::new())
+            }
+            _ => How::Failed("It ended with a problem. Look on your computer.".into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -9,6 +9,7 @@
 
 mod about;
 pub mod apps;
+mod cloud;
 pub mod guide;
 pub mod story;
 
@@ -606,6 +607,10 @@ impl Window {
             ("GET", "day") => self.day(),
             ("GET", "you") => self.you(),
             ("GET", "apps") => self.apps_view(),
+            ("GET", "cloud") => {
+                self.parts.life.cloud.look();
+                Answer::json(&self.parts.life.cloud.view())
+            }
             ("GET", "words") => self.words(query == "bn=1"),
             ("GET", "guide") => {
                 let now = self.parts.system.now();
@@ -681,6 +686,7 @@ impl Window {
             .replace("/*GUIDE-LOOK*/", GUIDE_LOOK)
             .replace("/*GUIDE*/", GUIDE)
             .replace("/*APPS-PAGE*/", APPS)
+            .replace("/*CLOUD-PAGE*/", include_str!("cloud.js"))
             .replace("/*GUIDE-WORDS*/{}", &guide::words())
             .replace("{{NONCE}}", &nonce)
             .replace("{{SECRET}}", &self.secret)
@@ -1108,10 +1114,14 @@ impl Window {
         if !matches!(self.parts.guard.state(), State::Ready | State::Stopped) {
             return Answer::text(409, "I am busy. Stop me first, or wait.");
         }
-        if let Some(ask) = &*self.parts.ask.lock().unwrap_or_else(|e| e.into_inner()) {
-            let _ = ask.send(text.into());
-        }
+        self.send_on(text);
         Answer::text(200, "")
+    }
+
+    fn send_on(&self, request: &str) {
+        if let Some(ask) = &*self.parts.ask.lock().unwrap_or_else(|e| e.into_inner()) {
+            let _ = ask.send(request.into());
+        }
     }
 
     /// A click in My day.
@@ -1615,6 +1625,7 @@ impl Window {
                 body,
             ) => self.change_you(what, body),
             (what, body) if apps::ours(what) => self.change_apps(what, body),
+            (what, body) if cloud::ours(what) => self.change_cloud(what, body),
             ("team-save", form) => match serde_json::from_str::<Value>(form) {
                 Ok(form) => answered(self.parts.life.team.set(&**system, &form)),
                 Err(_) => Answer::text(400, "Broken request."),

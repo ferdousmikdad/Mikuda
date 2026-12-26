@@ -336,6 +336,18 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
                 ring(&system, &guard, &panel, &life, &jobs, &ask, &over);
             }));
         }
+        if let Some(ask) = &ask {
+            // The user's own cloud and phone: nothing until it is set up.
+            let (system, guard, story) = (system.clone(), guard.clone(), story.clone());
+            let (life, ask, over) = (life.clone(), ask.clone(), over.clone());
+            let web = service.web().clone();
+            thread::spawn(move || {
+                let can = || crate::brain::cloud::can(&*system, &guard, web.ready());
+                let send = |request| drop(ask.send(request));
+                let cloud = &life.cloud;
+                crate::cloud::host::follow(cloud, &life, &story, &guard, &can, &send, &over);
+            });
+        }
         let worker = Worker {
             guard: guard.clone(),
             service: service.clone(),
@@ -547,6 +559,16 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     // Nothing may go on without the window, a job neither.
     guard.stop();
     jobs.close();
+    // The cloud goes on at once. Closing does not wait for the internet.
+    let (told, heard) = channel();
+    {
+        let life = life.clone();
+        thread::spawn(move || {
+            life.cloud.bye();
+            let _ = told.send(());
+        });
+    }
+    let _ = heard.recv_timeout(Duration::from_secs(3));
     drop(voice);
     drop(ask);
     drop(window);

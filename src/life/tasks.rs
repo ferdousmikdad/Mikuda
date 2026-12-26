@@ -44,7 +44,7 @@ impl Task {
         .filter(|task| !task.what.is_empty())
     }
 
-    fn to_json(&self) -> Value {
+    pub fn to_json(&self) -> Value {
         // The date in words is for a person who opens the file.
         let written = self.day.map(|day| {
             let (year, month, date) = when::date(day);
@@ -412,6 +412,28 @@ impl Tasks {
         let mut list = self.lock();
         let task = list.all.iter_mut().find(|task| task.id == id);
         what(task.ok_or("That task is gone.")?);
+        self.save(&list)
+    }
+
+    /// One from the user's phone, new or changed. Read as strictly as the
+    /// file.
+    pub fn put(&self, id: &str, data: &Value) -> Result<(), String> {
+        const BROKEN: &str = "That is no task.";
+        let plain = |c: char| c.is_ascii_alphanumeric() || c == '-';
+        let task = Task::from_json(data).filter(|task| {
+            task.id == id && id.len() <= 40 && id.chars().all(plain) && !memory::private(&task.what)
+        });
+        let task = task.ok_or(BROKEN)?;
+        if task.what.chars().count() > LONG_AT_MOST {
+            return Err(BROKEN.into());
+        }
+        let mut list = self.lock();
+        let full = list.all.len() >= OPEN_AT_MOST * 2;
+        match list.all.iter_mut().find(|one| one.id == id) {
+            Some(one) => *one = task,
+            None if full => return Err(BROKEN.into()),
+            None => list.all.push(task),
+        }
         self.save(&list)
     }
 

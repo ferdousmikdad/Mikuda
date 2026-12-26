@@ -39,6 +39,8 @@ pub struct Life {
     pub timers: Arc<Timers>,
     /// The user's own apps, when they connected some.
     pub apps: Arc<Apps>,
+    /// The user's own cloud and phone, when they set it up.
+    pub cloud: Arc<crate::cloud::Cloud>,
     pub people: people::People,
     /// Bigger jobs that were shared out.
     pub projects: projects::Projects,
@@ -47,12 +49,19 @@ pub struct Life {
 impl Life {
     pub fn new(whole: Arc<dyn System>, timers: Arc<Timers>) -> Self {
         let apps = Arc::new(Apps::new(whole.clone()));
-        Self::with(&*whole, timers, apps)
+        let cloud = Arc::new(crate::cloud::Cloud::new(whole.clone()));
+        Self::with(&*whole, timers, apps, cloud)
     }
 
-    pub fn with(system: &dyn System, timers: Arc<Timers>, apps: Arc<Apps>) -> Self {
+    pub fn with(
+        system: &dyn System,
+        timers: Arc<Timers>,
+        apps: Arc<Apps>,
+        cloud: Arc<crate::cloud::Cloud>,
+    ) -> Self {
         Self {
             apps,
+            cloud,
             people: people::People::new(system),
             projects: projects::Projects::new(system),
             tasks: tasks::Tasks::new(system),
@@ -182,6 +191,9 @@ impl Life {
         }
         for one in self.apps.follow.today(now.day) {
             add("follow", &one.id, one.said(now.day));
+        }
+        for (id, what) in self.cloud.phone_jobs() {
+            add("phone", &id, format!("From your phone: {}", own(&what)));
         }
         let people = self.people.waiting();
         if people > 0 {
