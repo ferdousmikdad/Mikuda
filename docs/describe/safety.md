@@ -502,7 +502,9 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 
 **The people book:** Mikuda suggests a line, the user keeps it, as in 12m. Never kept: passwords, card and bank numbers, health, religion, politics. Every page can be read and deleted. It stays on this computer and is never given to DeepSeek.
 
-**The second look:** another answer of the brain checks research, posts and plans before the user sees them. It has no tools and cannot say yes. What stays in doubt is shown.
+**Sharing out work:** for a bigger job the main agent makes a plan of 2 to 8 parts. Our code, and not the plan, says how far each goes: research, plan, write and marketing are done alone, in words only; design, code and pictures get a written order and wait for a click to be made on this computer; whatever reaches others or costs money is only prepared. A part that begins with "send", "post", "pay" and the like always waits, whatever the plan calls it. Every part is kept when it ends, and at most 60 AI answers go into one job.
+
+**The second look:** first our own rules (amounts, addresses and names that nobody gave, a wrong weekday, parts that are missing), then, unless switched off, another answer of the brain checks research, posts and plans before the user sees them. It has no tools and cannot say yes. What stays in doubt is shown.
 
 ## 12z. The user's own cloud and phone **[new, 2026-12-27, approved by the user; off until the user sets it up]**
 

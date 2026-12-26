@@ -34,3 +34,9 @@ Google gives mail only to a project it checked, or to the user's own project. So
 ## WhatsApp
 
 Mikuda opens WhatsApp's own link: the chat with the words in it. The user presses Send there. A power only saves the click in Mikuda.
+
+## Sharing out work, and the second look
+
+- "Make a campaign for …", "share out the work: …". `src/life/projects.rs` reads the plan strictly and keeps every part; `src/brain/share.rs` does the parts one after the other. Each helper reads what the ones before it made.
+- "Go on with …" goes on after a break. Nothing that is done is done again.
+- `src/brain/second.rs` checks posts, plans and mails that a brain wrote. One round of mending. What is still in doubt is shown, and is never sent by a power. The switch is in Settings, Brain.

@@ -749,6 +749,8 @@ body.quick .ways button svg { display: none; }
         <h3>Connect any other AI</h3>
         <div class="card" id="brainlinks"></div>
         <div class="row"><button type="button" id="brainagain">Check again</button><span class="quiet small">Installed or signed in to something? Check again.</span></div>
+        <h3>Checked twice</h3>
+        <div class="card" id="setsecond"></div>
         <h3>Small brain, only watching</h3>
         <div class="card" id="setsmall"></div>
       </section>
@@ -1639,7 +1641,7 @@ async function loadDay() {
   const mine = ++dayLoads;
   const got = await get("day");
   if (!got) { return; }
-  const sends = got.waiting.some((one) => one.kind === "send" || one.kind === "not-sent") ? await appsPage.waiting(loadDay) : [];
+  const sends = got.waiting.some((one) => ["send", "not-sent", "part"].includes(one.kind)) ? await appsPage.waiting(loadDay) : [];
   // Asked again meanwhile: only the newest is drawn.
   if (mine !== dayLoads) { return; }
   const list = $("daylist");
@@ -1655,8 +1657,9 @@ async function loadDay() {
   $("waitbox").hidden = !got.waiting.length;
   waits.append(...sends);
   for (const one of got.waiting) {
-    if (one.kind === "send" || one.kind === "not-sent") { continue; }
+    if (["send", "not-sent", "part"].includes(one.kind)) { continue; }
     const buttons = [];
+    if (one.kind === "project") { buttons.push(dayButton("Go on", "project-go", one.id), dayButton("Forget it", "project-forget", one.id, true)); }
     if (one.kind === "follow") { buttons.push(dayButton("Remind me tomorrow", "follow-task", one.id), dayButton("Write to them", "follow-write", one.id), dayButton("Forget it", "follow-forget", one.id, true)); }
     if (one.kind === "unfinished") { buttons.push(dayButton("Go on", "unfinished-go", one.id), dayButton("Forget it", "unfinished-forget", one.id, true)); }
     if (one.kind === "daily") { buttons.push(dayButton("Seen", "daily-seen", one.id)); }
@@ -2106,7 +2109,7 @@ function part(name) {
   }
   if (name === "about") { loadAbout(); }
   if (name === "you") { loadYou(); }
-  if (name === "apps" || name === "people") { appsPage.load(); }
+  if (name === "apps" || name === "people" || name === "brains") { appsPage.load(); }
   for (const section of document.querySelectorAll(".part")) { section.classList.toggle("shown", section.id === "part-" + name); }
   if (name === "skills") { loadSkills(); loadPhotoshop(); }
 }

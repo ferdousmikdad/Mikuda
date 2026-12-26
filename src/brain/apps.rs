@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Choice, Ending, Kept, NO_BRAIN, Worker, quoted, times};
+use super::{Choice, Ending, Kept, NO_BRAIN, Worker, quoted, second, times};
 use crate::{
     apps::{
         self,
@@ -47,6 +47,16 @@ struct Done {
 impl From<String> for Done {
     fn from(said: String) -> Self {
         Self { said, card: None }
+    }
+}
+
+impl Done {
+    fn with(mut self, doubts: &[String]) -> Self {
+        if let Some(doubts) = second::shown(doubts) {
+            self.said += &format!(" {doubts}");
+            self.card = Some(format!("{}\n\n{doubts}", self.card.unwrap_or_default()));
+        }
+        self
     }
 }
 
@@ -415,6 +425,28 @@ impl Worker {
         }
     }
 
+    /// The second look at a text for somebody. Gives what is in doubt.
+    fn second(
+        &self,
+        here: &mut Here,
+        choice: &Choice,
+        known: &str,
+        text: String,
+        better: &mut String,
+    ) -> Result<Vec<String>, String> {
+        let (request, day) = (here.request, here.now.day);
+        let asks = second::on(&*self.system);
+        let looked = second::look(
+            &mut |words| self.think_here(here, choice, words),
+            asks,
+            (request, known),
+            &text,
+            day,
+        )?;
+        *better = looked.text;
+        Ok(looked.doubts)
+    }
+
     fn check_mail(&self, here: &mut Here) -> Result<Done, String> {
         self.service.display().step("Reading who wrote to you");
         let google = self.life.apps.google_for("gmail")?;
@@ -491,12 +523,14 @@ impl Worker {
         let to = address_in(&mail.from).ok_or("That mail has no address to answer.")?;
         let person = self.life.people.with_mail(to);
         let own_words = words.is_some();
+        let (mut doubts, mut body_text) = (Vec::new(), String::new());
         let body = match words {
             Some(words) => words,
             None => {
                 let choice = self.reads_with()?;
                 let google = apps.google_for("gmail")?;
                 let theirs = google.words(&mail.id)?;
+                let theirs_known = theirs.clone();
                 let style = style(person.as_ref());
                 let ask = format!(
                     "Write the person's answer to this mail, short, in the language of the mail. \
@@ -507,7 +541,10 @@ impl Worker {
                     quoted(&mail.subject),
                     Value::from(theirs)
                 );
-                self.think_here(here, &choice, &ask)?
+                let text = self.think_here(here, &choice, &ask)?;
+                let known = format!("{} {} {}", mail.from, mail.subject, theirs_known);
+                doubts = self.second(here, &choice, &known, text, &mut body_text)?;
+                std::mem::take(&mut body_text)
             }
         };
         let subject = if mail.subject.to_lowercase().starts_with("re:") {
@@ -524,7 +561,8 @@ impl Worker {
             file: None,
         };
         // What a mail could have had a part in always waits for the click.
-        self.out(here, &out, person.as_ref(), draft, own_words)
+        let done = self.out(here, &out, person.as_ref(), draft, own_words)?;
+        Ok(done.with(&doubts))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -581,6 +619,7 @@ impl Worker {
             }
             None => None,
         };
+        let mut doubts = Vec::new();
         let (subject, body) = match (words, &file) {
             (Some(words), _) => (first_words(&words), words),
             (None, Some(file)) if about.is_none() => (
@@ -607,6 +646,10 @@ impl Worker {
                     quoted(&name)
                 );
                 let text = self.think_here(here, &choice, &ask)?;
+                let known = format!("{name} {to}");
+                let mut better = String::new();
+                doubts = self.second(here, &choice, &known, text, &mut better)?;
+                let text = better;
                 let (subject, body) = text.split_once('\n').unwrap_or(("", &text));
                 let subject = subject.trim().trim_start_matches("Subject:").trim();
                 (first_words(subject), body.trim().to_owned())
@@ -619,7 +662,9 @@ impl Worker {
             let item = apps
                 .outbox
                 .put("whatsapp", (&to, person), &body, data, here.now.day)?;
-            return self.maybe_now(here, &item, true, None);
+            // In doubt it is never sent by a power.
+            let done = self.maybe_now(here, &item, doubts.is_empty(), None)?;
+            return Ok(done.with(&doubts));
         }
         let out = Out {
             to: &to,
@@ -629,7 +674,8 @@ impl Worker {
             thread: "",
             file: file.as_ref(),
         };
-        self.out(here, &out, person.as_ref(), draft, true)
+        let done = self.out(here, &out, person.as_ref(), draft, doubts.is_empty())?;
+        Ok(done.with(&doubts))
     }
 
     /// A mail that is ready: a draft in Gmail, or into the outbox.

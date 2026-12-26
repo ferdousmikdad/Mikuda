@@ -1355,6 +1355,19 @@ fn a_page_to_look_at() {
             now.day,
         )
         .unwrap();
+    let plan = "NAME: Goat milk\n1 | write | Two posts | -\n2 | design | A square banner with the best post | 1";
+    let (name, parts) = crate::life::projects::plan(plan, |_| None).unwrap();
+    let work = life
+        .projects
+        .begin("a campaign for goat milk", &name, parts, now.day)
+        .unwrap();
+    life.projects
+        .part(&work.id, 1, |part| {
+            part.state = crate::life::projects::State::Waits;
+            part.result = "A square banner, warm colours, with the words: Fresh milk!".into();
+            part.doubts = vec!["The size was not given".into()];
+        })
+        .unwrap();
     window.parts.life = life;
     let story = window.story.clone();
     story.add(Who::You, "Orla, are there new orders?", None);

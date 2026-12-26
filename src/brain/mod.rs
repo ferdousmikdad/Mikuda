@@ -16,6 +16,8 @@ pub mod local_model;
 pub mod messages;
 pub mod quick;
 pub mod research;
+pub mod second;
+mod share;
 pub mod sizes;
 pub mod teach;
 pub mod team;
@@ -1215,6 +1217,9 @@ impl Worker {
             return true;
         }
         if self.why_said(kept, request) {
+            return true;
+        }
+        if !kept.repeat_once && self.share_asked(kept, request) {
             return true;
         }
         if !kept.repeat_once

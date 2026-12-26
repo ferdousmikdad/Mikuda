@@ -567,3 +567,6 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 422 | Follow-ups on, with a mail of yours that has no answer for 3 days | It is named in My day; "Forget it" is for good | ⬜ |
 | 423 | Disconnect Gmail | "Check my mail" goes the old way; the key is gone from Keychain | ⬜ |
 | 424 | Private mode on, "check my mail" | It says no and reads nothing | ⬜ |
+| 425 | "Make a campaign for my new product" | A plan with parts, one report, and what waits in My day. Nothing is posted | ⬜ |
+| 426 | Stop it in the middle, then "go on with the campaign" | The parts that were done are not done again | ⬜ |
+| 427 | "Make it on this computer" at a design part | The design work begins, with every usual check | ⬜ |

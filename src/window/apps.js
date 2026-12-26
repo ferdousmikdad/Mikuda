@@ -131,6 +131,7 @@ const appsPage = (() => {
     box.append(el("h3", null, "Mail"), more);
     powers(box);
     people();
+    $("setsecond").replaceChildren(switchRow("A second look", "Another AI answer checks posts, mails, plans and shared work before you see them. It costs a second answer.", got.second, false, (on) => act("app-second", on ? "on" : "off")));
   }
 
   function person(one) {
@@ -209,9 +210,28 @@ const appsPage = (() => {
     item.append(row);
     return item;
   }
+  /* A part of a shared job: its text, and the user's computer or hands. */
+  function partOf(one, again) {
+    const item = el("div", "item");
+    item.append(el("span", "what", one.what), el("span", "sub", one.work || ""));
+    const words = el("textarea");
+    words.value = one.result;
+    words.readOnly = true;
+    words.rows = Math.min(10, 2 + Math.floor(one.result.length / 40));
+    words.setAttribute("aria-label", "What was made");
+    item.append(words);
+    for (const doubt of one.doubts) { item.append(el("span", "sub", doubt)); }
+    const row = el("div", "itemrow");
+    if (one.here) { row.append(smallButton("Make it on this computer", async () => { if (await post("part-go", one.id)) { again(); } }, "small main")); }
+    row.append(smallButton("Done", async () => { if (await post("part-over", one.id)) { again(); } }, "small"));
+    item.append(row);
+    return item;
+  }
   async function waiting(again) {
     const fresh = await get("apps");
-    return fresh ? fresh.out.filter((one) => one.state === "waits" || one.state === "failed").map((one) => sending(one, again)) : [];
+    if (!fresh) { return []; }
+    const out = fresh.out.filter((one) => one.state === "waits" || one.state === "failed").map((one) => sending(one, again));
+    return [...out, ...fresh.parts.map((one) => partOf(one, again))];
   }
   return { load, waiting };
 })();

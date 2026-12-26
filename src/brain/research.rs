@@ -386,7 +386,7 @@ impl Worker {
 
     /// The answer to say, the card, and the pages. An empty reason means the
     /// guard has already said it.
-    fn research(
+    pub(super) fn research(
         &self,
         kept: &mut Kept,
         choice: &Choice,

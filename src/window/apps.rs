@@ -4,13 +4,24 @@
 use serde_json::{Value, json};
 
 use super::{Answer, Window, answered};
-use crate::{apps::follow, life::when::Moment, settings, window::story::Who};
+use crate::{
+    apps::follow,
+    brain::second,
+    life::{
+        projects::{Pile, State},
+        when::Moment,
+    },
+    settings,
+    window::story::Who,
+};
 
 /// What this file answers.
 pub fn ours(what: &str) -> bool {
-    ["app-", "power-", "send-", "follow-", "person-"]
-        .iter()
-        .any(|start| what.starts_with(start))
+    [
+        "app-", "power-", "send-", "follow-", "person-", "part-", "project-",
+    ]
+    .iter()
+    .any(|start| what.starts_with(start))
 }
 
 impl Window {
@@ -20,6 +31,18 @@ impl Window {
         let mut view = life.apps.view();
         let people: Vec<Value> = life.people.all().iter().map(|one| one.written()).collect();
         view["people"] = people.into();
+        let parts: Vec<Value> = life
+            .projects
+            .waiting()
+            .into_iter()
+            .map(|(id, at, part)| {
+                json!({"id": format!("{id} {at}"), "what": part.what, "result": part.result,
+                       "doubts": part.doubts, "here": part.kind.pile() == Pile::Shows,
+                       "work": life.projects.find(&id).map(|one| one.name)})
+            })
+            .collect();
+        view["parts"] = parts.into();
+        view["second"] = second::on(system).into();
         view["follow"] = (settings::on(system, follow::ON) == Some(true)).into();
         Answer::json(&view)
     }
@@ -80,6 +103,43 @@ impl Window {
                 };
             }
             "power-give" => apps.powers.agree(system.now()),
+            "app-second" => {
+                let value = (body == "off").then(|| "off".to_string());
+                settings::set(&**system, &[(second::SETTING, value)])
+            }
+            "project-go" => {
+                let Some(one) = life.projects.find(body) else {
+                    return Answer::text(409, "That is gone.");
+                };
+                return self.ask_now(&format!("go on with {}", one.name));
+            }
+            "project-forget" => life.projects.drop_one(body),
+            // The user looked at it, or did it.
+            "part-over" | "part-go" => {
+                let Some((id, at)) = first.split_once(' ') else {
+                    return Answer::text(400, "Broken request.");
+                };
+                let at: usize = at.parse().unwrap_or(usize::MAX);
+                if what == "part-go" {
+                    let part = life
+                        .projects
+                        .find(id)
+                        .and_then(|one| one.parts.get(at).cloned());
+                    let Some(part) = part.filter(|part| part.state == State::Waits) else {
+                        return Answer::text(409, "That is gone.");
+                    };
+                    // A request like any other, with every check of one.
+                    let order = format!("{}. {}", part.what, part.result.replace('\n', " "));
+                    let order: String = order.chars().take(1800).collect();
+                    let free = self.ask_now(&order);
+                    if free.status != 200 {
+                        return free;
+                    }
+                }
+                life.projects
+                    .part(id, at, |part| part.state = State::Over)
+                    .map(drop)
+            }
             "power-end" => apps.powers.end(Some(body)),
             "send-go" => {
                 if settings::private(&**system) {

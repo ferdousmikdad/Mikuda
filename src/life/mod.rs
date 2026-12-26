@@ -5,6 +5,7 @@
 pub mod daily;
 pub mod manner;
 pub mod people;
+pub mod projects;
 pub mod talk;
 pub mod tasks;
 pub mod team;
@@ -39,6 +40,8 @@ pub struct Life {
     /// The user's own apps, when they connected some.
     pub apps: Arc<Apps>,
     pub people: people::People,
+    /// Bigger jobs that were shared out.
+    pub projects: projects::Projects,
 }
 
 impl Life {
@@ -51,6 +54,7 @@ impl Life {
         Self {
             apps,
             people: people::People::new(system),
+            projects: projects::Projects::new(system),
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
             you: you::You::new(system),
@@ -161,6 +165,20 @@ impl Life {
                 ),
                 State::Going | State::Sent => {}
             }
+        }
+        for one in self.projects.all() {
+            if one.next().is_some() {
+                let done = one.parts.len() - one.count(projects::State::Open);
+                let what = format!(
+                    "{}: {done} of {} parts are done",
+                    own(&one.name),
+                    one.parts.len()
+                );
+                add("project", &one.id, what);
+            }
+        }
+        for (id, at, part) in self.projects.waiting() {
+            add("part", &format!("{id} {at}"), part.what);
         }
         for one in self.apps.follow.today(now.day) {
             add("follow", &one.id, one.said(now.day));

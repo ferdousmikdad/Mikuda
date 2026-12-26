@@ -1011,7 +1011,10 @@ impl Window {
         let waiting: Vec<Value> = life
             .waiting(now, self.parts.jobs.as_deref())
             .iter()
-            .map(|one| json!({"kind": one.kind, "id": one.id, "what": one.what}))
+            .map(|one| {
+                let what = tongue::finish(&one.what, tongue::chosen(system));
+                json!({"kind": one.kind, "id": one.id, "what": what})
+            })
             .collect();
         let on = |name| settings::on(system, name) == Some(true);
         Answer::json(&json!({
@@ -1093,6 +1096,22 @@ impl Window {
             "you-down" => you.down(first),
             _ => you.clear(),
         })
+    }
+
+    /// A request typed or clicked in the window goes the way of every request.
+    fn ask_now(&self, text: &str) -> Answer {
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > 2000 {
+            return Answer::text(400, "Say it in fewer words.");
+        }
+        if !matches!(self.parts.guard.state(), State::Ready | State::Stopped) {
+            return Answer::text(409, "I am busy. Stop me first, or wait.");
+        }
+        if let Some(ask) = &*self.parts.ask.lock().unwrap_or_else(|e| e.into_inner()) {
+            let _ = ask.send(text.into());
+        }
+        Answer::text(200, "")
     }
 
     /// A click in My day.
@@ -1433,20 +1452,7 @@ impl Window {
             );
         }
         match (what, body) {
-            ("ask", text) => {
-                let text: String = text.chars().filter(|c| !c.is_control()).collect();
-                let text = text.trim();
-                if text.is_empty() || text.chars().count() > 2000 {
-                    return Answer::text(400, "Say it in fewer words.");
-                }
-                if !matches!(guard.state(), State::Ready | State::Stopped) {
-                    return Answer::text(409, "I am busy. Stop me first, or wait.");
-                }
-                if let Some(ask) = &*self.parts.ask.lock().unwrap_or_else(|e| e.into_inner()) {
-                    let _ = ask.send(text.into());
-                }
-                Answer::text(200, "")
-            }
+            ("ask", text) => self.ask_now(text),
             ("resume", _) => {
                 guard.resume();
                 Answer::text(200, "")
