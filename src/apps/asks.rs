@@ -1,0 +1,974 @@
+//! What a request asks of the connected apps, in English and Bangla. It only
+//! says what was asked: whether an app is connected, who is meant and what
+//! may be done is decided after this.
+
+use crate::{
+    instant::bangla,
+    life::when::{self, Words, is},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    Mail,
+    WhatsApp,
+    /// Not said.
+    Any,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ask {
+    /// Sort the new mail.
+    Check,
+    /// The last mail from somebody.
+    From(String),
+    /// Answer their last mail. With no words a brain writes them.
+    Reply {
+        who: String,
+        words: Option<String>,
+        draft: bool,
+    },
+    Send {
+        who: String,
+        by: By,
+        /// Exactly these words.
+        words: Option<String>,
+        /// What it should be about, for a brain to write.
+        about: Option<String>,
+        file: Option<String>,
+        draft: bool,
+    },
+    Days {
+        from: i64,
+        to: i64,
+    },
+    Event {
+        what: String,
+        day: Option<i64>,
+        at: Option<u32>,
+    },
+    Find {
+        what: String,
+    },
+    /// Read a document and answer about it.
+    Read {
+        what: String,
+    },
+    /// A new Google document.
+    Write {
+        about: String,
+    },
+    NoAnswer,
+    /// Something in Notion, Linear or GitHub.
+    Work {
+        app: &'static str,
+    },
+}
+
+/// Other ways to write to people, which are done on the screen as before.
+const ELSEWHERE: [&str; 13] = [
+    "messenger",
+    "telegram",
+    "slack",
+    "discord",
+    "facebook",
+    "instagram",
+    "sms",
+    "imessage",
+    "linkedin",
+    "signal",
+    "teams",
+    "viber",
+    "outlook",
+];
+
+pub fn understand(request: &str, today: i64) -> Option<Ask> {
+    let mut words = Words::new(request);
+    while words
+        .plain
+        .first()
+        .is_some_and(|word| matches!(word.as_str(), "mikuda" | "please" | "hey" | "ok" | "and"))
+    {
+        words.said.remove(0);
+        words.plain.remove(0);
+    }
+    if words.plain.is_empty() {
+        return None;
+    }
+    if words
+        .plain
+        .iter()
+        .any(|word| ELSEWHERE.contains(&word.as_str()))
+    {
+        return None;
+    }
+    if bangla::is_bangla(request) {
+        return bengali(&words, today);
+    }
+    english(&words, today)
+}
+
+fn at(plain: &[&str], phrase: &[&str]) -> Option<usize> {
+    plain.windows(phrase.len()).position(|part| part == phrase)
+}
+
+/// The words without a day and a time in them, and both. The longest that
+/// can be read wins: "tomorrow at 10" and not only "tomorrow".
+fn take_when(
+    words: &Words,
+    from: usize,
+    to: usize,
+    today: i64,
+) -> (String, Option<i64>, Option<u32>) {
+    let plain = words.as_strs();
+    for long in (1..=(to - from).min(9)).rev() {
+        for start in (from..=to - long).rev() {
+            if let Some((day, at)) = when::day_and_time(&plain[start..start + long], today) {
+                let what = [words.text(from, start), words.text(start + long, to)];
+                let what = what.join(" ").trim().to_owned();
+                return (what, day, at);
+            }
+        }
+    }
+    (words.text(from, to), None, None)
+}
+
+fn is_name(words: &[&str]) -> bool {
+    const NOT: [&str; 26] = [
+        "me",
+        "it",
+        "this",
+        "that",
+        "them",
+        "him",
+        "her",
+        "us",
+        "you",
+        "myself",
+        "everyone",
+        "everybody",
+        "all",
+        "the",
+        "a",
+        "an",
+        "my",
+        "trash",
+        "bin",
+        "front",
+        "back",
+        "sleep",
+        "screen",
+        "clipboard",
+        "desktop",
+        "mikuda",
+    ];
+    (1..=4).contains(&words.len()) && !words.iter().any(|word| NOT.contains(word))
+}
+
+fn english(words: &Words, today: i64) -> Option<Ask> {
+    let plain = words.as_strs();
+    let all = plain.len();
+    let bare: Vec<String> = plain
+        .iter()
+        .map(|word| word.replace(['\'', '’'], ""))
+        .collect();
+    let whole = bare.join(" ");
+    let whole = whole
+        .strip_prefix("can you ")
+        .or_else(|| whole.strip_prefix("could you "))
+        .unwrap_or(&whole)
+        .to_owned();
+    if matches!(
+        whole.as_str(),
+        "check my mail"
+            | "check my mails"
+            | "check my email"
+            | "check my emails"
+            | "check mail"
+            | "check email"
+            | "sort my mail"
+            | "sort my mails"
+            | "sort my email"
+            | "sort my emails"
+            | "read my mail"
+            | "read my mails"
+            | "read my email"
+            | "read my emails"
+            | "any new mail"
+            | "any new mails"
+            | "any new email"
+            | "any new emails"
+            | "do i have new mail"
+            | "do i have any new mail"
+            | "do i have new mails"
+            | "do i have new emails"
+            | "do i have any new emails"
+            | "what is in my mail"
+            | "whats in my mail"
+            | "whats new in my mail"
+            | "what is new in my mail"
+            | "check my inbox"
+            | "sort my inbox"
+            | "which mails need an answer"
+            | "which emails need an answer"
+            | "check my gmail"
+            | "what mails came today"
+            | "what emails came today"
+            | "what mail came today"
+    ) {
+        return Some(Ask::Check);
+    }
+    if matches!(
+        whole.as_str(),
+        "who did not answer me"
+            | "who didnt answer me"
+            | "who has not answered me"
+            | "who hasnt answered me"
+            | "who did not reply"
+            | "who didnt reply"
+            | "who hasnt replied"
+            | "who has not replied"
+            | "who did not answer"
+            | "who hasnt answered"
+            | "any follow ups"
+            | "any follow-ups"
+            | "show my follow ups"
+            | "show my follow-ups"
+            | "what should i follow up"
+            | "what did i promise"
+            | "check my follow ups"
+            | "check my follow-ups"
+    ) {
+        return Some(Ask::NoAnswer);
+    }
+    // Somebody's last mail.
+    let mail = |word: &str| matches!(word, "mail" | "email" | "e-mail" | "mails" | "emails");
+    match plain.as_slice() {
+        ["what", "did", who @ .., "write" | "mail" | "email"]
+        | ["what", "did", who @ .., "write" | "mail" | "email", "me"]
+            if is_name(who) =>
+        {
+            return Some(Ask::From(words.text(2, 2 + who.len())));
+        }
+        ["read", "the", "last", kind, "from", who @ ..] if mail(kind) && is_name(who) => {
+            return Some(Ask::From(words.text(5, all)));
+        }
+        ["read", "the", kind, "from", who @ ..] if mail(kind) && is_name(who) => {
+            return Some(Ask::From(words.text(4, all)));
+        }
+        _ => {}
+    }
+    if let Some(ask) = calendar(words, &plain, &bare, today) {
+        return Some(ask);
+    }
+    if let Some(ask) = drive(words, &plain) {
+        return Some(ask);
+    }
+    if let Some(ask) = work(&plain) {
+        return Some(ask);
+    }
+    send(words, &plain)
+}
+
+fn calendar(words: &Words, plain: &[&str], bare: &[String], today: i64) -> Option<Ask> {
+    let place = plain.iter().position(|word| *word == "calendar")?;
+    let all = plain.len();
+    let looks = matches!(
+        bare.iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .as_slice(),
+        [
+            "whats" | "what" | "show" | "check" | "read" | "tell" | "anything" | "is",
+            ..
+        ]
+    );
+    if looks {
+        let rest = &plain[place + 1..];
+        let rest = rest.strip_prefix(&["for"]).unwrap_or(rest);
+        return match rest {
+            [] => Some(Ask::Days {
+                from: today,
+                to: today,
+            }),
+            ["this", "week"] | ["the", "week"] => Some(Ask::Days {
+                from: today,
+                to: today + 6,
+            }),
+            day => when::day(day, today).map(|day| Ask::Days { from: day, to: day }),
+        };
+    }
+    if !matches!(
+        plain[0],
+        "add" | "put" | "write" | "set" | "make" | "create" | "save"
+    ) {
+        return None;
+    }
+    // "Add to my calendar: lunch tomorrow at 1", "put lunch in my calendar".
+    let mut from = place;
+    while from > 1
+        && matches!(
+            plain[from - 1],
+            "my" | "the" | "to" | "on" | "in" | "into" | "google"
+        )
+    {
+        from -= 1;
+    }
+    let mut left = Words {
+        said: Vec::new(),
+        plain: Vec::new(),
+    };
+    for at in (1..from).chain(place + 1..all) {
+        left.said.push(words.said[at].clone());
+        left.plain.push(words.plain[at].clone());
+    }
+    let count = left.plain.len();
+    let (what, day, at) = take_when(&left, 0, count, today);
+    let what = what
+        .trim_start_matches("a ")
+        .trim_start_matches("an ")
+        .to_owned();
+    (!what.is_empty()).then_some(Ask::Event { what, day, at })
+}
+
+fn drive(words: &Words, plain: &[&str]) -> Option<Ask> {
+    let all = plain.len();
+    let place = plain.iter().position(|word| *word == "drive");
+    if let Some(place) = place {
+        let mut from = place;
+        while from > 1
+            && matches!(
+                plain[from - 1],
+                "my" | "the" | "in" | "on" | "from" | "google"
+            )
+        {
+            from -= 1;
+        }
+        let first = plain[0];
+        let skip = |start: usize| {
+            let mut start = start;
+            while start < from && matches!(plain[start], "me" | "my" | "the" | "a" | "for" | "file")
+            {
+                start += 1;
+            }
+            start
+        };
+        if first == "search" && plain.get(place + 1) == Some(&"for") && place + 2 < all {
+            return Some(Ask::Find {
+                what: words.text(place + 2, all),
+            });
+        }
+        let start = skip(1);
+        if place + 1 == all && start < from {
+            return match first {
+                "find" | "search" | "look" | "show" | "get" => Some(Ask::Find {
+                    what: words.text(start, from),
+                }),
+                "read" | "summarize" | "summarise" => Some(Ask::Read {
+                    what: words.text(start, from),
+                }),
+                _ => None,
+            };
+        }
+        return None;
+    }
+    let start = [
+        &["write", "a", "google", "doc", "about"][..],
+        &["make", "a", "google", "doc", "about"],
+        &["create", "a", "google", "doc", "about"],
+        &["write", "a", "google", "document", "about"],
+        &["make", "a", "google", "document", "about"],
+    ]
+    .iter()
+    .find(|start| plain.starts_with(start))?
+    .len();
+    (start < all).then(|| Ask::Write {
+        about: words.text(start, all),
+    })
+}
+
+fn work(plain: &[&str]) -> Option<Ask> {
+    // Opening the app or the page stays what it was.
+    let asks = [
+        "find",
+        "search",
+        "what",
+        "whats",
+        "what's",
+        "which",
+        "add",
+        "create",
+        "make",
+        "write",
+        "list",
+        "read",
+        "summarize",
+        "summarise",
+        "get",
+        "look",
+        "put",
+        "save",
+        "comment",
+        "update",
+        "any",
+        "how",
+        "check",
+        "who",
+        "when",
+        "show",
+        "is",
+        "are",
+        "tell",
+    ];
+    if !asks.contains(&plain[0]) {
+        return None;
+    }
+    let app = |word: &str| match word {
+        "notion" => Some("notion"),
+        "linear" => Some("linear"),
+        "github" => Some("github"),
+        _ => None,
+    };
+    plain
+        .iter()
+        .enumerate()
+        .find_map(|(at, word)| {
+            // "Linear" is also a usual word: only "in Linear" and the like.
+            let before = at.checked_sub(1).map(|at| plain[at]);
+            let named = *word != "linear"
+                || matches!(before, Some("in" | "on" | "to" | "from" | "my" | "into"));
+            app(word).filter(|_| named)
+        })
+        .map(|app| Ask::Work { app })
+}
+
+/// Which way was said, and where the words for it are.
+fn channel(plain: &[&str]) -> Option<(By, usize, usize)> {
+    const WAYS: [(&[&str], By); 14] = [
+        (&["by", "mail"], By::Mail),
+        (&["by", "email"], By::Mail),
+        (&["by", "gmail"], By::Mail),
+        (&["via", "email"], By::Mail),
+        (&["via", "mail"], By::Mail),
+        (&["in", "an", "email"], By::Mail),
+        (&["in", "a", "mail"], By::Mail),
+        (&["with", "gmail"], By::Mail),
+        (&["on", "whatsapp"], By::WhatsApp),
+        (&["by", "whatsapp"], By::WhatsApp),
+        (&["via", "whatsapp"], By::WhatsApp),
+        (&["in", "whatsapp"], By::WhatsApp),
+        (&["through", "whatsapp"], By::WhatsApp),
+        (&["with", "whatsapp"], By::WhatsApp),
+    ];
+    WAYS.iter()
+        .filter_map(|(way, by)| Some((*by, at(plain, way)?, way.len())))
+        .min_by_key(|(_, at, _)| *at)
+}
+
+fn send(words: &Words, plain: &[&str]) -> Option<Ask> {
+    // The exact words come after the first of these.
+    let mut cut = None;
+    for (at, word) in plain.iter().enumerate().skip(1) {
+        let two = plain.get(at + 1).copied().unwrap_or_default();
+        let long = match (*word, two) {
+            ("saying" | "that", "that") | ("that", "says") | ("and", "say") => 2,
+            ("saying", _) | ("that", _) => 1,
+            _ if words.said[at].ends_with(':') => 1,
+            _ => continue,
+        };
+        // With a colon the word itself still belongs to the first part.
+        let end = if words.said[at].ends_with(':') {
+            at + 1
+        } else {
+            at
+        };
+        cut = Some((end, at + long));
+        break;
+    }
+    let (end, begin) = cut.unwrap_or((plain.len(), plain.len()));
+    let text = (begin < plain.len()).then(|| words.text(begin, plain.len()));
+    if cut.is_some() && text.is_none() {
+        return None;
+    }
+    // Take the way out of the first part.
+    let mut head = Words {
+        said: words.said[..end].to_vec(),
+        plain: words.plain[..end].to_vec(),
+    };
+    let mut by = By::Any;
+    if let Some((way, from, long)) = channel(&head.as_strs()) {
+        by = way;
+        head.said.drain(from..from + long);
+        head.plain.drain(from..from + long);
+    }
+    let mut about = None;
+    if let Some(place) = head.plain.iter().position(|word| word == "about") {
+        if place + 1 < head.plain.len() {
+            about = Some(head.text(place + 1, head.plain.len()));
+        }
+        head.said.truncate(place);
+        head.plain.truncate(place);
+    }
+    let first = head.as_strs();
+    let done = |who: String, by, file, draft| {
+        Some(Ask::Send {
+            who,
+            by,
+            words: text.clone(),
+            about: about.clone(),
+            file,
+            draft,
+        })
+    };
+    let kind = |word: &str| match word {
+        "mail" | "email" | "e-mail" => Some(By::Mail),
+        "message" | "note" => Some(By::Any),
+        "whatsapp" => Some(By::WhatsApp),
+        _ => None,
+    };
+    let both = |one: By| if one == By::Any { by } else { one };
+    match first.as_slice() {
+        // An answer to their last mail.
+        [verb @ ("reply" | "answer" | "draft"), rest @ ..] => {
+            let draft = *verb == "draft";
+            let rest = match rest {
+                ["a" | "an", "reply" | "answer", "to" | "for", rest @ ..] => rest,
+                ["a", "mail" | "email", "to" | "for", who @ ..]
+                | ["an", "email", "to" | "for", who @ ..]
+                    if draft && is_name(who) =>
+                {
+                    let from = first.len() - who.len();
+                    return done(head.text(from, first.len()), By::Mail, None, true);
+                }
+                ["to", rest @ ..] if *verb == "reply" => rest,
+                rest if *verb == "answer" => rest,
+                _ => return None,
+            };
+            let rest = match rest {
+                [rest @ .., "mail" | "email"] => rest,
+                rest => rest,
+            };
+            let from = first.len()
+                - rest.len()
+                - usize::from(matches!(first.last(), Some(&("mail" | "email"))));
+            let who = head.text(from, from + rest.len());
+            let owned = who.strip_suffix("'s").or_else(|| who.strip_suffix("’s"));
+            // "Answer the phone" is about something else.
+            if *verb == "answer" && owned.is_none() {
+                return None;
+            }
+            let who = owned.unwrap_or(&who).to_owned();
+            is_name(rest).then_some(Ask::Reply {
+                who,
+                words: text,
+                draft,
+            })
+        }
+        [
+            "send" | "write",
+            "a" | "an" | "the",
+            "whatsapp",
+            "message",
+            "to",
+            who @ ..,
+        ] if is_name(who) => done(head.text(5, first.len()), By::WhatsApp, None, false),
+        ["send" | "write", "a" | "an", one, "to", who @ ..]
+            if kind(one).is_some() && is_name(who) =>
+        {
+            done(head.text(4, first.len()), both(kind(one)?), None, false)
+        }
+        ["send" | "write", who @ .., "a" | "an", one] if kind(one).is_some() && is_name(who) => {
+            done(head.text(1, 1 + who.len()), both(kind(one)?), None, false)
+        }
+        ["send" | "write", who @ .., "a", "whatsapp", "message"] if is_name(who) => {
+            done(head.text(1, 1 + who.len()), By::WhatsApp, None, false)
+        }
+        [verb @ ("email" | "mail" | "whatsapp"), who @ ..]
+            if is_name(who) && (text.is_some() || about.is_some()) =>
+        {
+            done(head.text(1, first.len()), kind(verb)?, None, false)
+        }
+        ["message" | "tell" | "text", who @ ..]
+            if is_name(who) && text.is_some() && by != By::Any =>
+        {
+            done(head.text(1, first.len()), by, None, false)
+        }
+        // A file: "send the price list to Rafi", "send Rafi the price list".
+        ["send" | "forward", rest @ ..] => {
+            let to = rest.iter().rposition(|word| *word == "to");
+            let clean = |from: usize, to: usize| {
+                let mut from = from;
+                while from < to
+                    && matches!(
+                        first[from],
+                        "the" | "my" | "our" | "a" | "an" | "usual" | "file" | "document"
+                    )
+                {
+                    from += 1;
+                }
+                let one = first.get(from).copied().unwrap_or_default();
+                (from < to && !matches!(one, "it" | "this" | "that" | "these" | "them" | "me"))
+                    .then(|| head.text(from, to))
+            };
+            if let Some(to) = to {
+                let who = &rest[to + 1..];
+                let file = clean(1, 1 + to)?;
+                return if is_name(who) {
+                    done(head.text(to + 2, first.len()), by, Some(file), false)
+                } else {
+                    None
+                };
+            }
+            let split = rest
+                .iter()
+                .position(|word| matches!(*word, "the" | "my" | "our" | "usual"))?;
+            let file = clean(1 + split, first.len())?;
+            is_name(&rest[..split])
+                .then(|| done(head.text(1, 1 + split), by, Some(file), false))
+                .flatten()
+        }
+        _ => None,
+    }
+}
+
+fn bengali(words: &Words, today: i64) -> Option<Ask> {
+    let plain = words.as_strs();
+    let all = plain.len();
+    let one_of = |any: &[&str]| plain.iter().any(|word| is(word, any));
+    let place = |any: &[&str]| plain.iter().position(|word| is(word, any));
+    let mail: &[&str] = &["মেইল", "ইমেইল", "মেইলে", "ইমেইলে", "মেইলগুলো", "জিমেইল"];
+    let look: &[&str] = &["দেখো", "দেখ", "দেখাও", "চেক", "পড়ো", "পড়", "সাজাও", "এসেছে"];
+    if one_of(&["দেয়নি", "দেয়নি", "দিল"]) && one_of(&["কে", "কারা"]) && one_of(&["উত্তর", "জবাব"])
+    {
+        return Some(Ask::NoAnswer);
+    }
+    if let Some(place) = place(&["ক্যালেন্ডারে", "ক্যালেন্ডার", "ক্যালেন্ডারের"])
+    {
+        let day = plain.iter().find_map(|word| when::day(&[*word], today));
+        if one_of(&["কী", "কি", "দেখাও", "দেখো", "আছে"]) {
+            let day = day.unwrap_or(today);
+            return Some(Ask::Days { from: day, to: day });
+        }
+        let ends: &[&str] = &["রাখো", "রাখ", "যোগ", "করো", "কর", "লেখো", "লিখে", "দাও", "আমার"];
+        if !one_of(&["রাখো", "রাখ", "যোগ", "লেখো", "লিখে"]) {
+            return None;
+        }
+        let mut left = Words {
+            said: Vec::new(),
+            plain: Vec::new(),
+        };
+        for at in (0..all).filter(|at| *at != place && !is(plain[*at], ends)) {
+            left.said.push(words.said[at].clone());
+            left.plain.push(words.plain[at].clone());
+        }
+        let count = left.plain.len();
+        if count == 0 {
+            return None;
+        }
+        let (what, day, at) = take_when(&left, 0, count, today);
+        return (!what.is_empty()).then_some(Ask::Event { what, day, at });
+    }
+    if let Some(place) = place(&["ড্রাইভে", "ড্রাইভ", "ড্রাইভের"])
+    {
+        let ends: &[&str] = &[
+            "খুঁজো",
+            "খোঁজো",
+            "খুঁজে",
+            "দাও",
+            "বের",
+            "করো",
+            "কর",
+            "থেকে",
+            "আমার",
+            "গুগল",
+            "দেখাও",
+        ];
+        if !one_of(&["খুঁজো", "খোঁজো", "খুঁজে", "বের"]) {
+            return None;
+        }
+        let left: Vec<&str> = (0..all)
+            .filter(|at| *at != place && !is(plain[*at], ends))
+            .map(|at| words.said[at].as_str())
+            .collect();
+        let what = left.join(" ").trim_matches(['।', '.', ' ']).to_owned();
+        return (!what.is_empty()).then_some(Ask::Find { what });
+    }
+    // "রাফিকে মেইল করো যে …", "রাফিকে দামের তালিকা পাঠাও".
+    let to = (0..all.min(3)).find(|at| {
+        let word = plain[*at];
+        word.len() > "কে".len() * 2
+            && word.ends_with("কে")
+            && !is(word, &["আমাকে", "তাকে", "ওকে", "সবাইকে", "আজকে", "কালকে"])
+    });
+    if let Some(to) = to {
+        let who = words.text(0, to + 1);
+        let who = who.strip_suffix("কে")?.trim().to_owned();
+        let that = plain.iter().position(|word| *word == "যে");
+        let head = &plain[to + 1..that.unwrap_or(all)];
+        let by = if head.iter().any(|word| is(word, mail)) {
+            By::Mail
+        } else if head
+            .iter()
+            .any(|word| is(word, &["হোয়াটসঅ্যাপে", "হোয়াটসঅ্যাপ", "হোয়াটসঅ্যাপে"]))
+        {
+            By::WhatsApp
+        } else {
+            By::Any
+        };
+        if let Some(that) = that {
+            let text = words.text(that + 1, all);
+            return (by != By::Any && !text.is_empty()).then_some(Ask::Send {
+                who,
+                by,
+                words: Some(text),
+                about: None,
+                file: None,
+                draft: false,
+            });
+        }
+        let sends: &[&str] = &[
+            "পাঠাও",
+            "পাঠাও।",
+            "পাঠান",
+            "পাঠিয়ে",
+            "দাও",
+            "মেইল",
+            "ইমেইল",
+            "মেইলে",
+            "ইমেইলে",
+            "হোয়াটসঅ্যাপে",
+            "আমার",
+            "ফাইলটা",
+            "ফাইল",
+        ];
+        if !one_of(&["পাঠাও", "পাঠান", "পাঠিয়ে"]) {
+            return None;
+        }
+        let left: Vec<&str> = (to + 1..all)
+            .filter(|at| !is(plain[*at], sends))
+            .map(|at| words.said[at].as_str())
+            .collect();
+        let file = left.join(" ").trim_matches(['।', '.', ' ']).to_owned();
+        return (!file.is_empty() && !is(&file, &["এটা", "ওটা", "সেটা"])).then_some(Ask::Send {
+            who,
+            by,
+            words: None,
+            about: None,
+            file: Some(file),
+            draft: false,
+        });
+    }
+    (all <= 6 && one_of(mail) && one_of(look)).then_some(Ask::Check)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Day 0 was a Thursday.
+    fn ask(said: &str) -> Option<Ask> {
+        understand(said, 0)
+    }
+
+    fn sent(who: &str, by: By, words: Option<&str>, file: Option<&str>) -> Option<Ask> {
+        Some(Ask::Send {
+            who: who.into(),
+            by,
+            words: words.map(Into::into),
+            about: None,
+            file: file.map(Into::into),
+            draft: false,
+        })
+    }
+
+    #[test]
+    fn who_what_and_which_way() {
+        let all = [
+            (
+                "Send a mail to Rafi saying I will come at 10.",
+                sent("Rafi", By::Mail, Some("I will come at 10"), None),
+            ),
+            (
+                "email Rafi Khan that the logo is ready",
+                sent("Rafi Khan", By::Mail, Some("the logo is ready"), None),
+            ),
+            (
+                "tell Mina on WhatsApp that I am late",
+                sent("Mina", By::WhatsApp, Some("I am late"), None),
+            ),
+            (
+                "send a WhatsApp message to Mina: On my way",
+                sent("Mina", By::WhatsApp, Some("On my way"), None),
+            ),
+            (
+                "send Rafi an email saying hello",
+                sent("Rafi", By::Mail, Some("hello"), None),
+            ),
+            (
+                "Send Rafi the usual price list",
+                sent("Rafi", By::Any, None, Some("price list")),
+            ),
+            (
+                "send the price list to Rafi by mail",
+                sent("Rafi", By::Mail, None, Some("price list")),
+            ),
+            (
+                "রাফিকে মেইল করো যে আমি কাল আসব",
+                sent("রাফি", By::Mail, Some("আমি কাল আসব"), None),
+            ),
+            (
+                "রাফিকে দামের তালিকা পাঠাও",
+                sent("রাফি", By::Any, None, Some("দামের তালিকা")),
+            ),
+        ];
+        for (said, wanted) in all {
+            assert_eq!(ask(said), wanted, "{said}");
+        }
+        assert!(matches!(
+            ask("send a mail to Rafi about the new banner"),
+            Some(Ask::Send { about: Some(about), words: None, .. }) if about == "the new banner"
+        ));
+        assert_eq!(
+            ask("reply to Rafi's mail saying yes"),
+            Some(Ask::Reply {
+                who: "Rafi".into(),
+                words: Some("yes".into()),
+                draft: false
+            })
+        );
+        assert_eq!(
+            ask("draft a reply to Mina"),
+            Some(Ask::Reply {
+                who: "Mina".into(),
+                words: None,
+                draft: true
+            })
+        );
+    }
+
+    #[test]
+    fn what_is_done_on_the_screen_stays_so() {
+        for other in [
+            "send it",
+            "send this to Rafi",
+            "send the window to the back",
+            "answer the phone",
+            "send a message to Rafi on Messenger",
+            "open notion",
+            "open my mail",
+            "open google drive",
+            "tell me a joke",
+            "write a letter",
+            "send",
+            "mail",
+            "what is a linear function",
+            "message",
+            "write hello",
+            "open my calendar",
+            "draft",
+            "reply",
+        ] {
+            assert_eq!(ask(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn days_and_times_in_both_languages() {
+        let event = |what: &str, day, at| {
+            Some(Ask::Event {
+                what: what.into(),
+                day,
+                at,
+            })
+        };
+        assert_eq!(
+            ask("Add call with Rafi tomorrow at 10 to my calendar"),
+            event("call with Rafi", Some(1), Some(600))
+        );
+        assert_eq!(
+            ask("put lunch on my calendar on Friday at 1 pm"),
+            event("lunch", Some(1), Some(780))
+        );
+        assert_eq!(
+            ask("add to my calendar: dentist, 5 January at 3 pm"),
+            event("dentist", Some(4), Some(900))
+        );
+        assert_eq!(
+            ask("add a meeting to my calendar"),
+            event("meeting", None, None)
+        );
+        assert_eq!(
+            ask("ক্যালেন্ডারে কাল সকাল ১০টায় মিটিং রাখো"),
+            event("মিটিং", Some(1), Some(600))
+        );
+        assert_eq!(
+            ask("পরশু বিকাল ৪টায় রাফির সাথে দেখা ক্যালেন্ডারে যোগ করো"),
+            event("রাফির সাথে দেখা", Some(2), Some(960))
+        );
+        assert_eq!(
+            ask("what's on my calendar tomorrow?"),
+            Some(Ask::Days { from: 1, to: 1 })
+        );
+        assert_eq!(
+            ask("show my calendar for this week"),
+            Some(Ask::Days { from: 0, to: 6 })
+        );
+        assert_eq!(
+            ask("কাল ক্যালেন্ডারে কী আছে"),
+            Some(Ask::Days { from: 1, to: 1 })
+        );
+    }
+
+    #[test]
+    fn mail_files_and_work_apps() {
+        for said in [
+            "Check my mail",
+            "any new emails?",
+            "What's in my mail?",
+            "আমার মেইল দেখো",
+            "নতুন মেইল এসেছে?",
+        ] {
+            assert_eq!(ask(said), Some(Ask::Check), "{said}");
+        }
+        assert_eq!(ask("what did Rafi write?"), Some(Ask::From("Rafi".into())));
+        assert_eq!(ask("Who didn't answer me?"), Some(Ask::NoAnswer));
+        assert_eq!(ask("কে উত্তর দেয়নি?"), Some(Ask::NoAnswer));
+        assert_eq!(
+            ask("find my shop logo in Google Drive"),
+            Some(Ask::Find {
+                what: "shop logo".into()
+            })
+        );
+        assert_eq!(
+            ask("search my drive for the May report"),
+            Some(Ask::Find {
+                what: "the May report".into()
+            })
+        );
+        assert_eq!(
+            ask("ড্রাইভে লোগো খুঁজে দাও"),
+            Some(Ask::Find {
+                what: "লোগো".into()
+            })
+        );
+        assert_eq!(
+            ask("summarize the May report in my drive"),
+            Some(Ask::Read {
+                what: "May report".into()
+            })
+        );
+        assert_eq!(
+            ask("write a google doc about goat food"),
+            Some(Ask::Write {
+                about: "goat food".into()
+            })
+        );
+        assert_eq!(
+            ask("which issues are open in Linear?"),
+            Some(Ask::Work { app: "linear" })
+        );
+        assert_eq!(
+            ask("add milk to my list in notion"),
+            Some(Ask::Work { app: "notion" })
+        );
+    }
+}

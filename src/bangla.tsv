@@ -496,3 +496,66 @@ My voice is not on this computer. Without it you can only write to me.	আমা
 Finish without my voice	কণ্ঠ ছাড়াই শেষ করো
 I cannot hear or speak yet. Get my voice in Settings, Voice.	আমি এখনো শুনতে বা বলতে পারি না। সেটিংসে, কণ্ঠ থেকে আমার কণ্ঠ নামাও।
 Download stopped.	ডাউনলোড থেমে গেছে।
+Connections	সংযোগ
+People	মানুষজন
+Mikuda can read your apps when you ask, and change things only where you allow it. Each key stays on this computer. Mail, calendar and files are never given to DeepSeek.	তুমি চাইলে মিকুডা তোমার অ্যাপ পড়তে পারে, আর বদলায় শুধু যেখানে তুমি অনুমতি দাও। প্রতিটি চাবি এই কম্পিউটারেই থাকে। মেইল, ক্যালেন্ডার আর ফাইল কখনো DeepSeek-কে দেওয়া হয় না।
+Private mode is on: no app is used.	প্রাইভেট মোড চালু: কোনো অ্যাপ ব্যবহার হয় না।
+First, for Google	আগে, গুগলের জন্য
+Google wants a small project of your own for Gmail, Calendar and Drive. It is free and you make it once:	জিমেইল, ক্যালেন্ডার আর ড্রাইভের জন্য গুগল তোমার নিজের ছোট একটি প্রজেক্ট চায়। এটা ফ্রি, একবারই বানাতে হয়:
+Open console.cloud.google.com and make a new project.	console.cloud.google.com খুলে নতুন একটি প্রজেক্ট বানাও।
+Turn on the Gmail API, the Google Calendar API and the Google Drive API.	Gmail API, Google Calendar API আর Google Drive API চালু করো।
+In the consent screen choose External, and add your own address as a test user.	সম্মতির পাতায় External বেছে নাও, আর নিজের ঠিকানা test user হিসেবে যোগ করো।
+In Credentials make an OAuth client of the kind Desktop app.	Credentials-এ Desktop app ধরনের একটি OAuth client বানাও।
+Copy its two names here.	তার দুটি নাম এখানে বসাও।
+While the project is in testing, Google asks you to sign in again every 7 days.	প্রজেক্ট testing অবস্থায় থাকলে গুগল প্রতি ৭ দিনে আবার সাইন ইন চায়।
+Disconnect	বিচ্ছিন্ন করো
+Use a key	চাবি দিয়ে
+Open the page for it	তার পাতা খোলো
+Paste the key	চাবিটি এখানে বসাও
+May also make changes	বদলাতেও পারবে
+Read your mail and say what matters.	তোমার মেইল পড়ে কোনটা জরুরি তা বলে।
+Write drafts, and send what you say yes to.	খসড়া লেখে, আর তুমি হ্যাঁ বললে পাঠায়।
+See what is on your days.	তোমার দিনগুলোতে কী আছে দেখে।
+Add entries for you, with a reminder. No guests.	তোমার জন্য লেখা যোগ করে, মনে করানোসহ। কোনো অতিথি নয়।
+Find your files and read your documents.	তোমার ফাইল খোঁজে আর লেখা পড়ে।
+Write new documents. It never changes or deletes yours.	নতুন লেখা বানায়। তোমারগুলো কখনো বদলায় বা মোছে না।
+Find and read your pages.	তোমার পাতা খোঁজে আর পড়ে।
+Add pages and change them. Comments wait for your yes.	পাতা যোগ করে ও বদলায়। মন্তব্য তোমার হ্যাঁ-এর অপেক্ষায় থাকে।
+Find and read issues and projects.	ইস্যু আর প্রজেক্ট খোঁজে ও পড়ে।
+Find and read issues, pull requests and code.	ইস্যু, পুল রিকোয়েস্ট আর কোড খোঁজে ও পড়ে।
+Prepare issues and comments. Each waits for your yes.	ইস্যু আর মন্তব্য তৈরি করে। প্রতিটি তোমার হ্যাঁ-এর অপেক্ষায় থাকে।
+Mail	মেইল
+Follow-ups	খোঁজ রাখা
+Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in My day.	দিনে একবার মিকুডা দেখে তোমার কোন মেইলের উত্তর আসেনি, আর তুমি কী কথা দিয়েছ। দিনে সর্বোচ্চ ৩টি, আমার দিন-এ।
+Powers	ক্ষমতা
+Without a power, everything to others waits for your click. With one, Mikuda sends by itself what you asked for, only to the people you pick here. Paying and deleting always ask.	ক্ষমতা না দিলে অন্যদের কাছে যা যায় সব তোমার ক্লিকের অপেক্ষায় থাকে। দিলে মিকুডা তুমি যা বলেছ তা নিজেই পাঠায়, শুধু এখানে বাছাই করা মানুষদের। টাকা দেওয়া আর মোছা সবসময় জিজ্ঞেস করে।
+Send mail	মেইল পাঠানো
+Open WhatsApp with the words	কথাসহ হোয়াটসঅ্যাপ খোলা
+End it	বন্ধ করো
+Off. Each one waits for your click.	বন্ধ। প্রতিটি তোমার ক্লিকের অপেক্ষায় থাকে।
+Give this power	এই ক্ষমতা দাও
+Yes, give this power	হ্যাঁ, এই ক্ষমতা দাও
+First add people with an address or a number in People.	আগে মানুষজন-এ ঠিকানা বা নম্বরসহ কাউকে যোগ করো।
+At most a day	দিনে সর্বোচ্চ
+The people you work with, so "send Rafi the usual price list" finds the right one. Mikuda only suggests; you keep or delete. It stays on this computer, in people.json.	যাদের সঙ্গে তুমি কাজ করো, যেন "রাফিকে দামের তালিকা পাঠাও" ঠিক মানুষকে খুঁজে পায়। মিকুডা শুধু প্রস্তাব করে; রাখবে না মুছবে তুমি ঠিক করো। এটা এই কম্পিউটারেই থাকে, people.json-এ।
+Suggested, not used yet.	প্রস্তাব, এখনো ব্যবহার হয়নি।
+Add a line, like: Likes short mails	একটি লাইন যোগ করো, যেমন: ছোট মেইল পছন্দ করে
+Delete this page	এই পাতা মোছো
+Name	নাম
+Other names, with commas	অন্য নাম, কমা দিয়ে
+Mail address	মেইল ঠিকানা
+WhatsApp number, like +880…	হোয়াটসঅ্যাপ নম্বর, যেমন +880…
+How you write to them	তাদের কীভাবে লেখো
+Do not send	পাঠিও না
+Open in WhatsApp	হোয়াটসঅ্যাপে খোলো
+Remind me tomorrow	কাল মনে করাও
+Write to them	তাদের লেখো
+Okay. I send nothing without your click now.	ঠিক আছে। এখন তোমার ক্লিক ছাড়া কিছু পাঠাব না।
+Nobody owes you an answer, and no promise is open.	কারো উত্তর বাকি নেই, কোনো কথা দেওয়াও বাকি নেই।
+I may only read there. Turn on "May also make changes" in Settings, Connections.	আমি ওখানে শুধু পড়তে পারি। সেটিংসে, সংযোগ থেকে "বদলাতেও পারবে" চালু করো।
+Connected apps do not work in Show only and Guide. Choose Do it beside the message box.	শুধু দেখাও আর গাইড-এ যুক্ত অ্যাপ চলে না। লেখার বাক্সের পাশে Do it বেছে নাও।
+No new mail.	নতুন মেইল নেই।
+The AI did not answer.	এআই উত্তর দেয়নি।
+I do not give your mail, calendar or files to DeepSeek. Choose another AI for this.	তোমার মেইল, ক্যালেন্ডার বা ফাইল আমি DeepSeek-কে দিই না। এর জন্য অন্য এআই বেছে নাও।
+Google signed you out. Connect it again in Settings, Connections.	গুগল তোমাকে সাইন আউট করেছে। সেটিংসে, সংযোগ থেকে আবার যুক্ত করো।
+Make a key in the app, for reading only if you can, and paste it here. It is kept in the safe place of this computer.	অ্যাপে একটি চাবি বানাও, পারলে শুধু পড়ার, আর এখানে বসাও। এটা এই কম্পিউটারের নিরাপদ জায়গায় থাকে।

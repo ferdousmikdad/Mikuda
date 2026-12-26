@@ -59,7 +59,40 @@ pub fn own(text: &str) -> String {
 }
 
 /// Pieces of the answers about tasks and days, the longer ones first.
-const PIECES: [(&str, &str); 47] = [
+const PIECES: [(&str, &str); 68] = [
+    (" to answer today: ", "টির উত্তর আজ দরকার: "),
+    (
+        "No mail needs an answer today. ",
+        "আজ কোনো মেইলের উত্তর দরকার নেই। ",
+    ),
+    (" good to know, ", "টি জেনে রাখার মতো, "),
+    (" can wait.", "টি পরে দেখলেও চলে।"),
+    ("Mail: ", "মেইল: "),
+    ("No new mail.", "নতুন মেইল নেই।"),
+    ("Ready for ", "তৈরি: "),
+    (
+        "It waits for your click in My day",
+        "আমার দিন-এ তোমার ক্লিকের অপেক্ষায় আছে",
+    ),
+    ("Sent to ", "পাঠানো হয়েছে: "),
+    ("In your calendar", "তোমার ক্যালেন্ডারে"),
+    ("Your calendar is empty", "তোমার ক্যালেন্ডার খালি"),
+    (" this week", " এই সপ্তাহে"),
+    (" The link is in the chat.", " লিংক চ্যাটে আছে।"),
+    ("I found ", "পেয়েছি: "),
+    (" did not answer your mail ", " তোমার মেইলের উত্তর দেয়নি: "),
+    ("You wrote to ", "তুমি লিখেছিলে: "),
+    (
+        " is not in your people book. Add them in Settings, People, or say their mail address.",
+        " তোমার মানুষজনের তালিকায় নেই। সেটিংসে, মানুষজন-এ যোগ করো, বা মেইল ঠিকানা বলো।",
+    ),
+    ("Which one: ", "কোনজন: "),
+    ("Which file: ", "কোন ফাইল: "),
+    (
+        "? Say it again with the whole name.",
+        "? পুরো নাম দিয়ে আবার বলো।",
+    ),
+    ("? Say its whole name.", "? পুরো নামটা বলো।"),
     (
         "Nothing has a day in the next 7 days.",
         "আগামী ৭ দিনে কিছু নেই।",

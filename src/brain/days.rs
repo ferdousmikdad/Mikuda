@@ -93,8 +93,16 @@ impl Worker {
                 life.talks.forget(None);
                 "Okay, I let the unfinished work go.".into()
             }
-            talk::Ask::Morning => life.talk(talk::Talk::Morning, system, now, jobs),
-            talk::Ask::Evening => life.talk(talk::Talk::Evening, system, now, jobs),
+            talk::Ask::Morning => {
+                let said = life.talk(talk::Talk::Morning, system, now, jobs);
+                let more = life.apps.brief(system, now, true);
+                format!("{said} {more}").trim().to_owned()
+            }
+            talk::Ask::Evening => {
+                let said = life.talk(talk::Talk::Evening, system, now, jobs);
+                let more = life.apps.brief(system, now, false);
+                format!("{said} {more}").trim().to_owned()
+            }
             // What was cut off just now goes on in the same conversation.
             talk::Ask::GoOn(_) if cut_off => return false,
             talk::Ask::GoOn(which) => {

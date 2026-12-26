@@ -4,6 +4,7 @@
 
 pub mod daily;
 pub mod manner;
+pub mod people;
 pub mod talk;
 pub mod tasks;
 pub mod team;
@@ -14,7 +15,16 @@ use std::{path::PathBuf, sync::Arc};
 
 use serde_json::Value;
 
-use crate::{instant::timers::Timers, settings, system::System, tongue::own};
+use crate::{
+    apps::{
+        Apps,
+        outbox::{Item, State},
+    },
+    instant::timers::Timers,
+    settings,
+    system::System,
+    tongue::own,
+};
 
 /// Everything that belongs to the user's days.
 pub struct Life {
@@ -26,11 +36,21 @@ pub struct Life {
     /// The last card of research.
     pub cards: crate::brain::research::Cards,
     pub timers: Arc<Timers>,
+    /// The user's own apps, when they connected some.
+    pub apps: Arc<Apps>,
+    pub people: people::People,
 }
 
 impl Life {
-    pub fn new(system: &dyn System, timers: Arc<Timers>) -> Self {
+    pub fn new(whole: Arc<dyn System>, timers: Arc<Timers>) -> Self {
+        let apps = Arc::new(Apps::new(whole.clone()));
+        Self::with(&*whole, timers, apps)
+    }
+
+    pub fn with(system: &dyn System, timers: Arc<Timers>, apps: Arc<Apps>) -> Self {
         Self {
+            apps,
+            people: people::People::new(system),
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
             you: you::You::new(system),
@@ -131,7 +151,50 @@ impl Life {
         if lines > 0 {
             add("you", "", format!("{lines} suggested for the Book of You"));
         }
+        for one in self.apps.outbox.all() {
+            match one.state {
+                State::Waits => add("send", &one.id, format!("Send to {}", own(&one.to))),
+                State::Failed => add(
+                    "not-sent",
+                    &one.id,
+                    format!("Not sent to {}: {}", own(&one.to), one.why),
+                ),
+                State::Going | State::Sent => {}
+            }
+        }
+        for one in self.apps.follow.today(now.day) {
+            add("follow", &one.id, one.said(now.day));
+        }
+        let people = self.people.waiting();
+        if people > 0 {
+            add(
+                "people",
+                "",
+                format!("{people} suggested for the people book"),
+            );
+        }
         all
+    }
+
+    /// Something went out to somebody: what the people book may learn of it.
+    /// The user keeps each line or not.
+    pub fn sent(&self, item: &Item) {
+        let text = |name: &str| item.data[name].as_str().unwrap_or_default();
+        if !text("thread").is_empty() {
+            let _ = self.apps.follow.forget(text("thread"));
+        }
+        if item.app != "gmail" {
+            return;
+        }
+        if item.person.is_empty() {
+            let name = crate::apps::google::name_in(&item.to);
+            return self.people.suggest(&name, text("to"));
+        }
+        let line = match text("file_name") {
+            "" => format!("Last mail: {}", text("subject")),
+            file => format!("Usual file: {file}"),
+        };
+        let _ = self.people.line(&item.person, &line, true);
     }
 
     /// The words of the morning or the evening.
@@ -196,7 +259,7 @@ impl Life {
     #[cfg(test)]
     pub fn for_test() -> Arc<Self> {
         let desk = Arc::new(crate::pretend::Pretend::new());
-        Arc::new(Self::new(&*desk, Arc::new(Timers::new(desk.clone()))))
+        Arc::new(Self::new(desk.clone(), Arc::new(Timers::new(desk))))
     }
 }
 

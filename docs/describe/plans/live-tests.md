@@ -553,3 +553,17 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 408 | Finish the first setup without the voice | The last screen says "I cannot hear or speak yet" with Download; after "Finish without my voice" the chat says it too | ⬜ |
 | 409 | Settings, Voice, without the voice files: double-click Download beside Wake word | It downloads and does not stop; the switches say the voice is on its way, and can be turned on when it is here | ⬜ |
 | 410 | Close Mikuda during that download and open it again, with the setup done | The download goes on by itself | ⬜ |
+| 411 | Settings, Connections, Notion, Connect | The browser opens Notion's own page; after yes there it says Connected | ⬜ |
+| 412 | Ask "what is in my plan in Notion?" | An answer from the real page | ⬜ |
+| 413 | Make the Google project with the five steps, connect Gmail for reading | Connected; "May also make changes" is off | ⬜ |
+| 414 | "Check my mail" | Three groups, and why; no mail is changed | ⬜ |
+| 415 | Connect Calendar, turn changes on, "add call with Rafi tomorrow at 10 to my calendar" | It is there, on the right day, with a reminder on the phone | ⬜ |
+| 416 | The same in Bangla: "ক্যালেন্ডারে কাল সকাল ১০টায় মিটিং রাখো" | The same | ⬜ |
+| 417 | People: add a test person with your own second address | They are in the list | ⬜ |
+| 418 | "Send a mail to (test person) saying hello" | It waits in My day, whole. Nothing is sent before the click; after it the mail comes once | ⬜ |
+| 419 | "Send (test person) the usual price list" | The right file, or it asks which | ⬜ |
+| 420 | Give the power for the test person, ask the same again | It goes with no click. "Stop sending by yourself" ends that | ⬜ |
+| 421 | "Tell (test person) on WhatsApp that I am late", then Open in WhatsApp | The right chat with the words in it | ⬜ |
+| 422 | Follow-ups on, with a mail of yours that has no answer for 3 days | It is named in My day; "Forget it" is for good | ⬜ |
+| 423 | Disconnect Gmail | "Check my mail" goes the old way; the key is gone from Keychain | ⬜ |
+| 424 | Private mode on, "check my mail" | It says no and reads nothing | ⬜ |

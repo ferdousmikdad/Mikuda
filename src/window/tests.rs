@@ -687,7 +687,7 @@ fn every_place_and_settings_section_has_its_own_part() {
         assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
     }
     let parts = named("data-part=\"");
-    assert_eq!(parts.len(), 10);
+    assert_eq!(parts.len(), 12);
     for part in parts {
         assert!(PAGE.contains(&format!("id=\"part-{part}\"")), "{part}");
     }
@@ -1212,6 +1212,62 @@ fn a_helpers_list_changes_only_by_a_real_press() {
     );
 }
 
+#[test]
+fn what_waits_to_be_sent_goes_out_once_and_only_after_a_real_press() {
+    let (desk, _, mut window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    let life = Arc::new(crate::life::Life::new(desk.clone(), timers));
+    window.parts.life = life.clone();
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let send = |what: &str, body: &str| window.answer(&post(&at(what), body)).status;
+    let data = json!({"phone": "+8801711000000", "body": "On my way"});
+    let to = ("Mina +8801711000000", "");
+    let item = life.apps.outbox.put("whatsapp", to, "On my way", data, 5);
+    let id = item.unwrap().id;
+    let mina = r#"{"name": "Mina", "phone": "+8801711000000"}"#;
+    let all = [
+        ("send-go", id.as_str()),
+        ("send-no", &id),
+        ("person-save", mina),
+        ("power-ask", r#"{"app": "gmail"}"#),
+        ("power-give", ""),
+        ("app-off", "gmail"),
+    ];
+    for (what, body) in all {
+        assert_eq!(send(what, body), 403, "{what}");
+    }
+    let view =
+        || -> Value { serde_json::from_slice(&window.answer(&get(&at("apps"))).body).unwrap() };
+    assert_eq!(view()["out"][0]["words"], "On my way");
+    assert_eq!(view()["people"], json!([]));
+
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(send("person-save", mina), 200);
+    let person = view()["people"][0]["id"].as_str().unwrap().to_owned();
+    // The user changed the words, then pressed Send. The second press does
+    // nothing more.
+    assert_eq!(send("send-go", &format!("{id}\nI am here")), 200);
+    assert_eq!(send("send-go", &id), 409);
+    let opened = format!("{:?}", desk.world().opened);
+    assert_eq!(opened.matches("wa.me").count(), 1);
+    assert!(
+        opened.contains("I%20am%20here") || opened.contains("I+am+here"),
+        "{opened}"
+    );
+    // A power needs the sentence first, and time to read it.
+    assert_eq!(send("power-give", ""), 409);
+    let ask = json!({"app": "whatsapp", "people": [person], "a_day": 3}).to_string();
+    let said = window.answer(&post(&at("power-ask"), &ask));
+    assert!(String::from_utf8_lossy(&said.body).contains("only to Mina, and at most 3 a day"));
+    assert_eq!(send("power-give", ""), 409, "a double click");
+    assert!(life.apps.powers.all().is_empty());
+    assert_eq!(send("app-nonsense", ""), 404);
+    // No key and no secret is in what the page gets.
+    assert!(!view().to_string().contains("secret"));
+}
+
 /// The real page of a pretend Mikuda with things in every list, for looking
 /// at. `/tmp/mikuda-look` gets its address; it ends when that file is gone.
 #[test]
@@ -1233,7 +1289,7 @@ fn a_page_to_look_at() {
         settings::set(&*desk, &[("language", Some(language))]).unwrap();
     }
     let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
-    let life = Arc::new(crate::life::Life::new(&*desk, timers));
+    let life = Arc::new(crate::life::Life::new(desk.clone(), timers));
     let keys = Keys {
         sites: vec!["admin.shop.example".into(), "mail.example.com".into()],
         folders: vec!["/Users/me/Documents/Bills".into()],
@@ -1268,6 +1324,37 @@ fn a_page_to_look_at() {
     let now = Moment::now(&*desk).unwrap();
     let ask = crate::life::tasks::understand("add: finish the banner by Friday", now.day).unwrap();
     let _ = life.tasks.handle(ask, now, &Default::default());
+    let rafi = json!({"name": "Rafi Khan", "mail": "rafi@x.example", "phone": "+8801711000000", "style": "short and friendly"});
+    let rafi = life.people.set(&rafi).unwrap();
+    life.people.line(&rafi, "Likes blue logos", false).unwrap();
+    life.people
+        .line(&rafi, "Usual file: Price list.pdf", true)
+        .unwrap();
+    life.people.suggest("Tuli", "tuli@x.example");
+    settings::set(
+        &*desk,
+        &[
+            ("apps", Some("gmail,notion".into())),
+            ("apps_change", Some("gmail".into())),
+        ],
+    )
+    .unwrap();
+    life.apps
+        .powers
+        .give("whatsapp", vec![rafi.clone()], 5)
+        .unwrap();
+    let words = "Hi Rafi,\n\nthe logo is ready. When do you need it?";
+    let data = json!({"to": "rafi@x.example", "subject": "The logo", "body": words, "file_name": "logo.png"});
+    life.apps
+        .outbox
+        .put(
+            "gmail",
+            ("Rafi Khan <rafi@x.example>", &rafi),
+            words,
+            data,
+            now.day,
+        )
+        .unwrap();
     window.parts.life = life;
     let story = window.story.clone();
     story.add(Who::You, "Orla, are there new orders?", None);

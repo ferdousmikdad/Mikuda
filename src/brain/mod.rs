@@ -1,6 +1,7 @@
 //! The brains: choosing one, and giving it the user's requests. See
 //! `docs/describe/brains.md`.
 
+mod apps;
 pub mod chat;
 pub mod claude_code;
 pub mod codex;
@@ -1221,6 +1222,9 @@ impl Worker {
                 || self.day_asked(kept, request)
                 || self.talk_asked(kept, request, cut_off))
         {
+            return true;
+        }
+        if !kept.repeat_once && self.apps_asked(kept, request) {
             return true;
         }
         if let Some(ask) = memory::understand(request)

@@ -421,7 +421,7 @@ impl Tasks {
         self.save(&list)
     }
 
-    fn add(
+    pub fn add(
         &self,
         what: &str,
         day: Option<i64>,

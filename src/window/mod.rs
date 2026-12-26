@@ -8,6 +8,7 @@
 //! works without one.
 
 mod about;
+pub mod apps;
 pub mod guide;
 pub mod story;
 
@@ -85,6 +86,8 @@ const PAGE: &str = include_str!("page.html");
 /// The first setup, in files of its own: put into the page.
 const GUIDE: &str = include_str!("guide.js");
 const GUIDE_LOOK: &str = include_str!("guide.css");
+/// Connections, People and what waits to be sent.
+const APPS: &str = include_str!("apps.js");
 /// The looks the page may have.
 /// The most Watch mode lines the window shows.
 const WATCH_SHOWN: usize = 200;
@@ -602,6 +605,7 @@ impl Window {
             ("GET", "memory") => self.memory(),
             ("GET", "day") => self.day(),
             ("GET", "you") => self.you(),
+            ("GET", "apps") => self.apps_view(),
             ("GET", "words") => self.words(query == "bn=1"),
             ("GET", "guide") => {
                 let now = self.parts.system.now();
@@ -676,6 +680,7 @@ impl Window {
         let page = PAGE
             .replace("/*GUIDE-LOOK*/", GUIDE_LOOK)
             .replace("/*GUIDE*/", GUIDE)
+            .replace("/*APPS-PAGE*/", APPS)
             .replace("/*GUIDE-WORDS*/{}", &guide::words())
             .replace("{{NONCE}}", &nonce)
             .replace("{{SECRET}}", &self.secret)
@@ -1603,6 +1608,7 @@ impl Window {
                 | "you-clear",
                 body,
             ) => self.change_you(what, body),
+            (what, body) if apps::ours(what) => self.change_apps(what, body),
             ("team-save", form) => match serde_json::from_str::<Value>(form) {
                 Ok(form) => answered(self.parts.life.team.set(&**system, &form)),
                 Err(_) => Answer::text(400, "Broken request."),

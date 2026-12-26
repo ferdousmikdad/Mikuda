@@ -1,5 +1,6 @@
 mod act;
 mod app;
+mod apps;
 mod blanks;
 mod brain;
 mod character;

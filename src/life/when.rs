@@ -120,7 +120,7 @@ fn month_long(year: i64, month: u32) -> i64 {
 }
 
 /// The day of this date, if there is one.
-fn day_of(year: i64, month: u32, date: u32) -> Option<i64> {
+pub fn day_of(year: i64, month: u32, date: u32) -> Option<i64> {
     if !(1..=12).contains(&month) || date == 0 || i64::from(date) > month_long(year, month) {
         return None;
     }

@@ -30,7 +30,7 @@ use crate::{
 };
 
 /// What the pretend server does with one request.
-enum Play {
+pub(super) enum Play {
     /// Send these pieces, with a little time between them.
     Send(u16, Vec<Vec<u8>>),
     /// Close at once.
@@ -2667,18 +2667,18 @@ fn a_page_that_turns_private_while_looking_is_not_sent() {
 }
 
 /// Everything a worker needs, and what it was asked and told.
-struct Office {
-    desk: Arc<Pretend>,
-    screen: Arc<Screen>,
-    story: Arc<crate::window::story::Story>,
-    worker: super::Worker,
-    heard: Arc<Mutex<Vec<(String, Value)>>>,
+pub(super) struct Office {
+    pub(super) desk: Arc<Pretend>,
+    pub(super) screen: Arc<Screen>,
+    pub(super) story: Arc<crate::window::story::Story>,
+    pub(super) worker: super::Worker,
+    pub(super) heard: Arc<Mutex<Vec<(String, Value)>>>,
     _dir: tempfile::TempDir,
 }
 
 impl Office {
     /// A brain on this computer that says these things, one for each call.
-    fn new(plays: Vec<Play>) -> Self {
+    pub(super) fn new(plays: Vec<Play>) -> Self {
         let (desk, screen, guard) = pretend::rig();
         let dir = tempfile::tempdir().unwrap();
         desk.world().folder = Some(dir.path().to_owned());
@@ -2703,7 +2703,7 @@ impl Office {
             skills: Arc::new(crate::skills::Skills::none()),
             memory: Arc::new(crate::memory::Memory::new(&*desk)),
             life: Arc::new(crate::life::Life::new(
-                &*desk,
+                desk.clone(),
                 Arc::new(crate::instant::timers::Timers::new(desk.clone())),
             )),
             controls: Default::default(),
@@ -2722,17 +2722,25 @@ impl Office {
     }
 
     /// These requests, one after the other.
-    fn ask(&self, requests: &[&str]) {
+    pub(super) fn ask(&self, requests: &[&str]) {
         let mut kept = self.worker.fresh();
         for request in requests {
             self.worker.one(&mut kept, request);
         }
     }
 
-    fn told(&self) -> Vec<String> {
+    pub(super) fn told(&self) -> Vec<String> {
         let lines = self.story.since(0).into_iter();
         lines.map(|line| line.text).collect()
     }
+}
+
+/// A brain that only answers with these words.
+pub(super) fn only_says(said: &str) -> Play {
+    play(&[
+        chunk(json!({"content": said}), json!("stop")),
+        "data: [DONE]\n\n".into(),
+    ])
 }
 
 /// A lesson of two sentences, as a brain sends it.

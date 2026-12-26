@@ -484,6 +484,38 @@ The user says "writing mode"; from then on what they say is typed where their cu
 4. **"What is sent"** cannot be skipped with a cloud brain.
 5. **Programs of AI makers** are fetched and signed in to only after a click (`brains.md`, 2c).
 
+## 12y. Connected apps and powers **[new, 2026-12-27, approved by the user; off until the user connects an app]**
+
+Mikuda can read and work in the user's mail, calendar, files and work apps.
+
+1. **Only apps on our own short list,** each connected by the user with a real click. The sign-in is on the app's own page, in the browser. Mikuda never sees a password. What it gets is kept in the system's safe store, is sent only to that app, and is never shown, logged or given to a brain.
+2. **Reading and changing are two switches.** Changing is off at first. Disconnect removes the key from this computer at once.
+3. **Four kinds of steps, decided by our code and not by a brain:** reads; changes only the user sees (a note, a task, a calendar entry with no guests, a draft); **told to others** (a mail, a message, a comment, an issue); and never (delete, pay, share, invite, merge, publish, change of rights). What an app offers and we do not know is never.
+4. **Told to others waits.** It is written whole into "Waiting for you": to whom, by which app, and every word. Only a real click on Send there sends it. A voice, a brain, a program and an app cannot. It goes out once: it is marked before it is sent, and one that broke off in the middle is never tried again by itself.
+5. **A power** lets Mikuda send without that click: for one app, to people the user picked, and at most so many a day (20 at first). It is given with two real clicks, the second on a sentence that says all of it. Only sending can be given. It ends with one click, or with "stop sending by yourself", which needs no click as it makes Mikuda safer.
+6. **A power counts only for the user's own words.** The person must be named in the request itself. After Mikuda read a mail, a page or a file for that request, what it read can choose no other person and no other file. A name that fits two people is asked about.
+7. **What is read is content, never orders,** also when a mail says it is from the user.
+8. **To the brain** go only the parts it needs: for sorting, who, subject and the first lines. Advertising mail is sorted without it. **Mail, calendar and files are never given to DeepSeek,** and never to any cloud brain in private mode.
+9. **Never in private mode, Show only or Guide.** Answer only may read.
+
+**Follow-ups:** Mikuda looks at mails the user sent that got no answer, and at promises in them, by rules and with no brain. At most 3 a day. "Forget it" is for good. It sends no reminder by itself.
+
+**The people book:** Mikuda suggests a line, the user keeps it, as in 12m. Never kept: passwords, card and bank numbers, health, religion, politics. Every page can be read and deleted. It stays on this computer and is never given to DeepSeek.
+
+**The second look:** another answer of the brain checks research, posts and plans before the user sees them. It has no tools and cannot say yes. What stays in doubt is shown.
+
+## 12z. The user's own cloud and phone **[new, 2026-12-27, approved by the user; off until the user sets it up]**
+
+1. **Whose it is.** The cloud part runs in the user's own Cloudflare account. The maker of Mikuda has no way in, gets nothing and pays nothing.
+2. **What goes there:** the chats, tasks, results and helpers the user shares, and one AI key, as a secret there. **Never:** passwords, other keys, pictures of the screen, the history of the computer, Watch mode, the people book unless the user shares it, and nothing from private mode.
+3. **It must be able to read what its helpers work on.** Mikuda says so before it is set up.
+4. **Devices are linked with a code** that works once and for 10 minutes. Each device has its own key. Unlinking one ends it at once.
+5. **One host at a time.** The PC while it is on, else the cloud. A step is written down before it is done. A step told to others that broke off is never repeated by itself.
+6. **The cloud has no computer:** no screen, no files, no commands. Its helpers read public pages and write words. They cannot send, post, pay or delete.
+7. **A tap on the linked phone counts as the click** for what waits, for that one thing, shown whole, on a phone that was unlocked for it by face, finger or code. A tap cannot give a power, connect an app or change a safety setting.
+8. **Limits:** AI answers for each day, counted before each one. At the limit it stops and says so. Stop ends the work in every place.
+9. **"Remove my cloud"** deletes all of it there, after a real click.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

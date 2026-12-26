@@ -18,7 +18,12 @@ use crate::{
     history::History,
     instant::{Instant, timers::Timers},
     job::Jobs,
-    life::{Life, daily, manner::quiet, talk::HERE, when::Moment},
+    life::{
+        Life, daily,
+        manner::quiet,
+        talk::{HERE, Talk},
+        when::Moment,
+    },
     mcp,
     memory::Memory,
     routines::Routines,
@@ -110,6 +115,8 @@ fn ring(
 ) {
     let mut waiting = VecDeque::new();
     let mut looked = Duration::ZERO;
+    // What the apps add to a talk comes from the internet, beside this.
+    let (more, came) = channel();
     while !over.load(Ordering::Relaxed) {
         let free = matches!(guard.state(), State::Ready | State::Paused | State::Stopped);
         if free && !panel.ringing() {
@@ -122,6 +129,7 @@ fn ring(
                 panel.announce_if(&message, !quiet(&**system, guard));
             }
         }
+        waiting.extend(came.try_iter());
         // The jobs that come back, some seconds apart.
         let tick = system.now();
         if tick.saturating_sub(looked) >= LOOKS
@@ -134,7 +142,17 @@ fn ring(
                 && let Some(talk) = life.talks.due(&**system, now, !guard.rested(HERE))
             {
                 let said = life.talk(talk, &**system, now, Some(jobs));
-                waiting.push_back(tongue::finish(&said, tongue::chosen(&**system)));
+                let bangla = tongue::chosen(&**system);
+                if life.apps.any() {
+                    let (apps, system, more) = (life.apps.clone(), system.clone(), more.clone());
+                    thread::spawn(move || {
+                        let morning = talk == Talk::Morning;
+                        let all = format!("{said} {}", apps.brief(&*system, now, morning));
+                        let _ = more.send(tongue::finish(all.trim(), bangla));
+                    });
+                } else {
+                    waiting.push_back(tongue::finish(&said, bangla));
+                }
             }
             let rests = free && guard.rested(daily::RESTED) && !guard.beside();
             for event in life.daily.look(now, tick, rests) {
@@ -269,7 +287,7 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     let skills = Arc::new(Skills::new(&*system));
     let memory = Arc::new(Memory::new(&*system));
     let timers = Arc::new(Timers::new(system.clone()));
-    let life = Arc::new(Life::new(&*system, timers.clone()));
+    let life = Arc::new(Life::new(system.clone(), timers.clone()));
     // A job's end is told in the chat, and out loud when nothing else runs.
     let jobs = Arc::new(Jobs::new(system.clone(), guard.clone(), history.clone(), {
         let (panel, guard, system) = (panel.clone(), guard.clone(), system.clone());
