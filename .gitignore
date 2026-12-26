@@ -12,3 +12,6 @@ settings.toml
 
 # Private notes
 /docs/bring-ideas/
+
+# Left by the tests of the cloud program
+.wrangler/
