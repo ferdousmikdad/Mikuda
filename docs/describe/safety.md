@@ -452,14 +452,23 @@ What Mikuda believes about the user: the Book of You, in Settings.
 
 ## 12v. The small brain, only watching **[new, 2026-12-24, approved by the user]**
 
-1. **It does nothing.** The small brain (`src/small/`) has no way to the mouse, keyboard, files, timers or the main brain. It gets words and names and gives back a note. A test checks that no other part of Mikuda reads its answer.
+1. **By watching it does nothing.** The small brain (`src/small/`) has no way to the mouse, keyboard, files, timers or the main brain. It gets words and names and gives back a note. A test checks that no other part of Mikuda reads its answer.
 2. **It never slows or changes a request.** It thinks beside it. When it is late, busy or fails, there is no note.
 3. **A note holds** the time, the user's words, what it would have done and how sure it was, what Mikuda really did, and the user's Right or Wrong. The other names on the screen are not kept. Of an AI's answer in words only that there was one.
 4. **No note** in private mode, when a private window is in front, or when the words look like a password, key or private number.
 5. **On this computer only:** the newest 500, in `small-brain/small-brain.jsonl` in Mikuda's folder. "Forget everything" and Clear delete them, also the file for training. They never go to an AI, to GitHub or to us.
 6. **Off by default.** A switch in Settings, Brain, or by words (the user's decision, 2026-12-25).
 7. **Training** gets only the notes the user marked, after a click on "Save for training", as a file on this computer. A model trained on them is the user's own and is not made public.
-8. **Doing something for real needs a new yes** and its own rules here.
+8. **Doing something for real** has its own switch and rules, below.
+
+**"Let it act" [new, 2026-12-28, approved by the user; off until they switch it on]**
+
+1. **Two clicks:** it must watch, and "Let it act" must be on. Neither watching nor words give this. Switching watching off ends it.
+2. **A short fixed list:** open an installed app, volume up and down, mute, next song, scroll, zoom, a new tab. Whatever else it thinks of is only a note. A test checks this.
+3. **It has no hands.** Out of it comes one fixed sentence, such as "scroll down". That goes the way of every instant command, with all its checks. The small brain still has no way to the mouse, keyboard or files.
+4. **Last, and only when sure:** after the fixed commands, the clicks by name and the saved steps, and only at its limit of 95% or more. Not in Show only, Guide, Background or private mode, not for helpers, daily jobs or work that was cut off.
+5. **A request waits for it 0.4 seconds at most.** Later answers are only a note.
+6. **"Wrong"** within a minute takes back what can be taken back, and that sentence is never done alone again. An app or a tab stays open, as closing could lose work.
 
 ## 12w. Writing mode **[new, 2026-12-25, approved by the user]**
 

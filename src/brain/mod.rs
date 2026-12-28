@@ -800,6 +800,10 @@ impl Kept {
     }
 }
 
+/// "Wrong", about something the small brain did that is not taken back alone.
+const NOT_ALONE_AGAIN: &str = "Sorry. I will not do that alone again. I closed nothing. Say it \
+                               once more, and the main brain does it.";
+
 /// A request that was cut off before it was finished, and what it did.
 struct Unfinished {
     request: String,
@@ -1370,6 +1374,22 @@ impl Worker {
         if !kept.repeat_once
             && !kept.only_work()
             && let Some(instant) = &self.instant
+            && let Some(back) = self.small.taken_back(&*self.system, request)
+        {
+            match back.and_then(|back| instant.understand(back)) {
+                Some(order) => {
+                    self.instantly(instant, order, request);
+                }
+                None => {
+                    display.say(NOT_ALONE_AGAIN);
+                    self.story.add(Who::Mikuda, NOT_ALONE_AGAIN, None);
+                }
+            }
+            return;
+        }
+        if !kept.repeat_once
+            && !kept.only_work()
+            && let Some(instant) = &self.instant
             && let Some(order) = instant.understand(request)
             && !(brain_points && order.acts())
         {
@@ -1422,6 +1442,24 @@ impl Worker {
                 }
                 None => return,
             }
+        }
+        // Nothing fixed knew it. If the user let the small brain act and it
+        // is sure, its fixed sentence goes the way of every instant command.
+        if may_act
+            && !behind
+            && pointing.is_none()
+            && !kept.repeat_once
+            && !kept.do_it
+            && !kept.only_work()
+            && unfinished.is_none()
+            && let Some(instant) = &self.instant
+            && let Some(sentence) = self.small.instead(&*self.system)
+            && let Some(order) = instant.understand(&sentence)
+        {
+            if self.instantly(instant, order, request) {
+                self.small.acted(&*self.system, request, &sentence);
+            }
+            return;
         }
         if !self.brains {
             display.problem("That is not a command I know, and this test asks no brain.");
@@ -2788,7 +2826,8 @@ impl Worker {
     }
 
     /// A clear command, done at once with no brain.
-    fn instantly(&self, instant: &Instant, order: Order, request: &str) {
+    /// True when it was done and worked.
+    fn instantly(&self, instant: &Instant, order: Order, request: &str) -> bool {
         self.instantly_with(
             order.acts(),
             request,
@@ -2802,7 +2841,7 @@ impl Worker {
                 })
             },
             Some(instant),
-        );
+        )
     }
 
     /// Run a clear command and note it. True when it was done and worked.

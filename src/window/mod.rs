@@ -1917,6 +1917,9 @@ impl Window {
             ("small-on", word @ ("on" | "off")) => {
                 answered(self.parts.small.switch(&**system, word == "on"))
             }
+            ("small-act", word @ ("on" | "off")) => {
+                answered(self.parts.small.let_act(&**system, word == "on"))
+            }
             ("small-right", id) => answered(self.parts.small.mark(&**system, id, true)),
             ("small-wrong", id) => answered(self.parts.small.mark(&**system, id, false)),
             ("small-clear", _) => {

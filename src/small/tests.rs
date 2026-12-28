@@ -202,6 +202,77 @@ fn nothing_is_noted_when_it_is_off_private_or_a_secret() {
 }
 
 #[test]
+fn acting_needs_watching_and_its_own_click() {
+    let (_home, _, system) = desk(false);
+    let watch = Watch::default();
+    assert!(watch.let_act(&*system, true).is_err(), "it does not watch");
+    watch.switch(&*system, true).unwrap();
+    assert!(!watch::acts(&*system), "watching is not a yes to acting");
+    watch.let_act(&*system, true).unwrap();
+    assert!(watch::acts(&*system));
+    // Off and on again: the yes is gone.
+    watch.switch(&*system, false).unwrap();
+    watch.switch(&*system, true).unwrap();
+    assert!(!watch::acts(&*system));
+}
+
+#[test]
+fn only_the_jobs_of_the_short_list_ever_come_out() {
+    let (_home, _, system) = desk(true);
+    let (_, _, guard) = rig();
+    let watch = Arc::new(Watch::default());
+    let asked = |would: &'static str, sure: f32| {
+        watch.next.lock().unwrap().push((would, sure));
+        // The one before may still be ending.
+        for _ in 0..200 {
+            watch.begin(&system, &guard, "a sentence nobody knows");
+            if watch.is_open() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let got = watch.instead(&*system);
+        watch.next.lock().unwrap().clear();
+        got
+    };
+    assert_eq!(asked("scroll down", 0.99), None, "it may only watch");
+    watch.let_act(&*system, true).unwrap();
+    assert_eq!(asked("scroll down", 0.99).as_deref(), Some("scroll down"));
+    assert_eq!(asked("open: Figma", 0.99).as_deref(), Some("open Figma"));
+    assert_eq!(asked("scroll down", 0.9), None, "not sure");
+    for never in [
+        "open",
+        "close: Figma",
+        "press: Send",
+        "send",
+        "pay",
+        "publish",
+        "delete",
+        "type",
+        "paste",
+        "lock",
+        "sleep",
+        "restart",
+        "shut down",
+        "rename",
+        "move",
+        "save",
+        "print",
+        "main brain",
+        "remember",
+        "undo",
+        "cut",
+        "mute mic",
+        "wifi off",
+        "record screen",
+    ] {
+        assert_eq!(asked(never, 1.0), None, "{never}");
+    }
+    settings::set(&*system, &[("private", Some("yes".into()))]).unwrap();
+    assert_eq!(watch.instead(&*system), None, "private mode");
+}
+
+#[test]
 fn only_the_notes_use_the_small_brain() {
     // Whoever reads its answer could act on it. Nobody may but `watch`.
     fn look(folder: &std::path::Path, found: &mut Vec<PathBuf>) {

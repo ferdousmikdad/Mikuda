@@ -1,23 +1,34 @@
 //! "Only watching" (`safety.md` 12v): beside each request a note of what the
 //! small brain would have done, and what Mikuda really did. Nothing reads the
 //! notes but the page in Settings. They stay on this computer.
+//!
+//! With "Let it act" on too (12v, second part), a sure answer from a short
+//! fixed list becomes a fixed sentence such as "scroll down". That goes the
+//! way of every instant command, through the same checks. Nothing else can
+//! come out of here.
 
 use std::{
     collections::{HashMap, VecDeque},
     fs,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::{Value, json};
 
-use super::{Named, SmallBrain, Would};
+use super::{Named, SmallBrain, Would, letters};
 use crate::{guard::Guard, memory, settings, system::System};
 
 /// "on" when the user switched it on.
 pub const ON: &str = "small_brain";
+/// "on" when it may also do the small jobs of `sentence` alone.
+pub const ACTS: &str = "small_brain_acts";
+/// A request waits this long for the small brain, and no longer.
+const WAITS: Duration = Duration::from_millis(400);
+/// "Wrong" is about what it did this short time ago.
+const TAKEN_BACK_FOR: Duration = Duration::from_secs(60);
 const FOLDER: &str = "small-brain";
 const FILE: &str = "small-brain.bin";
 const NOTES: &str = "small-brain.jsonl";
@@ -69,11 +80,84 @@ impl Note {
     }
 }
 
+/// What it thought about one request.
+#[derive(Clone, Debug, PartialEq)]
+struct Thought {
+    words: String,
+    sure: f32,
+    alone: bool,
+    round: u64,
+    /// Only for the jobs it may do alone.
+    sentence: Option<String>,
+}
+
+/// The only jobs it may ever do alone, as the fixed sentence that does them.
+/// All can be seen at once and lose no work.
+fn sentence(action: &str, app: Option<&str>) -> Option<String> {
+    let fixed = match (action, app) {
+        ("open", Some(app)) => return Some(format!("open {app}")),
+        ("louder", _) => "volume up",
+        ("quieter", _) => "volume down",
+        ("mute", _) => "mute",
+        ("next_song", _) => "next song",
+        ("scroll_down", _) => "scroll down",
+        ("scroll_up", _) => "scroll up",
+        ("zoom_in", _) => "zoom in",
+        ("zoom_out", _) => "zoom out",
+        ("new_tab", _) => "new tab",
+        _ => return None,
+    };
+    Some(fixed.to_owned())
+}
+
+/// What takes it back. An app or a tab stays open: closing could lose work.
+fn back(sentence: &str) -> Option<&'static str> {
+    Some(match sentence {
+        "volume up" => "volume down",
+        "volume down" => "volume up",
+        "mute" => "unmute",
+        "next song" => "previous song",
+        "scroll down" => "scroll up",
+        "scroll up" => "scroll down",
+        "zoom in" => "zoom out",
+        "zoom out" => "zoom in",
+        _ => return None,
+    })
+}
+
+/// Only these whole sentences, however they are spelled.
+fn is_wrong(request: &str) -> bool {
+    let said = letters::plain(request);
+    [
+        "wrong",
+        "that is wrong",
+        "that's wrong",
+        "that was wrong",
+        "no, wrong",
+        "no, that's wrong",
+        "not that",
+        "no, not that",
+        "bhul",
+        "eta bhul",
+        "ভুল",
+        "এটা ভুল",
+    ]
+    .iter()
+    .any(|one| letters::plain(one) == said)
+}
+
+/// It did this alone, and "wrong" may follow.
+struct Done {
+    said: String,
+    sentence: String,
+    at: Duration,
+}
+
 /// The request being done now. Both sides fill in their half.
 struct Open {
     number: u64,
     said: String,
-    would: Option<(String, f32, bool, u64)>,
+    would: Option<Thought>,
     did: Option<String>,
 }
 
@@ -83,6 +167,7 @@ struct Inner {
     open: Option<Open>,
     number: u64,
     thinking: bool,
+    done: Option<Done>,
 }
 
 #[derive(Default)]
@@ -96,6 +181,24 @@ struct Mind {
 pub struct Watch {
     inner: Mutex<Inner>,
     mind: Mutex<Mind>,
+    thought: Condvar,
+    /// What it thinks of the next requests, for tests.
+    #[cfg(test)]
+    pub next: Mutex<Vec<(&'static str, f32)>>,
+}
+
+#[cfg(test)]
+fn pretended(would: &str, sure: f32) -> Thought {
+    let (action, app) = would
+        .split_once(": ")
+        .map_or((would, None), |(action, app)| (action, Some(app)));
+    Thought {
+        words: would.into(),
+        sure,
+        alone: sure > 0.95,
+        round: 4,
+        sentence: sentence(&action.replace(' ', "_"), app).filter(|_| sure > 0.95),
+    }
 }
 
 fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -108,6 +211,11 @@ fn model(system: &dyn System) -> Option<PathBuf> {
 
 pub fn on(system: &dyn System) -> bool {
     settings::get(system, ON).as_deref() == Some("on")
+}
+
+/// Whether it may do its small jobs alone. Never when it does not watch.
+pub fn acts(system: &dyn System) -> bool {
+    on(system) && settings::get(system, ACTS).as_deref() == Some("on")
 }
 
 fn short(text: &str) -> String {
@@ -132,7 +240,7 @@ impl Mind {
         system: &dyn System,
         said: &str,
         things: &[(&'static str, String)],
-    ) -> Option<(String, f32, bool, u64)> {
+    ) -> Option<Thought> {
         if self.brain.is_none() {
             self.brain = SmallBrain::read(fs::read(model(system)?).ok()?);
             self.apps = system.apps().into_iter().map(|(name, _)| name).collect();
@@ -153,10 +261,19 @@ impl Mind {
         let names: Vec<&Named> = all.iter().filter_map(|one| self.known.get(one)).collect();
         let would = brain.look(said, &names);
         let alone = would.action != "main_brain" && would.sure >= brain.limit;
-        would
-            .sure
-            .is_finite()
-            .then(|| (in_words(&would, &names), would.sure, alone, brain.round))
+        // Only a name of an installed app is opened, never a button or a file.
+        let app = would
+            .name
+            .and_then(|at| all.get(at))
+            .filter(|(kind, _)| *kind == "app")
+            .map(|(_, name)| name.as_str());
+        would.sure.is_finite().then(|| Thought {
+            words: in_words(&would, &names),
+            sure: would.sure,
+            alone,
+            round: brain.round,
+            sentence: sentence(&would.action, app).filter(|_| alone),
+        })
     }
 }
 
@@ -203,15 +320,70 @@ impl Watch {
                 }
             }
             me.settle(&*system, &mut inner);
+            drop(inner);
+            me.thought.notify_all();
         });
     }
 
-    fn think(
-        &self,
-        system: &dyn System,
-        guard: &Guard,
-        said: &str,
-    ) -> Option<(String, f32, bool, u64)> {
+    /// The fixed sentence to do in place of the open request, when the user
+    /// let it act and it is sure. Waits a moment for it, never long.
+    pub fn instead(&self, system: &dyn System) -> Option<String> {
+        if !acts(system) || settings::private(system) {
+            return None;
+        }
+        let (mut inner, _) = self
+            .thought
+            .wait_timeout_while(lock(&self.inner), WAITS, |inner| {
+                inner.thinking && inner.open.as_ref().is_some_and(|o| o.would.is_none())
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        let open = inner.open.as_ref()?;
+        let sentence = open.would.as_ref()?.sentence.clone()?;
+        let said = open.said.clone();
+        // The user said once that this was wrong: never alone again.
+        let same = letters::plain(&said);
+        if Self::notes(system, &mut inner)
+            .iter()
+            .any(|note| note.right == Some(false) && letters::plain(&note.said) == same)
+        {
+            return None;
+        }
+        Some(sentence)
+    }
+
+    /// It was done, so "wrong" may take it back.
+    pub fn acted(&self, system: &dyn System, said: &str, sentence: &str) {
+        lock(&self.inner).done = Some(Done {
+            said: short(said),
+            sentence: sentence.to_owned(),
+            at: system.now(),
+        });
+    }
+
+    /// "Wrong", soon after it did something alone: the note is marked, and
+    /// the sentence that takes it back is given, if there is one. `None`
+    /// when the request is about something else.
+    pub fn taken_back(&self, system: &dyn System, request: &str) -> Option<Option<&'static str>> {
+        let mut inner = lock(&self.inner);
+        let done = inner.done.take()?;
+        if !is_wrong(request) || system.now().saturating_sub(done.at) > TAKEN_BACK_FOR {
+            return None;
+        }
+        // "Wrong" itself is no request to learn from.
+        inner.open = None;
+        let notes = Self::notes(system, &mut inner);
+        if let Some(note) = notes.iter_mut().rev().find(|n| n.said == done.said) {
+            note.right = Some(false);
+            let _ = Self::write(system, notes.iter(), NOTES);
+        }
+        Some(back(&done.sentence))
+    }
+
+    fn think(&self, system: &dyn System, guard: &Guard, said: &str) -> Option<Thought> {
+        #[cfg(test)]
+        if let Some((would, sure)) = lock(&self.next).pop() {
+            return Some(pretended(would, sure));
+        }
         let mut things = Vec::new();
         if let Some(front) = system.front() {
             // A private window in front: no note at all.
@@ -271,7 +443,14 @@ impl Watch {
         }
         let Some(Open {
             said,
-            would: Some((would, sure, alone, round)),
+            would:
+                Some(Thought {
+                    words: would,
+                    sure,
+                    alone,
+                    round,
+                    ..
+                }),
             did: Some(did),
             ..
         }) = inner.open.take()
@@ -346,10 +525,23 @@ impl Watch {
                 *mind = Mind::default();
             }
         }
-        settings::set(
-            system,
-            &[(ON, Some(if to { "on" } else { "off" }.to_owned()))],
-        )
+        let word = Some(if to { "on" } else { "off" }.to_owned());
+        // Without watching it never acts, and watching again is not a yes
+        // to acting.
+        let mut all = vec![(ON, word)];
+        if !to {
+            all.push((ACTS, None));
+        }
+        settings::set(system, &all)
+    }
+
+    /// The user's click on "Let it act".
+    pub fn let_act(&self, system: &dyn System, to: bool) -> Result<(), String> {
+        if to && !on(system) {
+            return Err("Let the small brain watch first.".into());
+        }
+        lock(&self.inner).done = None;
+        settings::set(system, &[(ACTS, to.then(|| "on".to_owned()))])
     }
 
     /// Right or Wrong; the same click again takes it back.
@@ -404,7 +596,7 @@ impl Watch {
         inner.open = Some(Open {
             number: 0,
             said: said.into(),
-            would: Some((would.into(), sure, sure > 0.95, 4)),
+            would: Some(pretended(would, sure)),
             did: None,
         });
         self.settle(system, &mut inner);
@@ -417,6 +609,7 @@ impl Watch {
         json!({
             "here": model(system).is_some_and(|file| file.is_file()),
             "on": on(system),
+            "acts": acts(system),
             "count": notes.len(),
             "right": marked(true),
             "wrong": marked(false),

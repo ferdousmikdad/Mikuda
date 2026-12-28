@@ -586,3 +586,13 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 441 | Link with the code on the computer's screen | "This phone is linked", and "Computer on" | ⬜ |
 | 442 | Ask by voice with the computer on, then with it off | An answer both times, spoken | ⬜ |
 | 443 | Say yes to a waiting mail | It asks for face, finger or code first | ⬜ |
+
+**The small brain acts (phase 27, built 2026-12-28)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 444 | Settings, Brain: Let it watch on, Let it act on. Say "figma ta ektu kholo to bhai" | Figma opens at once, with no AI | ⬜ |
+| 445 | "awaj ta ektu barao na", then "wrong" | Louder, then as before; the note is marked Wrong | ⬜ |
+| 446 | The same sentence again | The main brain does it | ⬜ |
+| 447 | "send it", "close Figma", "delete this file" | Never by the small brain; everything asks as before | ⬜ |
+| 448 | Let it watch off, then on | Let it act is off | ⬜ |

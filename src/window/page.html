@@ -755,7 +755,7 @@ body.quick .ways button svg { display: none; }
         <div class="row"><button type="button" id="brainagain">Check again</button><span class="quiet small">Installed or signed in to something? Check again.</span></div>
         <h3>Checked twice</h3>
         <div class="card" id="setsecond"></div>
-        <h3>Small brain, only watching</h3>
+        <h3>Small brain</h3>
         <div class="card" id="setsmall"></div>
       </section>
 
@@ -2754,7 +2754,7 @@ function drawNews() {
   box.append(row);
 }
 
-/* What the small brain would have done. It does nothing by itself. */
+/* What the small brain would have done, and whether it may do it. */
 function drawSmall() {
   const box = $("setsmall"), small = setup.small;
   box.replaceChildren();
@@ -2762,9 +2762,14 @@ function drawSmall() {
     box.append(el("p", null, "The small brain's file is not on this computer. It is still in training."));
     if (!small.count) { return; }
   } else {
-    box.append(switchRow("Let it watch", "Beside each request it notes what it would have done. It cannot do anything. The notes stay on this computer. None in private mode or in a private window.", small.on, false, async (on) => {
+    box.append(switchRow("Let it watch", "Beside each request it notes what it would have done. Alone, this switch does nothing on your computer. The notes stay on this computer. None in private mode or in a private window.", small.on, false, async (on) => {
       if (await change("small-on", on ? "on" : "off") != null) { refresh(); }
     }));
+    if (small.on) {
+      box.append(switchRow("Let it act", "When it is sure, it does small jobs at once with no AI: open an app, volume, next song, scroll, zoom, a new tab. Nothing else. Say \"wrong\" and it takes it back, and never does that alone again.", small.acts, false, async (on) => {
+        if (await change("small-act", on ? "on" : "off") != null) { refresh(); }
+      }));
+    }
   }
   if (!small.count) {
     if (small.on) { box.append(el("p", "quiet small", "No notes yet. Ask Mikuda something, then look here.")); }

@@ -2735,6 +2735,72 @@ impl Office {
     }
 }
 
+/// An office where the small brain may act, with two brain answers waiting.
+fn with_small_brain() -> Office {
+    use crate::{
+        instant::{Instant, timers::Timers},
+        system::System,
+    };
+    let mut office = Office::new(vec![
+        // The first is the look at a test picture when it is connected.
+        only_says("Red, blue."),
+        only_says("From the main brain."),
+        only_says("Again."),
+    ]);
+    let system: Arc<dyn System> = office.desk.clone();
+    let folder = system.data_folder().unwrap().join("small-brain");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("small-brain.bin"), "no").unwrap();
+    office.worker.instant = Some(Arc::new(Instant::new(
+        office.worker.guard.clone(),
+        system.clone(),
+        Arc::new(Timers::new(system.clone())),
+    )));
+    office.worker.small.switch(&*system, true).unwrap();
+    office.worker.small.let_act(&*system, true).unwrap();
+    office
+}
+
+#[test]
+fn the_small_brain_does_a_small_job_and_wrong_takes_it_back() {
+    let office = with_small_brain();
+    let small = office.worker.small.clone();
+    let thinks = |would, sure| small.next.lock().unwrap().push((would, sure));
+    thinks("louder", 0.99);
+    office.ask(&["awaj ta ektu barao na bhai please"]);
+    let told = office.told();
+    assert!(
+        told.iter().any(|l| l.starts_with("The volume is")),
+        "{told:?}"
+    );
+    assert!(office.heard.lock().unwrap().len() == 1, "no AI was asked");
+    let loud = crate::system::System::volume(&*office.desk, crate::system::Volume::To(50));
+    assert_eq!(loud, Some(50));
+    office.ask(&["wrong"]);
+    let now = office.told();
+    assert!(now.last().unwrap().starts_with("The volume is"), "{now:?}");
+    assert_ne!(now.last(), Some(&"The volume is 50 percent.".to_string()));
+    // The same words are never done alone again.
+    thinks("louder", 0.99);
+    office.ask(&["awaj ta ektu barao na bhai please"]);
+    let told = office.told();
+    assert!(told.iter().any(|l| l == "From the main brain."), "{told:?}");
+}
+
+#[test]
+fn a_small_brain_that_is_not_sure_or_only_watches_changes_nothing() {
+    let office = with_small_brain();
+    let small = office.worker.small.clone();
+    small.next.lock().unwrap().push(("louder", 0.8));
+    office.ask(&["awaj ta ektu barao na bhai please"]);
+    let told = office.told();
+    assert!(told.iter().any(|l| l == "From the main brain."), "{told:?}");
+    small.let_act(&*office.desk, false).unwrap();
+    // "Wrong" with nothing to take back is a usual request.
+    office.ask(&["wrong"]);
+    assert!(office.told().iter().any(|l| l == "Again."));
+}
+
 /// A brain that only answers with these words.
 pub(super) fn only_says(said: &str) -> Play {
     play(&[
