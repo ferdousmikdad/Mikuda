@@ -527,6 +527,14 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 8. **Limits:** AI answers for each day, counted before each one. At the limit it stops and says so. Stop ends the work in every place.
 9. **"Remove my cloud"** deletes all of it there, after a real click.
 
+## 12za. The private backup **[new, 2026-12-28, approved by the user]**
+
+1. **One file, locked with a password** only the user knows, of 10 letters or more. Argon2id makes the key (64 MB for each guess), XChaCha20-Poly1305 locks it. One changed letter and it does not open. The password is not kept or logged, and nobody can bring it back; Mikuda says so.
+2. **Made on a click,** in `backups` in Mikuda's folder. It is not sent anywhere. The user takes it to a USB disk or where they like.
+3. **In it:** the memory, the Book of You, the people book, tasks, projects, talks, daily jobs, helpers and branches, saved steps, skills, and the small brain's notes. **Never:** keys, codes, settings, the history, Watch mode, powers, the cloud, waiting mails. Not made in private mode.
+4. **Opening** checks every name again, so no file can land outside Mikuda's folder. It is put in place at the next start. What was there goes to `before-backup` and is not deleted.
+5. **Nothing starts by itself after it:** daily jobs come back switched off.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

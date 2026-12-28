@@ -426,6 +426,7 @@ fn work(plain: &[&str]) -> Option<Ask> {
         "notion" => Some("notion"),
         "linear" => Some("linear"),
         "github" => Some("github"),
+        "zapier" => Some("zapier"),
         _ => None,
     };
     plain
@@ -969,6 +970,10 @@ mod tests {
         assert_eq!(
             ask("add milk to my list in notion"),
             Some(Ask::Work { app: "notion" })
+        );
+        assert_eq!(
+            ask("add a row with 20 eggs to my sheet with zapier"),
+            Some(Ask::Work { app: "zapier" })
         );
     }
 }

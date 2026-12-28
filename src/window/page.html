@@ -467,6 +467,7 @@ body.quick .ways button svg { display: none; }
 @media (max-width: 820px) { body:not(.quick) #app { grid-template-columns: 64px minmax(0, 1fr); } #list { display: none; } }
 .smallnotes { max-height: 340px; overflow-y: auto; margin: 6px 0; }
 .smallnotes .switch { align-items: flex-start; }
+#setbackup .row + .row { margin-top: 8px; }
 .smallfoot { display: flex; gap: 8px; margin: 8px 0; }
 </style>
 </head>
@@ -880,6 +881,8 @@ body.quick .ways button svg { display: none; }
         </div>
         <h3>Memory</h3>
         <div class="card" id="setmemory"></div>
+        <h3>Private backup</h3>
+        <div class="card" id="setbackup"></div>
         <div class="card">
           <p><b>Memory.</b> In memory.md in Mikuda's folder on this PC, one fact per line. Edit it in any text editor. Say "remember that …" to add, "forget …" to take out.</p>
           <p><b>Watch mode.</b> Off until you turn it on. Then the apps, files and web pages you work on, with their times, in watch.jsonl in Mikuda's folder on this PC, for 30 days. Never pictures, typing or what is in a page. Never sent anywhere. "Forget everything" clears it too.</p>
@@ -2754,6 +2757,65 @@ function drawNews() {
   box.append(row);
 }
 
+/* One file, locked with the user's password. Nothing is sent. */
+let backupDrawn = null;
+function drawBackup() {
+  // Drawn again only when something changed, so a password being typed stays.
+  if (backupDrawn === setup.backup_waits) { return; }
+  backupDrawn = setup.backup_waits;
+  const box = $("setbackup");
+  box.replaceChildren();
+  if (setup.backup_waits) {
+    const row = el("div", "row");
+    row.append(smallButton("Start Mikuda again", () => change("restart"), "main"),
+      smallButton("Do not use it", async () => { if (await change("backup-drop") != null) { refresh(); } }));
+    box.append(el("p", null, "Your backup is open and ready. It is put in place when Mikuda starts again. What is here now is kept in a folder of its own."), row);
+    return;
+  }
+  const field = el("input"), again = el("input"), pick = el("input"), said = el("p", "quiet small");
+  for (const [one, label] of [[field, "Password"], [again, "The same password again"]]) {
+    one.type = "password";
+    one.autocomplete = "new-password";
+    one.setAttribute("aria-label", label);
+    one.placeholder = label;
+  }
+  pick.type = "file";
+  pick.accept = ".backup";
+  pick.hidden = true;
+  pick.setAttribute("aria-label", "Choose a backup file");
+  const clean = () => { field.value = again.value = ""; };
+  const make = smallButton("Make a backup", async () => {
+    if (field.value.length < 10) { said.textContent = "Use a password of 10 letters or more."; return; }
+    if (field.value !== again.value) { said.textContent = "The two passwords are not the same."; return; }
+    make.disabled = true;
+    said.textContent = "Making it …";
+    const got = await change("backup-make", JSON.stringify({ password: field.value }));
+    make.disabled = false;
+    said.textContent = "";
+    if (got == null) { return; }
+    clean();
+    const made = JSON.parse(got);
+    said.textContent = "Done: " + made.count + " files are in it." + (made.left ? " " + made.left + " were too big and are not in it." : "") + " Copy the file to a USB disk.";
+  }, "main");
+  const open = smallButton("Open a backup", () => {
+    if (!field.value) { said.textContent = "Type the password of the backup first."; return; }
+    pick.click();
+  });
+  pick.addEventListener("change", async () => {
+    const file = pick.files[0];
+    pick.value = "";
+    if (!file) { return; }
+    if (file.size > 13 * 1024 * 1024) { said.textContent = "That file is too big for a backup of Mikuda."; return; }
+    if (await change("backup-open", JSON.stringify({ password: field.value, file: await asText(file) })) != null) { clean(); refresh(); }
+  });
+  const fields = el("div", "row"), row = el("div", "row");
+  fields.append(field, again);
+  row.append(make, open, pick);
+  box.append(el("p", null, "One file with your memory, saved steps, skills, helpers, people and tasks. No keys, no history and no powers."),
+    fields, row, said,
+    el("p", "quiet small", "Only your password opens it. If you forget it, nobody can bring the backup back. It is not sent anywhere."));
+}
+
 /* What the small brain would have done, and whether it may do it. */
 function drawSmall() {
   const box = $("setsmall"), small = setup.small;
@@ -2809,6 +2871,7 @@ function fillSettings() {
   $("startupwhy").textContent = setup.startup === null ? "Not on this system yet." : "Mikuda opens when you sign in.";
   drawNews();
   drawSmall();
+  drawBackup();
   drawBrains();
   drawLinks();
   const voice = $("setvoice");

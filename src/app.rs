@@ -209,6 +209,8 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             None => return Err("Mikuda is running already.".into()),
         }
     };
+    // Before anything of the user's is read.
+    let back = crate::backup::put_in_place(&*system);
     if let Some(trouble) = settings::trouble(&*system) {
         eprintln!("{trouble}");
     }
@@ -275,6 +277,13 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
     }
     let service = Service::new(guard.clone(), Arc::new(panel.clone()));
     let story: Arc<Story> = panel.story().clone();
+    if let Some(count) = back {
+        let word = format!(
+            "Your backup is in place: {count} files. What was here before is in the folder \
+             before-backup."
+        );
+        story.add(Who::Mikuda, &word, None);
+    }
     let history = Arc::new(History::new(&*system));
     let trail = Arc::new(crate::trail::Trail::new(&*system));
     let finder = Arc::new(crate::finder::Finder::default());

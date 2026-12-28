@@ -45,6 +45,7 @@ const appsPage = (() => {
     if (app.sign === "key" && !app.on && open === app.id) {
       const steps = quiet("Make a key in the app, for reading only if you can, and paste it here. It is kept in the safe place of this computer.");
       const key = field("Paste the key", "", "password");
+      if (app.id === "zapier") { steps.textContent = "At Zapier: add a server, choose Other, and choose to pick the actions yourself. Add only the actions you want. In its Settings, make an API token and paste it here. It is kept in the safe place of this computer."; }
       card.append(steps, smallButton("Open the page for it", () => act("app-help", app.id)), form([key], "Save", (value) => { key.value = ""; act("app-key", { id: app.id, key: value, change: false }); }));
     }
     if (app.on) { card.append(switchRow("May also make changes", app.changes, app.change, app.signing, (on) => act("app-change", { id: app.id, on }))); }

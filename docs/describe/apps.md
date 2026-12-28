@@ -40,3 +40,9 @@ Mikuda opens WhatsApp's own link: the chat with the words in it. The user presse
 - "Make a campaign for …", "share out the work: …". `src/life/projects.rs` reads the plan strictly and keeps every part; `src/brain/share.rs` does the parts one after the other. Each helper reads what the ones before it made.
 - "Go on with …" goes on after a break. Nothing that is done is done again.
 - `src/brain/second.rs` checks posts, plans and mails that a brain wrote. One round of mending. What is still in doubt is shown, and is never sent by a power. The switch is in Settings, Brain.
+
+## Zapier
+
+For apps with no door of their own. The user makes a server at Zapier, picks each action there and pastes its token. Mikuda uses only those single actions, by their names. Zapier's own tools, which switch actions on or run any action, are never used. What only looks up is done; everything else waits for a yes; what pays, refunds, buys or deletes is never done. A server where Zapier picks the actions shows only its own tools, so nothing works with it, on purpose.
+
+What is asked and found goes through Zapier. Zapier said on 2026-12-28 that a call costs nothing "for a limited time" (docs.zapier.com/mcp).

@@ -73,6 +73,8 @@ const BIGGEST: usize = 16 * 1024;
 const BIGGEST_PICTURE: usize = crate::photoshop::FILE_AT_MOST / 3 * 4 + BIGGEST;
 /// The same for a skill's file: its text as JSON text can be twice as long.
 const BIGGEST_SKILL: usize = crate::skills::share::FILE_AT_MOST * 2 + BIGGEST;
+/// The same for a backup the user opens.
+const BIGGEST_BACKUP: usize = crate::backup::FILE_AT_MOST + BIGGEST;
 /// How long one connection may take to send its request.
 const SLOW: Duration = Duration::from_secs(5);
 /// Connections handled at the same time, at most.
@@ -441,6 +443,8 @@ impl Window {
             BIGGEST_PICTURE
         } else if is("skill-file") {
             BIGGEST_SKILL
+        } else if is("backup-open") {
+            BIGGEST_BACKUP
         } else {
             BIGGEST
         }
@@ -922,6 +926,7 @@ impl Window {
             "startup": system.starts_with_system(),
             "news": self.parts.news.view(system),
             "small": self.parts.small.view(system),
+            "backup_waits": crate::backup::waits(system),
         }))
     }
 
@@ -1916,6 +1921,40 @@ impl Window {
             )),
             ("small-on", word @ ("on" | "off")) => {
                 answered(self.parts.small.switch(&**system, word == "on"))
+            }
+            ("backup-make", body) => match crate::backup::make(
+                &**system,
+                // In JSON, so a space at its end stays.
+                serde_json::from_str::<Value>(body).unwrap_or_default()["password"]
+                    .as_str()
+                    .unwrap_or_default(),
+            ) {
+                Ok((file, count, left_out)) => {
+                    if let Some(files) = system.files() {
+                        let _ = files.show(&file);
+                    }
+                    Answer::text(200, &json!({"count": count, "left": left_out}).to_string())
+                }
+                Err(why) => Answer::text(409, &why),
+            },
+            ("backup-open", body) => {
+                let asked: Value = serde_json::from_str(body).unwrap_or_default();
+                let file = asked["file"]
+                    .as_str()
+                    .and_then(|file| BASE64_STANDARD.decode(file).ok());
+                match (asked["password"].as_str(), file) {
+                    (Some(password), Some(file)) => {
+                        match crate::backup::open(&**system, password, &file) {
+                            Ok(count) => Answer::text(200, &count.to_string()),
+                            Err(why) => Answer::text(409, &why),
+                        }
+                    }
+                    _ => Answer::text(400, "That is not a backup of Mikuda."),
+                }
+            }
+            ("backup-drop", _) => {
+                crate::backup::drop_waiting(&**system);
+                Answer::text(200, "")
             }
             ("small-act", word @ ("on" | "off")) => {
                 answered(self.parts.small.let_act(&**system, word == "on"))

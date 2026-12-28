@@ -614,3 +614,24 @@ Do not do it	এটা কোরো না
 Cloudflare does not accept that key. Make it again with the button.	Cloudflare এই চাবি নেয় না। বোতাম দিয়ে আবার বানাও।
 That does not look like a key.	এটা চাবির মতো দেখায় না।
 Your cloud did not answer. Is the internet on?	তোমার ক্লাউড উত্তর দেয়নি। ইন্টারনেট কি চালু?
+Private backup	নিজের ব্যাকআপ
+Make a backup	ব্যাকআপ বানাও
+Open a backup	ব্যাকআপ খোলো
+Do not use it	এটা ব্যবহার কোরো না
+Start Mikuda again	মিকুডা আবার চালু করো
+Password	পাসওয়ার্ড
+The same password again	একই পাসওয়ার্ড আবার
+Use a password of 10 letters or more.	১০ বা তার বেশি অক্ষরের পাসওয়ার্ড দাও।
+The two passwords are not the same.	দুটি পাসওয়ার্ড এক নয়।
+Type the password of the backup first.	আগে ব্যাকআপের পাসওয়ার্ড লেখো।
+The password is wrong, or the file is broken. Nothing was changed.	পাসওয়ার্ড ভুল, অথবা ফাইলটা নষ্ট। কিছুই বদলানো হয়নি।
+That is not a backup of Mikuda.	এটা মিকুডার ব্যাকআপ নয়।
+There is nothing of yours to back up yet.	ব্যাকআপ করার মতো তোমার কিছু এখনো নেই।
+Your backup is open and ready. It is put in place when Mikuda starts again. What is here now is kept in a folder of its own.	তোমার ব্যাকআপ খোলা ও তৈরি। মিকুডা আবার চালু হলে এটা জায়গায় বসবে। এখন যা আছে তা আলাদা ফোল্ডারে থাকবে।
+One file with your memory, saved steps, skills, helpers, people and tasks. No keys, no history and no powers.	একটা ফাইলে তোমার স্মৃতি, রাখা ধাপ, দক্ষতা, সহকারী, মানুষ ও কাজ। কোনো কী, ইতিহাস বা ক্ষমতা থাকে না।
+Only your password opens it. If you forget it, nobody can bring the backup back. It is not sent anywhere.	শুধু তোমার পাসওয়ার্ডে এটা খোলে। ভুলে গেলে কেউ ব্যাকআপ ফেরাতে পারবে না। এটা কোথাও পাঠানো হয় না।
+Making it …	বানানো হচ্ছে …
+Zapier, for other apps	অন্য অ্যাপের জন্য Zapier
+Look things up in the apps you picked at Zapier. What is asked and found goes through Zapier.	Zapier-এ তোমার বাছা অ্যাপে জিনিস খোঁজে। যা চাওয়া হয় ও পাওয়া যায় তা Zapier হয়ে যায়।
+Prepare what you ask in those apps. Each waits for your yes.	ঐ অ্যাপগুলোতে তুমি যা চাও তা তৈরি করে। প্রতিটি তোমার হ্যাঁ-এর অপেক্ষায় থাকে।
+At Zapier: add a server, choose Other, and choose to pick the actions yourself. Add only the actions you want. In its Settings, make an API token and paste it here. It is kept in the safe place of this computer.	Zapier-এ: একটা সার্ভার যোগ করো, Other বাছো, আর কাজগুলো নিজে বাছার পথ নাও। শুধু যা চাও তাই যোগ করো। Settings-এ একটা API token বানিয়ে এখানে বসাও। এটা এই কম্পিউটারের নিরাপদ জায়গায় থাকে।

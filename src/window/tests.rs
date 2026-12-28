@@ -754,6 +754,37 @@ fn memory_and_undo_in_the_window_need_a_real_press() {
 }
 
 #[test]
+fn a_backup_is_made_and_opened_in_the_window_after_a_real_press() {
+    let (desk, _, window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_path_buf());
+    std::fs::write(dir.path().join("memory.md"), "- Mine.\n").unwrap();
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    // A space at the end is part of the password.
+    let make = json!({"password": "green cows 42 "}).to_string();
+    assert_eq!(window.answer(&post(&at("backup-make"), &make)).status, 403);
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(window.answer(&post(&at("backup-make"), &make)).status, 200);
+    let made = std::fs::read_dir(dir.path().join("backups")).unwrap();
+    let made = made.flatten().next().unwrap().path();
+    let file = BASE64_STANDARD.encode(std::fs::read(made).unwrap());
+    let open = |password: &str| {
+        let body = json!({"password": password, "file": file}).to_string();
+        window.answer(&post(&at("backup-open"), &body)).status
+    };
+    assert_eq!(open("green cows 42"), 409);
+    assert!(!crate::backup::waits(&*desk));
+    assert_eq!(open("green cows 42 "), 200);
+    assert!(crate::backup::waits(&*desk));
+    window.answer(&post(&at("backup-drop"), ""));
+    assert!(!crate::backup::waits(&*desk));
+    // A backup is bigger than other requests may be.
+    let start = |what: &str| post(&at(what), "");
+    assert!(window.most(&start("backup-open")) > crate::backup::FILE_AT_MOST);
+    assert_eq!(window.most(&start("backup-make")), BIGGEST);
+}
+
+#[test]
 fn skills_and_keep_in_the_window_need_a_real_press() {
     let (desk, _, mut window, _) = window();
     let dir = tempfile::tempdir().unwrap();

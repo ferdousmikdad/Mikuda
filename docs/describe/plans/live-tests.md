@@ -596,3 +596,18 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 446 | The same sentence again | The main brain does it | ⬜ |
 | 447 | "send it", "close Figma", "delete this file" | Never by the small brain; everything asks as before | ⬜ |
 | 448 | Let it watch off, then on | Let it act is off | ⬜ |
+
+**The private backup (built 2026-12-28)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 449 | Settings, Privacy, Private backup: a password twice, Make a backup | The folder opens with one file; its words cannot be read | ⬜ |
+| 450 | Open it with a wrong password, then the right one | The first changes nothing; the second offers to start again | ⬜ |
+| 451 | Start Mikuda again | The chat says the backup is in place; memory and skills are there; daily jobs are off | ⬜ |
+
+**Zapier (built 2026-12-28)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 452 | Settings, Connections, Zapier: paste a token of a server with one action that looks up. Ask for it "with zapier" | The answer from that app | ⬜ |
+| 453 | The same with an action that adds something | It waits in My day; nothing before your click | ⬜ |

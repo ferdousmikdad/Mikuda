@@ -58,7 +58,7 @@ pub struct App {
     pub help: &'static str,
 }
 
-pub const APPS: [App; 6] = [
+pub const APPS: [App; 7] = [
     App {
         id: "gmail",
         title: "Gmail",
@@ -127,6 +127,17 @@ pub const APPS: [App; 6] = [
         changes: "Prepare issues and comments. Each waits for your yes.",
         scopes: ("", ""),
         help: "https://github.com/settings/personal-access-tokens/new",
+    },
+    // For apps with no door of their own. The user picks each action there.
+    App {
+        id: "zapier",
+        title: "Zapier, for other apps",
+        server: "https://mcp.zapier.com/api/v1/connect",
+        sign: Sign::Key,
+        reads: "Look things up in the apps you picked at Zapier. What is asked and found goes through Zapier.",
+        changes: "Prepare what you ask in those apps. Each waits for your yes.",
+        scopes: ("", ""),
+        help: "https://mcp.zapier.com",
     },
 ];
 

@@ -69,13 +69,56 @@ pub fn kind(app: &str, tool: &str) -> Kind {
         "copilot",
         "star",
         "unstar",
+        "charge",
+        "refund",
+        "purchase",
+        "buy",
+        "order",
+        "payment",
+        "payout",
+        "payouts",
+        "subscribe",
+        "unsubscribe",
+        "ban",
+        "block",
+        "cancellation",
+        "void",
     ]) {
+        return Kind::Never;
+    }
+    // Zapier's own tools change what it may do, or run anything by a name
+    // we do not see. Only the single actions the user picked are used.
+    if app == "zapier"
+        && has(&[
+            "zapier",
+            "workflow",
+            "workflows",
+            "code",
+            "provision",
+            "configuration",
+            "feedback",
+            "skill",
+            "skills",
+            "raw",
+            "request",
+            "api",
+            "beta",
+        ])
+    {
         return Kind::Never;
     }
     let others_see = has(&[
         "comment", "comments", "reply", "review", "message", "send", "post",
     ]);
-    if has(&["get", "list", "search", "fetch", "read", "query", "find"]) && !has(&["write"]) {
+    // "Find or create" is not only reading.
+    let makes = has(&[
+        "create", "add", "update", "upsert", "save", "write", "append", "send", "set", "copy",
+        "upload", "replace",
+    ]);
+    if has(&[
+        "get", "list", "search", "fetch", "read", "query", "find", "lookup", "retrieve",
+    ]) && !makes
+    {
         return Kind::Reads;
     }
     if others_see {
@@ -314,6 +357,24 @@ mod tests {
             ("github", "fork_repository", Kind::Never),
             ("notion", "get-and-delete", Kind::Never),
             ("notion", "surprise", Kind::Never),
+            ("notion", "find_or_create_page", Kind::Changes),
+            (
+                "zapier",
+                "google_sheets_lookup_spreadsheet_row",
+                Kind::Reads,
+            ),
+            ("zapier", "trello_find_or_create_card", Kind::Tells),
+            ("zapier", "slack_send_channel_message", Kind::Tells),
+            ("zapier", "stripe_create_refund", Kind::Never),
+            ("zapier", "stripe_find_charge", Kind::Never),
+            ("zapier", "slack_api_request_beta", Kind::Never),
+            ("zapier", "execute_zapier_write_action", Kind::Never),
+            ("zapier", "execute_zapier_read_action", Kind::Never),
+            ("zapier", "enable_zapier_action", Kind::Never),
+            ("zapier", "list_zapier_connections", Kind::Never),
+            ("zapier", "auto_provision_mcp", Kind::Never),
+            ("zapier", "write_code_action", Kind::Never),
+            ("zapier", "send_feedback", Kind::Never),
         ] {
             assert_eq!(kind(app, tool), is, "{app} {tool}");
         }
