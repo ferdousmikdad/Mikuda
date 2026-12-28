@@ -535,6 +535,13 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 4. **Opening** checks every name again, so no file can land outside Mikuda's folder. It is put in place at the next start. What was there goes to `before-backup` and is not deleted.
 5. **Nothing starts by itself after it:** daily jobs come back switched off.
 
+## 12zb. My jobs **[new, 2026-12-28, approved by the user]**
+
+1. **Nothing starts by itself.** At its time Mikuda only says so. The user starts the job, by saying it or with a real click, and is there while it runs. Being right often changes nothing here: with the mouse, Mikuda never works alone.
+2. **It is a request like any other,** in the user's own words, with every rule and every question.
+3. **Only the user says it was right.** A job that failed counts as wrong. One wrong starts the count again.
+4. **Kept** in `my-jobs.json` in Mikuda's folder: the words, the times and the counts. Ten jobs at most. What looks like a password is not kept.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

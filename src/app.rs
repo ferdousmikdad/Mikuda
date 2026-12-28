@@ -154,6 +154,7 @@ fn ring(
                     waiting.push_back(tongue::finish(&said, bangla));
                 }
             }
+            waiting.extend(life.duties.look(now));
             let rests = free && guard.rested(daily::RESTED) && !guard.beside();
             for event in life.daily.look(now, tick, rests) {
                 match event {

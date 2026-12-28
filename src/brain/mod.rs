@@ -890,6 +890,7 @@ impl Worker {
         undo: Option<instant::actions::Undone>,
     ) {
         times::add(&*self.system, task);
+        self.life.duties.ran(task.request, task.how);
         self.small.did(&*self.system, task.brain, answer, &steps);
         let took = u64::try_from(task.all.as_millis()).unwrap_or(u64::MAX);
         self.history.add(

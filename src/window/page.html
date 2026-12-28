@@ -552,6 +552,10 @@ body.quick .ways button svg { display: none; }
       <form class="row" id="taskform"><input id="newtaskwords" class="grow" placeholder="New task, by Friday" aria-label="New task"><button type="submit" class="small">Add</button></form>
       <div id="waitbox" hidden><h3 class="cap">Waiting for you</h3><div class="list" id="waitlist"></div><h3 class="cap">Tasks</h3></div>
       <div class="list" id="daylist"></div>
+      <h3 class="cap">My jobs</h3>
+      <form class="row" id="dutyform"><input id="dutywords" class="grow" placeholder="Fill my sales sheet every day at 10 am" aria-label="New job of yours"><button type="submit" class="small">Add</button></form>
+      <div class="list" id="dutylist"></div>
+      <p class="blurb">Your own daily work, for Mikuda to learn. Teach it first: say "watch me" and the job. At its time Mikuda tells you, and you start it. Then say if it was right. The goal is ten times right in a row.</p>
       <h3 class="cap">Daily jobs</h3>
       <div class="list" id="joblist"></div>
       <h3 class="cap">Talks</h3>
@@ -1681,6 +1685,8 @@ async function loadDay() {
       open.addEventListener("click", async () => { await loadAgents(); go("agents"); showChat(one.kind + ":" + one.id); });
       buttons.push(open, dayButton("Seen", "team-seen", one.id));
     }
+    if (one.kind === "duty-due") { buttons.push(dayButton("Start", "duty-go", one.id), dayButton("Not today", "duty-later", one.id)); }
+    if (one.kind === "duty-asks") { buttons.push(dayButton("Right", "duty-right", one.id), dayButton("Wrong", "duty-wrong", one.id)); }
     if (one.kind === "phone") { buttons.push(dayButton("Do it now", "phone-go", one.id), dayButton("Do not do it", "phone-no", one.id, true)); }
     if (one.kind === "job") { buttons.push(dayButton("Show", "job-recycle", "")); }
     if (one.kind === "you" || one.kind === "people") {
@@ -1703,6 +1709,14 @@ async function loadDay() {
   for (const [name, title, sub] of rows) {
     talks.append(switchRow(title, sub, got[name], false, async (on) => { if (await post("own-switch", name + (on ? " on" : " off"))) { loadDay(); } }));
   }
+  const duties = $("dutylist");
+  duties.replaceChildren();
+  for (const duty of got.duties) {
+    const known = duty.row >= duty.goal;
+    duties.append(dayItem(duty.what, [duty.when, known ? "Learned: right " + duty.row + " times in a row" : "Right in a row: " + duty.row + " of " + duty.goal, "All: " + duty.right + " right, " + duty.wrong + " wrong"],
+      [dayButton("Start", "duty-go", duty.id), dayButton("Delete", "duty-forget", duty.id, true)]));
+  }
+  if (!got.duties.length) { empty(duties, "No jobs of yours yet."); }
   const jobs = $("joblist");
   jobs.replaceChildren();
   for (const job of got.jobs) {
@@ -1714,6 +1728,11 @@ async function loadDay() {
   }
   if (!got.jobs.length) { empty(jobs, "No daily jobs yet."); }
 }
+$("dutyform").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const words = $("dutywords").value.trim();
+  if (words && await post("duty-add", words)) { $("dutywords").value = ""; loadDay(); }
+});
 $("taskform").addEventListener("submit", async (event) => {
   event.preventDefault();
   const words = $("newtaskwords").value.trim();

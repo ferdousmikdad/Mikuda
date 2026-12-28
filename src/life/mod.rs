@@ -3,6 +3,7 @@
 //! and spoken with no brain. See `safety.md` 12l.
 
 pub mod daily;
+pub mod duties;
 pub mod manner;
 pub mod people;
 pub mod projects;
@@ -31,6 +32,8 @@ use crate::{
 pub struct Life {
     pub tasks: tasks::Tasks,
     pub daily: daily::Daily,
+    /// The jobs Mikuda learns to do right every time.
+    pub duties: duties::Duties,
     pub you: you::You,
     pub talks: talk::Talks,
     pub team: team::Team,
@@ -66,6 +69,7 @@ impl Life {
             projects: projects::Projects::new(system),
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
+            duties: duties::Duties::new(system),
             you: you::You::new(system),
             talks: talk::Talks::new(system),
             team: team::Team::new(system),
@@ -122,6 +126,15 @@ impl Life {
                 what,
             });
         };
+        for (kind, id, what) in self.duties.waiting() {
+            let what = own(&what);
+            let words = if kind == "duty-asks" {
+                format!("Was this right? {what}")
+            } else {
+                format!("It is time for: {what}")
+            };
+            add(kind, &id, words);
+        }
         for job in self.daily.all() {
             for wait in &job.waits {
                 add("daily", &job.id, format!("{}: {wait}", job.what));

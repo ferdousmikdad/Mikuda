@@ -611,3 +611,12 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 |---|---|---|---|
 | 452 | Settings, Connections, Zapier: paste a token of a server with one action that looks up. Ask for it "with zapier" | The answer from that app | ⬜ |
 | 453 | The same with an action that adds something | It waits in My day; nothing before your click | ⬜ |
+
+**My jobs (built 2026-12-28)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 454 | Say "watch me fill my sales sheet", do it, "done", Keep. In My day, My jobs: add the same words with a time in 2 minutes | At that time Mikuda tells you, and starts nothing | ⬜ |
+| 455 | Click Start | It does the job as you showed it, then asks if it was right | ⬜ |
+| 456 | Right, then later Wrong | The count goes up by one, then back to 0 | ⬜ |
+| 457 | **Your five daily jobs, each right ten times in a row** | Each says Learned | ⬜ |

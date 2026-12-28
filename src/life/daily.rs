@@ -174,7 +174,7 @@ impl Job {
     }
 }
 
-fn say_days(days: [bool; 7]) -> String {
+pub fn say_days(days: [bool; 7]) -> String {
     let on: Vec<usize> = (0..7).filter(|day| days[*day]).collect();
     match on.as_slice() {
         [0, 1, 2, 3, 4, 5, 6] => "every day".into(),

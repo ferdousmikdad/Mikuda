@@ -2788,6 +2788,18 @@ fn the_small_brain_does_a_small_job_and_wrong_takes_it_back() {
 }
 
 #[test]
+fn a_job_of_the_user_that_was_done_asks_if_it_was_right() {
+    let office = with_small_brain();
+    let duties = &office.worker.life.duties;
+    let now = crate::life::when::Moment { day: 100, secs: 0 };
+    duties.add("volume up", now).unwrap();
+    office.ask(&["what is 2 plus 2"]);
+    assert!(duties.waiting().is_empty(), "another request");
+    office.ask(&["Volume up."]);
+    assert_eq!(duties.waiting()[0].0, "duty-asks", "{:?}", office.told());
+}
+
+#[test]
 fn a_small_brain_that_is_not_sure_or_only_watches_changes_nothing() {
     let office = with_small_brain();
     let small = office.worker.small.clone();

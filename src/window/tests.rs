@@ -1350,6 +1350,16 @@ fn a_page_to_look_at() {
         std::fs::write("/tmp/mikuda-link", link).unwrap();
     }
     let life = Arc::new(life);
+    let day = Moment { day: 100, secs: 0 };
+    life.duties
+        .add("fill my sales sheet every day at 10 am", day)
+        .unwrap();
+    life.duties.add("check the shop orders", day).unwrap();
+    life.duties.ran("check the shop orders", "finished");
+    life.duties.look(Moment {
+        day: 100,
+        secs: 36_060,
+    });
     let keys = Keys {
         sites: vec!["admin.shop.example".into(), "mail.example.com".into()],
         folders: vec!["/Users/me/Documents/Bills".into()],

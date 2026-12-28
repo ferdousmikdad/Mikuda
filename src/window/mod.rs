@@ -47,7 +47,7 @@ use crate::{
     keys::{self, Found, Key},
     life::manner,
     life::{
-        talk,
+        duties, talk,
         when::{Moment, say_day},
     },
     memory::Memory,
@@ -1029,6 +1029,7 @@ impl Window {
             .collect();
         let on = |name| settings::on(system, name) == Some(true);
         Answer::json(&json!({
+            "duties": life.duties.all().iter().map(duties::Duty::view).collect::<Vec<_>>(),
             "tasks": tasks, "jobs": jobs, "brain": brain, "waiting": waiting,
             "morning": on(talk::MORNING_ON), "evening": on(talk::EVENING_ON),
             "recall": on(talk::RECALL_ON),
@@ -1137,6 +1138,11 @@ impl Window {
         };
         let life = &self.parts.life;
         answered(match what {
+            "duty-add" => life.duties.add(body, now),
+            "duty-later" => life.duties.not_today(body),
+            "duty-right" => life.duties.mark(body, true),
+            "duty-wrong" => life.duties.mark(body, false),
+            "duty-forget" => life.duties.drop_one(body),
             "task-add" => life.tasks.add_line(body, now).map(|_| ()),
             "task-done" => life.tasks.change(body, |task| task.done = Some(now.day)),
             "task-back" => life.tasks.change(body, |task| task.done = None),
@@ -1621,6 +1627,7 @@ impl Window {
             }
             (
                 "unfinished-forget" | "daily-seen" | "task-add" | "task-done" | "task-back"
+                | "duty-add" | "duty-later" | "duty-right" | "duty-wrong" | "duty-forget"
                 | "task-forget" | "daily-off" | "daily-on" | "daily-forget",
                 body,
             ) => self.change_day(what, body),
@@ -1637,6 +1644,11 @@ impl Window {
             },
             ("team-seen", id) => answered(self.parts.life.team.seen(id)),
             ("team-drop", id) => answered(self.parts.life.team.drop_one(id)),
+            // The user's own words, asked as if they typed them.
+            ("duty-go", id) => match self.parts.life.duties.find(id) {
+                Some(duty) => self.ask_now(&duty.what),
+                None => Answer::text(409, "That is gone."),
+            },
             // The user's own words, asked again.
             ("unfinished-go", id) => {
                 let Some(one) = self.parts.life.talks.find(id) else {

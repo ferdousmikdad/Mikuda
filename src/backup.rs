@@ -44,7 +44,7 @@ const BEFORE: &str = "before-backup";
 
 /// Files that are the user's own and hold no key and no power. What is not
 /// here is left out: settings, history, powers, the cloud, waiting mails.
-const FILES: [&str; 13] = [
+const FILES: [&str; 14] = [
     "memory.md",
     "way-of-speaking.md",
     "you.json",
@@ -53,6 +53,7 @@ const FILES: [&str; 13] = [
     "projects.json",
     "talks.json",
     "daily-jobs.json",
+    "my-jobs.json",
     "helpers.json",
     "branches.json",
     "saved-steps.json",
