@@ -907,6 +907,17 @@ impl Ui {
             },
             arrow_room((target.x + target.width, target.y + target.height), s),
         ];
+        if *asks && self.notch {
+            // The notch opens to its widest for the same question.
+            let wide = (layout::WIDEST_ASKING * s) as i32;
+            let real = self.real_notch.map_or(0, |real| real.height);
+            avoid.push(Rect {
+                x: self.free.x + (self.free.width - wide) / 2,
+                y: self.free.y,
+                width: wide,
+                height: real + (layout::TALL * s) as i32,
+            });
+        }
         if *asks && let Some((_, places, _)) = &self.panel.lock().aim {
             let near = (20.0 * s) as i32;
             avoid.extend(places.iter().map(|(x, y)| Rect {
@@ -1347,6 +1358,7 @@ impl Ui {
             resume: false,
             beat: (now.as_millis() % 1100 * 1000 / 1100) as u16,
             song: None,
+            crew: Vec::new(),
         };
         let at_work = matches!(snapshot.state, State::Running);
         // Where a small box goes, and the one that is there.
@@ -1475,8 +1487,9 @@ impl Ui {
                         let steps = f32::from(draw::RING_STEPS);
                         let left = (left.as_secs_f32() / waits.as_secs_f32() * steps).ceil() as u8;
                         pill = self.beside(&question, aim.as_ref(), snapshot.behind, left);
-                        if pill.is_none() {
+                        if pill.is_none() || self.notch {
                             // No place beside it: on the bar, and only a click.
+                            // The notch asks it too, for who looks there.
                             words.kind = Kind::Asking;
                             words.main = format!("{}?", question.what);
                             words.ring = left;
@@ -1509,6 +1522,9 @@ impl Ui {
             words.beat = 0;
         }
         words.main = crate::tongue::shown(&words.main);
+        if self.notch && at_work {
+            words.crew = self.side.at_work();
+        }
         // In Background the bar always says where Mikuda is, and no cursor of
         // ours is on the user's screen.
         if snapshot.behind && matches!(words.kind, Kind::Busy | Kind::Reply) {
@@ -1769,6 +1785,7 @@ impl Ui {
                 resume: false,
                 beat: 0,
                 song: None,
+                crew: Vec::new(),
             };
             let words = view.words.as_ref().unwrap_or(&empty);
             self.notch_drawn = draw::bar(self.writer.as_mut(), words, &place, s)

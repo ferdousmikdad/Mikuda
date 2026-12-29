@@ -585,6 +585,11 @@ impl Watch {
     }
 
     #[cfg(test)]
+    pub fn is_thinking(&self) -> bool {
+        lock(&self.inner).thinking
+    }
+
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         lock(&self.inner).open.is_some()
     }

@@ -21,7 +21,7 @@ Phase N3. Colours, sizes and pictures are in [look.md](look.md). This file says 
 | Typing | The user types a request | A text box, Stop |
 | Thinking | Work is running, and nothing was clicked or typed in the last 0.7 s | The title of the work (or Thinking) with three jumping dots, Stop |
 | Working | Something was clicked or typed in the last 0.7 s | The title of the work (or Working), Stop |
-| Asking | Waiting for a yes | "Shall I do this?" and Stop; the question is in the small box beside the target. With no place for it: the question with a ring, Cancel, Confirm, Stop |
+| Asking | Waiting for a yes | "Shall I do this?" and Stop; the question is in the small box beside the target. With no place for it: the question with a ring, Cancel, Confirm, Stop. The notch always shows it so too, beside the small box: either answers |
 | Paused | The user took over | Paused, Resume, Stop |
 | Error | Paused because of a problem | The problem in plain words, Resume, Stop |
 | Done | For 1.5 s after work ends well | Done, Stop |
@@ -43,6 +43,8 @@ Only while idle, and only the look changes. Any other mood hides them at once. S
 | Cool | Sunglasses | "be cool", "put on your sunglasses": 30 s | "Feeling cool 😎" |
 
 Words asked for first; then happy after work; then music; then sleepy. A message never covers an answer on the bar.
+
+**Who works, in the notch (phase 50):** while helpers work, up to three of their faces stand at the end of its words, also when the notch at the right edge is switched off.
 
 ## 3. Clicks and dragging
 

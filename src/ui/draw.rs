@@ -218,17 +218,29 @@ pub struct Words {
     pub beat: u16,
     /// The song, for music and the player.
     pub song: Option<Song>,
+    /// The helpers at work, by their faces, at the end of the notch's words.
+    pub crew: Vec<u8>,
 }
 
 impl Words {
+    fn crew_room(&self) -> f32 {
+        match self.kind {
+            Kind::Busy | Kind::Reply if !self.crew.is_empty() => {
+                self.crew.len() as f32 * layout::CREW + 10.0
+            }
+            _ => 0.0,
+        }
+    }
+
     /// Room for the jumping dots or the ring beside the words, in points.
     pub fn more(&self) -> f32 {
-        match self.kind {
+        let beside = match self.kind {
             Kind::Busy if self.mood == Mood::Thinking => layout::DOTS,
             Kind::Asking => layout::RING,
             Kind::Music => layout::COVER,
             _ => 0.0,
-        }
+        };
+        beside + self.crew_room()
     }
 }
 
@@ -281,6 +293,17 @@ pub fn bar(
     } else {
         right
     };
+    // Who works, before the buttons.
+    let crew = words.crew_room() * s;
+    let right = right - crew;
+    if crew > 0.0 {
+        for (at, kind) in words.crew.iter().enumerate() {
+            let middle = (right + (2.0 + (at as f32 + 0.5) * layout::CREW) * s, row);
+            let ring = PathBuilder::from_circle(middle.0, middle.1, 11.0 * s);
+            fill(&mut pixels, ring, NOTCH);
+            helper_face(&mut pixels, *kind, Mood::Working, middle, 30.0 * s);
+        }
+    }
     let after = if dots { layout::DOTS + 8.0 } else { 8.0 };
     let room = right - left - after * s;
 
@@ -553,6 +576,16 @@ pub fn side(
     }
 }
 
+/// A helper's own head, with no cloud.
+fn helper_face(pixels: &mut Pixmap, kind: u8, mood: Mood, middle: (f32, f32), size: f32) {
+    let own = Face {
+        head: crate::character::art::Head::Expert(kind),
+        bare: true,
+        ..Face::default()
+    };
+    character(pixels, middle, size, mood, own, size / layout::CLOUD);
+}
+
 fn side_mark(
     pixels: &mut Pixmap,
     writer: Option<&mut Writer>,
@@ -584,18 +617,12 @@ fn side_mark(
             character(pixels, middle, cloud, mood, face, cloud / layout::CLOUD);
         }
         side::Mark::Helper(kind) => {
-            let own = Face {
-                head: crate::character::art::Head::Expert(kind),
-                bare: true,
-                ..Face::default()
-            };
             let mood = if item.works {
                 Mood::Working
             } else {
                 Mood::Idle
             };
-            let cloud = 41.0 * s * big;
-            character(pixels, middle, cloud, mood, own, cloud / layout::CLOUD);
+            helper_face(pixels, kind, mood, middle, 41.0 * s * big);
         }
         side::Mark::Waits(many) => count(pixels, many.min(99).to_string(), AMBER, DARK),
         side::Mark::More(many) => count(pixels, format!("+{}", many.min(99)), NOTCH_BUTTON, MAIN),

@@ -168,6 +168,18 @@ impl Side {
             .map(|one| one.name.clone())
     }
 
+    /// The faces of the helpers at work, for the notch at the top.
+    pub fn at_work(&self) -> Vec<u8> {
+        let faces = self.items.iter().filter(|one| one.works);
+        faces
+            .filter_map(|one| match one.mark {
+                Mark::Helper(face) => Some(face),
+                _ => None,
+            })
+            .take(3)
+            .collect()
+    }
+
     fn close(&mut self) {
         self.closing = true;
         self.chat = None;
@@ -317,6 +329,15 @@ impl Ui {
     /// One picture's worth of time for the notch at the right edge.
     pub(super) fn render_side(&mut self, view: &View, face: Face, now: Duration, elapsed: f32) {
         let s = self.scale;
+        // Also while it is hidden: the notch at the top shows who works.
+        let looks = self
+            .side
+            .looked
+            .is_none_or(|at| now.saturating_sub(at) >= LOOKS);
+        if looks {
+            self.side.looked = Some(now);
+            self.side.items = self.side_items(view);
+        }
         let free = self.side.free;
         let Some(free) = free.filter(|_| !self.side.hidden && self.panel.life.get().is_some())
         else {
@@ -326,13 +347,7 @@ impl Ui {
         if !self.typing {
             self.side.writes = false;
         }
-        if self
-            .side
-            .looked
-            .is_none_or(|at| now.saturating_sub(at) >= LOOKS)
-        {
-            self.side.looked = Some(now);
-            self.side.items = self.side_items(view);
+        if looks {
             self.side_lines();
             // A helper that was taken away has no chat to show.
             let there = |open: &String| {

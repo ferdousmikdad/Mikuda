@@ -1191,3 +1191,61 @@ fn a_real_hand_stops_one_helper_at_the_edge_and_the_other_goes_on() {
     assert_eq!(stopped[1].load(Ordering::Relaxed), 1);
     assert_eq!(stopped[0].load(Ordering::Relaxed), 0);
 }
+
+#[test]
+fn the_notch_asks_too_and_a_real_click_there_says_yes() {
+    let mut rig = rig();
+    let dir = tempfile::tempdir().unwrap();
+    rig.desk.world().folder = Some(dir.path().to_owned());
+    settings::set(&*rig.desk, &[("style", Some("notch".into()))]).unwrap();
+    rig.pass(Duration::from_secs(2));
+    let asking = ask_here(&mut rig, false);
+    let pill = rig.ui.drawn_pill.clone().expect("still a box beside it");
+    let (words, bar) = rig.ui.drawn_bar.clone().unwrap();
+    assert_eq!(words.kind, Kind::Asking);
+    assert_eq!(words.main, "Click \"Send\"?");
+    let apart = pill.area.y >= bar.area.y + bar.area.height
+        || pill.area.x >= bar.area.x + bar.area.width
+        || pill.area.x + pill.area.width <= bar.area.x;
+    assert!(apart, "the two never lie on each other");
+    let yes = rig.button(Button::Confirm);
+    rig.click_at(yes, Whose::User);
+    assert_eq!(rig.guard.state(), State::Asking, "too soon to have read it");
+    rig.pass(READ_FIRST);
+    rig.click_at(yes, Whose::Program);
+    assert_eq!(
+        rig.guard.state(),
+        State::Asking,
+        "a program is not the user"
+    );
+    rig.click_at(yes, Whose::User);
+    assert_eq!(asking.join().unwrap(), Ok(()));
+}
+
+#[test]
+fn the_notch_shows_the_faces_of_who_works() {
+    let (mut rig, life, _dir) = with_helpers();
+    settings::set(
+        &*rig.desk,
+        &[
+            ("style", Some("notch".into())),
+            // Also with the notch at the edge switched off.
+            (side::SETTING, Some("off".into())),
+        ],
+    )
+    .unwrap();
+    passes(&mut rig, 2000);
+    let _ticket = rig.work();
+    passes(&mut rig, 500);
+    let crew = |rig: &Rig| rig.ui.drawn_bar.clone().unwrap().0.crew;
+    assert!(crew(&rig).is_empty());
+    let all = life.team.helpers();
+    let orla = life.crew.begins(&all[0].id, "Orla", || ());
+    let finn = life.crew.begins(&all[1].id, "Finn", || ());
+    passes(&mut rig, 500);
+    assert_eq!(crew(&rig), [all[0].face, all[1].face]);
+    drop(orla);
+    passes(&mut rig, 500);
+    assert_eq!(crew(&rig), [all[1].face]);
+    drop(finn);
+}

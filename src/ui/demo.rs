@@ -49,6 +49,7 @@ fn view(mood: Mood, at: (i32, i32), s: f32, time: Duration) -> View {
         resume: false,
         beat: 0,
         song: None,
+        crew: Vec::new(),
     };
     match mood {
         Mood::Idle => {}
@@ -266,6 +267,7 @@ fn opening_sheet(writer: &mut Writer) -> Option<Pixmap> {
         resume: false,
         beat: 0,
         song: None,
+        crew: Vec::new(),
     };
     let wide = writer.width(super::wording::EMPTY_BOX, draw::BAR_WORDS * s, true);
     let rest = layout::resting(None, free, s);
@@ -328,6 +330,49 @@ fn opening_sheet(writer: &mut Writer) -> Option<Pixmap> {
             put(&mut cell, &now, (x, 0));
             put(&mut sheet, &cell, corner);
         }
+    }
+    Some(sheet)
+}
+
+/// The notch at the top while helpers work, and with a question.
+fn crew_sheet(writer: &mut Writer) -> Option<Pixmap> {
+    let s = 2.0;
+    let free = Rect {
+        x: 0,
+        y: 0,
+        width: 1300,
+        height: 130,
+    };
+    let words = |kind, mood, main: &str, crew: &[u8]| Words {
+        kind,
+        mood,
+        main: main.into(),
+        ring: 44,
+        typed: String::new(),
+        resume: false,
+        beat: 200,
+        song: None,
+        crew: crew.to_vec(),
+    };
+    let all = [
+        words(Kind::Busy, Mood::Working, "Orders of today", &[0]),
+        words(Kind::Busy, Mood::Thinking, "The shop's week", &[0, 2, 4]),
+        words(
+            Kind::Reply,
+            Mood::Working,
+            "Rio: reading the first page",
+            &[1, 2],
+        ),
+        words(Kind::Asking, Mood::Asking, "Click here to send?", &[]),
+    ];
+    let mut sheet = Pixmap::new(1300, 130 * all.len() as u32)?;
+    sheet.fill(Color::from_rgba8(226, 230, 238, 255));
+    for (row, words) in all.iter().enumerate() {
+        let wide = writer.width(&words.main, draw::BAR_WORDS * s, true) + words.more() * s;
+        let place = layout::notch(Some(words.kind), wide, false, free, s, None);
+        let mut one = draw::bar(Some(writer), words, &place, s)?;
+        draw::notch_face(&mut one, &place, words.mood, Face::default(), s);
+        put(&mut sheet, &one, (place.area.x, row as i32 * 130));
     }
     Some(sheet)
 }
@@ -442,6 +487,7 @@ fn lines_sheet(writer: &mut Writer) -> Option<Pixmap> {
         resume: false,
         beat: 0,
         song: None,
+        crew: Vec::new(),
     });
     let mut bar = draw::bar(Some(writer), &words, &place, s)?;
     draw::notch_face(&mut bar, &place, Mood::Idle, Face::default(), s);
@@ -508,6 +554,7 @@ fn music_sheet(writer: &mut Writer) -> Option<Pixmap> {
         resume: false,
         beat: 300,
         song,
+        crew: Vec::new(),
     };
     let (width, height) = (px(520.0), px(300.0));
     let mut sheet = Pixmap::new(width as u32 * 2, height as u32 * 4)?;
@@ -605,6 +652,7 @@ fn notch_sheet(writer: &mut Writer, real: bool) -> Option<Pixmap> {
                 resume: false,
                 beat: 0,
                 song: None,
+                crew: Vec::new(),
             };
             let mut bar = draw::bar(Some(writer), words.as_ref().unwrap_or(&empty), &place, s)?;
             let face = Face {
@@ -655,6 +703,7 @@ fn full_sheet(writer: &mut Writer) -> Option<Pixmap> {
             resume: false,
             beat: 0,
             song: None,
+            crew: Vec::new(),
         };
         let wide = writer.width(text, size, true);
         let place = |kind| match column {
@@ -873,6 +922,12 @@ pub fn pictures(system: &dyn System, folder: &str) -> Result<(), String> {
     println!("Wrote {}", file.display());
     let file = Path::new(folder).join("mikuda-notch-opens.png");
     opening_sheet(&mut writer)
+        .ok_or_else(failed)?
+        .save_png(&file)
+        .map_err(|_| failed())?;
+    println!("Wrote {}", file.display());
+    let file = Path::new(folder).join("mikuda-crew.png");
+    crew_sheet(&mut writer)
         .ok_or_else(failed)?
         .save_png(&file)
         .map_err(|_| failed())?;

@@ -221,6 +221,9 @@ impl Figma {
                     return Ok(Reply::Unknown);
                 }
                 system.sleep(Duration::from_millis(5));
+                // The tests' clock runs ahead of the pretend plugin's thread.
+                #[cfg(test)]
+                thread::sleep(Duration::from_micros(100));
             }
         })();
         let mut inner = self.lock();

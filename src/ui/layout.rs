@@ -18,7 +18,7 @@ pub const FULL_LINE: f32 = 20.0;
 const WIDEST: f32 = 370.0;
 /// The same for what the user must be able to read in full: a question on the
 /// bar, and a message.
-const WIDEST_ASKING: f32 = 640.0;
+pub const WIDEST_ASKING: f32 = 640.0;
 const WIDEST_MESSAGE: f32 = 560.0;
 /// Before the words, and after them when nothing else comes.
 pub const EDGE: f32 = 18.0;
@@ -27,6 +27,8 @@ const GAP: f32 = 10.0;
 /// Room for the jumping dots or the ring, with the space to the words.
 pub const DOTS: f32 = 28.0;
 pub const RING: f32 = 26.0;
+/// In the notch, each helper at work: its face, over a part of the one before.
+pub const CREW: f32 = 18.0;
 /// Room for a song's cover before its name, and for the sound bars after it.
 pub const COVER: f32 = 36.0;
 pub const SOUND_BARS: f32 = 34.0;

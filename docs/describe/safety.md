@@ -168,6 +168,8 @@ The question shows in a small black box beside what will be clicked, with a ring
 - In Background only a click counts, as the keyboard is the user's own.
 - The box never covers what it asks about, and the text is made by Mikuda from the real name, never by a web page or the model alone.
 
+**[new, 2026-12-29, phase 50]** With the notch the same question also stands in the notch, with Cancel and Confirm. Every rule is the same there: only a real hand, after the time to read it, once, and only for the question that was on the screen when the button went down. Tab counts only for the box beside the target, never for the notch. The box never lies under the open notch.
+
 ## 8. Old information is never used
 
 - **[new, 2026-12-23]** Going to another screen is a change of the front window like any other: what was decided on the screen before is refused, so Mikuda looks again before it clicks or types. Going back at the end only shows a window, and never after Stop, Esc twice or taking over.

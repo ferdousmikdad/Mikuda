@@ -222,15 +222,15 @@ fn only_the_jobs_of_the_short_list_ever_come_out() {
     let (_, _, guard) = rig();
     let watch = Arc::new(Watch::default());
     let asked = |would: &'static str, sure: f32| {
-        watch.next.lock().unwrap().push((would, sure));
-        // The one before may still be ending.
-        for _ in 0..200 {
-            watch.begin(&system, &guard, "a sentence nobody knows");
-            if watch.is_open() {
+        // The one before may still be thinking, and would take this thought.
+        for _ in 0..400 {
+            if !watch.is_thinking() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
+        watch.next.lock().unwrap().push((would, sure));
+        watch.begin(&system, &guard, "a sentence nobody knows");
         let got = watch.instead(&*system);
         watch.next.lock().unwrap().clear();
         got

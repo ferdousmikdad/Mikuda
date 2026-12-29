@@ -676,3 +676,11 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 486 | A film in full screen; then the switch in Settings, General | The notch is away; it comes back; off, it stays away | ⬜ |
 | 487 | The arrow in a bubble; the plus; the amber number | The same chat in the window; a new helper; My day | ⬜ |
 | 488 | Ask what is on the screen with a bubble open | The AI does not see the notch or the bubble | ⬜ |
+
+**The team in the notch (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 489 | With the notch: ask for something that needs a yes; press Confirm in the notch | The question is beside the target and in the notch; one click does it once | ⬜ |
+| 490 | The same, and Cancel in the notch | Nothing is done, and both are gone | ⬜ |
+| 491 | Give two helpers work at once | Both faces are in the notch, and one goes when it is done | ⬜ |
