@@ -1,15 +1,38 @@
-/* The first setup: ten screens, one thing on each, and Mikuda's voice says
+/* The first setup: a talk, one question at a time, and Mikuda's voice says
    what to do. "Try as a new user" is the same with pretend downloads,
    permissions and sign-ins: it changes no setting. */
 const setupGuide = (() => {
   const SAID = /*GUIDE-WORDS*/{};
-  const ORDER = ["hello", "ears", "access", "test", "talk", "ask", "hands", "brain", "sent", "ready"];
+  // What needs no permission comes first; an AI needs clicks that Mikuda can
+  // see; talking waits for the voice, which comes meanwhile.
+  const PARTS = [["hello", "name", "help", "job"], ["ears", "access"], ["brain", "sent"], ["test", "talk", "ask", "hands"], ["phone", "ready"]];
+  const ORDER = PARTS.flat();
   const TITLES = {
-    hello: "Welcome", ears: "My ears and my voice", access: "Let me help you", test: "Can I hear you?",
+    hello: "Hi, I'm Mikuda", name: "What should I call you?", help: "What takes too much of your time?", job: "Is there one job you do again and again?", ears: "My ears and my voice", access: "Let me help you", test: "Can I hear you?",
     talk: "Talk to me", ask: "Ask me something", hands: "I can use your computer", brain: "Choose a brain",
-    sent: "What is sent", ready: "You are ready",
+    sent: "What is sent", phone: "Do you want me on your phone too?", ready: "You are ready",
+  };
+  /* What is written under a title that already has the first half. */
+  const REST = {
+    hello: "I live on your computer, and I help you with your work. Which language do you speak?",
+    name: "Nice to meet you.", help: "Pick all that fit.", job: "Tell me, and I will bring it to you at its time.",
+    test: "Say anything, and watch the bars.", hands: "Press Start, take your hands off, and watch the pointer.",
+    phone: "You can also do this later.", ready: "What shall we do first?",
   };
   let name = "", shown = false, fake = null, view = null, live = null, timer = null, ticks = 0;
+  /* What the user takes with them from here: see `plan.rs`. */
+  const HELPS = [
+    { id: "mail", title: "Answer my mail", job: "check my mail every day at 9 am", picture: "M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6" },
+    { id: "files", title: "Keep my files in order", job: "tidy my downloads every friday at 5 pm", picture: "M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" },
+    { id: "web", title: "Fill in forms and look things up", job: "check the news about my work every day at 8 am", picture: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" },
+    { id: "shop", title: "Look after my shop and orders", job: "check my new orders every day at 10 am", picture: "M4.5 10v9.5h15V10M3.5 9l2-5h13l2 5a2.8 2.8 0 0 1-5.6 0 2.8 2.8 0 0 1-5.8 0 2.8 2.8 0 0 1-5.6 0M10 19.5v-5h4v5" },
+    { id: "posts", title: "Write posts and messages", job: "write a new post every monday at 10 am", picture: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z" },
+    { id: "design", title: "Help with pictures and design", job: "collect new design ideas every monday at 9 am", picture: "M4 5.5h16v13H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9v.1" },
+    { id: "day", title: "Plan my day", job: "plan my day every day at 8 am", picture: "M4 5.5h16V20H4zM4 10h16M8.5 3.5v4M15.5 3.5v4" },
+  ];
+  let plan = { name: "", helps: [], other: "", job: "" };
+  /* The last answer, shown as it is in a talk: question, answer, and a word back. */
+  let talked = null;
   let done = new Set(), past = [], muted = false, spoken = "", waiting = false;
   const player = new Audio();
   const wait = (time) => new Promise((then) => setTimeout(then, time));
@@ -18,7 +41,7 @@ const setupGuide = (() => {
   /* Its voice. The words are always on the screen too. */
   function say(line) {
     spoken = line;
-    $("guidesay").textContent = SAID[line] || "";
+    $("guidesay").textContent = REST[line] || SAID[line] || "";
     player.pause();
     if (muted) { return; }
     player.src = base + "clip/" + line + "?bn=" + (bangla ? 1 : 0);
@@ -27,7 +50,7 @@ const setupGuide = (() => {
   }
   player.addEventListener("playing", () => $("setup").classList.add("talks"));
   for (const end of ["pause", "ended", "error"]) { player.addEventListener(end, () => $("setup").classList.remove("talks")); }
-  function look(mood) { const to = base + "face/" + mood; if (!$("guideface").src.endsWith(to)) { $("guideface").src = to; } }
+  function look(mood) { const to = base + "face/big-" + mood; if (!$("guideface").src.endsWith(to)) { $("guideface").src = to; } }
 
   /* Like change, but a no is not worth a word. Nothing in a try. */
   async function tell(what, body) {
@@ -41,6 +64,8 @@ const setupGuide = (() => {
     const button = $("setupnext");
     if (button.textContent !== label) { changedAt = Date.now(); }
     button.textContent = label;
+    // An arrow only where it goes on.
+    button.classList.toggle("alone", !!off || !label.startsWith("Continue"));
     button.disabled = !!off;
     button.hidden = !label;
     button.onclick = () => { if (Date.now() - changedAt > 500) { (then || next)(); } };
@@ -107,7 +132,24 @@ const setupGuide = (() => {
     if (which === "talk" || which === "ask") { return setup.microphone === true && canTalk(); }
     if (which === "hands") { return (setup.controlTest !== null || setup.acts) && ![setup.screen, setup.control, setup.input].includes(false); }
     if (which === "brain") { return setup.brains.length > 0; }
+    if (which === "phone") { return !setup.private && setup.system !== "Linux"; }
     if (which === "sent") { return fake ? !!fake.cloud : mustAgree(); }
+    return true;
+  }
+  /* An answer, for the talk above the next question. */
+  function answer(words, back) { talked = { asked: TITLES[name], words, back: back || "" }; }
+  /* The name in the bubble, as it is written now or as it is known. */
+  function sayName(now) {
+    const words = now != null ? now : plan.name || setup && !fake && setup.name || "";
+    if ($("guidename").textContent !== words) { $("guidename").textContent = words; }
+    $("guidesays").hidden = !words;
+  }
+  /* Kept as a note until the end. False when it cannot be kept. */
+  async function notePlan(changes) {
+    const wanted = Object.assign({}, plan, changes);
+    if (!fake && await change("setup-plan", JSON.stringify(wanted)) == null) { return false; }
+    plan = wanted;
+    sayName();
     return true;
   }
   function next() {
@@ -141,8 +183,27 @@ const setupGuide = (() => {
     const box = $("setupbody");
     box.replaceChildren();
     box.scrollTop = 0;
-    const now = ORDER.indexOf(name);
-    $("guidedots").replaceChildren(...ORDER.map((one, index) => el("span", index === now ? "now" : done.has(one) || index < now ? "done" : "")));
+    const now = PARTS.findIndex((part) => part.includes(name));
+    $("guidedots").replaceChildren(...PARTS.map((part, index) => {
+      const dot = el("span", index === now ? "now" : index < now ? "done" : "");
+      if (index === now) {
+        const bar = el("i");
+        bar.style.width = (part.indexOf(name) + 1) / part.length * 100 + "%";
+        dot.append(bar);
+      }
+      return dot;
+    }));
+    $("guidescene").style.setProperty("--at", ORDER.indexOf(name) / (ORDER.length - 1));
+    sayName();
+    const thread = $("guidethread");
+    thread.replaceChildren();
+    if (talked) {
+      thread.append(el("span", null, talked.asked), el("span", "you mine", talked.words));
+      if (talked.back) { thread.append(el("span", null, talked.back)); }
+      talked = null;
+    }
+    // It comes up again with each question.
+    $("setupsheet").replaceChildren($("guidecolumn"));
     $("guidetitle").textContent = TITLES[name];
     $("guidetry").hidden = !fake;
     $("setupback").hidden = !past.length;
@@ -296,6 +357,7 @@ const setupGuide = (() => {
               if (got) { putInBangla(got.words); }
             } else if (fake) { bangla = null; } else { location.reload(); return; }
           }
+          answer(title);
           next();
         });
         picks.append(button);
@@ -304,6 +366,97 @@ const setupGuide = (() => {
       main("");
       skip("");
       say("hello");
+    },
+
+    name(box) {
+      const form = el("form", "gline"), input = el("input", "mine");
+      input.maxLength = 40;
+      input.value = plan.name;
+      input.placeholder = "Your name";
+      input.setAttribute("aria-label", "Your name");
+      input.autocomplete = "off";
+      const keep = async () => {
+        const own = input.value.trim();
+        if (!own || !await notePlan({ name: own })) { return; }
+        answer(own, inWords("Nice to meet you, {}.", own));
+        next();
+      };
+      const write = () => {
+        main("Continue", keep, !input.value.trim());
+        sayName(input.value.trim());
+      };
+      form.addEventListener("submit", (event) => { event.preventDefault(); keep(); });
+      input.addEventListener("input", write);
+      form.append(icon("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20a7.5 7.5 0 0 1 15 0"), input);
+      box.append(form);
+      write();
+      say("name");
+      setTimeout(() => input.focus(), 50);
+    },
+
+    help(box) {
+      const list = el("div", "gpicks"), picked = new Set(plan.helps), form = el("label", "gline"), other = el("input", "mine");
+      const write = () => main("Continue", keep, !picked.size && !other.value.trim());
+      const keep = async () => {
+        const helps = HELPS.filter((one) => picked.has(one.id));
+        if (!await notePlan({ helps: helps.map((one) => one.id), other: other.value.trim() })) { return; }
+        const said = helps.map((one) => bangla && bangla[one.title] || one.title);
+        if (other.value.trim()) { said.push(other.value.trim()); }
+        answer(said.join(", "), "Good. We will start with that.");
+        next();
+      };
+      for (const one of HELPS) {
+        const row = el("button", "gpick"), box = el("i");
+        row.type = "button";
+        row.setAttribute("role", "checkbox");
+        row.setAttribute("aria-checked", picked.has(one.id) ? "true" : "false");
+        box.append(icon("m5 12.5 4.5 4.5L19 7.5"));
+        row.append(icon(one.picture), el("span", "grow", one.title), box);
+        row.addEventListener("click", () => {
+          if (!picked.delete(one.id)) { picked.add(one.id); }
+          row.setAttribute("aria-checked", picked.has(one.id) ? "true" : "false");
+          write();
+        });
+        list.append(row);
+      }
+      other.maxLength = 160;
+      other.value = plan.other;
+      other.placeholder = "Something else, in your words";
+      other.setAttribute("aria-label", "Something else, in your words");
+      other.addEventListener("input", write);
+      form.append(icon("M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"), other);
+      box.append(list, form);
+      write();
+      say("help");
+    },
+
+    job(box) {
+      const form = el("form", "gline"), input = el("input", "mine"), ideas = el("div", "gideas");
+      input.maxLength = 160;
+      input.value = plan.job;
+      input.placeholder = "What, which days, and at what time";
+      input.setAttribute("aria-label", "One job you do again and again");
+      input.autocomplete = "off";
+      const keep = async () => {
+        const words = input.value.trim();
+        if (!words || !await notePlan({ job: words })) { return; }
+        answer(words, "I will tell you when it is time. I start nothing by myself.");
+        next();
+      };
+      const write = () => main("Continue", keep, !input.value.trim());
+      form.addEventListener("submit", (event) => { event.preventDefault(); keep(); });
+      input.addEventListener("input", write);
+      form.append(icon("M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 7.5V12l3 2"), input);
+      const fit = HELPS.filter((one) => plan.helps.includes(one.id));
+      for (const one of (fit.length ? fit : HELPS.filter((one) => one.id === "mail" || one.id === "day")).slice(0, 4)) {
+        const words = bangla && bangla[one.job] || one.job;
+        ideas.append(smallButton(words, () => { input.value = words; write(); input.focus(); }));
+      }
+      box.append(form, ideas);
+      write();
+      skip("Not now");
+      $("setupskip").onclick = async () => { if (!plan.job || await notePlan({ job: "" })) { next(); } };
+      say("job");
     },
 
     ears(box) {
@@ -454,18 +607,22 @@ const setupGuide = (() => {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const own = input.value.trim();
-        if (own && (fake || await change("my-name", own) != null)) { form.hidden = true; $("hello").textContent = "Hi, " + own + " 👋"; }
+        if (own && await notePlan({ name: own }) && (fake || await change("my-name", own) != null)) { form.hidden = true; $("hello").textContent = "Hi, " + own + " 👋"; }
       });
       lessonScreen(box, (said) => {
         // "Hi, Rina! Nice to meet you."
         const got = said.match(/^(?:Hi|হাই), (.+?)! /);
         if (!got) { if (form.hidden) { form.hidden = false; } }
-        else { done.add("talk"); input.value = got[1]; form.hidden = false; if (!fake) { $("hello").textContent = "Hi, " + got[1] + " 👋"; } }
+        // Already written before: nothing to correct.
+        else if (got[1] === plan.name) { done.add("talk"); }
+        else { done.add("talk"); notePlan({ name: got[1] }); input.value = got[1]; form.hidden = false; if (!fake) { $("hello").textContent = "Hi, " + got[1] + " 👋"; } }
         main("Continue");
         skip("");
       });
       box.append(form);
-      say("talk");
+      const known = plan.name || (!fake && setup.name);
+      // In a try nothing is kept, so there it asks for the name.
+      say(known && !fake ? "greet" : "talk");
     },
 
     ask(box) {
@@ -582,8 +739,10 @@ const setupGuide = (() => {
       };
       const fresh = async () => { setup = await get("setup") || setup; };
       const take = async (which, cloud) => {
-        if (fake) { fake.cloud = cloud ? which : null; next(); return; }
-        if (await change("brain", which) != null) { await fresh(); next(); }
+        if (!fake && await change("brain", which) == null) { return; }
+        if (fake) { fake.cloud = cloud ? which : null; } else { await fresh(); }
+        answer(rows().find((row) => row.id === which).title, "Connected");
+        next();
       };
       live = () => {
         if (!chosen) {
@@ -648,6 +807,19 @@ const setupGuide = (() => {
       });
     },
 
+    phone(box) {
+      const card = el("div", "gcard");
+      card.append(el("p", null, "Write to me from anywhere, and see what I do. It goes through your own free cloud, and only you have the key."),
+        el("p", "quiet small", "You need a free Cloudflare account and an Android phone. It takes a few minutes."));
+      box.append(card);
+      say("phone");
+      const open = smallButton("Set it up now", () => aside("cloud"));
+      open.disabled = !!fake;
+      card.append(open);
+      if (fake) { card.append(el("p", "quiet small", "Settings are not part of the try.")); }
+      skip("");
+    },
+
     ready(box) {
       const tasks = el("div", "gtasks"), brain = fake ? fake.cloud : chosenBrain() && !chosenBrain().problem;
       const STAR = "m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z";
@@ -657,6 +829,13 @@ const setupGuide = (() => {
         button.append(icon(STAR), el("span", null, words));
         button.addEventListener("click", () => finish(words));
         tasks.append(button);
+      }
+      const keeps = [plan.name && ["Your name", plan.name], (plan.helps.length || plan.other) && ["I help with", HELPS.filter((one) => plan.helps.includes(one.id)).map((one) => bangla && bangla[one.title] || one.title).concat(plan.other || []).join(", ")], plan.job && ["Your job", plan.job]].filter(Boolean);
+      if (keeps.length) {
+        const card = el("div", "gcard"), facts = el("dl", "facts2");
+        for (const [title, words] of keeps) { facts.append(el("dt", null, title), el("dd", "mine", words)); }
+        card.append(el("b", null, "I will remember this"), facts, el("span", "quiet small", "You can change it at any time in Settings and in My day."));
+        box.append(card);
       }
       box.append(tasks);
       if (!fake) {
@@ -722,6 +901,7 @@ const setupGuide = (() => {
   async function finish(words) {
     if (fake) { close(); return; }
     if (await change("setup-done") == null) { return; }
+    if (plan.name) { $("hello").textContent = "Hi, " + plan.name + " 👋"; }
     shut();
     if (words) { ask(words); } else { $("text").focus(); }
   }
@@ -764,6 +944,8 @@ const setupGuide = (() => {
     fake = asTry ? { voice: null, access: {}, ai: {}, cloud: null, away: false } : null;
     past = [];
     pieces = null;
+    talked = null;
+    plan = Object.assign({ name: fake ? "" : setup.name || "", helps: [], other: "", job: "" }, fake ? null : setup.plan);
     claimed.clear();
     given.clear();
     passed.clear();

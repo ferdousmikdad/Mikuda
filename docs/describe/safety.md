@@ -487,7 +487,7 @@ The user says "writing mode"; from then on what they say is typed where their cu
 
 ## 12x. The first setup **[new, 2026-12-26, approved by the user]**
 
-1. **Before the first permission** Mikuda cannot see the user's hands, so it cannot know that a click is real. Then only this works without one, and only until the setup is finished: the language, the screen it is at, starting Mikuda again, getting or stopping its own checked voice files, and measuring how loud the microphone is. Nothing of it acts, sends anything of the user, or changes what Mikuda may do. The settings pages of the system could always be opened.
+1. **Before the first permission** Mikuda cannot see the user's hands, so it cannot know that a click is real. Then only this works without one, and only until the setup is finished: the language, the screen it is at, starting Mikuda again, getting or stopping its own checked voice files, measuring how loud the microphone is, and noting the answers of the setup (a name, what takes time, one job). **The note counts for nothing** until the last screen, which shows it, is ended with a real click; private words are refused **[new, 2026-12-29]**. Nothing of it acts, sends anything of the user, or changes what Mikuda may do. The settings pages of the system could always be opened.
 2. **The practice list is the control test.** It passes only when the user's own hand stops the pointer. In "Try as a new user" it is never saved.
 3. **Lessons:** what is said on the two talking screens is answered by the lesson and starts no work. A lesson ends 4 s after its page is gone.
 4. **"What is sent"** cannot be skipped with a cloud brain.

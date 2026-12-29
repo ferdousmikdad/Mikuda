@@ -1221,7 +1221,7 @@ pub fn apply(change: Change, here: &Here) -> Done {
         Change::Theme(theme) => {
             if settings::get(system, "theme")
                 .as_deref()
-                .unwrap_or("system")
+                .unwrap_or(crate::window::THEME)
                 == theme
             {
                 return said(match theme {
@@ -1459,7 +1459,7 @@ fn now(here: &Here) -> String {
             .unwrap_or("floating"),
         settings::get(system, "theme")
             .as_deref()
-            .unwrap_or("system"),
+            .unwrap_or(crate::window::THEME),
         if tongue::chosen(system) {
             "Bangla"
         } else {

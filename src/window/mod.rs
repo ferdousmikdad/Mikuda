@@ -11,6 +11,7 @@ mod about;
 pub mod apps;
 mod cloud;
 pub mod guide;
+pub mod plan;
 pub mod story;
 
 use std::{
@@ -95,6 +96,21 @@ const APPS: &str = include_str!("apps.js");
 /// The most Watch mode lines the window shows.
 const WATCH_SHOWN: usize = 200;
 const THEMES: [&str; 3] = ["system", "light", "dark"];
+/// Black and grey, until the user chooses another look.
+pub const THEME: &str = "dark";
+/// The places of the bar on the left, as the page names them, and those that
+/// are on it until the user pins others.
+const RAIL: [&str; 8] = [
+    "agents",
+    "chats",
+    "day",
+    "past",
+    "saved",
+    "screen",
+    "openskills",
+    "openchrome",
+];
+const RAIL_AT_FIRST: &str = "agents,chats,day,past,openskills";
 /// How Mikuda sits on the screen.
 const STYLES: [&str; 2] = ["floating", "notch"];
 const NOTCH_SCREENS: [&str; 2] = ["main", "mouse"];
@@ -257,8 +273,7 @@ const MOODS: [Mood; 10] = [
 
 /// The character alone, as a picture with a clear background.
 /// With `bare` only the head, as big as its cloud would be.
-fn face(mood: Mood, fun: Option<Fun>, head: Head, bare: bool) -> Option<Vec<u8>> {
-    let s = 2.0;
+fn face(mood: Mood, fun: Option<Fun>, head: Head, bare: bool, s: f32) -> Option<Vec<u8>> {
     let size = (120.0 * s) as u32;
     let mut pixels = Pixmap::new(size, size)?;
     pixels.fill(Color::TRANSPARENT);
@@ -319,8 +334,9 @@ pub struct Parts {
 }
 
 /// The screens of the first setup, for going on after a restart.
-const SETUP_STEPS: [&str; 10] = [
-    "hello", "ears", "access", "test", "talk", "ask", "hands", "brain", "sent", "ready",
+const SETUP_STEPS: [&str; 14] = [
+    "hello", "name", "help", "job", "ears", "access", "brain", "sent", "test", "talk", "ask",
+    "hands", "phone", "ready",
 ];
 
 struct Quiet {
@@ -685,7 +701,7 @@ impl Window {
         let nonce = random();
         let theme = settings::get(&*self.parts.system, "theme")
             .filter(|theme| THEMES.contains(&theme.as_str()))
-            .unwrap_or_else(|| "system".into());
+            .unwrap_or_else(|| THEME.into());
         let page = PAGE
             .replace("/*GUIDE-LOOK*/", GUIDE_LOOK)
             .replace("/*GUIDE*/", GUIDE)
@@ -818,7 +834,13 @@ impl Window {
             "routines": self.parts.routines.count(),
             "theme": settings::get(&**system, "theme")
                 .filter(|theme| THEMES.contains(&theme.as_str()))
-                .unwrap_or_else(|| "system".into()),
+                .unwrap_or_else(|| THEME.into()),
+            "rail": settings::get(&**system, "rail")
+                .as_deref()
+                .unwrap_or(RAIL_AT_FIRST)
+                .split(',')
+                .filter(|place| RAIL.contains(place))
+                .collect::<Vec<_>>(),
             "style": settings::get(&**system, "style")
                 .filter(|style| STYLES.contains(&style.as_str()))
                 .unwrap_or_else(|| "floating".into()),
@@ -878,6 +900,7 @@ impl Window {
         Answer::json(&json!({
             "done": settings::get(system, "setup").as_deref() == Some("done"),
             "step": settings::get(system, "setup_step"),
+            "plan": plan::view(system),
             "wantsVoice": settings::on(system, "setup_voice") == Some(true),
             "bangla": tongue::chosen(system),
             "name": manner::name(system),
@@ -1309,6 +1332,10 @@ impl Window {
     /// "idle", or "designer-idle" for the designer; "bare-" first gives only
     /// the head.
     fn face(&self, name: &str) -> Answer {
+        let (scale, name) = match name.strip_prefix("big-") {
+            Some(rest) => (5.0, rest),
+            None => (2.0, name),
+        };
         let (bare, name) = match name.strip_prefix("bare-") {
             Some(rest) => (true, rest),
             None => (false, name),
@@ -1330,7 +1357,7 @@ impl Window {
         else {
             return Answer::text(404, "Not here.");
         };
-        match face(mood, fun, head, bare) {
+        match face(mood, fun, head, bare, scale) {
             Some(body) => Answer {
                 status: 200,
                 kind: "image/png",
@@ -1352,6 +1379,8 @@ impl Window {
             "voice-files" => matches!(body, "start" | "stop"),
             // Only how loud it is.
             "mic-test" => true,
+            // Only a note, shown again before it counts: see `plan`.
+            "setup-plan" => true,
             _ => false,
         };
         harmless
@@ -2196,6 +2225,11 @@ impl Window {
                     &**system,
                     &[("setup", Some("done".into())), ("setup_step", None)],
                 );
+                if ended.is_ok() {
+                    for why in plan::keep(&**system, &self.parts.memory, &self.parts.life.duties) {
+                        self.story.add(Who::Note, &why, None);
+                    }
+                }
                 let coming = pack::progress(&**system, pack::PACK)
                     .is_some_and(|going| going.problem.is_none());
                 if first && ended.is_ok() && pack::size(&**system) > 0 && !coming {
@@ -2207,6 +2241,7 @@ impl Window {
                 &**system,
                 &[("setup_step", Some(step.into()))],
             )),
+            ("setup-plan", asked) => answered(plan::note(&**system, asked)),
             ("mic-test", "start") => answered(self.guide.listen(system)),
             ("mic-test", _) => {
                 self.guide.stop_listening();
@@ -2234,6 +2269,17 @@ impl Window {
                 &**system,
                 &[("notch_screen", Some(screen.into()))],
             )),
+            ("rail", places)
+                if places.is_empty() || places.split(',').all(|place| RAIL.contains(&place)) =>
+            {
+                answered(settings::set(
+                    &**system, // An empty value would be no choice at all.
+                    &[(
+                        "rail",
+                        Some(if places.is_empty() { "none" } else { places }.into()),
+                    )],
+                ))
+            }
             ("theme", theme) if THEMES.contains(&theme) => {
                 match settings::set(&**system, &[("theme", Some(theme.into()))]) {
                     Ok(()) => Answer::text(200, ""),

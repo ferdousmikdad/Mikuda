@@ -380,7 +380,6 @@ works on web pages in Mikuda's own Chrome window while your mouse and keyboard s
 answers in words and never looks at the screen. All are beside the message box.	কথায় উত্তর দেয়, স্ক্রিন কখনো দেখে না। সব লেখার ঘরের পাশেই আছে।
 searches your tasks, saved steps and every command.	তোমার কাজ, জমা ধাপ আর সব আদেশ খোঁজে।
 Hi, I'm Mikuda. I live on your computer, and I help you with your work. Which language do you speak?	হাই, আমি মিকুডা। আমি তোমার কম্পিউটারে থাকি, আর তোমার কাজে সাহায্য করি। তুমি কোন ভাষায় কথা বলো?
-First, I need my ears and my voice. They are free, and they stay on your computer. Press Download.	আগে আমার কান আর কণ্ঠ দরকার। এগুলো ফ্রি, আর তোমার কম্পিউটারেই থাকে। নামাও চাপো।
 They are on the way. We can go on while they download.	ওগুলো আসছে। ততক্ষণে আমরা এগিয়ে যেতে পারি।
 Now, let me hear you. Press Allow, and say yes to your computer.	এবার আমাকে তোমার কথা শুনতে দাও। অনুমতি চাপো, তারপর কম্পিউটারকে হ্যাঁ বলো।
 To help you, I need the mouse and the keys. Press Open. Find Mikuda in the list, and turn it on.	তোমাকে সাহায্য করতে আমার মাউস আর কিবোর্ড লাগবে। খোলো চাপো। তালিকায় মিকুডা খুঁজে চালু করো।
@@ -649,3 +648,57 @@ At what time? Say it as "every day at 10 am".	কয়টায়? "every day 
 That looks like something private, so I did not keep it.	এটা গোপন কিছু মনে হচ্ছে, তাই রাখিনি।
 Right	ঠিক
 Wrong	ভুল
+Now I need my ears and my voice. They are free, and they stay on your computer. Press Download.	এখন আমার কান আর গলা দরকার। এগুলো ফ্রি, আর তোমার কম্পিউটারেই থাকে। ডাউনলোড চাপো।
+Nice to meet you. What should I call you?	দেখা হয়ে ভালো লাগল। তোমাকে কী বলে ডাকব?
+What takes too much of your time? Pick all that fit.	কোন কাজে তোমার বেশি সময় যায়? যা যা মেলে সব বেছে নাও।
+Is there one job you do again and again? Tell me, and I will bring it to you at its time.	কোনো কাজ কি বারবার করো? আমাকে বলো, সময় হলে আমি মনে করিয়ে সামনে আনব।
+This is how you talk to me. Hold these keys, say hello, and let go.	আমার সাথে এভাবে কথা বলো। এই কি-গুলো চেপে ধরো, হ্যালো বলো, তারপর ছেড়ে দাও।
+Do you want me on your phone too? You can also do this later.	আমাকে কি তোমার ফোনেও চাও? এটা পরেও করতে পারো।
+Hi, I'm Mikuda	হাই, আমি মিকুডা
+What should I call you?	তোমাকে কী বলে ডাকব?
+What takes too much of your time?	কোন কাজে তোমার বেশি সময় যায়?
+Is there one job you do again and again?	কোনো কাজ কি বারবার করো?
+Do you want me on your phone too?	আমাকে কি তোমার ফোনেও চাও?
+I live on your computer, and I help you with your work. Which language do you speak?	আমি তোমার কম্পিউটারে থাকি, আর তোমার কাজে সাহায্য করি। তুমি কোন ভাষায় কথা বলো?
+Nice to meet you.	দেখা হয়ে ভালো লাগল।
+Nice to meet you, {}.	দেখা হয়ে ভালো লাগল, {}।
+Pick all that fit.	যা যা মেলে সব বেছে নাও।
+Tell me, and I will bring it to you at its time.	আমাকে বলো, সময় হলে আমি সামনে আনব।
+Say anything, and watch the bars.	যা খুশি বলো, আর দাগগুলো দেখো।
+Press Start, take your hands off, and watch the pointer.	শুরু চাপো, হাত সরাও, আর মাউসের তীরটা দেখো।
+You can also do this later.	এটা পরেও করতে পারো।
+What shall we do first?	আগে কী করব?
+Skip setup	পরে করব
+Not now	এখন না
+Something else, in your words	অন্য কিছু, তোমার নিজের কথায়
+What, which days, and at what time	কী কাজ, কোন কোন দিন, আর কয়টায়
+Good. We will start with that.	ঠিক আছে। ওটা দিয়েই শুরু করব।
+I will tell you when it is time. I start nothing by myself.	সময় হলে বলব। নিজে থেকে কিছু শুরু করি না।
+Answer my mail	আমার মেইলের উত্তর দেওয়া
+Keep my files in order	আমার ফাইল গুছিয়ে রাখা
+Fill in forms and look things up	ফর্ম পূরণ আর তথ্য খোঁজা
+Look after my shop and orders	আমার দোকান আর অর্ডার দেখা
+Write posts and messages	পোস্ট আর মেসেজ লেখা
+Help with pictures and design	ছবি আর ডিজাইনে সাহায্য
+Plan my day	আমার দিনের পরিকল্পনা
+check my mail every day at 9 am	প্রতিদিন সকাল ৯টায় আমার মেইল দেখো
+tidy my downloads every friday at 5 pm	প্রতি শুক্রবার বিকাল ৫টায় আমার ডাউনলোড গুছাও
+check the news about my work every day at 8 am	প্রতিদিন সকাল ৮টায় আমার কাজের খবর দেখো
+check my new orders every day at 10 am	প্রতিদিন সকাল ১০টায় নতুন অর্ডার দেখো
+write a new post every monday at 10 am	প্রতি সোমবার সকাল ১০টায় একটা নতুন পোস্ট লেখো
+collect new design ideas every monday at 9 am	প্রতি সোমবার সকাল ৯টায় নতুন ডিজাইন আইডিয়া জোগাড় করো
+plan my day every day at 8 am	প্রতিদিন সকাল ৮টায় আমার দিনের পরিকল্পনা করো
+I will remember this	আমি এটা মনে রাখব
+I help with	আমি সাহায্য করি
+Your job	তোমার কাজ
+You can change it at any time in Settings and in My day.	সেটিংস আর আমার দিন থেকে যেকোনো সময় বদলাতে পারো।
+Write to me from anywhere, and see what I do. It goes through your own free cloud, and only you have the key.	যেকোনো জায়গা থেকে আমাকে লেখো, আর আমি কী করছি দেখো। এটা তোমার নিজের ফ্রি ক্লাউড দিয়ে যায়, চাবি শুধু তোমার কাছে।
+You need a free Cloudflare account and an Android phone. It takes a few minutes.	একটা ফ্রি Cloudflare অ্যাকাউন্ট আর একটা Android ফোন লাগবে। কয়েক মিনিট লাগে।
+Set it up now	এখনই সেট করো
+All places	সব জায়গা
+Keep it on the bar	বারে রাখো
+Take it off the bar	বার থেকে সরাও
+Search settings	সেটিংস খোঁজো
+Your work	তোমার কাজ
+You	তুমি
+Say it in fewer words.	আরও কম কথায় বলো।

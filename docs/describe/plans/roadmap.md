@@ -42,6 +42,8 @@
 | 32 | One host at a time: computer or cloud, shared chats and tasks, research in the cloud (approved 2026-12-27) | [cloud](../cloud.md), safety 12z | 🟦 |
 | 33 | Jobs from the phone that need the computer (approved 2026-12-27) | [cloud](../cloud.md), safety 12z | 🟦 |
 | 34 | The phone app, first for Android (approved 2026-12-27) | [cloud](../cloud.md), safety 12z | 🟦 |
+| 44 | Black, white and grey in the whole window; pins on the left bar; settings in groups with search (approved 2026-12-29) | look 6 | 🟦 |
+| 45 | The first setup as a talk, with a picture that becomes morning (approved 2026-12-29) | look 8, safety 12x | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -158,6 +160,12 @@
 - [ ] OpenCode as a free brain, only if it can be kept to Mikuda's tools (tried on 2026-12-26, not added: its free service refused the first question, "Free usage limit reached", so the test could not be done; and its next version names its rules differently, so a "no" written for one may not hold in the other)
 
 **Done when:** someone who never saw Mikuda starts it, talks to it and connects an AI without help.
+
+### 44 and 45: The easy Mikuda
+- [x] **44.** One set of black, white and grey, dark first; the user pins places on the left bar; settings in groups with search (built: live tests 462 to 464)
+- [x] **45.** The first setup as a talk: name, work, one job, then voice, permissions, brain, trying, phone (built: live tests 465 to 468)
+
+**Done when:** someone new goes through it without help and says it is easy.
 
 ### 10: Faster, more exact
 - [x] List of buttons from Windows (built in F2, F3 and F8: live tests 36, 44, 48)
@@ -595,3 +603,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-28 | 29 | Built: Zapier as a connected app, off. **Made safer for every app:** a step named "find or create" counted as only reading; now it changes something. Steps about paying, refunds, orders and blocking are never used. **Not tested:** a real Zapier account; the names of its steps are not in its papers, so some may be unknown to Mikuda, and then they are not used |
 | 2026-12-28 | 18 | Built: "My jobs" in My day (safety 12zb, `src/life/duties.rs`). The user's own daily jobs, told at their time, started by the user, marked right or wrong, with ten in a row as the goal. **Decided:** a job with the mouse never starts alone, however often it was right, as Mikuda acts only while the user is there; jobs on web pages and files can already run alone as Daily jobs. **Not tested:** a real job of the user |
 | 2026-12-29 | Reminders | **Asked for by the user:** a reminder is Mikuda's own, never the Mac's Reminders app. **Found:** "remind me at 8 pm that I need to …" was not known, so it went to the AI, which had no tool for it and clicked in the Mac's app for 65 s. **Built:** more ways to say it, "show my reminders", the `remind` tool for every brain, and "Hey, you told me to remind you: …" (live tests 458 to 461). **Size:** no library. **Not tested:** a real AI, a real voice |
+| 2026-12-29 | 44, 45 | **Asked for by the user:** black and grey, and a setup that feels like a talk. **Decided by the user:** the name comes in a bubble out of the cloud, as Mikuda speaks. **Built:** the colours, pins, settings groups and search; the new setup (`src/window/plan.rs`), five new sentences and one changed, in Mikuda's own voice. **New look for all:** who never chose a look gets the dark one now. **Safety:** 12x says what may be noted before a real click can be seen. **Size:** no library; about 70 KB of sound. **Checked** in a browser with no window and a pretend computer, from the first screen to the last, in dark, light, Bangla and a narrow window. **Not tested:** on a real screen, with the real voice, microphone, permissions or a real sign-in; Linux was not compiled |

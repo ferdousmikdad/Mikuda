@@ -283,6 +283,13 @@ fn the_way_of_working_only_narrows_by_words() {
 #[test]
 fn look_and_start_with_the_system() {
     let desk = Desk::new();
+    // Dark is the first look.
+    assert!(desk.apply("dark mode").said.contains("already"));
+    desk.apply("light theme");
+    assert_eq!(
+        settings::get(&*desk.desk, "theme").as_deref(),
+        Some("light")
+    );
     desk.apply("dark theme");
     assert_eq!(settings::get(&*desk.desk, "theme").as_deref(), Some("dark"));
     assert!(desk.apply("dark mode").said.contains("already"));

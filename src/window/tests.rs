@@ -12,7 +12,7 @@ use crate::{
 
 const PORT: u16 = 4000;
 
-fn window() -> (Arc<Pretend>, Arc<Guard>, Window, Receiver<String>) {
+fn parts() -> (Arc<Pretend>, Arc<Guard>, Parts, Receiver<String>) {
     let (desk, _, guard) = rig();
     let (ask, asked) = channel();
     let system: Arc<dyn System> = desk.clone();
@@ -39,6 +39,11 @@ fn window() -> (Arc<Pretend>, Arc<Guard>, Window, Receiver<String>) {
         showing: Arc::default(),
         quit: Arc::default(),
     };
+    (desk, guard, parts, asked)
+}
+
+fn window() -> (Arc<Pretend>, Arc<Guard>, Window, Receiver<String>) {
+    let (desk, guard, parts, asked) = parts();
     (desk, guard, Window::new(parts, PORT), asked)
 }
 
@@ -191,7 +196,7 @@ fn the_state_tells_the_page_what_happened() {
     assert_eq!(state(1)["lines"].as_array().unwrap().len(), 1);
     assert_eq!(now["acts"], true, "the pretend desktop may act");
     assert_eq!(now["voice"]["ready"], false);
-    assert_eq!(now["theme"], "system");
+    assert_eq!(now["theme"], "dark");
     assert_eq!(now["open"]["number"], 0);
     // A setting asked for by words that needs a click.
     window.story.open("privacy");
@@ -236,16 +241,16 @@ fn the_brain_picker_stays_open_while_chosen_from() {
 #[test]
 fn every_face_is_drawn() {
     for mood in MOODS {
-        let png = face(mood, None, Head::Mikuda, false).unwrap();
+        let png = face(mood, None, Head::Mikuda, false, 2.0).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "{}", mood_name(mood));
     }
     for fun in crate::character::fun::ALL {
-        let png = face(Mood::Idle, Some(fun), Head::Mikuda, false).unwrap();
+        let png = face(Mood::Idle, Some(fun), Head::Mikuda, false, 2.0).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "{}", fun.name());
         // A fun face looks different from the plain one.
         assert_ne!(
             png,
-            face(Mood::Idle, None, Head::Mikuda, false).unwrap(),
+            face(Mood::Idle, None, Head::Mikuda, false, 2.0).unwrap(),
             "{}",
             fun.name()
         );
@@ -412,6 +417,95 @@ fn pictures_of_the_page() {
         }
         jobs.close();
     }
+}
+
+/// The same for the first setup: each screen, one picture.
+#[test]
+#[ignore = "starts a browser with no window"]
+fn pictures_of_the_setup() {
+    let (Some(edge), Some(folder)) = (
+        std::env::var_os("MIKUDA_EDGE"),
+        std::env::var_os("MIKUDA_PICTURES"),
+    ) else {
+        return;
+    };
+    let size = std::env::var("MIKUDA_SIZE").unwrap_or_else(|_| "1180,800".into());
+    let only = std::env::var("MIKUDA_STEPS").unwrap_or_default();
+    std::thread::scope(|scope| {
+        for (number, step) in SETUP_STEPS.into_iter().enumerate() {
+            if !only.is_empty() && !only.split(',').any(|one| one == step) {
+                continue;
+            }
+            let (edge, folder, size) = (&edge, &folder, &size);
+            scope.spawn(move || {
+                let (desk, _, mut parts, _asked) = parts();
+                parts.brains = true;
+                let (_window, first) = Window::open(parts).unwrap();
+                let own = tempfile::tempdir().unwrap();
+                desk.world().folder = Some(own.path().to_owned());
+                desk.world().input_allowed = Some(step != "access");
+                desk.world().microphone_allowed = Some(true);
+                let plan = json!({"name": "Rina", "helps": ["mail", "shop", "day"],
+                    "other": "", "job": "check my new orders every day at 10 am"});
+                let set = |name, value: &str| {
+                    settings::set(&*desk, &[(name, Some(value.to_owned()))]).unwrap();
+                };
+                set("setup_step", step);
+                set(
+                    "language",
+                    &std::env::var("MIKUDA_LANGUAGE").unwrap_or_default(),
+                );
+                set(
+                    "theme",
+                    &std::env::var("MIKUDA_THEME").unwrap_or("dark".into()),
+                );
+                if step != "hello" && step != "name" {
+                    set("setup_plan", &plan.to_string());
+                }
+                let profile = tempfile::tempdir().unwrap();
+                let picture =
+                    std::path::Path::new(folder).join(format!("setup-{number:02}-{step}.png"));
+                let done = std::process::Command::new(edge)
+                    .args(["--headless", "--disable-gpu", "--no-first-run"])
+                    .args(["--hide-scrollbars", "--mute-audio"])
+                    .arg("--virtual-time-budget=6000")
+                    .arg(format!("--window-size={size}"))
+                    .arg(format!("--user-data-dir={}", profile.path().display()))
+                    .arg(format!("--screenshot={}", picture.display()))
+                    .arg(first)
+                    .status();
+                assert!(done.unwrap().success() && picture.exists());
+            });
+        }
+    });
+}
+
+/// The page with a pretend computer behind it, for clicking through it in a
+/// browser. Its address goes to the file MIKUDA_SERVE; it ends when that file
+/// is gone, or after three minutes.
+#[test]
+#[ignore = "waits for a browser"]
+fn a_page_to_click() {
+    let Some(file) = std::env::var_os("MIKUDA_SERVE") else {
+        return;
+    };
+    let (desk, _, mut parts, _asked) = parts();
+    parts.brains = true;
+    let (_window, first) = Window::open(parts).unwrap();
+    let own = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(own.path().to_owned());
+    desk.world().microphone_allowed = Some(true);
+    std::fs::write(&file, first).unwrap();
+    for _ in 0..1800 {
+        if !std::path::Path::new(&file).exists() {
+            break;
+        }
+        // Each click of the browser is a real press here.
+        desk.now_happens(user(Hand::Key));
+        std::thread::sleep(ms(100));
+    }
+    let kept = std::fs::read_to_string(own.path().join("settings.toml"));
+    println!("{}", kept.unwrap_or_default());
 }
 
 #[test]
@@ -602,7 +696,7 @@ fn the_quick_panel_is_the_same_page_made_small() {
     assert_eq!(quick.status, 200);
     let text = String::from_utf8(quick.body).unwrap();
     assert!(text.contains("<body class=\"quick\">"));
-    assert!(text.contains("data-theme=\"system\""));
+    assert!(text.contains("data-theme=\"dark\""));
     assert!(!text.contains("{{"));
     assert!(
         window
@@ -625,6 +719,10 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
     let status = |what: &str, body: &str| window.answer(&post(&at(what), body)).status;
     assert_eq!(status("setup-step", "access"), 200);
     assert_eq!(status("mic-test", "stop"), 200);
+    // What the user says is only a note until a real press ends the setup.
+    assert_eq!(status("setup-plan", r#"{"name":"Rina"}"#), 200);
+    assert_eq!(status("rail", "chats"), 403);
+    assert!(crate::life::manner::name(&*desk).is_none());
     for (what, body) in [
         ("ai-get", "codex"),
         ("ai-connect", "claude-code"),
@@ -642,6 +740,22 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
     assert_eq!(view["step"], "access");
     settings::set(&*desk, &[("setup", Some("done".into()))]).unwrap();
     assert_eq!(status("setup-step", "brain"), 403, "only in the setup");
+    assert_eq!(status("setup-plan", r#"{"name":"Tom"}"#), 403);
+
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(status("setup-done", ""), 200);
+    assert_eq!(crate::life::manner::name(&*desk).as_deref(), Some("Rina"));
+    // The bar on the left keeps what the user pins, and only known places.
+    let rail = || {
+        let state = window.answer(&get(&at("state"))).body;
+        serde_json::from_slice::<Value>(&state).unwrap()["rail"].clone()
+    };
+    assert_eq!(rail().as_array().unwrap().len(), 5);
+    assert_eq!(status("rail", "chats,screen"), 200);
+    assert_eq!(rail(), json!(["chats", "screen"]));
+    assert_eq!(status("rail", "chats,elsewhere"), 404);
+    assert_eq!(status("rail", ""), 200);
+    assert_eq!(rail(), json!([]));
 }
 
 #[test]

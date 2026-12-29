@@ -59,7 +59,7 @@ pub fn own(text: &str) -> String {
 }
 
 /// Pieces of the answers about tasks and days, the longer ones first.
-const PIECES: [(&str, &str); 77] = [
+const PIECES: [(&str, &str); 78] = [
     (" parts are done", "টি ভাগ শেষ"),
     ("Send to ", "পাঠাও: "),
     ("Not sent to ", "পাঠানো হয়নি: "),
@@ -128,6 +128,7 @@ const PIECES: [(&str, &str); 77] = [
     ("Nothing is unfinished.", "কোনো কাজ বাকি নেই।"),
     (" more tasks have no day.", "টি কাজের দিন ঠিক নেই।"),
     (" more task has no day.", "টি কাজের দিন ঠিক নেই।"),
+    ("! I hear you well.", "! তোমাকে ভালো শুনছি।"),
     ("! Nice to meet you.", "! দেখা হয়ে ভালো লাগল।"),
     ("Hi, ", "হাই, "),
     ("Good morning", "শুভ সকাল"),

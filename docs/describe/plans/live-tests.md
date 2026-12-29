@@ -629,3 +629,15 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 459 | "Can you remind me at 7 or 8 p.m. that I need to do Arabic calligraphy" | The AI sets it in Mikuda; the Mac's Reminders app never opens | ⬜ |
 | 460 | "Show my reminders" | It says them, with day and time | ⬜ |
 | 461 | Set one, close Mikuda, start it after that time | "Hey, sorry I am late. You told me to remind you: …" | ⬜ |
+
+**Black and grey, and the first setup as a talk (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 462 | Open the window, go through all places and settings, in Dark and in Light | Black, white and grey; only Mikuda's cloud is blue; nothing is hard to read | ⬜ |
+| 463 | The three dots on the left bar: pin Screen, unpin History, close and open Mikuda | The bar shows what you pinned | ⬜ |
+| 464 | Settings, search "microphone" | Only the pages with that word stay | ⬜ |
+| 465 | Settings, General, "Try as a new user": go through it with the sound on | The night becomes morning; your name comes in a bubble out of the cloud; Mikuda says each question; nothing is changed after it | ⬜ |
+| 466 | "Run it again", for real: name, work, a job in 3 minutes, to the end, Finish | The chat greets you by name; the job is in My day and Mikuda tells you at its time; Settings, Privacy shows what you want help with | ⬜ |
+| 467 | On the Talk screen say "hello" | "Hi, (your name)! I hear you well." | ⬜ |
+| 468 | The same in Bangla | Every word is Bangla | ⬜ |

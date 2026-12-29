@@ -1,45 +1,101 @@
-/* The first setup: one thing on each screen, and Mikuda says what to do. */
-#setup { position: fixed; inset: 0; z-index: 9; display: none; flex-direction: column; background: var(--back); }
-#setup.shown { display: flex; animation: fade var(--move) ease-out; }
-#setup::before { content: ""; position: absolute; inset: 0 0 auto; height: 330px; background: linear-gradient(rgba(14, 120, 255, .2), rgba(14, 120, 255, 0)); pointer-events: none; }
-#setup > :not(#guidecorner, #guideaway) { position: relative; }
-#guidetop { display: flex; align-items: center; gap: 10px; padding: 14px 20px 0; min-height: 50px; }
-#guidedots { display: flex; gap: 6px; flex: 1; justify-content: center; }
-#guidedots span { width: 8px; height: 8px; border-radius: 4px; background: var(--quiet); opacity: .3; transition: width var(--move), opacity var(--move); }
-#guidedots span.done { background: var(--blue); opacity: .5; }
-#guidedots span.now { background: var(--blue); opacity: 1; width: 26px; }
-#guidetry { color: var(--amber); font-weight: 600; font-size: 12px; }
-#guideface { width: 132px; height: 132px; align-self: center; flex: none; filter: drop-shadow(0 12px 20px rgba(0, 40, 110, .28)); }
-#setup.shown #guideface { animation: guidebreath 4s ease-in-out infinite; }
+/* The first setup: on the left a night that becomes a morning, with Mikuda on
+   its cloud; on the right a talk, one question at a time. */
+#setup { position: fixed; inset: 0; z-index: 9; display: none; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); background: var(--back); }
+#setup.shown { display: grid; animation: fade var(--move) ease-out; }
+
+#guidescene { position: relative; overflow: hidden; background: rgb(11, 11, 12); --at: 0; }
+#guidescene > svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; }
+#guidescene > svg * { transition: transform 1.4s cubic-bezier(.3, .1, .2, 1), opacity 1.4s; }
+#guidescene .dawn { opacity: var(--at); }
+#guidescene .stars { opacity: calc(.85 - var(--at) * 1.1); }
+#guidescene .moon { transform: translateY(calc(var(--at) * -240px)); opacity: calc(1 - var(--at) * .7); }
+#guidescene .sun { transform: translateY(calc(230px - var(--at) * 330px)); opacity: calc(var(--at) * 1.6); }
+#guidescene .far { transform: translateX(calc(var(--at) * -18px)); }
+#guidescene .mid { transform: translateX(calc(var(--at) * -34px)); }
+#guidescene .near { transform: translateX(calc(var(--at) * -48px)); }
+#guidescene .front { transform: translateX(calc(var(--at) * -60px)); }
+#guidescene .lamp { opacity: calc(1 - var(--at) * 1.2); }
+#guidefly { position: absolute; left: 50%; top: 40%; width: 300px; height: 300px; margin: -150px 0 0 -150px; transform: translate(calc(var(--at) * 26px - 13px), calc(var(--at) * -54px + 20px)); transition: transform 1.4s cubic-bezier(.3, .1, .2, 1); }
+#guideface { width: 100%; height: 100%; filter: drop-shadow(0 26px 30px rgba(0, 0, 0, .45)); }
+#setup.shown #guideface { animation: guidebreath 5s ease-in-out infinite; }
 #setup.talks #guideface { animation: guidetalk .5s ease-in-out infinite alternate; }
-@keyframes guidebreath { 50% { transform: translateY(-4px); } }
-@keyframes guidetalk { from { transform: translateY(0) rotate(-1.2deg); } to { transform: translateY(-5px) rotate(1.2deg); } }
-#guidesay { align-self: center; text-align: center; max-width: 640px; min-height: 58px; padding: 6px 24px 0; font-size: 18px; line-height: 1.5; }
-#guidetitle { align-self: center; font-size: 26px; padding-top: 4px; text-align: center; }
-#setupsheet { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+@keyframes guidebreath { 50% { transform: translateY(-9px); } }
+@keyframes guidetalk { from { transform: translateY(0) rotate(-1.2deg); } to { transform: translateY(-6px) rotate(1.2deg); } }
+/* It says the user's name: three dots that grow, and then a bubble. */
+#guidesays i, #guidesays b { position: absolute; background: #f6f6f6; box-shadow: 0 8px 18px rgba(0, 0, 0, .3); animation: guidepop 420ms cubic-bezier(.3, 1.6, .5, 1) backwards, guidefloat 4s ease-in-out infinite; }
+#guidesays i { border-radius: 50%; }
+#guidesays i:nth-child(1) { left: 78%; top: 15%; width: 10px; height: 10px; }
+#guidesays i:nth-child(2) { left: 83%; top: 7%; width: 16px; height: 16px; animation-delay: 140ms, 200ms; }
+#guidesays i:nth-child(3) { left: 87%; top: -4%; width: 25px; height: 25px; animation-delay: 280ms, 400ms; }
+#guidesays b { left: 66%; bottom: 107%; min-width: 74px; max-width: 210px; padding: 12px 24px 13px; border-radius: 30px; color: #141414; font-size: 20px; line-height: 1.25; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform-origin: 40% 130%; animation-delay: 420ms, 600ms; }
+@keyframes guidepop { from { transform: scale(0); opacity: 0; } }
+@keyframes guidefloat { 50% { translate: 0 -5px; } }
+#guidetry { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 5px 14px; border-radius: 99px; background: rgba(0, 0, 0, .55); color: rgb(240, 180, 80); font-weight: 600; font-size: 12px; white-space: nowrap; }
+#guidemute { position: absolute; left: 18px; bottom: 16px; background: rgba(0, 0, 0, .5); border-color: rgba(255, 255, 255, .16); color: #eee; font-size: 12px; border-radius: 99px; }
+
+#guidetalk { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#guidetop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 20px 26px 6px; min-height: 58px; }
+#guidetop button { color: var(--quiet); font-size: 14px; }
+#guidetop button:hover { color: var(--words); }
+#setupback { justify-self: start; }
+#setupback::before { content: "\2190\00a0\00a0"; }
+#guideclose { justify-self: end; grid-column: 3; }
+#guideclose::after, #setupnext:not(.alone)::after { content: "\00a0\00a0\2192"; }
+#guidedots { grid-column: 2; display: flex; gap: 7px; align-items: center; }
+#guidedots span { width: 8px; height: 8px; border-radius: 4px; background: var(--mine); overflow: hidden; transition: width var(--move); }
+#guidedots span.done { background: var(--quiet); }
+#guidedots span.now { width: 34px; }
+#guidedots i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+#setupsheet { flex: 1; min-height: 0; overflow-y: auto; display: flex; padding: 12px 40px 0; scrollbar-width: thin; }
 #setupsheet:focus { outline: none; }
-#setupbody { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 24px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-#setupbody > * { width: min(600px, 100%); }
-#setupfoot { display: flex; gap: 10px; align-items: center; padding: 12px 24px; border-top: 1px solid var(--line); }
-#setupfoot button { min-height: 38px; }
-#setupnext { min-width: 170px; font-weight: 600; }
+#guidecolumn { margin: auto; width: 100%; max-width: 560px; display: flex; flex-direction: column; }
+#guidecolumn > * { animation: guiderise 360ms ease-out backwards; }
+@keyframes guiderise { from { transform: translateY(12px); opacity: 0; } }
+#guidethread { display: flex; flex-direction: column; gap: 10px; padding-bottom: 26px; }
+#guidethread:empty { display: none; }
+#guidethread span { padding: 11px 17px; border-radius: 20px; font-size: 15px; max-width: 85%; overflow-wrap: anywhere; background: light-dark(var(--mine), var(--card)); align-self: flex-start; }
+#guidethread .you { align-self: flex-end; background: var(--ink); color: var(--onink); }
+#guidetitle { font-size: 24px; line-height: 1.3; letter-spacing: -.01em; }
+#guidesay { padding: 6px 0 18px; font-size: 15px; line-height: 1.5; color: var(--quiet); }
+#setupbody { display: flex; flex-direction: column; gap: 12px; }
+#setupfoot { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 10px; align-items: center; padding: 16px 0 26px; background: linear-gradient(transparent, var(--back) 14px); }
+#setupfoot button { min-height: 44px; border-radius: 22px; font-size: 15px; padding: 0 20px; }
 #setupnote { color: var(--red); font-size: 13px; }
 
+/* Rows to choose from, with a box when several fit. */
+.gpicks { display: flex; flex-direction: column; gap: 9px; }
+.gpick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: transparent; font-size: 15px; text-align: left; }
+.gpick:hover:not(:disabled) { background: var(--hover); border-color: var(--line); }
+.gpick > svg { color: var(--quiet); }
+.gpick i { width: 20px; height: 20px; flex: none; border: 1.5px solid var(--quiet); border-radius: 6px; display: grid; place-items: center; }
+.gpick i svg { width: 14px; height: 14px; stroke-width: 3; opacity: 0; }
+.gpick[aria-checked="true"] { border-color: var(--ink); background: var(--hover); }
+.gpick[aria-checked="true"] i { background: var(--ink); border-color: var(--ink); color: var(--onink); }
+.gpick[aria-checked="true"] i svg { opacity: 1; }
+.gline { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); color: var(--quiet); }
+.gline:focus-within { border-color: var(--quiet); }
+.gline input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 15px; padding: 10px 0; color: var(--words); }
+.gline input:focus-visible { outline: none; }
+.gideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.gideas button { border-radius: 99px; padding: 7px 14px; font-size: 13px; background: transparent; border-color: var(--line); color: var(--quiet); }
+.gideas button:hover { color: var(--words); }
+
 .gbig { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.gbig button { padding: 22px; font-size: 18px; font-weight: 600; border-radius: 16px; background: var(--card); }
-.gbig button[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.gbig button { padding: 24px; font-size: 19px; font-weight: 600; border-radius: 14px; border-color: var(--line); background: transparent; }
+.gbig button:hover { background: var(--hover); }
+.gbig button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .gcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
 .gcenter { text-align: center; align-items: center; }
 .gload { display: flex; flex-direction: column; gap: 5px; }
 .gload .row { justify-content: space-between; font-size: 13px; }
 .gload progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; background: var(--mine); overflow: hidden; }
 .gload progress::-webkit-progress-bar { background: var(--mine); }
-.gload progress::-webkit-progress-value { background: var(--blue); border-radius: 4px; transition: width 400ms linear; }
+.gload progress::-webkit-progress-value { background: var(--ink); border-radius: 4px; transition: width 400ms linear; }
 .gload.done progress::-webkit-progress-value { background: var(--green); }
 
 .gchips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .gchips span { font-size: 12px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); color: var(--quiet); }
-.gchips span.now { border-color: var(--blue); color: var(--words); font-weight: 600; }
+.gchips span.now { border-color: var(--ink); color: var(--words); font-weight: 600; }
 .gchips span.ok { border-color: transparent; background: var(--soft); color: var(--words); }
 .gchips span.ok::before { content: "✓ "; color: var(--green); font-weight: 700; }
 /* A small drawing of the list in the system's settings. */
@@ -56,11 +112,11 @@
 @keyframes guideslide { 0%, 35% { left: 2px; } 50%, 100% { left: 16px; } }
 
 .gbars { display: flex; align-items: center; justify-content: center; gap: 5px; height: 110px; }
-.gbars span { width: 9px; min-height: 9px; height: 9px; border-radius: 5px; background: var(--blue); transition: height 90ms linear; }
+.gbars span { width: 9px; min-height: 9px; height: 9px; border-radius: 5px; background: var(--ink); transition: height 90ms linear; }
 .gbars.heard span { background: var(--green); }
 .gkeys { display: flex; gap: 12px; justify-content: center; align-items: center; padding: 8px 0; }
 .gkeys kbd { font: inherit; font-size: 17px; font-weight: 600; padding: 14px 22px; border-radius: 12px; border: 1px solid var(--line); border-bottom-width: 5px; background: var(--card); animation: guidepress 2.4s ease-in-out infinite; }
-.gkeys.down kbd { animation: none; border-bottom-width: 1px; transform: translateY(4px); border-color: var(--blue); background: var(--soft); }
+.gkeys.down kbd { animation: none; border-bottom-width: 1px; transform: translateY(4px); border-color: var(--ink); background: var(--soft); }
 @keyframes guidepress { 0%, 55%, 100% { border-bottom-width: 5px; transform: none; } 65%, 90% { border-bottom-width: 1px; transform: translateY(4px); } }
 .gsaid { font-size: 16px; padding: 10px 16px; border-radius: 16px; max-width: 85%; }
 .gsaid.you { align-self: flex-end; background: var(--said); color: var(--onsaid); }
@@ -75,22 +131,36 @@
 .gturn { font-size: 22px; font-weight: 700; color: var(--amber); text-align: center; animation: guideturn .7s ease-in-out infinite alternate; }
 @keyframes guideturn { to { transform: scale(1.05); } }
 
-.gbrain { text-align: left; display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: 14px; background: var(--card); width: 100%; }
+.gbrain { text-align: left; display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: 12px; border-color: var(--line); background: transparent; width: 100%; }
 .gbrain .grow { display: flex; flex-direction: column; gap: 2px; }
 .gbrain b { font-size: 15px; }
-.gbrain[aria-checked="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.gbrain[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .gbrains { display: flex; flex-direction: column; gap: 9px; }
 .gbrains > button:not(.gbrain) { align-self: flex-start; }
 .gbrains .gload { padding: 0 6px 4px; }
 .gbrains .keyrow { margin: 0; padding: 0 6px 4px; }
-.gtask { display: flex; align-items: center; gap: 14px; text-align: left; font-size: 16px; padding: 14px 18px; border-radius: 14px; background: var(--card); width: 100%; }
-.gtask svg { color: var(--blue); }
+.gtask { display: flex; align-items: center; gap: 14px; text-align: left; font-size: 16px; padding: 14px 18px; border-radius: 12px; border-color: var(--line); background: transparent; width: 100%; }
+.gtask svg { color: var(--ink); }
 .gtasks { display: flex; flex-direction: column; gap: 10px; }
 
-#guidecorner { position: absolute; left: 50%; bottom: 13px; transform: translateX(-50%); z-index: 1; display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .14); font-size: 12.5px; }
+#guidecorner { position: absolute; right: 18px; bottom: 16px; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 14px; border-radius: 99px; background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 255, 255, .16); color: #eee; font-size: 12px; white-space: nowrap; }
+#guidecorner .quiet { color: #bbb; }
+#guidecorner progress { --mine: rgba(255, 255, 255, .25); --ink: #fff; }
 #guidecorner progress { width: 90px; height: 5px; appearance: none; border: 0; }
 #guidecorner progress::-webkit-progress-bar { background: var(--mine); border-radius: 3px; }
-#guidecorner progress::-webkit-progress-value { background: var(--blue); border-radius: 3px; }
+#guidecorner progress::-webkit-progress-value { background: var(--ink); border-radius: 3px; }
 #guideaway { position: absolute; inset: 0; background: var(--back); display: grid; place-items: center; font-size: 18px; z-index: 2; }
-@media (max-height: 640px) { #guideface { width: 92px; height: 92px; } #guidesay { font-size: 16px; min-height: 48px; } }
-@media (prefers-reduced-motion: reduce) { #setup *, #setup.shown #guideface { animation: none !important; } }
+@media (max-width: 860px) {
+  #setup { grid-template-columns: minmax(0, 1fr); grid-template-rows: 190px minmax(0, 1fr); }
+  #guidefly { width: 170px; height: 170px; margin: -85px 0 0 -85px; top: 52%; }
+  #guidesays b { bottom: 72%; left: 104%; font-size: 16px; padding: 8px 18px; }
+  #guidesays i:nth-child(1) { left: 86%; top: 34%; width: 6px; height: 6px; }
+  #guidesays i:nth-child(2) { left: 92%; top: 28%; width: 9px; height: 9px; }
+  #guidesays i:nth-child(3) { left: 98%; top: 20%; width: 14px; height: 14px; }
+  #setupsheet { padding: 8px 22px 0; }
+  #guidethread { display: none; }
+}
+@media (max-height: 640px) { #guidethread { display: none; } }
+@media (prefers-reduced-motion: reduce) { #setup *, #setup.shown #guideface { animation: none !important; transition: none !important; } }
+.gcard .facts2 { padding: 0; margin: 0; }
+.gtask { min-height: 48px; padding: 10px 16px; font-size: 15px; }

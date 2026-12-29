@@ -148,7 +148,22 @@ The dark look (chosen by the user on 2026-12-19, from their picture, then made l
 | Words | 247, 244, 239 |
 | Quiet words | 163, 163, 163 |
 
-Black (warm white in the dark look) is for the main buttons; blue is for links, the chosen way and counts. More agents will come in the Agents place.
+More agents will come in the Agents place.
+
+**Black, white and grey (phase 44, asked for by the user on 2026-12-29).** This replaces the colours above and the "one strong colour" of section 5 for the window. The dark look is the first one; light and "as the computer" stay as choices.
+
+| Part | Dark | Light |
+|---|---|---|
+| Thin bar | 12, 12, 12 | 247, 247, 247 |
+| List and top row | 20, 20, 20 | 255, 255, 255 |
+| Main panel | 26, 26, 26 | 248, 248, 248 |
+| Cards | 33, 33, 33 | 255, 255, 255 |
+| Main button, switch that is on, counts | 240, 240, 240 | 18, 18, 18 |
+| Lines | 44, 44, 44 | 229, 229, 229 |
+
+- **Blue belongs to Mikuda:** its cloud, and a small sign for work that runs now. Never a button.
+- **The thin bar** shows the places the user pinned. The three dots open all places, each with a pin.
+- **Settings** has a search field, and its pages in four groups: Mikuda, Your work, You, More.
 
 ## 7. Quick panel (phase 8)
 
@@ -162,31 +177,39 @@ A small card that opens from the character or the tray icon, about 380 wide. Fro
 
 **Show only steps Mikuda really knows.** Never invent coming steps. Write steps in plain words: "Clicked the search box", not "click 0.4 0.2".
 
-## 8. First setup (phase 9, made new in phase 28)
+## 8. First setup (phase 9, made new in phases 28 and 45)
 
-It fills Mikuda's window and shows **one thing at a time**: the character, a title, one sentence, the thing itself, and one big button. **Mikuda says the sentence out loud**, and it is always written too. Code: `src/window/guide.rs`, `guide.js` and `guide.css`; the page puts them in.
+It fills Mikuda's window. **Left:** a night in black and grey, with hills, a field and a small house, and Mikuda on its cloud. With each step it becomes morning. When Mikuda knows the user's name it says it: three dots that grow, and then a bubble with the name. **Right:** a talk, one question at a time: the last question, the user's answer, a word back, and then the new question. On top Back, five dots (one for each part) and "Skip setup". Continue is always in view. In a narrow window the picture is a strip on top.
 
-| Screen | What happens |
-|---|---|
-| 1. Hello | English or বাংলা |
-| 2. Ears and voice | Download, with a bar for the voice and one for hearing, MB of MB, and the time left. It goes on while the user goes on, then small at the bottom |
-| 3. Access | One permission at a time, with why. The next comes by itself. Words and an arrow stand beside the system's settings window. At the end Mikuda starts again once and comes back here |
-| 4. Microphone | Bars that move with the voice. Only the loudness is measured; no sound is kept |
-| 5. Talk | Hold the talk key and say your name. Mikuda greets you with it; it can be corrected |
-| 6. Ask | "What time is it?", with no AI |
-| 7. Hands | The pointer goes down a small list; the user's own mouse stops it. **This is the control test** (`safety.md`) |
-| 8. Brain | Claude, ChatGPT, Gemini, a free one on this computer, or more. One button: Download, then Connect, then Continue. "Later" is always there |
-| 9. What is sent | Only for a cloud brain, and then it **cannot be skipped** |
-| 10. Ready | Three first tasks to click |
+**Mikuda says the sentence out loud**, and it is always written too. Code: `src/window/guide.rs`, `guide.js`, `guide.css` and `plan.rs`; the page puts them in.
 
-- **Order:** what is here already is left out. Talk and Ask wait until the voice is here, so they may come after the brain.
+| Part | Screen | What happens |
+|---|---|---|
+| You | Hello | English or বাংলা |
+| | Name | Written; it shows in the bubble while it is written |
+| | Work | What takes too much time: seven things, or own words |
+| | One job | A job that comes back, with ideas that fit the last answer. It goes to My jobs |
+| Mikuda | Ears and voice | Download, with bars, MB of MB, and the time left. It goes on while the user goes on |
+| | Access | One permission at a time, with why. Words and an arrow stand beside the system's settings window. At the end Mikuda starts again once and comes back here |
+| Brain | Brain | Claude, ChatGPT, Gemini, a free one on this computer, or more. One button: Download, then Connect, then Continue |
+| | What is sent | Only for a cloud brain, and then it **cannot be skipped** |
+| Try it | Microphone | Bars that move with the voice. Only the loudness is measured; no sound is kept |
+| | Talk | Hold the talk key and say hello, or a name if none was written |
+| | Ask | "What time is it?", with no AI |
+| | Hands | The pointer goes down a small list; the user's own mouse stops it. **This is the control test** (`safety.md`) |
+| Ready | Phone | The user's own cloud, now or later |
+| | Ready | What Mikuda will remember, and three first tasks to click |
+
+- **The answers** about the user are only a note until the last screen is ended with a real click (`safety.md` 12x). Then the name is kept, the work goes to the memory, and the job to My jobs. Mikuda never starts that job alone.
+- **Why this order:** before the permissions Mikuda cannot see a real click, so an AI cannot be connected yet. Talking waits for the voice, which comes meanwhile.
+- **Left out:** what is here already. Talk and Ask wait until the voice is here.
 - **Going on:** closed or started again in the middle, it opens at the same screen (`setup_step`), and the voice download goes on where it was, also when the setup is done.
 - **Without the voice:** the last screen says "I cannot hear or speak yet", with Download beside it, and the button is "Finish without my voice". The chat says it once more. In Settings, Voice, a locked switch says why and has its own Download.
 - **Double clicks:** Stop, which stands where Download was, waits 1.5 s, and the guide's big button half a second after its words change.
 - **Try as a new user** (Settings, General): the same screens with pretend downloads, permissions and sign-ins. It changes no setting, and the practice list counts for nothing. The microphone, the talking and the pointer are real.
 - Private mode and the ways of working are in Settings. The usual way is "Use my mouse".
 
-**The guide's voice:** 18 short sentences, in `LINES` in `guide.rs`. In English they are recorded with Mikuda's own voice (Kokoro, Apache 2.0) and come with the program (320 KB), as it must speak before any download. In Bangla a Mac's own voice says them, live; its recordings may not be given away. Without such a voice they are only written. After a change of a sentence:
+**The guide's voice:** 23 short sentences, in `LINES` in `guide.rs`. In English they are recorded with Mikuda's own voice (Kokoro, Apache 2.0) and come with the program (about 390 KB), as it must speak before any download. In Bangla a Mac's own voice says them, live; its recordings may not be given away. Without such a voice they are only written. After a change of a sentence:
 
 ```
 MIKUDA_GUIDE=/tmp/guide MIKUDA_PROGRAM=target/debug/mikuda cargo test the_guides_voice_is_recorded -- --ignored
@@ -202,6 +225,8 @@ The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 **Background (phase 11e):** a fifth way, between Guide and Answer only, also in Ctrl+K. Settings has a part "Background" with whether the add-on is connected, the steps to add it, and why Chrome warns. In the quick panel the five ways have their own row above the message. While it works, the bar says "site · step", and our cursor is not shown, as there is nothing of it on the user's screen.
 
 ## 9. How to test
+
+- **Pictures without touching the screen:** `MIKUDA_EDGE=<Chrome> MIKUDA_PICTURES=<folder> cargo test pictures_of_the_setup -- --ignored`, also with `MIKUDA_STEPS`, `MIKUDA_THEME`, `MIKUDA_LANGUAGE` and `MIKUDA_SIZE`. `pictures_of_the_page` does the window. `a_page_to_click` gives a page with a pretend computer behind it.
 
 - Draw every mood, screen and theme to a picture and show the user. A look is only done when the user has seen it.
 - Check at 100%, 150% and 200%, in light and dark, and on a white and a black background.

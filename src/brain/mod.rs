@@ -1180,7 +1180,11 @@ impl Worker {
                         "I hear you! You can write your name below.".into()
                     }
                 }
-                None => "I hear you! And what is your name?".into(),
+                // The name was written before, in the setup.
+                None => match guide::known_name(&*self.system) {
+                    Some(name) => format!("Hi, {}! I hear you well.", tongue::own(&name)),
+                    None => "I hear you! And what is your name?".into(),
+                },
             },
             guide::Lesson::Ask => match self.system.local_time() {
                 Some(now) if guide::asks_time(request) => {

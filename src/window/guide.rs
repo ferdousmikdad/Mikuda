@@ -40,7 +40,10 @@ macro_rules! lines {
 
 lines! {
     "hello": "Hi, I'm Mikuda. I live on your computer, and I help you with your work. Which language do you speak?",
-    "ears": "First, I need my ears and my voice. They are free, and they stay on your computer. Press Download.",
+    "name": "Nice to meet you. What should I call you?",
+    "help": "What takes too much of your time? Pick all that fit.",
+    "job": "Is there one job you do again and again? Tell me, and I will bring it to you at its time.",
+    "ears": "Now I need my ears and my voice. They are free, and they stay on your computer. Press Download.",
     "coming": "They are on the way. We can go on while they download.",
     "microphone": "Now, let me hear you. Press Allow, and say yes to your computer.",
     "control": "To help you, I need the mouse and the keys. Press Open. Find Mikuda in the list, and turn it on.",
@@ -50,12 +53,14 @@ lines! {
     "test": "Can I hear you? Say anything, and watch the bars.",
     "heard": "I hear you well.",
     "talk": "This is how you talk to me. Hold these keys, tell me your name, and let go.",
+    "greet": "This is how you talk to me. Hold these keys, say hello, and let go.",
     "ask": "Now ask me something small. Hold the keys, and say: what time is it?",
     "hands": "I can use your computer too. Press Start, take your hands off, and watch the pointer.",
     "turn": "Now move your mouse. That always stops me.",
     "boss": "See? You are always the boss.",
     "brain": "For bigger work I need a bigger brain. Pick one. You can also do this later.",
     "sent": "Before we start, this is what leaves your computer, and when.",
+    "phone": "Do you want me on your phone too? You can also do this later.",
     "ready": "You are ready. What shall we do first?",
 }
 
@@ -554,6 +559,15 @@ pub fn name_in(request: &str) -> Option<String> {
     let mut letters = name.chars();
     let first = letters.next()?;
     Some(first.to_uppercase().chain(letters).collect())
+}
+
+/// The name the user goes by: written in this setup, or kept before.
+pub fn known_name(system: &dyn System) -> Option<String> {
+    super::plan::view(system)["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .or_else(|| crate::life::manner::name(system))
 }
 
 /// Any way to ask for the time, in English or Bangla.

@@ -27,6 +27,12 @@ pub fn name(system: &dyn System) -> Option<String> {
 }
 
 pub fn set_name(system: &dyn System, name: &str) -> Result<(), String> {
+    let name = a_name(name)?;
+    settings::set(system, &[(NAME, (!name.is_empty()).then_some(name))])
+}
+
+/// These words as a name, or why they are none.
+pub fn a_name(name: &str) -> Result<String, String> {
     let name = memory::clean(name);
     if name.chars().count() > NAME_AT_MOST {
         return Err("That is too long for a name.".into());
@@ -34,7 +40,7 @@ pub fn set_name(system: &dyn System, name: &str) -> Result<(), String> {
     if memory::private(&name) || name.contains(['"', '\'', '\\', '<', '>']) {
         return Err("Write only a name.".into());
     }
-    settings::set(system, &[(NAME, (!name.is_empty()).then_some(name))])
+    Ok(name)
 }
 
 fn file(system: &dyn System) -> Option<PathBuf> {
