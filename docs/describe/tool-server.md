@@ -15,6 +15,7 @@ Phase N4. Lets Claude Code, Codex and others see and use the screen through Miku
 | `draw` | Shows circles, boxes, arrows or words, or clears them | Done |
 | `status` | Reads the state | The state, and whether a question is waiting |
 | `stop` | Stops everything | Done |
+| `remind` | Keeps a reminder in Mikuda itself, `about` and `when` ("in 20 minutes", "20:00", "tomorrow 09:00"). It touches no app and no screen. Only for the chosen brain, and only in what the person asks: not for helpers, daily jobs, repeats, Show only or Guide | Set, with the day and time, or why not |
 | `job` | Offers a longer job on files. Only for the chosen brain (phase 11c) | Offered. The user confirms it with a click |
 
 A job itself comes in by its own secret and gets other tools, only for files: `list`, `read`, `make_folder`, `move`, `write`, `change`, `recycle` (only notes it) and `now`.

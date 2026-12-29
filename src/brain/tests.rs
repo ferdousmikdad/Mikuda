@@ -2821,6 +2821,28 @@ pub(super) fn only_says(said: &str) -> Play {
     ])
 }
 
+#[test]
+fn a_reminder_said_in_any_words_is_kept_by_mikuda_itself() {
+    let reminds = |when: &str| {
+        let parts = json!({"about": "do Arabic calligraphy", "when": when});
+        let delta = json!({"tool_calls": [{"index": 0, "id": "a", "type": "function", "function":
+            {"name": "remind", "arguments": parts.to_string()}}]});
+        play(&[chunk(delta, json!("tool_calls")), "data: [DONE]\n\n".into()])
+    };
+    let office = Office::new(vec![
+        only_says("Red, blue."),
+        reminds("19:00"),
+        only_says("I will remind you at 7 PM."),
+    ]);
+    office.ask(&["can you remind me at 7 or 8 p.m. that I need to do Arabic calligraphy"]);
+    let waiting = office.worker.life.timers.waiting();
+    // It is 10:00 on the pretend desktop.
+    let due = crate::system::System::calendar(&*office.desk) + 9 * 3600;
+    let wanted = (due, "Reminder: do Arabic calligraphy.".to_string());
+    assert_eq!(waiting, [wanted], "{:?}", office.told());
+    assert!(office.desk.world().sent.is_empty(), "no app was touched");
+}
+
 /// A lesson of two sentences, as a brain sends it.
 fn lesson() -> Vec<Play> {
     let says =

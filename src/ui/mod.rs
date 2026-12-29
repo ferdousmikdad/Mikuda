@@ -1754,7 +1754,11 @@ impl Ui {
             .timers
             .get()
             .map(|timers| timers.waiting())
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .into_iter()
+            // A reminder for a later day is in My day, not counted down here.
+            .filter(|(due, _)| due.saturating_sub(now) <= COUNTS_DOWN)
+            .collect::<Vec<_>>();
         let places = layout::live_lines(notch, waiting.len(), self.free, s);
         let lines: Vec<LiveLine> = waiting
             .into_iter()
@@ -2102,6 +2106,9 @@ struct LiveLine {
     area: Rect,
     close: Rect,
 }
+
+/// Only what rings within this many seconds is counted down.
+const COUNTS_DOWN: u64 = 86_400;
 
 /// What a timer is for, short: "call mom" for a reminder, else "Timer".
 fn timer_label(message: &str) -> String {

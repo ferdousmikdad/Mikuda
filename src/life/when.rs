@@ -464,9 +464,91 @@ pub fn day_and_time(words: &[&str], today: i64) -> Option<(Option<i64>, Option<u
     })
 }
 
+/// How long until a time an AI wrote: "in 20 minutes", "20:00",
+/// "tomorrow 09:00", "friday 17:00" or "2027-01-05 09:00". The clock has 24
+/// hours, so "06:30" is the morning. With the day and the minute it will be.
+pub fn until(text: &str, now: Moment) -> Result<(std::time::Duration, i64, u32), String> {
+    const HOW: &str = "Write the time like \"in 20 minutes\", \"20:00\", \"tomorrow 09:00\", \
+                       \"friday 17:00\" or \"2027-01-05 09:00\".";
+    let text = text.trim().to_lowercase();
+    let from_now = |secs: i64| {
+        let at = i64::from(now.secs) + secs;
+        let minute = u32::try_from(at % DAY / 60).unwrap_or(0);
+        let after = std::time::Duration::from_secs(secs.unsigned_abs());
+        (after, now.day + at / DAY, minute)
+    };
+    if let Some(after) = text.strip_prefix("in ").and_then(timers::length) {
+        return Ok(from_now(after.as_secs().cast_signed()));
+    }
+    let words: Vec<&str> = text.split_whitespace().filter(|w| *w != "at").collect();
+    let (time, days) = words.split_last().ok_or(HOW)?;
+    let minute = time
+        .split_once(':')
+        .filter(|(_, minute)| minute.len() == 2)
+        .and_then(|(hour, minute)| Some((hour.parse::<u32>().ok()?, minute.parse::<u32>().ok()?)))
+        .filter(|(hour, minute)| *hour < 24 && *minute < 60)
+        .map(|(hour, minute)| hour * 60 + minute)
+        .ok_or(HOW)?;
+    let secs = i64::from(minute) * 60 - i64::from(now.secs);
+    let written = |date: &str| {
+        let mut parts = date.splitn(3, '-');
+        let year = parts.next()?.parse().ok()?;
+        let month = parts.next()?.parse().ok()?;
+        day_of(year, month, parts.next()?.parse().ok()?)
+    };
+    let day = match days {
+        // The next such time.
+        [] => now.day + i64::from(secs <= 0),
+        [date] if date.contains('-') => written(date).ok_or(HOW)?,
+        days => day(days, now.day).ok_or(HOW)?,
+    };
+    if day > now.day + 366 {
+        return Err("That is more than a year from now.".into());
+    }
+    let secs = (day - now.day) * DAY + secs;
+    if secs <= 0 {
+        return Err("That time is over already.".into());
+    }
+    Ok(from_now(secs))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_time_an_ai_wrote_is_read_strictly() {
+        // Day 0 was a Thursday. It is 10:00.
+        let now = Moment {
+            day: 0,
+            secs: 10 * 3600,
+        };
+        for (text, day, minute, after) in [
+            ("in 20 minutes", 0, 620, 1200),
+            ("20:00", 0, 1200, 36_000),
+            ("06:30", 1, 390, 73_800),
+            ("today at 20:00", 0, 1200, 36_000),
+            ("Tomorrow 09:00", 1, 540, 82_800),
+            ("saturday 17:00", 2, 1020, 2 * 86_400 + 7 * 3600),
+            ("1970-01-03 17:00", 2, 1020, 2 * 86_400 + 7 * 3600),
+        ] {
+            let wanted = (std::time::Duration::from_secs(after), day, minute);
+            assert_eq!(until(text, now), Ok(wanted), "{text}");
+        }
+        for no in [
+            "",
+            "soon",
+            "8",
+            "25:00",
+            "today 09:00",
+            "1970-13-01 09:00",
+            "1975-01-01 09:00",
+            "tomorrow",
+            "blue 09:00",
+        ] {
+            assert!(until(no, now).is_err(), "{no}");
+        }
+    }
 
     /// 2026-12-23, a Wednesday.
     const TODAY: i64 = 20_810;

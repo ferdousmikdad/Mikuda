@@ -588,6 +588,10 @@ fn about(acts: bool, main: &str) -> String {
          - A longer job on files in one folder, such as sorting a folder, a report from the \
          files in it, or changes to a project's text files, is not done on the screen: offer it \
          with the job tool, and the person confirms it.\n\
+         - Asked to remind the person of something, use the remind tool, with no look first: \
+         Mikuda keeps it and says it at that time. Never open a reminder, clock or calendar app \
+         for it, unless the person names that app. With no time said, ask when. When they name \
+         several times for the same thing, set only the earliest and say which.\n\
          - Do only what was asked, and nothing more.\n\
          - If something is refused, read why and try another way. Never work around a refusal by \
          hiding what an action does.\n\
@@ -1573,6 +1577,10 @@ impl Worker {
         }
         if let Some(role) = &kept.role {
             hands = hands.within(role.reach.clone());
+        }
+        // Not a helper, a daily job or a repeat: only what the person asks.
+        if kept.role.is_none() && !kept.only_work() && !kept.repeat_once {
+            hands = hands.reminding(self.life.timers.clone());
         }
         if let Some((skill, script)) = &expert {
             hands = hands.with_photoshop(crate::hands::Design {

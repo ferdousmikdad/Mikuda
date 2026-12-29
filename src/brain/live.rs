@@ -632,7 +632,7 @@ mod tests {
         for (_, _, parts) in &tools {
             assert!(!schema(parts).to_string().contains("additionalProperties"));
         }
-        assert_eq!(tools.len(), 4);
+        assert_eq!(tools.len(), TOOLS.len());
     }
 }
 
@@ -809,7 +809,7 @@ mod pretend_tests {
         let declarations = setup["tools"][0]["functionDeclarations"]
             .as_array()
             .unwrap();
-        assert_eq!(declarations.len(), 4);
+        assert_eq!(declarations.len(), TOOLS.len());
         assert!(declarations.iter().all(|one| one["behavior"] == "BLOCKING"));
         let about = setup["systemInstruction"]["parts"][0]["text"]
             .as_str()

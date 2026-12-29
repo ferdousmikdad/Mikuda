@@ -16,9 +16,12 @@ use crate::{
     blanks, craft,
     guard::{Display, Drawing, Guard, Shape, Shot, State, Ticket, Trouble},
     input::{Button, Key, combination},
-    instant::direct,
-    jpeg, live,
+    instant::{direct, timers::Timers},
+    jpeg,
+    life::when,
+    live,
     measure::{self, Spot},
+    memory,
     notes::Notes,
     risk, routines,
     screen::Rect,
@@ -143,6 +146,11 @@ pub enum Call {
     Job {
         task: String,
         folder: Option<String>,
+    },
+    /// A reminder Mikuda itself keeps and says at its time.
+    Remind {
+        about: String,
+        when: String,
     },
     /// A plan for Mikuda's script in Photoshop, or recipes to read.
     Photoshop(photoshop::Wanted),
@@ -344,6 +352,18 @@ pub fn tools(names: &[&str]) -> Vec<(&'static str, &'static str, Value)> {
             ),
         ),
         (
+            "remind",
+            "Remind the person of something at a time. Mikuda keeps it and says it out loud then, \
+             so no other app is needed, and no look at the screen. One call for each reminder.",
+            object(
+                json!({
+                    "about": part("string", "What to remind them of, in a few words and their language, such as \"call mom\"."),
+                    "when": part("string", "\"in 20 minutes\", or a time with 24 hours: \"20:00\" (the next one), \"tomorrow 09:00\", \"friday 17:00\", \"2027-01-05 09:00\"."),
+                }),
+                json!(["about", "when"]),
+            ),
+        ),
+        (
             "photoshop",
             "Make or change a design in Photoshop, through Mikuda's own script. Works only when \
              the request says Photoshop Expert is on. First use read once, with every recipe you \
@@ -529,6 +549,18 @@ pub fn read(tool: &str, input: &Value) -> Result<Call, String> {
             }
             let folder = parts.maybe_text("folder")?.map(String::from);
             Ok(Call::Job { task, folder })
+        }
+        "remind" => {
+            parts.only("remind", &["about", "when"])?;
+            // One line: it is saved as one.
+            let about = parts.text("about")?;
+            let about = about.split_whitespace().collect::<Vec<_>>().join(" ");
+            let about = about.trim_end_matches('.').to_owned();
+            if about.is_empty() || about.chars().count() > 200 {
+                return Err("Say what it is about in at most 200 letters.".into());
+            }
+            let when = parts.text("when")?;
+            Ok(Call::Remind { about, when })
         }
         "draw" => read_draw(&parts),
         "photoshop" => photoshop::read(&parts).map(Call::Photoshop),
@@ -1275,6 +1307,8 @@ pub struct Hands {
     offer: Mutex<Option<(String, Option<String>)>>,
     /// The only sites a helper may use, in Background.
     reach: Option<Arc<crate::reach::Reach>>,
+    /// Where reminders go, when this work may set them.
+    timers: Option<Arc<Timers>>,
 }
 
 impl Fruitless {
@@ -1317,6 +1351,44 @@ impl Hands {
             designed: AtomicBool::new(false),
             offer: Mutex::new(None),
             reach: None,
+            timers: None,
+        }
+    }
+
+    /// The person asked for this work themself, so it may set reminders.
+    #[must_use]
+    pub fn reminding(mut self, timers: Arc<Timers>) -> Self {
+        self.timers = Some(timers);
+        self
+    }
+
+    /// Keep a reminder. It touches nothing on the screen, so it is the same
+    /// in the front and in Background.
+    fn remind(&self, about: &str, when: &str) -> Answer {
+        if self.pointing.is_some() {
+            return Answer::failed("Not done. Show only or Guide is on, so no reminder is set.");
+        }
+        let Some(timers) = &self.timers else {
+            return Answer::failed("Not done. This work may not set reminders.");
+        };
+        if memory::tells_secret(about) {
+            return Answer::failed("Not done. A reminder may not hold a password or a code.");
+        }
+        let Some(now) = when::Moment::now(self.guard.system()) else {
+            return Answer::failed("Not done. The clock of this computer cannot be read.");
+        };
+        match when::until(when, now) {
+            Ok((after, day, minute)) => {
+                timers.remind(after, about);
+                // Saved steps would do the rest again without it.
+                *self.recorded.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                Answer::said(format!(
+                    "Set. Mikuda reminds them {} at {}: {about}. Tell them that time.",
+                    when::say_day(day, now.day),
+                    when::say_time(minute)
+                ))
+            }
+            Err(why) => Answer::failed(format!("Not done. {why}")),
         }
     }
 
@@ -1578,6 +1650,10 @@ impl Hands {
     }
 
     fn one(&self, ticket: Ticket, call: Call) -> Result<Answer, Trouble> {
+        if let Call::Remind { about, when } = &call {
+            self.display.step(&live::now(None, "Setting a reminder"));
+            return Ok(self.remind(about, when));
+        }
         if let Some(behind) = &self.behind {
             return self.one_behind(ticket, behind, call);
         }
@@ -1716,7 +1792,9 @@ impl Hands {
                 Ok(Answer::said("Done."))
             }
             // Whoever may use these answers them before they come here.
-            Call::Status | Call::Stop => Ok(Answer::failed("Not done. That is not yours to use.")),
+            Call::Status | Call::Stop | Call::Remind { .. } => {
+                Ok(Answer::failed("Not done. That is not yours to use."))
+            }
             Call::Job { .. } if self.pointing.is_some() => Ok(Answer::failed(
                 "Not done. Show only or Guide is on, so no job can start.",
             )),

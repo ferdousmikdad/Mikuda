@@ -620,3 +620,12 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 455 | Click Start | It does the job as you showed it, then asks if it was right | ⬜ |
 | 456 | Right, then later Wrong | The count goes up by one, then back to 0 | ⬜ |
 | 457 | **Your five daily jobs, each right ten times in a row** | Each says Learned | ⬜ |
+
+**Mikuda's own reminders (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 458 | "Remind me in 2 minutes that I need to drink water" | At once, with no AI: "I will remind you in 2 minutes." Then a beep and "Hey, you told me to remind you: drink water." | ⬜ |
+| 459 | "Can you remind me at 7 or 8 p.m. that I need to do Arabic calligraphy" | The AI sets it in Mikuda; the Mac's Reminders app never opens | ⬜ |
+| 460 | "Show my reminders" | It says them, with day and time | ⬜ |
+| 461 | Set one, close Mikuda, start it after that time | "Hey, sorry I am late. You told me to remind you: …" | ⬜ |

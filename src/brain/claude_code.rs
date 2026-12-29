@@ -45,7 +45,15 @@ const TRIES: u32 = 3;
 const MODEL_WAIT: Duration = Duration::from_secs(5);
 /// What it may use. Not `stop`, and nothing can resume. `job` only offers a
 /// job: the user confirms it.
-pub const TOOLS: [&str; 6] = ["look", "act", "draw", "status", "job", "photoshop"];
+pub const TOOLS: [&str; 7] = [
+    "look",
+    "act",
+    "draw",
+    "status",
+    "job",
+    "remind",
+    "photoshop",
+];
 
 pub fn find() -> Option<PathBuf> {
     on_path("claude").or_else(|| {

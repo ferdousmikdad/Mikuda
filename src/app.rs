@@ -16,7 +16,10 @@ use crate::{
     door::{self, Service},
     guard::{Guard, State},
     history::History,
-    instant::{Instant, timers::Timers},
+    instant::{
+        Instant,
+        timers::{Timers, as_call},
+    },
     job::Jobs,
     life::{
         Life, daily,
@@ -124,6 +127,7 @@ fn ring(
                 waiting.extend(life.timers.due());
             }
             if let Some(message) = waiting.pop_front() {
+                let message = as_call(&message, tongue::chosen(&**system));
                 system.beep();
                 panel.story().add(Who::Note, &message, None);
                 panel.announce_if(&message, !quiet(&**system, guard));

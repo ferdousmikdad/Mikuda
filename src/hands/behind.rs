@@ -623,7 +623,10 @@ impl Hands {
             }
             Call::Steps { steps, picture } => self.steps_behind(ticket, behind, steps, picture),
             Call::Draw { .. } | Call::ClearDrawings => refused(NOT_HERE),
-            Call::Status | Call::Stop => Ok(Answer::failed("Not done. That is not yours to use.")),
+            // A reminder is set before this: it needs no page.
+            Call::Status | Call::Stop | Call::Remind { .. } => {
+                Ok(Answer::failed("Not done. That is not yours to use."))
+            }
             Call::Job { .. } => refused("Background is on, so no job can start."),
         }
     }

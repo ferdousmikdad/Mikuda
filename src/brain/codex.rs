@@ -770,7 +770,7 @@ mod tests {
         assert!(all.contains(r#"mcp_servers.mikuda.command="C:\\Mikuda\\mikuda.exe""#));
         assert!(all.contains(r#"mcp_servers.mikuda.env={MIKUDA_DOOR="123 secret"}"#));
         assert!(all.contains(
-            r#"mcp_servers.mikuda.enabled_tools=["look","act","draw","status","job","photoshop"]"#
+            r#"mcp_servers.mikuda.enabled_tools=["look","act","draw","status","job","remind","photoshop"]"#
         ));
         let envs: Vec<_> = command.get_envs().collect();
         assert!(

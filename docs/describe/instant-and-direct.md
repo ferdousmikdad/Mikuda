@@ -70,6 +70,8 @@ They use what is selected in File Explorer or on the Desktop, and count **only w
 ## 4. Timers and reminders
 
 - "Set a timer for 10 minutes", "remind me at 5 pm to call mom", "how much time is left", "cancel the timer".
+- **[2026-12-29]** Also "remind me at 8 pm that I need to …", "… about …", "tonight at 8", "set a reminder for …" and "show my reminders". Any other sentence goes to the brain, which keeps it with the `remind` tool. Mikuda never uses the computer's own reminder app, unless the user names it.
+- A reminder is said like a person: "Hey, you told me to remind you: call mom."
 - A time with no am or pm means the next one to come. "Tomorrow at 9" is in the morning.
 - Saved, so a restart does not lose them. One that ended while Mikuda was closed is told at the next start.
 - They ring only while Mikuda runs. At the end it says the message and beeps, in case speaking is off.

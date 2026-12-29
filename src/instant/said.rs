@@ -522,13 +522,16 @@ fn level(words: &str) -> Option<String> {
 /// The time said first: "at 6 pm remind me to call Mom". And "wake me at 7
 /// in the morning", "set alarm at 7".
 fn turned(words: &str) -> Option<String> {
-    if let Some((when, what)) = words.split_once(" remind me to ")
-        && ["in ", "at ", "tomorrow at "]
+    if let Some((when, what)) = words.split_once(" remind me ")
+        && ["to ", "that ", "about "]
+            .iter()
+            .any(|joint| what.starts_with(joint))
+        && ["in ", "at ", "tomorrow at ", "tonight at ", "today at "]
             .iter()
             .any(|start| when.starts_with(start))
         && when.split(' ').count() <= 5
     {
-        return Some(format!("remind me {when} to {what}"));
+        return Some(format!("remind me {when} {what}"));
     }
     // A reminder is for the next such time, so "today" says nothing more.
     if words.starts_with("remind me to ")
