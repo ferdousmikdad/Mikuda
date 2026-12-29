@@ -50,8 +50,11 @@ const WORKING: Duration = Duration::from_millis(700);
 const DONE: Duration = Duration::from_millis(1500);
 /// A long answer shown in full has at most this many lines.
 const FULL_MOST: u8 = 8;
-/// How long an answer takes to slide out of the notch.
-const SLIDE: Duration = Duration::from_millis(220);
+/// How fast the notch goes from one size to the next: most of the way in this
+/// time.
+const MORPH: f32 = 0.07;
+/// The notch is a thin line again this long after the mouse left it.
+const REST: Duration = Duration::from_millis(450);
 /// How long Mikuda's windows let a click through after aiming at them.
 const AIM: Duration = Duration::from_millis(700);
 const NOTE: Duration = Duration::from_secs(4);
@@ -522,8 +525,14 @@ pub struct Ui {
     quick: bool,
     /// The last answer measured for showing in full, and its lines.
     full: Option<((String, bool, u32), Option<u8>)>,
-    /// When an answer began to slide out of the notch.
-    slide: Option<Duration>,
+    /// The notch's size on its way to the next, and how much of it is only
+    /// the thin line of the notch at rest.
+    shell: Option<([f32; 4], f32)>,
+    drawn_shell: Option<([i32; 4], u8)>,
+    /// The small face on the same way: its middle and its size.
+    small_face: [f32; 3],
+    /// When the notch last had something to show, or the mouse on it.
+    awake: Option<Duration>,
     /// The front app fills the notch's screen.
     full_screen: bool,
     /// Whether anybody answers requests.
@@ -603,7 +612,10 @@ impl Ui {
             clicked: None,
             quick: false,
             full: None,
-            slide: None,
+            shell: None,
+            drawn_shell: None,
+            small_face: [0.0; 3],
+            awake: None,
             full_screen: false,
             answers: false,
             voice: 0,
@@ -685,6 +697,7 @@ impl Ui {
             self.drawn_face = None;
             self.drawn_bar = None;
             self.notch_drawn = None;
+            self.shell = None;
             self.lines_drawn.clear();
             self.placed = None;
         }
@@ -766,7 +779,13 @@ impl Ui {
 
     fn bar(&mut self, words: &Words) -> layout::Bar {
         let s = self.scale;
-        let wide = self.measure(&words.main, draw::BAR_WORDS * s) + words.more() * s;
+        let empty = crate::tongue::shown(wording::EMPTY_BOX);
+        let text = match words.kind {
+            Kind::Typing if words.typed.is_empty() => &empty,
+            Kind::Typing => &words.typed,
+            _ => &words.main,
+        };
+        let wide = self.measure(text, draw::BAR_WORDS * s) + words.more() * s;
         // Under the user's hand the buttons stay where they are.
         let held = self
             .drawn_bar
@@ -914,10 +933,8 @@ impl Ui {
             if let Some((button, _)) = place.buttons.iter().find(|(_, r)| r.contains(x, y)) {
                 return Some(Spot::Button(*button));
             }
-            if place.face.is_some_and(|face| face.contains(x, y)) {
-                return Some(Spot::Cloud);
-            }
-            return place.area.contains(x, y).then_some(Spot::Words);
+            // Anywhere on it is Mikuda: one click writes, two open the panel.
+            return place.area.contains(x, y).then_some(Spot::Cloud);
         }
         if self.hover && layout::close(self.at, self.scale).contains(x, y) {
             return Some(Spot::Button(Button::Close));
@@ -987,6 +1004,8 @@ impl Ui {
         } else if self.spot_at(touch.x, touch.y) == Some(down.spot) {
             match down.spot {
                 Spot::Button(button) => self.press(button, down.question),
+                // The second click of a double click on Confirm.
+                Spot::Cloud if self.notch && self.just_confirmed() => {}
                 Spot::Cloud => {
                     let now = self.system.now();
                     let double = self
@@ -1007,11 +1026,6 @@ impl Ui {
                     {
                         timers.cancel(line.due, &line.message);
                     }
-                }
-                // In the notch the words open the quick panel; the face types.
-                Spot::Words if self.notch => {
-                    self.stop_typing(false);
-                    self.quick = true;
                 }
                 Spot::Words if !self.just_confirmed() => self.start_typing(),
                 Spot::Words => {}
@@ -1658,7 +1672,7 @@ impl Ui {
                 self.render_rest(view, now);
                 return;
             }
-            self.render_notch(view, face);
+            self.render_notch(view, face, elapsed);
             let notch = self.home();
             self.render_lines(notch);
         } else {
@@ -1675,21 +1689,31 @@ impl Ui {
         self.stage.hide(Piece::Bar);
         self.stage.hide(Piece::Character);
         self.notch_drawn = None;
+        self.shell = None;
         self.drawn_bar = None;
         self.drawn_face = None;
         self.lines_drawn.clear();
     }
 
-    /// The notch: the bar with the small face in it, at the top of the screen.
-    /// Only the face is drawn again while the words stay the same.
-    fn render_notch(&mut self, view: &View, face: Face) {
+    /// The notch at the top of the screen: a thin line while there is nothing
+    /// to say, and the bar with the small face in it when there is, or when
+    /// the mouse comes. It grows and shrinks from one to the other.
+    fn render_notch(&mut self, view: &View, face: Face, elapsed: f32) {
         let s = self.scale;
+        let now = self.system.now();
+        if self.hover || view.words.is_some() || view.mood != Mood::Idle || self.down.is_some() {
+            self.awake = Some(now);
+        }
+        let rests = self
+            .awake
+            .is_none_or(|awake| now.saturating_sub(awake) >= REST);
         let bar = view
             .words
             .as_ref()
             .map(|words| (words.clone(), self.bar(words)));
         let place = match &bar {
             Some((_, place)) => place.clone(),
+            None if rests => layout::resting(self.real_notch, self.free, s),
             None => self.notch_place(None, 0.0, false, None),
         };
         let same = self
@@ -1697,16 +1721,6 @@ impl Ui {
             .as_ref()
             .is_some_and(|(drawn, _)| *drawn == place);
         if bar != self.drawn_bar || !same {
-            // An answer slides down out of the notch.
-            let answer = |words: Option<&Words>| {
-                words.is_some_and(|w| matches!(w.kind, Kind::Reply | Kind::Message | Kind::Full(_)))
-            };
-            if answer(bar.as_ref().map(|(w, _)| w))
-                && !answer(self.drawn_bar.as_ref().map(|(w, _)| w))
-                && self.system.animations()
-            {
-                self.slide = Some(self.system.now());
-            }
             let empty = Words {
                 kind: Kind::Message,
                 mood: view.mood,
@@ -1723,25 +1737,92 @@ impl Ui {
             self.drawn_bar = bar;
             self.drawn_face = None;
         }
-        let mut at = (place.area.x, place.area.y);
-        if let Some(start) = self.slide {
-            let done = self.system.now().saturating_sub(start).as_secs_f32() / SLIDE.as_secs_f32();
-            if done >= 1.0 {
-                self.slide = None;
-            } else {
-                let eased = 1.0 - (1.0 - done).powi(3);
-                at.1 -= ((1.0 - eased) * place.area.height as f32) as i32;
+        // One step on the way to its size.
+        let area = place.area;
+        let goal = [area.x, area.y, area.width, area.height].map(|side| side as f32);
+        let line = if rests { 1.0 } else { 0.0 };
+        let step = 1.0 - (-elapsed / MORPH).exp();
+        let near = |from: f32, to: f32, close: f32| {
+            let next = from + (to - from) * step;
+            if (next - to).abs() < close { to } else { next }
+        };
+        // At rest the face waits in the middle of the line.
+        let at = place.face.unwrap_or(Rect {
+            x: area.x + area.width / 2,
+            y: area.y,
+            width: 0,
+            height: 0,
+        });
+        let face_goal = [
+            at.x as f32 + at.width as f32 / 2.0,
+            at.y as f32 + at.height as f32 / 2.0,
+            at.width.min(at.height) as f32,
+        ];
+        let (shell, rest) = match self.shell {
+            Some((mut shell, rest)) if self.system.animations() => {
+                for (side, goal) in shell.iter_mut().zip(goal) {
+                    *side = near(*side, goal, 0.8);
+                }
+                for (side, goal) in self.small_face.iter_mut().zip(face_goal) {
+                    *side = near(*side, goal, 0.8);
+                }
+                (shell, near(rest, line, 0.02))
             }
-        }
-        let key = (face, view.mood, at, false);
-        if self.drawn_face.as_ref() != Some(&key)
-            && let Some((place, base)) = &self.notch_drawn
+            _ => {
+                self.small_face = face_goal;
+                (goal, line)
+            }
+        };
+        self.shell = Some((shell, rest));
+        let [x, y, width, height] = shell.map(|side| side.round() as i32);
+        let drawn = ([x, y, width, height], (rest * 255.0) as u8);
+        // At rest nothing moves, so nothing is drawn again.
+        let key = (face, view.mood, (x, y), false);
+        if self.drawn_shell == Some(drawn)
+            && (rest >= 1.0 || self.drawn_face.as_ref() == Some(&key))
+            && self.drawn_face.is_some()
         {
+            return;
+        }
+        let Some((place, base)) = &self.notch_drawn else {
+            return;
+        };
+        let pixels = if shell != goal || rest > 0.0 || self.small_face != face_goal {
+            // What it becomes slides down in it.
+            let at = (area.x - x, (height - area.height).min(0));
+            let [middle, down, side] = self.small_face;
+            let corner = |at: f32| (at - side / 2.0).round() as i32;
+            let mut moving = place.clone();
+            moving.area = Rect {
+                x,
+                y,
+                width,
+                height,
+            };
+            moving.face = (side >= 4.0).then(|| Rect {
+                x: corner(middle),
+                y: corner(down),
+                width: side as i32,
+                height: side as i32,
+            });
+            let size = (width, height);
+            let draw_face = |pixels: &mut Pixmap| {
+                draw::notch_face(pixels, &moving, view.mood, face, s);
+            };
+            let ear = place.ear as f32;
+            let seen = (rest, draw::words_seen(area.width - width, s));
+            match draw::between(base, at, size, ear, seen, s, draw_face) {
+                Some(pixels) => pixels,
+                None => return,
+            }
+        } else {
             let mut pixels = base.clone();
             draw::notch_face(&mut pixels, place, view.mood, face, s);
-            self.stage.show(Piece::Bar, at, &draw::picture(pixels));
-            self.drawn_face = Some(key);
-        }
+            pixels
+        };
+        self.stage.show(Piece::Bar, (x, y), &draw::picture(pixels));
+        self.drawn_shell = Some(drawn);
+        self.drawn_face = Some(key);
     }
 
     /// The timers under the notch, counting down, in the cloud's own window,

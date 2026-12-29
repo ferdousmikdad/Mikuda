@@ -50,6 +50,15 @@ pub const NOTCH_GAP: f32 = 8.0;
 /// The soft curve at each side where the notch meets the screen's top edge.
 const NOTCH_EAR: f32 = 10.0;
 
+/// The notch with nothing to say is a thin line, this big and this far from
+/// the edge it hangs on.
+const THREAD: (f32, f32) = (96.0, 5.0);
+const THREAD_DOWN: f32 = 4.0;
+/// Where the mouse wakes it: a little more than the line.
+const THREAD_ROOM: (f32, f32) = (150.0, 14.0);
+/// Writing in the notch begins this wide, and grows with the words.
+const NOTCH_TYPING: f32 = 200.0;
+
 /// The small box beside a target or our cursor.
 pub const PILL: f32 = 34.0;
 /// Room round it for its shadow.
@@ -225,6 +234,49 @@ pub fn notch(
     })
 }
 
+/// The notch at rest: the room round its line, where the mouse wakes it.
+/// Round a `real` notch the line is just below that.
+pub fn resting(real: Option<Rect>, free: Rect, scale: f32) -> Bar {
+    let (width, height) = (px(THREAD_ROOM.0, scale), px(THREAD_ROOM.1, scale));
+    let area = match real {
+        Some(real) => {
+            let width = width.max(real.width);
+            Rect {
+                x: real.x + (real.width - width) / 2,
+                y: real.y,
+                width,
+                height: real.height + height,
+            }
+        }
+        None => Rect {
+            x: free.x + (free.width - width) / 2,
+            y: free.y,
+            width,
+            height,
+        },
+    };
+    Bar {
+        area,
+        buttons: Vec::new(),
+        face: None,
+        words_from: None,
+        drop: 0,
+        ear: 0,
+    }
+}
+
+/// The line itself, in a picture of this size: at its lower edge, in the middle.
+pub fn line(size: (f32, f32), scale: f32) -> (f32, f32, f32, f32) {
+    let (width, height) = (THREAD.0 * scale, THREAD.1 * scale);
+    let below = THREAD_DOWN * scale;
+    (
+        (size.0 - width) / 2.0,
+        size.1 - below - height,
+        width,
+        height,
+    )
+}
+
 /// Leave room for the curves at both sides of what `body` makes.
 fn with_ears(
     free: Rect,
@@ -300,6 +352,14 @@ fn notch_body(
         scale,
         held,
     );
+    if kind == Kind::Typing {
+        // Small at first, not at once as wide as it can be.
+        let wide = (text.ceil() as i32 + face + px(38.0 + 2.0 * GAP, scale))
+            .clamp(px(NOTCH_TYPING, scale).min(bar.area.width), bar.area.width);
+        bar.area.x += (bar.area.width - wide) / 2;
+        bar.area.width = wide;
+        bar.buttons = buttons(kind, resume, bar.area, scale);
+    }
     bar.face = Some(Rect {
         x: bar.area.x + px(NOTCH_EDGE, scale),
         y: bar.area.y + (px(TALL, scale) - px(NOTCH_FACE, scale)) / 2,

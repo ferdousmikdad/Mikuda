@@ -693,6 +693,36 @@ fn the_notch_stays_at_the_top_and_its_stop_and_face_work() {
     let idle = rig.ui.home();
     assert_eq!(idle.y, free.y);
     assert!((idle.x + idle.width / 2 - (free.x + free.width / 2)).abs() <= 1);
+    // With nothing to say it is only a thin line, with no face.
+    assert!(rig.ui.notch_drawn.as_ref().unwrap().0.face.is_none());
+    assert!(idle.height <= 16);
+
+    // The mouse opens it, softly.
+    rig.desk.world().pointer = idle.middle();
+    rig.pass(ms(1));
+    rig.pass(ms(16));
+    let line = idle;
+    let idle = rig.ui.home();
+    assert!(rig.ui.notch_drawn.as_ref().unwrap().0.face.is_some());
+    let ([_, _, _, now], _) = rig.ui.shell.unwrap();
+    assert!(
+        now > line.height as f32 && now < idle.height as f32,
+        "{now}"
+    );
+    for _ in 0..60 {
+        rig.pass(ms(16));
+    }
+    assert_eq!(rig.ui.shell.unwrap().0[3], idle.height as f32);
+    // Away from it, it is a line again, but not at once.
+    rig.desk.world().pointer = (5, 600);
+    rig.pass(ms(100));
+    assert_eq!(rig.ui.home(), idle);
+    rig.pass(ms(100));
+    rig.pass(Duration::from_secs(1));
+    assert_eq!(rig.ui.home(), line);
+    rig.desk.world().pointer = line.middle();
+    rig.pass(ms(1));
+    rig.pass(ms(1));
 
     // Dragging the face moves nothing.
     let face = rig
@@ -714,9 +744,14 @@ fn the_notch_stays_at_the_top_and_its_stop_and_face_work() {
     assert_eq!(rig.guard.state(), State::Ready);
 
     // Clicking the face starts typing, in the notch.
+    rig.desk.world().pointer = face;
+    rig.pass(ms(1));
+    rig.pass(ms(1));
     rig.click_at(face, Whose::User);
     assert_eq!(rig.guard.state(), State::Typing);
     assert_eq!(rig.ui.home().y, free.y);
+    // It does not jump to something big.
+    assert!(rig.ui.home().width < (330.0 * rig.ui.scale) as i32);
     rig.send(Typed::Escape);
 
     // Work shows Stop in the notch, and it stops.
@@ -913,8 +948,11 @@ fn in_the_notch_a_long_answer_opens_in_full_and_a_full_screen_app_hides_it() {
         "kept while hovered"
     );
 
-    // Its words open the quick panel.
-    rig.click_at((full.x + full.width / 2, full.y + 10), Whose::User);
+    // Two clicks open the quick panel; one only writes.
+    let on = (full.x + full.width / 2, full.y + 10);
+    rig.click_at(on, Whose::User);
+    assert!(!rig.ui.take_quick());
+    rig.click_at(on, Whose::User);
     assert!(rig.ui.take_quick());
     assert_ne!(rig.guard.state(), State::Typing);
 

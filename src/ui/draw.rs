@@ -388,6 +388,11 @@ pub fn bar(
     Some(pixels)
 }
 
+/// How much of the notch's words is seen when it is `short` of its width.
+pub fn words_seen(short: i32, s: f32) -> f32 {
+    (1.0 - short.abs() as f32 / (36.0 * s)).max(0.0)
+}
+
 /// The notch: the bar in black, with a soft curve at each side where it meets
 /// the screen's top edge. Round a real notch it may hang below it, with black
 /// above.
@@ -414,19 +419,87 @@ fn notch(writer: Option<&mut Writer>, words: &Words, bar: &layout::Bar, s: f32) 
         let above = round(ear, 0.0, width - 2.0 * ear, bar.drop as f32, 0.0);
         fill(&mut pixels, above, NOTCH);
     }
-    if ear > 0.0 {
-        // A quarter of a circle cut out of each corner.
-        let k = ear * 0.552_284_8;
-        for (side, way) in [(0.0, 1.0), (width, -1.0)] {
-            let x = |from_side: f32| side + way * from_side;
-            let mut path = PathBuilder::new();
-            path.move_to(x(0.0), 0.0);
-            path.line_to(x(ear), 0.0);
-            path.line_to(x(ear), ear);
-            path.cubic_to(x(ear), ear - k, x(k), 0.0, x(0.0), 0.0);
-            path.close();
-            fill(&mut pixels, path.finish(), NOTCH);
+    ears(&mut pixels, ear, width);
+    Some(pixels)
+}
+
+/// The soft curve at each side: a quarter of a circle cut out of each corner.
+fn ears(pixels: &mut Pixmap, ear: f32, width: f32) {
+    if ear <= 0.0 {
+        return;
+    }
+    let k = ear * 0.552_284_8;
+    for (side, way) in [(0.0, 1.0), (width, -1.0)] {
+        let x = |from_side: f32| side + way * from_side;
+        let mut path = PathBuilder::new();
+        path.move_to(x(0.0), 0.0);
+        path.line_to(x(ear), 0.0);
+        path.line_to(x(ear), ear);
+        path.cubic_to(x(ear), ear - k, x(k), 0.0, x(0.0), 0.0);
+        path.close();
+        fill(pixels, path.finish(), NOTCH);
+    }
+}
+
+/// The notch on its way from one size to the next, `size` now. `base` is what
+/// it becomes, and `at` where that is in it. `face` draws the face on its own
+/// way. `rest` is how much of it is only a thin line: 1 for all of it. `words`
+/// is how much of its words is seen: they come when there is room for them.
+pub fn between(
+    base: &Pixmap,
+    at: (i32, i32),
+    size: (i32, i32),
+    ear: f32,
+    (rest, words): (f32, f32),
+    s: f32,
+    face: impl FnOnce(&mut Pixmap),
+) -> Option<Pixmap> {
+    let mut pixels = Pixmap::new(size.0.max(1) as u32, size.1.max(1) as u32)?;
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    if rest < 1.0 {
+        let ear = ear.min(h / 2.0);
+        let body = hanging(ear, 0.0, w - 2.0 * ear, h, 18.0 * s)?;
+        fill(&mut pixels, Some(body.clone()), NOTCH);
+        ears(&mut pixels, ear, w);
+        let mut mask = tiny_skia::Mask::new(pixels.width(), pixels.height())?;
+        mask.fill_path(&body, FillRule::Winding, true, Transform::identity());
+        pixels.draw_pixmap(
+            at.0,
+            at.1,
+            base.as_ref(),
+            &tiny_skia::PixmapPaint {
+                opacity: words,
+                ..Default::default()
+            },
+            Transform::identity(),
+            Some(&mask),
+        );
+        face(&mut pixels);
+        if rest > 0.0 {
+            // It fades with the line.
+            for byte in pixels.data_mut() {
+                *byte = (f32::from(*byte) * (1.0 - rest)) as u8;
+            }
         }
+    }
+    if rest > 0.0 {
+        let (x, y, width, height) = layout::line((w, h), s);
+        // Light with a dark edge: it is seen on any wallpaper.
+        let edge = 1.2 * s;
+        let dark = Color::rgba(0, 0, 0, (110.0 * rest) as u8);
+        let light = Color::rgba(236, 236, 236, (225.0 * rest) as u8);
+        fill(
+            &mut pixels,
+            round(
+                x - edge,
+                y - edge,
+                width + 2.0 * edge,
+                height + 2.0 * edge,
+                height / 2.0 + edge,
+            ),
+            dark,
+        );
+        fill(&mut pixels, round(x, y, width, height, height / 2.0), light);
     }
     Some(pixels)
 }

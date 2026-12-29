@@ -247,6 +247,91 @@ fn cell(writer: &mut Writer, mood: Mood, shade: (u8, u8, u8), s: f32) -> Option<
     Some(cell)
 }
 
+/// The notch from its thin line to the face, and on to writing, moment by
+/// moment, on a dark and a light screen.
+fn opening_sheet(writer: &mut Writer) -> Option<Pixmap> {
+    let s = 2.0;
+    let free = Rect {
+        x: 0,
+        y: 0,
+        width: (420.0 * s) as i32,
+        height: (56.0 * s) as i32,
+    };
+    let words = |kind| Words {
+        kind,
+        mood: Mood::Idle,
+        main: String::new(),
+        ring: 0,
+        typed: String::new(),
+        resume: false,
+        beat: 0,
+        song: None,
+    };
+    let wide = writer.width(super::wording::EMPTY_BOX, draw::BAR_WORDS * s, true);
+    let rest = layout::resting(None, free, s);
+    let open = layout::notch(None, 0.0, false, free, s, None);
+    let write = layout::notch(Some(Kind::Typing), wide, false, free, s, None);
+    let steps = [0.0, 0.3, 0.6, 0.85, 1.0];
+    let mut sheet = Pixmap::new(2 * free.width as u32, (10 * free.height) as u32)?;
+    for (column, back) in [(24, 26, 32), (226, 230, 238)].into_iter().enumerate() {
+        for row in 0..10 {
+            let (from, to, kind) = if row < 5 {
+                (&rest, &open, Kind::Message)
+            } else {
+                (&open, &write, Kind::Typing)
+            };
+            let step = steps[row % 5];
+            let line = if row < 5 { 1.0 - step } else { 0.0 };
+            let side = |a: i32, b: i32| (a as f32 + (b - a) as f32 * step).round() as i32;
+            let (x, width) = (
+                side(from.area.x, to.area.x),
+                side(from.area.width, to.area.width),
+            );
+            let height = side(from.area.height, to.area.height);
+            let base = draw::bar(Some(writer), &words(kind), to, s)?;
+            let middle = from.area.x + from.area.width / 2;
+            let (old, new) = (
+                from.face.unwrap_or(Rect {
+                    x: middle,
+                    y: 0,
+                    width: 0,
+                    height: 0,
+                }),
+                to.face?,
+            );
+            let mut moving = to.clone();
+            moving.area = Rect {
+                x,
+                y: 0,
+                width,
+                height,
+            };
+            moving.face = Some(Rect {
+                x: side(old.x, new.x),
+                y: side(old.y, new.y),
+                width: side(old.width, new.width),
+                height: side(old.height, new.height),
+            });
+            let at = (to.area.x - x, (height - to.area.height).min(0));
+            let now = draw::between(
+                &base,
+                at,
+                (width, height),
+                to.ear as f32,
+                (line, draw::words_seen(to.area.width - width, s)),
+                s,
+                |pixels| draw::notch_face(pixels, &moving, Mood::Idle, Face::default(), s),
+            )?;
+            let corner = (column as i32 * free.width, row as i32 * free.height);
+            let mut cell = Pixmap::new(free.width as u32, free.height as u32 - 4)?;
+            cell.fill(Color::from_rgba8(back.0, back.1, back.2, 255));
+            put(&mut cell, &now, (x, 0));
+            put(&mut sheet, &cell, corner);
+        }
+    }
+    Some(sheet)
+}
+
 /// The idle notch with two timers under it.
 fn lines_sheet(writer: &mut Writer) -> Option<Pixmap> {
     let s = 1.5;
@@ -694,6 +779,12 @@ pub fn pictures(system: &dyn System, folder: &str) -> Result<(), String> {
     println!("Wrote {}", file.display());
     let file = Path::new(folder).join("mikuda-lines.png");
     lines_sheet(&mut writer)
+        .ok_or_else(failed)?
+        .save_png(&file)
+        .map_err(|_| failed())?;
+    println!("Wrote {}", file.display());
+    let file = Path::new(folder).join("mikuda-notch-opens.png");
+    opening_sheet(&mut writer)
         .ok_or_else(failed)?
         .save_png(&file)
         .map_err(|_| failed())?;

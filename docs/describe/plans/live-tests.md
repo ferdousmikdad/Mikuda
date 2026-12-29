@@ -641,3 +641,12 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 466 | "Run it again", for real: name, work, a job in 3 minutes, to the end, Finish | The chat greets you by name; the job is in My day and Mikuda tells you at its time; Settings, Privacy shows what you want help with | ⬜ |
 | 467 | On the Talk screen say "hello" | "Hi, (your name)! I hear you well." | ⬜ |
 | 468 | The same in Bangla | Every word is Bangla | ⬜ |
+
+**The notch at rest (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 469 | Notch style, and take the mouse away | Only a thin line with round ends stays at the top; it is seen on a dark and on a light wallpaper | ⬜ |
+| 470 | Move the mouse onto the line, and away | It opens softly to the notch with Mikuda's face, and becomes the line again | ⬜ |
+| 471 | Click it once, write a few words | The face glides to the left, the words come in; it is only as wide as it must be | ⬜ |
+| 472 | On a Mac with a real notch: the same | The line is just under the real notch and is seen | ⬜ |
