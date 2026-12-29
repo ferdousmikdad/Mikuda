@@ -190,7 +190,7 @@ impl<'a> Google<'a> {
         let reply = self.wire.send(&ask.signed(&self.token))?;
         match reply.status {
             200..=299 => Ok(reply),
-            401 => Err("Google signed you out. Connect it again in Settings, Connections.".into()),
+            401 => Err("Google signed you out. Connect it again in Settings, Apps.".into()),
             403 => Err("Google does not allow this. Is that API turned on in your project?".into()),
             404 => Err("Google does not find that.".into()),
             429 => Err("Google asks for a pause. Try again in a few minutes.".into()),

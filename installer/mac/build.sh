@@ -11,6 +11,15 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 
+# The names of Mikuda's own Google project, when there is one: the file Google
+# gives for a Desktop client, as installer/google.json. It is never committed.
+if [ -f installer/google.json ]; then
+  MIKUDA_GOOGLE_CLIENT=$(plutil -extract installed.client_id raw -o - installer/google.json)
+  MIKUDA_GOOGLE_SECRET=$(plutil -extract installed.client_secret raw -o - installer/google.json)
+  export MIKUDA_GOOGLE_CLIENT MIKUDA_GOOGLE_SECRET
+  echo "With Mikuda's own Google project."
+fi
+
 # One program for both Apple chips and Intel.
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo build --release --target aarch64-apple-darwin

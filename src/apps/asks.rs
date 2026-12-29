@@ -2,6 +2,7 @@
 //! says what was asked: whether an app is connected, who is meant and what
 //! may be done is decided after this.
 
+use super::list::App;
 use crate::{
     instant::bangla,
     life::when::{self, Words, is},
@@ -58,7 +59,7 @@ pub enum Ask {
         about: String,
     },
     NoAnswer,
-    /// Something in Notion, Linear or GitHub.
+    /// Something in a work app, like Notion or Linear.
     Work {
         app: &'static str,
     },
@@ -435,11 +436,58 @@ fn work(plain: &[&str]) -> Option<Ask> {
         .find_map(|(at, word)| {
             // "Linear" is also a usual word: only "in Linear" and the like.
             let before = at.checked_sub(1).map(|at| plain[at]);
-            let named = *word != "linear"
-                || matches!(before, Some("in" | "on" | "to" | "from" | "my" | "into"));
+            let named = *word != "linear" || before.is_some_and(|word| BEFORE.contains(&word));
             app(word).filter(|_| named)
         })
         .map(|app| Ask::Work { app })
+}
+
+/// Words before the name of an app: "in Canva", "my Todoist".
+const BEFORE: [&str; 9] = [
+    "in", "on", "to", "from", "my", "into", "with", "inside", "at",
+];
+
+/// The connected app a request names: "find the spring plan in ClickUp". Only
+/// those that are connected: else these are usual words.
+pub fn in_an_app(request: &str, connected: &[&'static App]) -> Option<Ask> {
+    let words = Words::new(request);
+    let plain = words.as_strs();
+    // To open it, or a site of that name, stays what it was.
+    let opens = |word: &&str| matches!(*word, "open" | "close" | "start" | "go" | "quit");
+    let first = plain.iter().find(|word| {
+        !matches!(
+            **word,
+            "mikuda" | "please" | "hey" | "can" | "could" | "you"
+        )
+    });
+    if plain.len() < 3 || first.is_none_or(opens) {
+        return None;
+    }
+    let bengali = bangla::is_bangla(request);
+    let named = |app: &App| {
+        let title = app.title.to_lowercase();
+        let mut names: Vec<Vec<&str>> = vec![title.split(' ').collect()];
+        names.extend(app.said.iter().map(|name| name.split(' ').collect()));
+        names.iter().any(|name| {
+            (0..plain.len()).any(|at| {
+                let last = name.len() - 1;
+                let here = plain.get(at..=at + last).is_some_and(|part| {
+                    // "Linear-এ" is one word there.
+                    let end = if bengali {
+                        part[last].starts_with(name[last])
+                    } else {
+                        part[last] == name[last]
+                    };
+                    end && part[..last] == name[..last]
+                });
+                let before = at.checked_sub(1).map(|at| plain[at]);
+                // In Bangla the small word comes after: "ক্যানভাতে".
+                here && (bengali || before.is_some_and(|word| BEFORE.contains(&word)))
+            })
+        })
+    };
+    let app = connected.iter().find(|app| named(app))?;
+    Some(Ask::Work { app: app.id })
 }
 
 /// Which way was said, and where the words for it are.
@@ -975,5 +1023,34 @@ mod tests {
             ask("add a row with 20 eggs to my sheet with zapier"),
             Some(Ask::Work { app: "zapier" })
         );
+    }
+
+    #[test]
+    fn a_connected_app_is_found_by_its_name_and_a_usual_word_is_not() {
+        let apps: Vec<&'static App> = ["todoist", "monday", "close", "atlassian", "canva"]
+            .iter()
+            .map(|id| super::super::APPS.iter().find(|app| app.id == *id).unwrap())
+            .collect();
+        for (said, app) in [
+            ("add milk to my list in Todoist", "todoist"),
+            ("what is new in Jira?", "atlassian"),
+            ("find the spring board in monday.com", "monday"),
+            ("which deals are open in Close", "close"),
+            ("find my logo in canva", "canva"),
+            ("আমার Todoist-এ নতুন কী আছে", "todoist"),
+        ] {
+            assert_eq!(in_an_app(said, &apps), Some(Ask::Work { app }), "{said}");
+        }
+        for said in [
+            "remind me on monday to call Rafi",
+            "add a meeting on Monday at 10",
+            "stay close to the plan",
+            "open canva",
+            "close my canva tab in chrome",
+            "what is canva",
+            "find it in notion",
+        ] {
+            assert_eq!(in_an_app(said, &apps), None, "{said}");
+        }
     }
 }

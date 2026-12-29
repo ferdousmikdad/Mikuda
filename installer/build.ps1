@@ -8,6 +8,12 @@ if (-not $nsis) { throw 'NSIS is not installed. Get it from https://nsis.sourcef
 
 Push-Location $root
 try {
+    # The names of Mikuda's own Google project, when there is one. Never committed.
+    if (Test-Path installer\google.json) {
+        $google = (Get-Content installer\google.json -Raw | ConvertFrom-Json).installed
+        $env:MIKUDA_GOOGLE_CLIENT = $google.client_id
+        $env:MIKUDA_GOOGLE_SECRET = $google.client_secret
+    }
     cargo build --release
     if ($LASTEXITCODE) { throw 'The build failed.' }
     foreach ($file in 'mikuda.exe', 'WebView2Loader.dll') {

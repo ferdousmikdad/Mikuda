@@ -1,6 +1,6 @@
-/* Connections, the people book, and what waits to be sent. */
+/* The apps, the people book, and what waits to be sent. */
 const appsPage = (() => {
-  let got = null, poll = null, open = "", asked = null;
+  let got = null, poll = null, open = "", asked = null, wait = "", seen = "", only = "", find = null;
   const quiet = (text) => el("p", "quiet small", text);
   const act = async (what, body) => {
     const said = await change(what, typeof body === "string" || !body ? body : JSON.stringify(body));
@@ -24,48 +24,165 @@ const appsPage = (() => {
     return row;
   }
 
+  const known = (id) => {
+    if (id !== "google") { return got.apps.find((app) => app.id === id); }
+    const all = got.apps.filter((app) => app.sign === "google");
+    return { id, title: "Google", reads: "Gmail, Calendar and Drive with one sign-in.", sign: "google", on: all.some((app) => app.on),
+      signing: all.some((app) => app.signing), problem: (all.find((app) => app.problem) || {}).problem };
+  };
+  const words = (app) => (app.title + " " + app.reads + " " + app.group + " " + app.id).toLowerCase();
+  /* What to say first, once it is connected. */
+  function first(app) {
+    if (document.documentElement.lang === "bn") { return { google: "আমার মেইল দেখো", gmail: "আমার মেইল দেখো", calendar: "আজ ক্যালেন্ডারে কী আছে", drive: "ড্রাইভে লোগো খুঁজে দাও" }[app.id] || "আমার " + app.title + "-এ নতুন কী আছে"; }
+    return { google: "check my mail", gmail: "check my mail", calendar: "what is on my calendar today", drive: "find the price list in my drive" }[app.id] || "what is new in my " + app.title;
+  }
+  function tile(app) { return el("span", "apptile", [...app.title][0].toUpperCase()); }
+
+  async function connect(app) {
+    wait = app.id;
+    if (await act("app-connect", { id: app.id, change: false }) == null) { wait = ""; }
+    waitFor();
+  }
   function appCard(app) {
-    const card = el("div", "card");
-    const head = el("div", "switch");
-    const words = el("span", "grow");
-    words.append(el("b", null, app.title), el("br"), el("span", "quiet small", app.reads));
+    const card = el("div", "appcard" + (app.on ? " on" : ""));
+    const said = el("span", "grow");
+    said.append(el("b", app.sign === "own" ? "mine" : null, app.title), el("span", "quiet small", app.reads));
     const right = el("div", "row");
-    if (app.signing) {
-      right.append(el("span", "quiet small", "Waiting for your browser"), stopButton(() => act("app-stop")));
+    if (app.free) {
+      right.append(el("span", "quiet small", "Ready"));
+    } else if (app.signing) {
+      right.append(smallButton("Waiting…", () => { wait = app.id; waitFor(); }));
     } else if (app.on) {
-      right.append(stateMark("ok", "Connected"), sureButton("Disconnect", () => act("app-off", app.id)));
-    } else if (app.sign === "browser" || (app.sign === "google" && got.google)) {
-      right.append(smallButton("Connect", () => act("app-connect", { id: app.id, change: false }), "main"));
-    } else if (app.sign === "key") {
+      right.append(stateMark("ok", "Connected"));
+    } else if (app.sign === "browser" || app.sign === "own" || (app.sign === "google" && got.google)) {
+      right.append(smallButton("Connect", () => connect(app), app.sign === "google" && app.id !== "google" ? "" : "main"));
+    } else if (app.sign === "google") {
+      right.append(smallButton("Set up", () => { only = "Google"; find.value = ""; open = "google"; draw(); }));
+    } else {
       right.append(smallButton("Use a key", () => { open = open === app.id ? "" : app.id; draw(); }));
     }
-    head.append(words, right);
-    card.append(head);
+    card.append(tile(app), said, right);
     if (app.problem) { card.append(el("p", "state no", app.problem)); }
-    if (app.sign === "key" && !app.on && open === app.id) {
+    if (app.server) { card.append(el("p", "quiet small mine", app.server)); }
+    const keys = app.sign === "key" || app.sign === "own";
+    if (keys && !app.on && open === app.id) {
       const steps = quiet("Make a key in the app, for reading only if you can, and paste it here. It is kept in the safe place of this computer.");
       const key = field("Paste the key", "", "password");
       if (app.id === "zapier") { steps.textContent = "At Zapier: add a server, choose Other, and choose to pick the actions yourself. Add only the actions you want. In its Settings, make an API token and paste it here. It is kept in the safe place of this computer."; }
-      card.append(steps, smallButton("Open the page for it", () => act("app-help", app.id)), form([key], "Save", (value) => { key.value = ""; act("app-key", { id: app.id, key: value, change: false }); }));
+      card.append(steps);
+      if (app.help) { card.append(smallButton("Open the page for it", () => act("app-help", app.id))); }
+      card.append(form([key], "Save", async (value) => { key.value = ""; wait = app.id; if (await act("app-key", { id: app.id, key: value, change: false }) == null) { wait = ""; } waitFor(); }));
     }
-    if (app.on) { card.append(switchRow("May also make changes", app.changes, app.change, app.signing, (on) => act("app-change", { id: app.id, on }))); }
+    if (app.sign === "own" && !app.on && !app.signing) {
+      const row = el("div", "row more");
+      row.append(smallButton(open === app.id ? "Close" : "Use a key", () => { open = open === app.id ? "" : app.id; draw(); }), sureButton("Remove", () => act("app-drop", app.id)));
+      card.append(row);
+    }
+    if (app.on) {
+      const more = el("div", "more");
+      if (app.looks) { more.append(quiet(app.changes)); }
+      else { more.append(switchRow("May also make changes", app.changes, app.change, app.signing, (on) => { if (on) { wait = app.id; } act("app-change", { id: app.id, on }).then(waitFor); })); }
+      const row = el("div", "row");
+      row.append(sureButton("Disconnect", () => act("app-off", app.id)));
+      if (app.sign === "own") { row.append(sureButton("Remove", () => act("app-drop", app.id))); }
+      more.append(row);
+      card.append(more);
+    }
     return card;
   }
 
-  function google(box) {
-    if (got.google || !got.apps.some((app) => app.sign === "google")) { return; }
+  /* The window that waits for the browser, and says how it ended. */
+  function waitFor() {
+    const box = $("appwait"), app = wait && got && known(wait);
+    if (!app) { wait = ""; box.classList.remove("shown"); return; }
+    const sheet = box.querySelector(".sheet");
+    const shut = () => { wait = ""; waitFor(); };
+    sheet.replaceChildren(tile(app), el("h2", app.sign === "own" ? "mine" : null, app.title));
+    const row = el("div", "row");
+    if (app.signing) {
+      sheet.append(el("p", "waits", "Waiting for your browser"), quiet("Sign in on the page that opened, then come back here. I never see your password."));
+      const link = field("Its page", got.page || "");
+      link.readOnly = true;
+      const copy = smallButton("Copy the link", () => { link.select(); document.execCommand("copy"); copy.textContent = "Copied"; });
+      copy.disabled = !got.page;
+      sheet.append(link);
+      row.append(copy, smallButton("Open it again", () => act("app-again")), smallButton("Cancel", () => { wait = ""; act("app-stop").then(waitFor); }));
+    } else if (app.on && !app.problem) {
+      const say = first(app);
+      sheet.append(stateMark("ok", "Connected"), quiet("Now you can say:"), el("p", "trysay", "“" + say + "”"));
+      row.append(smallButton("Put it in the message box", () => { shut(); closeSettings(); go("chats"); $("text").value = say; $("text").dispatchEvent(new Event("input")); $("text").focus(); }, "main"), smallButton("Close", shut));
+    } else {
+      sheet.append(stateMark("no", "Not connected"), quiet(app.problem || "Nothing was changed."));
+      if (app.sign !== "key") { row.append(smallButton("Try again", () => connect(app), "main")); }
+      row.append(smallButton("Close", shut));
+    }
+    sheet.append(row);
+    if (!box.classList.contains("shown")) { box.classList.add("shown"); const main = row.querySelector("button"); if (main) { main.focus(); } }
+  }
+
+  function chips() {
+    const row = el("div", "chips");
+    const on = got.apps.some((app) => app.on);
+    for (const name of ["", ...(on ? ["Connected"] : []), ...got.groups]) {
+      const chip = smallButton(name || "All", () => { only = name; draw(); });
+      chip.setAttribute("aria-pressed", only === name ? "true" : "false");
+      row.append(chip);
+    }
+    return row;
+  }
+  function apps(box) {
+    const looks = find.value.trim().toLowerCase();
+    const fits = (app) => (!looks || words(app).includes(looks) || (app.on && "connected".includes(looks)));
+    const section = (title, all) => {
+      if (!all.length) { return; }
+      const grid = el("div", "appgrid");
+      grid.append(...all.map(appCard));
+      box.append(el("h3", null, title), grid);
+    };
+    const shown = got.apps.filter(fits), own = shown.filter((app) => app.sign === "own");
+    if (!only || only === "Connected") { section("Connected", shown.filter((app) => app.on)); }
+    if (only === "Connected") { return; }
+    for (const group of got.groups) {
+      if (only && only !== group) { continue; }
+      const some = shown.filter((app) => app.group === group && !app.on);
+      section(group, some);
+      if (group === "Google" && got.google && some.length) { box.lastElementChild.prepend(appCard({ ...known("google"), on: false, problem: null })); }
+      if (group === "Google" && !looks && (only === group || open === "google")) { google(box); }
+    }
+    if (!only || only === "Other apps") {
+      section("Your own apps", own.filter((app) => !app.on));
+      if (!looks) { add(box); }
+    }
+    if (looks && !shown.length) {
+      box.append(quiet("No app of that name here. Zapier reaches many more, or add it below by its address."));
+      add(box);
+    }
+  }
+  function add(box) {
     const card = el("div", "card");
-    card.append(el("p", null, "Google wants a small project of your own for Gmail, Calendar and Drive. It is free and you make it once:"));
-    const list = el("ol", "learned");
-    for (const step of ["Open console.cloud.google.com and make a new project.",
-      "Turn on the Gmail API, the Google Calendar API and the Google Drive API.",
-      "In the consent screen choose External, and add your own address as a test user.",
-      "In Credentials make an OAuth client of the kind Desktop app.",
-      "Copy its two names here."]) { list.append(el("li", null, step)); }
+    card.append(el("p", null, "An app that is not in the list: add the address of its server for assistants (MCP). The app's own help pages name it. Mikuda looks there only when you ask, and every change waits for your yes."),
+      form([field("Its name"), field("https://…")], "Add", async (title, server) => { if (await act("app-add", { title, server }) != null) { find.value = ""; only = ""; draw(); } }),
+      quiet("Add only a server you trust: it sees what you ask it."));
+    box.append(el("h3", null, "Add your own"), card);
+  }
+
+  /* The user's own Google project, once: each step opens its page. */
+  function google(box) {
+    const card = el("div", "card");
+    card.append(el("p", null, "Google opens mail and files only to a project it knows. Make a small one of your own: free, once, about five clicks. After that all of Google is one sign-in."));
+    [["Make a project. Any name is fine.", "project"],
+      ["Turn on Gmail, Calendar and Drive: press Next, then Enable.", "services"],
+      ["Name it Mikuda, and choose External.", "name"],
+      ["Press Publish app. Without it Google asks you to sign in again every 7 days.", "audience"],
+      ["Make a client of the kind Desktop app, and copy its two names here. You can also paste the whole file it gives into the first box.", "client"]].forEach(([text, page], at) => {
+      const row = el("div", "switch");
+      row.append(el("span", "stepnumber", String(at + 1)), el("span", "grow", text), smallButton("Open", () => act("app-google-page", page)));
+      card.append(row);
+    });
     const secret = field("Client secret", "", "password");
-    card.append(list, form([field("Client ID"), secret], "Save", (client, value) => { secret.value = ""; act("app-google", { client, secret: value }); }),
-      quiet("While the project is in testing, Google asks you to sign in again every 7 days."));
-    box.append(el("h3", null, "First, for Google"), card);
+    card.append(form([field("Client ID"), secret], "Save", async (client, value) => { secret.value = ""; if (await act("app-google", { client, secret: value }) != null) { open = ""; only = ""; draw(); } }),
+      quiet("At the sign-in Google says that it has not checked this app. It is your own project: choose Advanced, then go on."));
+    box.append(card);
   }
 
   function powers(box) {
@@ -119,18 +236,27 @@ const appsPage = (() => {
   function draw() {
     const box = $("setapps");
     if (!got) { return; }
-    box.replaceChildren();
-    const about = el("div", "card");
-    about.append(el("p", null, "Mikuda can read your apps when you ask, and change things only where you allow it. Each key stays on this computer. Mail, calendar and files are never given to DeepSeek."));
-    if (got.private) { about.append(el("p", "state no", "Private mode is on: no app is used.")); }
-    box.append(about);
-    google(box);
-    box.append(el("h3", null, "Apps"));
-    for (const app of got.apps) { box.append(appCard(app)); }
-    const more = el("div", "card");
-    more.append(switchRow("Follow-ups", "Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in My day.", got.follow, !got.apps.some((app) => app.id === "gmail" && app.on), (on) => act("app-follow", on ? "on" : "off")));
-    box.append(el("h3", null, "Mail"), more);
-    powers(box);
+    if (!find) {
+      // It stays while the rest is drawn again, so typing goes on.
+      const label = el("label", "search appfind");
+      find = field("Search apps");
+      find.type = "search";
+      find.addEventListener("input", draw);
+      find.addEventListener("keydown", (event) => event.stopPropagation());
+      label.append(icon("M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM20 20l-4.2-4.2"), find);
+      box.append(label, el("div", "stack"));
+    }
+    const list = box.lastElementChild;
+    list.replaceChildren(chips());
+    if (got.private) { list.append(el("p", "state no", "Private mode is on: no app is used.")); }
+    apps(list);
+    if (!only && !find.value.trim()) {
+      const more = el("div", "card");
+      more.append(switchRow("Follow-ups", "Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in My day.", got.follow, !got.apps.some((app) => app.id === "gmail" && app.on), (on) => act("app-follow", on ? "on" : "off")));
+      list.append(el("h3", null, "Mail"), more);
+      powers(list);
+      list.append(quiet("Mikuda can read your apps when you ask, and change things only where you allow it. Each key stays on this computer. Mail, calendar and files are never given to DeepSeek."));
+    }
     people();
     $("setsecond").replaceChildren(switchRow("A second look", "Another AI answer checks posts, mails, plans and shared work before you see them. It costs a second answer.", got.second, false, (on) => act("app-second", on ? "on" : "off")));
   }
@@ -178,7 +304,9 @@ const appsPage = (() => {
     const fresh = await get("apps");
     if (!fresh) { return; }
     got = fresh;
-    draw();
+    const now = JSON.stringify(fresh);
+    // Drawn again only when something changed: the user may be typing.
+    if (now !== seen || !find) { seen = now; draw(); if (wait) { waitFor(); } }
     clearTimeout(poll);
     if (got.apps.some((app) => app.signing)) { poll = setTimeout(load, 1500); }
   }
@@ -234,5 +362,8 @@ const appsPage = (() => {
     const out = fresh.out.filter((one) => one.state === "waits" || one.state === "failed").map((one) => sending(one, again));
     return [...out, ...fresh.parts.map((one) => partOf(one, again))];
   }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && wait) { event.stopImmediatePropagation(); const app = known(wait); wait = ""; if (app && app.signing) { act("app-stop").then(waitFor); } else { waitFor(); } }
+  }, true);
   return { load, waiting };
 })();

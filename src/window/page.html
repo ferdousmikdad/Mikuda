@@ -347,6 +347,36 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .stack .linkcode path { fill: #000; stroke: none; }
 .stack .linkcode path:first-child { fill: #fff; }
 .stack .keyrow, .stack .card > button { margin: 0 0 12px; }
+.appfind { position: sticky; top: -20px; z-index: 2; }
+.appfind { background: var(--panel); }
+.appfind input { flex: 1; border: 0; background: transparent; padding: 8px 0; }
+.appfind input:focus-visible { outline: none; }
+.stepnumber { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--mine); font-size: 12px; font-weight: 600; }
+.switch > .grow { flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font-size: 12px; padding: 5px 12px; border-radius: 999px; }
+.chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--onink); }
+.appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
+.appcard { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 12px 14px; }
+.appcard:hover { border-color: var(--quiet); }
+.appcard .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.appcard .grow b { font-weight: 600; }
+.appcard > .row button { font-size: 12px; padding: 5px 12px; white-space: nowrap; }
+.appcard > p, .appcard > .more, .appcard > .keyrow { flex-basis: 100%; overflow-wrap: anywhere; white-space: normal; margin: 0; }
+.appcard > .more { border-top: 1px solid var(--line); padding-top: 4px; }
+.appcard > .row.more { padding-top: 10px; }
+.apptile { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--mine); color: var(--words); font-weight: 700; }
+#appwait { z-index: 11; }
+#appwait .sheet { background: var(--card); width: min(400px, 92vw); padding: 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; animation: rise var(--move) ease-out; }
+#appwait .apptile { width: 56px; height: 56px; border-radius: 16px; font-size: 24px; }
+#appwait h2 { margin: 0; font-size: 18px; }
+#appwait p { margin: 0; }
+#appwait input { width: 100%; font-size: 12px; color: var(--quiet); }
+#appwait .row { flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+#appwait .waits::after { content: ""; display: block; width: 120px; height: 3px; margin: 12px auto 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--blue), transparent) 0 0 / 60px 3px no-repeat var(--mine); animation: seek 1.4s ease-in-out infinite alternate; }
+#appwait .trysay { font-size: 15px; font-weight: 600; }
+@keyframes seek { to { background-position: 60px 0; } }
+@media (prefers-reduced-motion: reduce) { #appwait .waits::after { animation: none; } }
 .item textarea { width: 100%; resize: vertical; font-size: 13px; margin-top: 6px; }
 .part h2 { font-size: 18px; padding-right: 40px; }
 .card { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 4px 16px; }
@@ -506,6 +536,9 @@ body.quick .ways button svg { display: none; }
     </button>
     <button type="button" class="icon" data-place="screen" title="Screen" aria-label="Screen">
       <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>
+    </button>
+    <button type="button" class="icon" id="openapps" title="Apps" aria-label="Apps">
+      <svg viewBox="0 0 24 24"><path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/></svg>
     </button>
     <button type="button" class="icon" id="openskills" title="Skills" aria-label="Skills">
       <svg viewBox="0 0 24 24"><path d="M9.5 6.5a2.5 2.5 0 0 1 5 0H18a1.5 1.5 0 0 1 1.5 1.5v2.5a2.5 2.5 0 0 0 0 5v3A1.5 1.5 0 0 1 18 20h-3.5a2.5 2.5 0 0 0-5 0H6a1.5 1.5 0 0 1-1.5-1.5v-3a2.5 2.5 0 0 0 0-5V8A1.5 1.5 0 0 1 6 6.5z"/></svg>
@@ -695,7 +728,7 @@ body.quick .ways button svg { display: none; }
       <button type="button" data-part="brains"><svg viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z"/><path d="M8.5 12h7M12 8.5v7"/></svg>Brain</button>
       <button type="button" data-part="dependencies"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 16v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V16"/></svg>Dependencies</button>
       <h3>Your work</h3>
-      <button type="button" data-part="apps"><svg viewBox="0 0 24 24"><path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/></svg>Connections</button>
+      <button type="button" data-part="apps"><svg viewBox="0 0 24 24"><path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/></svg>Apps</button>
       <button type="button" data-part="cloud"><svg viewBox="0 0 24 24"><path d="M7 18.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.7-1.2A4.6 4.6 0 0 1 17 18.5z"/></svg>Phone and cloud</button>
       <button type="button" data-part="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17 14.2a5.5 5.5 0 0 1 3.5 4.8"/></svg>People</button>
       <button type="button" data-part="skills"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>Skills</button>
@@ -858,7 +891,7 @@ body.quick .ways button svg { display: none; }
       </section>
 
       <section class="part" id="part-apps">
-        <h2>Connections</h2>
+        <h2>Apps</h2>
         <div class="stack" id="setapps"></div>
       </section>
 
@@ -992,6 +1025,7 @@ body.quick .ways button svg { display: none; }
   </div>
 </div>
 
+<div id="appwait" class="veil" role="dialog" aria-label="Connecting an app" aria-modal="true"><div class="sheet"></div></div>
 <div id="palette" class="veil" role="dialog" aria-label="Search" aria-modal="true">
   <div class="sheet">
     <div class="palettetop"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="paletteinput" placeholder="Search tasks, saved steps and commands, or ask Mikuda" aria-label="Search everything" role="combobox" aria-expanded="true" aria-controls="commands" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
@@ -1089,7 +1123,7 @@ $("prompt").addEventListener("click", () => write($("prompt").textContent));
 $("nextprompt").addEventListener("click", () => { prompted += 1; showPrompt(); });
 showPrompt();
 $("viewall").addEventListener("click", () => go("past"));
-for (const [id, name] of [["linkchrome", "background"], ["openchrome", "background"], ["linkskills", "skills"], ["openskills", "skills"], ["linkmemory", "privacy"], ["privacylink", "privacy"]]) {
+for (const [id, name] of [["linkchrome", "background"], ["openchrome", "background"], ["linkskills", "skills"], ["openskills", "skills"], ["openapps", "apps"], ["linkmemory", "privacy"], ["privacylink", "privacy"]]) {
   $(id).addEventListener("click", () => openSettings(name));
 }
 $("linkdemo").addEventListener("click", async () => { if (await post("first-try")) { home(false); } });
@@ -2197,8 +2231,8 @@ function part(name) {
   if (name === "cloud") { setTimeout(cloudPage.load, 0); }
 }
 /* The bar on the left keeps what the user pinned; the rest is in its menu. */
-const RAIL = ["agents", "chats", "day", "past", "saved", "screen", "openskills", "openchrome"];
-let pinned = ["agents", "chats", "day", "past", "openskills"];
+const RAIL = ["agents", "chats", "day", "past", "saved", "screen", "openapps", "openskills", "openchrome"];
+let pinned = ["agents", "chats", "day", "past", "openapps", "openskills"];
 const railButton = (which) => document.querySelector('#rail [data-place=' + which + ']') || $(which);
 function drawRail() {
   for (const which of RAIL) {
@@ -3693,6 +3727,7 @@ const COMMANDS = [
   ["Go to Saved steps", () => go("saved")],
   ["Go to Screen", () => go("screen")],
   ["Open Settings", () => openSettings("general")],
+  ["Settings: Apps", () => openSettings("apps")],
   ["Settings: Voice", () => openSettings("voice")],
   ["Settings: Brain and keys", () => openSettings("brains")],
   ["Settings: Dependencies and local models", () => openSettings("dependencies")],

@@ -15,3 +15,6 @@ settings.toml
 
 # Left by the tests of the cloud program
 .wrangler/
+
+# The names of Mikuda's own Google project, for the installer
+/installer/google.json

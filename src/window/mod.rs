@@ -90,7 +90,7 @@ const PAGE: &str = include_str!("page.html");
 /// The first setup, in files of its own: put into the page.
 const GUIDE: &str = include_str!("guide.js");
 const GUIDE_LOOK: &str = include_str!("guide.css");
-/// Connections, People and what waits to be sent.
+/// Apps, People and what waits to be sent.
 const APPS: &str = include_str!("apps.js");
 /// The looks the page may have.
 /// The most Watch mode lines the window shows.
@@ -100,17 +100,18 @@ const THEMES: [&str; 3] = ["system", "light", "dark"];
 pub const THEME: &str = "dark";
 /// The places of the bar on the left, as the page names them, and those that
 /// are on it until the user pins others.
-const RAIL: [&str; 8] = [
+const RAIL: [&str; 9] = [
     "agents",
     "chats",
     "day",
     "past",
     "saved",
     "screen",
+    "openapps",
     "openskills",
     "openchrome",
 ];
-const RAIL_AT_FIRST: &str = "agents,chats,day,past,openskills";
+const RAIL_AT_FIRST: &str = "agents,chats,day,past,openapps,openskills";
 /// How Mikuda sits on the screen.
 const STYLES: [&str; 2] = ["floating", "notch"];
 const NOTCH_SCREENS: [&str; 2] = ["main", "mouse"];

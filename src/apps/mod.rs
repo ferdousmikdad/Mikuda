@@ -6,6 +6,7 @@ pub mod brief;
 pub mod files;
 pub mod follow;
 pub mod google;
+pub mod list;
 pub mod mail;
 pub mod mcp;
 pub mod outbox;
@@ -28,125 +29,46 @@ use crate::{
     settings,
     system::{Launch, System},
 };
+pub use list::{APPS, App, GROUPS, Sign};
 use sign::{Door, Keys, Waiting};
 use wire::Wire;
 
-/// How an app is signed in to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sign {
-    /// Its page in the browser, and nothing to make before.
-    Browser,
-    /// A key the user makes in the app and pastes once.
-    Key,
-    /// Google's page, with the user's own Google project.
-    Google,
-}
-
-#[derive(Debug)]
-pub struct App {
-    pub id: &'static str,
-    pub title: &'static str,
-    /// Its official server, when it has one.
-    pub server: &'static str,
-    pub sign: Sign,
-    /// Said before it is connected.
-    pub reads: &'static str,
-    pub changes: &'static str,
-    /// Google's words for what may be read, and what more when changing is on.
-    scopes: (&'static str, &'static str),
-    /// Where a key is made.
-    pub help: &'static str,
-}
-
-pub const APPS: [App; 7] = [
-    App {
-        id: "gmail",
-        title: "Gmail",
-        server: "",
-        sign: Sign::Google,
-        reads: "Read your mail and say what matters.",
-        changes: "Write drafts, and send what you say yes to.",
-        scopes: (
-            "https://www.googleapis.com/auth/gmail.readonly",
-            "https://www.googleapis.com/auth/gmail.compose",
-        ),
-        help: "",
-    },
-    App {
-        id: "calendar",
-        title: "Google Calendar",
-        server: "",
-        sign: Sign::Google,
-        reads: "See what is on your days.",
-        changes: "Add entries for you, with a reminder. No guests.",
-        scopes: (
-            "https://www.googleapis.com/auth/calendar.events.readonly",
-            "https://www.googleapis.com/auth/calendar.events",
-        ),
-        help: "",
-    },
-    App {
-        id: "drive",
-        title: "Google Drive and Docs",
-        server: "",
-        sign: Sign::Google,
-        reads: "Find your files and read your documents.",
-        changes: "Write new documents. It never changes or deletes yours.",
-        scopes: (
-            "https://www.googleapis.com/auth/drive.readonly",
-            "https://www.googleapis.com/auth/drive.file",
-        ),
-        help: "",
-    },
-    App {
-        id: "notion",
-        title: "Notion",
-        server: "https://mcp.notion.com/mcp",
-        sign: Sign::Browser,
-        reads: "Find and read your pages.",
-        changes: "Add pages and change them. Comments wait for your yes.",
-        scopes: ("", ""),
-        help: "",
-    },
-    App {
-        id: "linear",
-        title: "Linear",
-        server: "https://mcp.linear.app/mcp",
-        sign: Sign::Browser,
-        reads: "Find and read issues and projects.",
-        changes: "Prepare issues and comments. Each waits for your yes.",
-        scopes: ("", ""),
-        help: "",
-    },
-    App {
-        id: "github",
-        title: "GitHub",
-        server: "https://api.githubcopilot.com/mcp/",
-        sign: Sign::Key,
-        reads: "Find and read issues, pull requests and code.",
-        changes: "Prepare issues and comments. Each waits for your yes.",
-        scopes: ("", ""),
-        help: "https://github.com/settings/personal-access-tokens/new",
-    },
-    // For apps with no door of their own. The user picks each action there.
-    App {
-        id: "zapier",
-        title: "Zapier, for other apps",
-        server: "https://mcp.zapier.com/api/v1/connect",
-        sign: Sign::Key,
-        reads: "Look things up in the apps you picked at Zapier. What is asked and found goes through Zapier.",
-        changes: "Prepare what you ask in those apps. Each waits for your yes.",
-        scopes: ("", ""),
-        help: "https://mcp.zapier.com",
-    },
-];
-
-pub fn app(id: &str) -> Option<&'static App> {
-    APPS.iter().find(|one| one.id == id)
-}
+/// The list at one place in memory, for as long as Mikuda runs.
+static APPS_LIST: &[App] = &APPS;
 
 /// Google's own names for the user's project, both pasted once.
 const GOOGLE_CLIENT: &str = "google-client";
+/// One sign-in for all of Google.
+const GOOGLE: &str = "google";
+static ALL_OF_GOOGLE: App = App {
+    title: "Google",
+    ..list::google(GOOGLE, "Google", "", "", ("", ""))
+};
+
+/// The names of Mikuda's own Google project, put in when the installer is
+/// made (`installer/google.json`, which is never committed). Then nobody has
+/// to make a project. Google does not count these as secret in a program on
+/// the user's computer: a sign-in still needs the user's yes on its page.
+fn built_in() -> Option<(String, String)> {
+    let pair = (
+        option_env!("MIKUDA_GOOGLE_CLIENT")?,
+        option_env!("MIKUDA_GOOGLE_SECRET")?,
+    );
+    (!pair.0.is_empty() && !pair.1.is_empty()).then(|| (pair.0.into(), pair.1.into()))
+}
+
+/// The two names in the file Google gives, or in what the user pasted.
+fn two_names(client: &str, secret: &str) -> (String, String) {
+    let whole = [client, secret]
+        .iter()
+        .find_map(|text| serde_json::from_str::<Value>(text.trim()).ok());
+    let part = whole.as_ref().map(|all| &all["installed"]);
+    let text = |name: &str| Some(part?[name].as_str()?.trim().to_owned());
+    match (text("client_id"), text("client_secret")) {
+        (Some(client), Some(secret)) => (client, secret),
+        _ => (client.trim().into(), secret.trim().into()),
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Now {
@@ -162,6 +84,8 @@ pub enum Now {
 struct State {
     /// The app that signs in now, and why the last one failed.
     signing: Option<&'static str>,
+    /// Its page, for a browser that did not open.
+    page: Option<String>,
     problem: Option<(&'static str, String)>,
 }
 
@@ -196,6 +120,27 @@ impl Apps {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Every app there is: those of the list, then the user's own.
+    pub fn all(&self) -> Vec<&'static App> {
+        APPS_LIST.iter().chain(list::own(&*self.system)).collect()
+    }
+
+    pub fn app(&self, id: &str) -> Option<&'static App> {
+        self.all().into_iter().find(|one| one.id == id)
+    }
+
+    pub fn title(&self, id: &str) -> String {
+        self.app(id).map_or(id, |app| app.title).to_owned()
+    }
+
+    /// The connected apps a request may name.
+    pub fn with_a_server(&self) -> Vec<&'static App> {
+        let on = self.listed("apps");
+        let mut all = self.all();
+        all.retain(|app| !app.server.is_empty() && on.iter().any(|one| one == app.id));
+        all
+    }
+
     /// The apps that are connected, as the settings say: the safe store is
     /// not asked each time.
     fn listed(&self, which: &str) -> Vec<String> {
@@ -206,7 +151,8 @@ impl Apps {
 
     fn list(&self, which: &str, id: &str, on: bool) -> Result<(), String> {
         let mut all = self.listed(which);
-        all.retain(|one| one != id && app(one).is_some());
+        let known = self.all();
+        all.retain(|one| one != id && known.iter().any(|app| app.id == one));
         if on {
             all.push(id.into());
         }
@@ -223,14 +169,21 @@ impl Apps {
     }
 
     pub fn may_change(&self, id: &str) -> bool {
-        self.connected(id) && self.listed("apps_change").iter().any(|one| one == id)
+        self.connected(id)
+            && self.listed("apps_change").iter().any(|one| one == id)
+            && !self.app(id).is_some_and(|app| app.only_reads)
     }
 
     pub fn now(&self, id: &str) -> Now {
         let state = self.lock();
-        if state.signing.is_some_and(|one| one == id) {
+        let whole = |one: &str| one == GOOGLE && list::is_google(id);
+        if state.signing.is_some_and(|one| one == id || whole(one)) {
             Now::Signing
-        } else if let Some((_, why)) = state.problem.as_ref().filter(|one| one.0 == id) {
+        } else if let Some((_, why)) = state
+            .problem
+            .as_ref()
+            .filter(|one| one.0 == id || whole(one.0) && !self.connected(id))
+        {
             Now::Problem(why.clone())
         } else {
             drop(state);
@@ -244,7 +197,7 @@ impl Apps {
 
     /// The user's own Google project: its two names.
     pub fn keep_google(&self, client: &str, secret: &str) -> Result<(), String> {
-        let (client, secret) = (client.trim(), secret.trim());
+        let (client, secret) = &two_names(client, secret);
         let plain = |text: &str| {
             (8..300).contains(&text.len()) && text.chars().all(|c| c.is_ascii_graphic())
         };
@@ -256,6 +209,10 @@ impl Apps {
     }
 
     fn google(&self) -> Option<(String, String)> {
+        self.own_google().or_else(built_in)
+    }
+
+    fn own_google(&self) -> Option<(String, String)> {
         let both: Value = serde_json::from_str(&self.system.secret(GOOGLE_CLIENT)?).ok()?;
         let text = |name: &str| Some(both[name].as_str()?.to_owned());
         Some((text("client")?, text("secret")?))
@@ -268,7 +225,13 @@ impl Apps {
     /// Open the app's own page and wait for the user there, beside
     /// everything else. A real click began it.
     pub fn connect(self: &Arc<Self>, id: &str, change: bool) -> Result<(), String> {
-        let app = app(id).ok_or("I do not know that app.")?;
+        let app = if id == GOOGLE {
+            &ALL_OF_GOOGLE
+        } else {
+            self.app(id)
+                .filter(|app| !list::needs_nothing(app))
+                .ok_or("I do not know that app.")?
+        };
         if settings::private(&*self.system) {
             return Err(settings::PRIVATE.into());
         }
@@ -284,17 +247,24 @@ impl Apps {
                 return Err("Another sign-in waits in your browser.".into());
             }
             state.signing = Some(app.id);
+            state.page = None;
             state.problem = None;
         }
         self.stop.store(false, Ordering::Relaxed);
         let us = self.clone();
         thread::spawn(move || {
             let how = us.sign_in(app, change, &|page| {
-                us.system.open(&Launch::Website(page.to_owned()))
+                us.lock().page = Some(page.to_owned());
+                // With no browser the user can still copy the page's address.
+                let _ = us.system.open(&Launch::Website(page.to_owned()));
+                Ok(())
             });
             let mut state = us.lock();
             state.signing = None;
-            state.problem = how.err().map(|why| (app.id, why));
+            state.page = None;
+            // Who pressed Cancel knows why.
+            let stopped = us.stop.load(Ordering::Relaxed);
+            state.problem = how.err().filter(|_| !stopped).map(|why| (app.id, why));
         });
         Ok(())
     }
@@ -314,21 +284,81 @@ impl Apps {
                     token_url: "https://oauth2.googleapis.com/token".into(),
                     client,
                     client_secret,
-                    scopes: if change {
-                        format!("{} {}", app.scopes.0, app.scopes.1)
-                    } else {
-                        app.scopes.0.into()
-                    },
+                    scopes: self.google_scopes(app, change),
                     resource: String::new(),
                     extra: vec![("access_type", "offline"), ("prompt", "consent")],
+                    ..Door::default()
                 }
             }
-            _ => sign::find_door(&*self.wire, app.server, &waiting.back)?,
+            _ => sign::find_door(&*self.wire, app.server, &waiting.back, change)?,
         };
         open(&waiting.page(&door))?;
         let code = waiting.code(&self.stop)?;
         let keys = waiting.keys(&*self.wire, &door, &code, self.system.calendar())?;
+        if app.sign == Sign::Google {
+            return self.keep_all_of_google(app, &keys, change);
+        }
         self.keep(app, &keys, change)
+    }
+
+    /// The parts of Google a sign-in is for.
+    fn parts_of(app: &App) -> Vec<&'static App> {
+        let all = APPS_LIST.iter().filter(|one| one.sign == Sign::Google);
+        all.filter(|one| app.id == GOOGLE || app.id == one.id)
+            .collect()
+    }
+
+    /// What to ask Google for: reading, and changing only where the user
+    /// allowed it.
+    fn google_scopes(&self, app: &App, change: bool) -> String {
+        let mut all = Vec::new();
+        for part in Self::parts_of(app) {
+            all.push(part.scopes.0);
+            if change || self.may_change(part.id) {
+                all.push(part.scopes.1);
+            }
+        }
+        all.join(" ")
+    }
+
+    /// Each part is on only when the user left its box ticked at Google.
+    fn keep_all_of_google(&self, app: &App, keys: &Keys, change: bool) -> Result<(), String> {
+        let gave =
+            |scope: &str| keys.gave.is_empty() || keys.gave.split(' ').any(|one| one == scope);
+        let mut any = false;
+        for part in Self::parts_of(app) {
+            if !gave(part.scopes.0) {
+                continue;
+            }
+            any = true;
+            let changes = (change || self.may_change(part.id)) && gave(part.scopes.1);
+            self.keep(part, keys, changes)?;
+        }
+        if any {
+            Ok(())
+        } else {
+            Err("Google gave no permission. Sign in again, and tick the boxes there.".into())
+        }
+    }
+
+    /// The page of the sign-in that waits, once more in the browser.
+    pub fn open_again(&self) -> Result<(), String> {
+        let page = self.lock().page.clone();
+        let page = page.ok_or("No sign-in waits.")?;
+        self.system.open(&Launch::Website(page))
+    }
+
+    /// An app of the user's own, by its address. It is connected after this.
+    pub fn add_own(&self, title: &str, server: &str) -> Result<(), String> {
+        list::add_own(&*self.system, title, server).map(drop)
+    }
+
+    pub fn drop_own(&self, id: &str) -> Result<(), String> {
+        if self.lock().signing.is_some_and(|one| one == id) {
+            return Err("Its sign-in still waits in your browser.".into());
+        }
+        self.disconnect(id)?;
+        list::drop_own(&*self.system, id)
     }
 
     /// Kept, and only then on. It is tried first.
@@ -344,13 +374,14 @@ impl Apps {
         }
         keys.keep(&*self.system, app.id)?;
         self.list("apps", app.id, true)?;
-        self.list("apps_change", app.id, change)
+        self.list("apps_change", app.id, change && !app.only_reads)
     }
 
     /// A key the user made in the app.
     pub fn connect_with(&self, id: &str, key: &str, change: bool) -> Result<(), String> {
-        let app = app(id)
-            .filter(|app| app.sign == Sign::Key)
+        let app = self
+            .app(id)
+            .filter(|app| matches!(app.sign, Sign::Key | Sign::Own))
             .ok_or("That app needs no key.")?;
         if settings::private(&*self.system) {
             return Err(settings::PRIVATE.into());
@@ -375,16 +406,20 @@ impl Apps {
     /// Changing on or off. For Google more needs a new sign-in, as Google
     /// itself must allow it.
     pub fn let_change(self: &Arc<Self>, id: &str, on: bool) -> Result<(), String> {
-        let app = app(id).filter(|_| self.connected(id));
+        let app = self.app(id).filter(|_| self.connected(id));
         let app = app.ok_or("That app is not connected.")?;
-        if on && app.sign == Sign::Google {
+        if on && app.only_reads {
+            return Err("Mikuda only looks there. That cannot be changed.".into());
+        }
+        let less = || Keys::kept(&*self.system, id).is_some_and(|keys| keys.reads_only);
+        if on && (app.sign == Sign::Google || less()) {
             return self.connect(id, true);
         }
         self.list("apps_change", id, on)
     }
 
     pub fn disconnect(&self, id: &str) -> Result<(), String> {
-        let app = app(id).ok_or("I do not know that app.")?;
+        let app = self.app(id).ok_or("I do not know that app.")?;
         // Off first: with a store that fails, it is not used any more.
         self.list("apps", app.id, false)?;
         self.list("apps_change", app.id, false)?;
@@ -401,8 +436,8 @@ impl Apps {
         if settings::private(&*self.system) {
             return Err(settings::PRIVATE.into());
         }
-        let title = app(id).map_or(id, |app| app.title);
-        let not = || format!("{title} is not connected. Connect it in Settings, Connections.");
+        let title = self.title(id);
+        let not = || format!("{title} is not connected. Connect it in Settings, Apps.");
         if !self.connected(id) {
             return Err(not());
         }
@@ -420,7 +455,7 @@ impl Apps {
         id: &str,
         what: impl Fn(&mut mcp::Talk) -> Result<T, String>,
     ) -> Result<T, String> {
-        let server = app(id).map_or("", |app| app.server);
+        let server = self.app(id).map_or("", |app| app.server);
         if server.is_empty() {
             return Err("That app has no such door.".into());
         }
@@ -431,7 +466,7 @@ impl Apps {
         match once(false) {
             Err(why) if why == mcp::SIGNED_OUT => once(true).map_err(|why| {
                 if why == mcp::SIGNED_OUT {
-                    "The sign-in has ended. Connect it again in Settings, Connections.".into()
+                    "The sign-in has ended. Connect it again in Settings, Apps.".into()
                 } else {
                     why
                 }
@@ -477,12 +512,12 @@ impl Apps {
                 let page = files::whatsapp(text("phone"), text("body"))?;
                 self.system.open(&Launch::Website(page))
             }
-            id if app(id).is_some() => {
+            id if self.app(id).is_some() => {
                 if !self.may_change(id) {
                     return Err("That app may only read. Allow changes in Settings.".into());
                 }
                 let tool = text("tool");
-                if mcp::kind(id, tool) != mcp::Kind::Tells {
+                if mcp::kind(id, tool) == mcp::Kind::Never {
                     return Err("That step is not one I may do.".into());
                 }
                 self.talk(id, |talk| talk.call(tool, &item.data["with"]).map(drop))
@@ -496,7 +531,7 @@ impl Apps {
     pub fn reminder(&self, id: &str, day: i64) -> Result<outbox::Item, String> {
         let one = self.follow.find(id).ok_or("That is gone.")?;
         if !self.may_change("gmail") {
-            return Err("Gmail may only read. Allow changes in Settings, Connections.".into());
+            return Err("Gmail may only read. Allow changes in Settings, Apps.".into());
         }
         let bangla = crate::instant::bangla::is_bangla(&format!("{} {}", one.subject, one.words));
         let who = &one.who;
@@ -525,21 +560,22 @@ impl Apps {
 
     /// For the settings page. Never a key.
     pub fn view(&self) -> Value {
-        let apps: Vec<Value> = APPS
-            .iter()
+        let apps: Vec<Value> = self
+            .all()
+            .into_iter()
             .map(|app| {
                 let now = self.now(app.id);
                 json!({
                     "id": app.id,
                     "title": app.title,
-                    "sign": match app.sign {
-                        Sign::Browser => "browser",
-                        Sign::Key => "key",
-                        Sign::Google => "google",
-                    },
+                    "group": app.group,
+                    "sign": app.sign.word(),
+                    "free": list::needs_nothing(app),
+                    "server": if app.sign == Sign::Own { app.server } else { "" },
                     "reads": app.reads,
                     "help": !app.help.is_empty(),
                     "changes": app.changes,
+                    "looks": app.only_reads,
                     "on": self.connected(app.id),
                     "change": self.may_change(app.id),
                     "signing": now == Now::Signing,
@@ -559,7 +595,7 @@ impl Apps {
             .iter()
             .map(crate::window::apps::shown)
             .collect();
-        json!({"apps": apps, "google": self.has_google(), "powers": powers, "out": out,
+        json!({"apps": apps, "groups": GROUPS, "page": self.lock().page, "google": self.has_google(), "google_own": self.own_google().is_some(), "powers": powers, "out": out,
                "private": settings::private(&*self.system)})
     }
 }
@@ -581,3 +617,119 @@ pub fn may_read(system: &dyn System, choice: &Choice) -> Result<(), String> {
 
 const NOT_DEEPSEEK: &str = "I do not give your mail, calendar or files to DeepSeek. Choose \
                             another AI for this.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        apps::wire::pretend::{Pretended, json as says},
+        pretend::Pretend,
+    };
+
+    fn rig(wire: Pretended) -> (Arc<Pretend>, Arc<Pretended>, Arc<Apps>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let desk = Arc::new(Pretend::new());
+        desk.world().folder = Some(dir.path().to_owned());
+        let wire = Arc::new(wire);
+        let apps = Arc::new(Apps::with(desk.clone(), wire.clone()));
+        (desk, wire, apps, dir)
+    }
+
+    #[test]
+    fn all_of_google_is_one_sign_in_and_only_what_was_ticked_is_on() {
+        let (desk, _, apps, _dir) = rig(Pretended::new(|_| says(404, json!({}))));
+        let file = r#"{"installed":{"client_id":"12345-a.apps.googleusercontent.com","client_secret":"GOCSPX-12345678"}}"#;
+        assert!(apps.keep_google("nonsense", "").is_err());
+        apps.keep_google(file, "").unwrap();
+        assert_eq!(apps.google().unwrap().1, "GOCSPX-12345678");
+
+        let asked = apps.google_scopes(&ALL_OF_GOOGLE, false);
+        assert_eq!(asked.split(' ').count(), 3);
+        assert!(asked.split(' ').all(|one| one.ends_with("readonly")));
+        // The box of the calendar was not ticked.
+        let gave = ["gmail", "drive"].map(|id| apps.app(id).unwrap().scopes.0);
+        let keys = Keys {
+            access: "good".into(),
+            gave: gave.join(" "),
+            ..Keys::default()
+        };
+        apps.keep_all_of_google(&ALL_OF_GOOGLE, &keys, false)
+            .unwrap();
+        let on = ["gmail", "calendar", "drive"].map(|id| apps.connected(id));
+        assert_eq!(on, [true, false, true]);
+        assert!(!apps.may_change("gmail"));
+        // Signing in again keeps what the user had allowed.
+        apps.list("apps_change", "gmail", true).unwrap();
+        assert_eq!(
+            apps.google_scopes(&ALL_OF_GOOGLE, false).split(' ').count(),
+            4
+        );
+        let none = Keys {
+            access: "good".into(),
+            gave: "openid".into(),
+            ..Keys::default()
+        };
+        assert!(
+            apps.keep_all_of_google(&ALL_OF_GOOGLE, &none, false)
+                .is_err()
+        );
+        assert!(Keys::kept(&*desk, "calendar").is_none());
+    }
+
+    #[test]
+    fn money_is_only_looked_at_and_changing_may_need_a_new_sign_in() {
+        let (desk, wire, apps, _dir) = rig(Pretended::new(|ask| mcp::pretend::server(ask, "")));
+        let keys = Keys {
+            access: "good".into(),
+            reads_only: true,
+            ..Keys::default()
+        };
+        for id in ["stripe", "linear"] {
+            apps.keep(apps.app(id).unwrap(), &keys, true).unwrap();
+        }
+        assert!(apps.may_change("linear") && !apps.may_change("stripe"));
+        assert!(apps.let_change("stripe", true).is_err());
+        settings::set(&*desk, &[("apps_change", Some("stripe".into()))]).unwrap();
+        assert!(
+            !apps.may_change("stripe"),
+            "also with a changed settings file"
+        );
+        // Signed in for reading: more goes over the app's own page.
+        let before = wire.urls().len();
+        let _ = apps.let_change("linear", true);
+        for _ in 0..100 {
+            if wire.urls().len() > before {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(wire.urls().last().unwrap().contains(".well-known"));
+        assert!(!apps.may_change("linear"));
+        // Nothing to connect, and nothing that is not there.
+        assert!(apps.connect("whatsapp", false).is_err());
+        assert!(apps.connect("elsewhere", false).is_err());
+    }
+
+    #[test]
+    fn an_own_app_is_connected_with_a_key_and_leaves_nothing_behind() {
+        let (desk, _, apps, _dir) = rig(Pretended::new(|ask| mcp::pretend::server(ask, "")));
+        apps.add_own("My shop", "https://mcp.shop.example/mcp")
+            .unwrap();
+        assert!(apps.connect_with("own-1", "good", false).is_err());
+        apps.keep(
+            apps.app("own-1").unwrap(),
+            &Keys {
+                access: "good".into(),
+                ..Keys::default()
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!(apps.with_a_server()[0].title, "My shop");
+        let ask = asks::in_an_app("find red shirts in My shop", &apps.with_a_server());
+        assert_eq!(ask, Some(asks::Ask::Work { app: "own-1" }));
+        apps.drop_own("own-1").unwrap();
+        assert!(apps.app("own-1").is_none() && !apps.any());
+        assert!(Keys::kept(&*desk, "own-1").is_none());
+    }
+}

@@ -15,6 +15,19 @@ use crate::{
     window::story::Who,
 };
 
+/// Where each step of the user's own Google project is done.
+const GOOGLE_PAGES: [(&str, &str); 5] = [
+    ("project", "https://console.cloud.google.com/projectcreate"),
+    (
+        "services",
+        "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,\
+         calendar-json.googleapis.com,drive.googleapis.com",
+    ),
+    ("name", "https://console.cloud.google.com/auth/branding"),
+    ("audience", "https://console.cloud.google.com/auth/audience"),
+    ("client", "https://console.cloud.google.com/auth/clients"),
+];
+
 /// What this file answers.
 pub fn ours(what: &str) -> bool {
     [
@@ -60,13 +73,20 @@ impl Window {
             "app-connect" => apps.connect(text("id"), form["change"] == true),
             "app-key" => apps.connect_with(text("id"), text("key"), form["change"] == true),
             "app-google" => apps.keep_google(text("client"), text("secret")),
+            "app-google-page" => match GOOGLE_PAGES.iter().find(|one| one.0 == body) {
+                Some((_, page)) => system.open(&crate::system::Launch::Website((*page).into())),
+                None => Err("That app has no such page.".into()),
+            },
             // The app's own page where a key is made.
-            "app-help" => match crate::apps::app(body).map(|app| app.help) {
+            "app-help" => match apps.app(body).map(|app| app.help) {
                 Some(page) if !page.is_empty() => {
                     system.open(&crate::system::Launch::Website(page.into()))
                 }
                 _ => Err("That app has no such page.".into()),
             },
+            "app-again" => apps.open_again(),
+            "app-add" => apps.add_own(text("title"), text("server")),
+            "app-drop" => apps.drop_own(body),
             "app-stop" => {
                 apps.stop();
                 Ok(())

@@ -498,18 +498,9 @@ My voice is not on this computer. Without it you can only write to me.	আমা
 Finish without my voice	কণ্ঠ ছাড়াই শেষ করো
 I cannot hear or speak yet. Get my voice in Settings, Voice.	আমি এখনো শুনতে বা বলতে পারি না। সেটিংসে, কণ্ঠ থেকে আমার কণ্ঠ নামাও।
 Download stopped.	ডাউনলোড থেমে গেছে।
-Connections	সংযোগ
 People	মানুষজন
 Mikuda can read your apps when you ask, and change things only where you allow it. Each key stays on this computer. Mail, calendar and files are never given to DeepSeek.	তুমি চাইলে মিকুডা তোমার অ্যাপ পড়তে পারে, আর বদলায় শুধু যেখানে তুমি অনুমতি দাও। প্রতিটি চাবি এই কম্পিউটারেই থাকে। মেইল, ক্যালেন্ডার আর ফাইল কখনো DeepSeek-কে দেওয়া হয় না।
 Private mode is on: no app is used.	প্রাইভেট মোড চালু: কোনো অ্যাপ ব্যবহার হয় না।
-First, for Google	আগে, গুগলের জন্য
-Google wants a small project of your own for Gmail, Calendar and Drive. It is free and you make it once:	জিমেইল, ক্যালেন্ডার আর ড্রাইভের জন্য গুগল তোমার নিজের ছোট একটি প্রজেক্ট চায়। এটা ফ্রি, একবারই বানাতে হয়:
-Open console.cloud.google.com and make a new project.	console.cloud.google.com খুলে নতুন একটি প্রজেক্ট বানাও।
-Turn on the Gmail API, the Google Calendar API and the Google Drive API.	Gmail API, Google Calendar API আর Google Drive API চালু করো।
-In the consent screen choose External, and add your own address as a test user.	সম্মতির পাতায় External বেছে নাও, আর নিজের ঠিকানা test user হিসেবে যোগ করো।
-In Credentials make an OAuth client of the kind Desktop app.	Credentials-এ Desktop app ধরনের একটি OAuth client বানাও।
-Copy its two names here.	তার দুটি নাম এখানে বসাও।
-While the project is in testing, Google asks you to sign in again every 7 days.	প্রজেক্ট testing অবস্থায় থাকলে গুগল প্রতি ৭ দিনে আবার সাইন ইন চায়।
 Disconnect	বিচ্ছিন্ন করো
 Use a key	চাবি দিয়ে
 Open the page for it	তার পাতা খোলো
@@ -554,12 +545,12 @@ Remind me tomorrow	কাল মনে করাও
 Write to them	তাদের লেখো
 Okay. I send nothing without your click now.	ঠিক আছে। এখন তোমার ক্লিক ছাড়া কিছু পাঠাব না।
 Nobody owes you an answer, and no promise is open.	কারো উত্তর বাকি নেই, কোনো কথা দেওয়াও বাকি নেই।
-I may only read there. Turn on "May also make changes" in Settings, Connections.	আমি ওখানে শুধু পড়তে পারি। সেটিংসে, সংযোগ থেকে "বদলাতেও পারবে" চালু করো।
+I may only read there. Turn on "May also make changes" in Settings, Apps.	আমি ওখানে শুধু পড়তে পারি। সেটিংসে, অ্যাপ থেকে "বদলাতেও পারবে" চালু করো।
 Connected apps do not work in Show only and Guide. Choose Do it beside the message box.	শুধু দেখাও আর গাইড-এ যুক্ত অ্যাপ চলে না। লেখার বাক্সের পাশে Do it বেছে নাও।
 No new mail.	নতুন মেইল নেই।
 The AI did not answer.	এআই উত্তর দেয়নি।
 I do not give your mail, calendar or files to DeepSeek. Choose another AI for this.	তোমার মেইল, ক্যালেন্ডার বা ফাইল আমি DeepSeek-কে দিই না। এর জন্য অন্য এআই বেছে নাও।
-Google signed you out. Connect it again in Settings, Connections.	গুগল তোমাকে সাইন আউট করেছে। সেটিংসে, সংযোগ থেকে আবার যুক্ত করো।
+Google signed you out. Connect it again in Settings, Apps.	গুগল তোমাকে সাইন আউট করেছে। সেটিংসে, অ্যাপ থেকে আবার যুক্ত করো।
 Make a key in the app, for reading only if you can, and paste it here. It is kept in the safe place of this computer.	অ্যাপে একটি চাবি বানাও, পারলে শুধু পড়ার, আর এখানে বসাও। এটা এই কম্পিউটারের নিরাপদ জায়গায় থাকে।
 Checked twice	দুবার দেখা
 A second look	দ্বিতীয়বার দেখা
@@ -702,3 +693,76 @@ Search settings	সেটিংস খোঁজো
 Your work	তোমার কাজ
 You	তুমি
 Say it in fewer words.	আরও কম কথায় বলো।
+Notes and files	নোট আর ফাইল
+Tasks and projects	কাজ আর প্রজেক্ট
+Design	ডিজাইন
+Meetings	মিটিং
+Customers	গ্রাহক
+Websites and code	ওয়েবসাইট আর কোড
+Money	টাকা
+Other apps	অন্য অ্যাপ
+Prepare changes. Each waits for your yes.	বদল তৈরি করে রাখে। প্রতিটি তোমার হ্যাঁ-এর অপেক্ষায় থাকে।
+Mikuda only looks here. It never pays, refunds or changes anything.	মিকুডা এখানে শুধু দেখে। কখনো টাকা দেয় না, ফেরত দেয় না, কিছু বদলায় না।
+Find and read your tables.	তোমার টেবিল খোঁজে আর পড়ে।
+Find and read your documents.	তোমার লেখা খোঁজে আর পড়ে।
+Find and read your files.	তোমার ফাইল খোঁজে আর পড়ে।
+Find and read issues and pages.	ইস্যু আর পাতা খোঁজে ও পড়ে।
+Find and read your tasks.	তোমার কাজ খোঁজে আর পড়ে।
+Find and read your boards.	তোমার বোর্ড খোঁজে আর পড়ে।
+Find and look at your designs.	তোমার ডিজাইন খোঁজে আর দেখে।
+Read the designs you name.	তুমি যে ডিজাইনের কথা বলো তা পড়ে।
+Find your slides and pages.	তোমার স্লাইড আর পাতা খোঁজে।
+Look at your pictures and videos.	তোমার ছবি আর ভিডিও দেখে।
+Find screens of real apps for ideas.	ভাবনার জন্য আসল অ্যাপের স্ক্রিন খোঁজে।
+Find your pictures and videos.	তোমার ছবি আর ভিডিও খোঁজে।
+See who booked a time with you.	কে তোমার সঙ্গে সময় নিয়েছে দেখে।
+Find and read notes of your meetings.	তোমার মিটিংয়ের নোট খোঁজে আর পড়ে।
+Find people, companies and deals.	মানুষ, কোম্পানি আর ডিল খোঁজে।
+Read what customers ask you.	গ্রাহকরা তোমাকে কী জিজ্ঞেস করে তা পড়ে।
+See how your campaigns do.	তোমার ক্যাম্পেইন কেমন চলছে দেখে।
+Read your websites.	তোমার ওয়েবসাইট পড়ে।
+Find and read errors of your programs.	তোমার প্রোগ্রামের ভুল খোঁজে আর পড়ে।
+Look at your projects and tables.	তোমার প্রজেক্ট আর টেবিল দেখে।
+Look at your projects and what is online.	তোমার প্রজেক্ট আর কী অনলাইনে আছে দেখে।
+See invoices and what came in.	বিল আর কত টাকা এসেছে দেখে।
+See customers, invoices and what came in.	গ্রাহক, বিল আর কত টাকা এসেছে দেখে।
+Open the chat with your words in it. Nothing to connect.	তোমার কথাসহ চ্যাট খোলে। কিছু যুক্ত করতে হয় না।
+You press Send there yourself.	সেখানে তুমি নিজে Send চাপো।
+Look things up there when you ask.	তুমি চাইলে সেখানে খুঁজে দেখে।
+This app does not let Mikuda in yet. It may work through Zapier.	এই অ্যাপ এখনো মিকুডাকে ঢুকতে দেয় না। Zapier দিয়ে হতে পারে।
+The address must begin with https://	ঠিকানা https:// দিয়ে শুরু হতে হবে
+Leave out what comes after ? in the address. A key goes into its own box.	ঠিকানায় ? এর পরের অংশ বাদ দাও। চাবি তার নিজের ঘরে বসে।
+That is not the address of a server on the internet.	এটা ইন্টারনেটের কোনো সার্ভারের ঠিকানা না।
+Give it a short name, with letters and numbers only.	ছোট একটা নাম দাও, শুধু অক্ষর আর সংখ্যা দিয়ে।
+There is an app of that name already.	এই নামে একটা অ্যাপ আগে থেকেই আছে।
+That is the most apps of your own. Remove one first.	নিজের অ্যাপ এর বেশি হয় না। আগে একটা সরাও।
+Google	গুগল
+Settings: Apps	সেটিংস: অ্যাপ
+Search apps	অ্যাপ খোঁজো
+All	সব
+Set up	ঠিক করো
+Its page	তার পাতা
+Copy the link	লিংক কপি করো
+Copied	কপি হয়েছে
+Open it again	আবার খোলো
+Not connected	যুক্ত হয়নি
+Nothing was changed.	কিছুই বদলায়নি।
+Now you can say:	এখন বলতে পারো:
+Your own apps	তোমার নিজের অ্যাপ
+Add your own	নিজেরটা যোগ করো
+Its name	তার নাম
+Connecting an app	অ্যাপ যুক্ত হচ্ছে
+No app of that name here. Zapier reaches many more, or add it below by its address.	এই নামে এখানে কোনো অ্যাপ নেই। Zapier দিয়ে আরও অনেক অ্যাপে যাওয়া যায়, বা নিচে ঠিকানা দিয়ে যোগ করো।
+An app that is not in the list: add the address of its server for assistants (MCP). The app's own help pages name it. Mikuda looks there only when you ask, and every change waits for your yes.	যে অ্যাপ তালিকায় নেই: সহকারীদের জন্য তার সার্ভারের ঠিকানা (MCP) যোগ করো। অ্যাপের সাহায্য পাতায় তা লেখা থাকে। মিকুডা শুধু তুমি চাইলে সেখানে দেখে, আর প্রতিটি বদল তোমার হ্যাঁ-এর অপেক্ষায় থাকে।
+Add only a server you trust: it sees what you ask it.	শুধু বিশ্বস্ত সার্ভার যোগ করো: তুমি যা চাও, সে তা দেখে।
+Mikuda only looks there. That cannot be changed.	মিকুডা সেখানে শুধু দেখে। এটা বদলানো যায় না।
+Its sign-in still waits in your browser.	তার সাইন ইন এখনো তোমার ব্রাউজারে অপেক্ষা করছে।
+Google opens mail and files only to a project it knows. Make a small one of your own: free, once, about five clicks. After that all of Google is one sign-in.	গুগল মেইল আর ফাইল শুধু চেনা প্রজেক্টকে দেখায়। নিজের ছোট একটা বানাও: ফ্রি, একবার, পাঁচ ধাপে। তারপর পুরো গুগল এক সাইন ইনে।
+Make a project. Any name is fine.	একটা প্রজেক্ট বানাও। যেকোনো নাম চলবে।
+Turn on Gmail, Calendar and Drive: press Next, then Enable.	Gmail, Calendar আর Drive চালু করো: Next চাপো, তারপর Enable।
+Name it Mikuda, and choose External.	নাম দাও Mikuda, আর External বেছে নাও।
+Press Publish app. Without it Google asks you to sign in again every 7 days.	Publish app চাপো। না হলে গুগল প্রতি ৭ দিনে আবার সাইন ইন চায়।
+Make a client of the kind Desktop app, and copy its two names here. You can also paste the whole file it gives into the first box.	Desktop app ধরনের একটা client বানাও, আর তার দুটি নাম এখানে বসাও। পুরো ফাইলটাও প্রথম ঘরে বসাতে পারো।
+At the sign-in Google says that it has not checked this app. It is your own project: choose Advanced, then go on.	সাইন ইনে গুগল বলে যে সে এই অ্যাপ যাচাই করেনি। এটা তোমার নিজের প্রজেক্ট: Advanced বেছে নাও, তারপর এগোও।
+Gmail, Calendar and Drive with one sign-in.	এক সাইন ইনে Gmail, Calendar আর Drive।
+Google gave no permission. Sign in again, and tick the boxes there.	গুগল অনুমতি দেয়নি। আবার সাইন ইন করো, আর সেখানে ঘরগুলোতে টিক দাও।

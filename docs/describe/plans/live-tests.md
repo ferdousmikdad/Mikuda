@@ -650,3 +650,16 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 470 | Move the mouse onto the line, and away | It opens softly to the notch with Mikuda's face, and becomes the line again | ⬜ |
 | 471 | Click it once, write a few words | The face glides to the left, the words come in; it is only as wide as it must be | ⬜ |
 | 472 | On a Mac with a real notch: the same | The line is just under the real notch and is seen | ⬜ |
+
+**The Apps page (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 473 | The plug on the left bar; search "design"; try the groups | The right cards stay; nothing jumps | ⬜ |
+| 474 | Notion, Connect; sign in in the browser; then "Put it in the message box" and Send | The window waits, then says Connected; the answer is about your own pages | ⬜ |
+| 475 | Connect one more, and press Cancel in the window | Nothing is connected, and no problem stays on the card | ⬜ |
+| 476 | **Each app you use:** Connect, ask one thing, note which do not let Mikuda in | It works, or it says that the app does not let it in | ⬜ |
+| 477 | An app connected in 476: "May also make changes" on, then "add … in …" | It may ask to sign in once more; the change waits in My day, whole; it is done after your click | ⬜ |
+| 478 | Google, Set up: the five steps, then Connect on the first card | One sign-in turns on Gmail, Calendar and Drive; "check my mail" works | ⬜ |
+| 479 | At Google leave the box of Drive empty | Drive stays off, the others are on | ⬜ |
+| 480 | Add your own, with an address you know; then Remove | It is asked only when you name it; after Remove it is gone | ⬜ |

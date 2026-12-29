@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -32,6 +35,12 @@ pub struct Keys {
     pub client_secret: String,
     pub token_url: String,
     pub resource: String,
+    /// The app wants its two names at the top and not among the fields.
+    pub on_top: bool,
+    /// It was asked only for reading: changing needs a new sign-in.
+    pub reads_only: bool,
+    /// What the user allowed, when the app says it. Not kept.
+    pub gave: String,
 }
 
 impl std::fmt::Debug for Keys {
@@ -56,6 +65,9 @@ impl Keys {
             client_secret: text("client_secret"),
             token_url: text("token_url"),
             resource: text("resource"),
+            on_top: value["on_top"] == true,
+            reads_only: value["reads_only"] == true,
+            gave: String::new(),
         })
         .filter(|keys| !keys.access.is_empty())
     }
@@ -69,6 +81,8 @@ impl Keys {
             "client_secret": self.client_secret,
             "token_url": self.token_url,
             "resource": self.resource,
+            "on_top": self.on_top,
+            "reads_only": self.reads_only,
         });
         system.keep_secret(&name_of(app), Some(&value.to_string()))
     }
@@ -83,6 +97,7 @@ impl Keys {
             return Err("The app gave no key.".into());
         }
         self.access = access.into();
+        self.gave = answer["scope"].as_str().unwrap_or_default().into();
         if let Some(refresh) = answer["refresh_token"].as_str() {
             self.refresh = refresh.into();
         }
@@ -95,7 +110,7 @@ impl Keys {
         if !anyway && (self.until == 0 || now + EARLY < self.until) {
             return Ok(false);
         }
-        const AGAIN: &str = "The sign-in has ended. Connect it again in Settings, Connections.";
+        const AGAIN: &str = "The sign-in has ended. Connect it again in Settings, Apps.";
         if self.refresh.is_empty() {
             return Err(AGAIN.into());
         }
@@ -104,19 +119,35 @@ impl Keys {
             ("refresh_token", &*self.refresh),
             ("client_id", &*self.client),
         ];
-        if !self.client_secret.is_empty() {
-            fields.push(("client_secret", &*self.client_secret));
-        }
         if !self.resource.is_empty() {
             fields.push(("resource", &*self.resource));
         }
-        let reply = wire.send(&Ask::form(&*self.token_url, &fields))?;
+        let names = (&*self.client, &*self.client_secret, self.on_top);
+        let reply = wire.send(&for_keys(&self.token_url, fields, names))?;
         match reply.json().filter(|_| reply.ok()) {
             Some(answer) => self.take(&answer, now).map(|()| true),
             None if (400..500).contains(&reply.status) => Err(AGAIN.into()),
             None => Err("That app does not answer well just now.".into()),
         }
     }
+}
+
+/// A question for keys, with the app's secret for us where it wants it.
+fn for_keys<'a>(
+    url: &str,
+    mut fields: Vec<(&'a str, &'a str)>,
+    (client, secret, on_top): (&'a str, &'a str, bool),
+) -> Ask {
+    if secret.is_empty() {
+        return Ask::form(url, &fields);
+    }
+    if on_top {
+        let plain = |text: &str| query(&[("", text)])[1..].to_owned();
+        let both = STANDARD.encode(format!("{}:{}", plain(client), plain(secret)));
+        return Ask::form(url, &fields).with("Authorization", format!("Basic {both}"));
+    }
+    fields.push(("client_secret", secret));
+    Ask::form(url, &fields)
 }
 
 /// Where and how to sign in to one app.
@@ -128,6 +159,8 @@ pub struct Door {
     pub client_secret: String,
     pub scopes: String,
     pub resource: String,
+    pub on_top: bool,
+    pub reads_only: bool,
     /// Only what this service wants beside the rest.
     pub extra: Vec<(&'static str, &'static str)>,
 }
@@ -147,9 +180,64 @@ fn origin(url: &str) -> String {
     format!("https://{name}")
 }
 
+/// What to ask an app for, from what it offers, and whether that is only
+/// reading. Reading only until the user allows changes, and never what
+/// deletes, pays or manages.
+fn wanted(offers: &[&str], more: &[&str], change: bool) -> (String, bool) {
+    let has = |scope: &str, any: &[&str]| {
+        let small = scope.to_lowercase();
+        small
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| any.contains(&word))
+    };
+    let mut all: Vec<String> = Vec::new();
+    let mut less = false;
+    for scope in offers {
+        if has(
+            scope,
+            &[
+                "delete",
+                "destructive",
+                "admin",
+                "manage",
+                "payment",
+                "payments",
+                "billing",
+                "secrets",
+                "refund",
+                "payouts",
+            ],
+        ) {
+            continue;
+        }
+        let writes = has(scope, &["write", "readwrite"]);
+        // The same for reading only, when the app has it.
+        let twin = ["read_write", "readwrite", "write"]
+            .iter()
+            .find(|word| scope.contains(**word))
+            .map(|word| scope.replacen(word, "read", 1))
+            .filter(|twin| offers.contains(&&**twin) || more.contains(&&**twin));
+        let one = match twin {
+            Some(twin) if writes && !change => {
+                less = true;
+                twin
+            }
+            _ => (*scope).to_owned(),
+        };
+        if !all.contains(&one) {
+            all.push(one);
+        }
+    }
+    // Without this some apps ask for a new sign-in every hour.
+    if more.contains(&"offline_access") && !all.iter().any(|one| one == "offline_access") {
+        all.push("offline_access".into());
+    }
+    (all.join(" "), less)
+}
+
 /// Ask an app's official server how to sign in, and make Mikuda known to it
 /// (RFC 9728, 8414 and 7591).
-pub fn find_door(wire: &dyn Wire, server: &str, back: &str) -> Result<Door, String> {
+pub fn find_door(wire: &dyn Wire, server: &str, back: &str, change: bool) -> Result<Door, String> {
     const NO: &str = "That app does not say how to sign in.";
     let base = origin(server);
     let path = server.strip_prefix(&base).unwrap_or("");
@@ -175,14 +263,39 @@ pub fn find_door(wire: &dyn Wire, server: &str, back: &str) -> Result<Door, Stri
     let place = |name: &str| https(known[name].as_str().ok_or(NO)?);
     let (page, token_url) = (place("authorization_endpoint")?, place("token_endpoint")?);
     let register = place("registration_endpoint")?;
-    let us = json!({
+    let list = |from: &Value, name: &str| -> Vec<String> {
+        let all = from[name].as_array().into_iter().flatten();
+        all.filter_map(|one| one.as_str().map(str::to_owned))
+            .collect()
+    };
+    let offers = about.as_ref().map(|about| list(about, "scopes_supported"));
+    let more = list(&known, "scopes_supported");
+    let words = |all: &[String]| -> (String, bool) {
+        let all: Vec<&str> = all.iter().map(String::as_str).collect();
+        let more: Vec<&str> = more.iter().map(String::as_str).collect();
+        wanted(&all, &more, change)
+    };
+    let (scopes, reads_only) = words(&offers.unwrap_or_default());
+    // No secret when it can be: this program is on the user's computer.
+    let ways = list(&known, "token_endpoint_auth_methods_supported");
+    let way = ["none", "client_secret_post", "client_secret_basic"]
+        .into_iter()
+        .find(|way| ways.iter().any(|one| one == way))
+        .unwrap_or("none");
+    let mut us = json!({
         "client_name": "Mikuda",
         "redirect_uris": [back],
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
-        "token_endpoint_auth_method": "none",
+        "token_endpoint_auth_method": way,
     });
+    if !scopes.is_empty() {
+        us["scope"] = scopes.as_str().into();
+    }
     let reply = wire.send(&Ask::json(register, &us))?;
+    if (400..500).contains(&reply.status) {
+        return Err("This app does not let Mikuda in yet. It may work through Zapier.".into());
+    }
     let given = reply.json().filter(|_| reply.ok()).ok_or(NO)?;
     let text = |name: &str| given[name].as_str().unwrap_or_default().to_owned();
     if text("client_id").is_empty() {
@@ -193,8 +306,16 @@ pub fn find_door(wire: &dyn Wire, server: &str, back: &str) -> Result<Door, Stri
         token_url,
         client: text("client_id"),
         client_secret: text("client_secret"),
-        scopes: String::new(),
-        resource: server.into(),
+        scopes,
+        // The name the app gives itself, when it is of the same place.
+        resource: about
+            .as_ref()
+            .and_then(|about| about["resource"].as_str())
+            .filter(|name| origin(name) == base)
+            .unwrap_or(server)
+            .into(),
+        on_top: way == "client_secret_basic",
+        reads_only,
         extra: Vec::new(),
     })
 }
@@ -302,13 +423,11 @@ impl Waiting {
             ("client_id", &*door.client),
             ("code_verifier", &*self.proof),
         ];
-        if !door.client_secret.is_empty() {
-            fields.push(("client_secret", &*door.client_secret));
-        }
         if !door.resource.is_empty() {
             fields.push(("resource", &*door.resource));
         }
-        let reply = wire.send(&Ask::form(&*door.token_url, &fields))?;
+        let names = (&*door.client, &*door.client_secret, door.on_top);
+        let reply = wire.send(&for_keys(&door.token_url, fields, names))?;
         let answer = reply
             .json()
             .filter(|_| reply.ok())
@@ -318,6 +437,8 @@ impl Waiting {
             client_secret: door.client_secret.clone(),
             token_url: door.token_url.clone(),
             resource: door.resource.clone(),
+            on_top: door.on_top,
+            reads_only: door.reads_only,
             ..Keys::default()
         };
         keys.take(&answer, now)?;
@@ -330,9 +451,17 @@ fn first_line(stream: &mut TcpStream) -> Option<String> {
     stream.set_nonblocking(false).ok()?;
     let limit = Some(Duration::from_secs(3));
     stream.set_read_timeout(limit).ok()?;
-    let mut bytes = [0; 8192];
-    let count = stream.read(&mut bytes).ok()?;
-    let text = String::from_utf8_lossy(&bytes[..count]);
+    // It may come in pieces: read on to the end of the line.
+    let mut bytes = Vec::new();
+    let mut piece = [0; 2048];
+    while !bytes.contains(&b'\n') {
+        let count = stream.read(&mut piece).ok()?;
+        if count == 0 || bytes.len() > 16_384 {
+            return None;
+        }
+        bytes.extend_from_slice(&piece[..count]);
+    }
+    let text = String::from_utf8_lossy(&bytes);
     let mut words = text.lines().next()?.split(' ');
     (words.next()? == "GET").then_some(())?;
     words.next().map(str::to_owned)
@@ -398,10 +527,35 @@ mod tests {
     }
 
     #[test]
+    fn a_browser_that_speaks_in_pieces_is_heard() {
+        let waiting = Waiting::new().unwrap();
+        let (back, state) = (waiting.back.clone(), waiting.state.clone());
+        let browser = std::thread::spawn(move || {
+            let port = back.split(':').nth(2).unwrap().split('/').next().unwrap();
+            let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).unwrap();
+            for piece in [
+                "GET /conn",
+                "ected?code=good&",
+                "state=",
+                &state,
+                " HTTP/1.1\r\n\r\n",
+            ] {
+                stream.write_all(piece.as_bytes()).unwrap();
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            let mut said = String::new();
+            let _ = stream.read_to_string(&mut said);
+            assert!(said.contains("is connected"));
+        });
+        assert_eq!(waiting.code(&AtomicBool::new(false)).unwrap(), "good");
+        browser.join().unwrap();
+    }
+
+    #[test]
     fn the_whole_sign_in_and_a_new_key_later() {
         let (wire, desk) = (app(), Pretend::new());
         let waiting = Waiting::new().unwrap();
-        let door = find_door(&wire, "https://mcp.notes.example/mcp", &waiting.back).unwrap();
+        let door = find_door(&wire, "https://mcp.notes.example/mcp", &waiting.back, false).unwrap();
         let page = waiting.page(&door);
         assert!(page.starts_with("https://in.notes.example/yes?response_type=code&client_id=us"));
         assert!(page.contains("code_challenge_method=S256") && !page.contains(&waiting.proof));
@@ -442,11 +596,52 @@ mod tests {
                 json!({"authorization_servers": ["http://evil.example"]}),
             )
         });
-        assert!(find_door(&bad, "https://mcp.notes.example/mcp", "x").is_err());
+        assert!(find_door(&bad, "https://mcp.notes.example/mcp", "x", false).is_err());
         let mut old = Keys {
             until: 1,
             ..Keys::default()
         };
         assert!(old.renew(&bad, 5000, false).unwrap_err().contains("again"));
+    }
+
+    #[test]
+    fn only_reading_is_asked_for_until_changes_are_allowed() {
+        let ask = |offers: &[&str], more: &[&str], change| wanted(offers, more, change);
+        let linear = ["read", "write"];
+        assert_eq!(ask(&linear, &linear, false), ("read".into(), true));
+        assert_eq!(ask(&linear, &linear, true), ("read write".into(), false));
+        let todoist = ["data:read_write"];
+        let more = ["data:read", "data:read_write", "data:delete"];
+        assert_eq!(ask(&todoist, &more, false).0, "data:read");
+        // No way to only read: our own code still holds changes back.
+        assert_eq!(
+            ask(&["tasks:write"], &[], false),
+            ("tasks:write".into(), false)
+        );
+        let close = [
+            "mcp.read",
+            "mcp.write_destructive",
+            "pay/payment",
+            "x:admin",
+        ];
+        assert_eq!(
+            ask(&close, &["offline_access"], true).0,
+            "mcp.read offline_access"
+        );
+        assert_eq!(ask(&[], &[], false), (String::new(), false));
+    }
+
+    #[test]
+    fn a_secret_goes_where_the_app_wants_it() {
+        let fields = vec![("a", "b")];
+        let top = for_keys("https://x.example", fields.clone(), ("me", "s&s", true));
+        let both = STANDARD.encode("me:s%26s");
+        assert_eq!(
+            top.header("authorization").unwrap(),
+            format!("Basic {both}")
+        );
+        assert_eq!(top.body, b"a=b");
+        let below = for_keys("https://x.example", fields, ("me", "s", false));
+        assert_eq!(below.body, b"a=b&client_secret=s");
     }
 }

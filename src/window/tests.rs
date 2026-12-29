@@ -480,6 +480,63 @@ fn pictures_of_the_setup() {
     });
 }
 
+/// Servers of apps that are not there. Figma does not let Mikuda in.
+fn pretend_apps() -> crate::apps::wire::pretend::Pretended {
+    use crate::apps::wire::pretend::{Pretended, json as says};
+    Pretended::new(|ask| {
+        let url = ask.url.as_str();
+        if url.contains("/.well-known/oauth-protected-resource") {
+            says(404, json!({}))
+        } else if url.contains("/.well-known/") {
+            let base = url.split("/.well-known").next().unwrap();
+            says(
+                200,
+                json!({"authorization_endpoint": format!("{base}/yes"),
+                       "token_endpoint": format!("{base}/keys"),
+                       "registration_endpoint": format!("{base}/new")}),
+            )
+        } else if url.ends_with("/new") {
+            let status = if url.contains("figma") { 403 } else { 201 };
+            says(status, json!({"client_id": "us"}))
+        } else if url.ends_with("/keys") {
+            says(200, json!({"access_token": "good"}))
+        } else {
+            crate::apps::mcp::pretend::server(ask, "Ideas")
+        }
+    })
+}
+
+/// The yes of the user on an app's page, two seconds after it opened. Miro's
+/// page stays open: it can only be cancelled.
+fn say_yes_in_the_browser(desk: &Pretend) {
+    let mut world = desk.world();
+    let page = world.opened.iter().find_map(|one| match one {
+        crate::system::Launch::Website(page) if page.contains("redirect_uri=") => {
+            Some(page.clone())
+        }
+        _ => None,
+    });
+    let Some(page) = page.filter(|page| !page.contains("miro")) else {
+        return;
+    };
+    world.opened.clear();
+    drop(world);
+    let fields = crate::apps::wire::read_query(page.split_once('?').unwrap().1);
+    let get = |name: &str| fields.iter().find(|one| one.0 == name).unwrap().1.clone();
+    let (back, state) = (get("redirect_uri"), get("state"));
+    std::thread::spawn(move || {
+        std::thread::sleep(ms(2000));
+        let port = back.split(':').nth(2).unwrap().split('/').next().unwrap();
+        let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).unwrap();
+        write!(
+            stream,
+            "GET /connected?code=x&state={state} HTTP/1.1\r\n\r\n"
+        )
+        .unwrap();
+        let _ = stream.read_to_string(&mut String::new());
+    });
+}
+
 /// The page with a pretend computer behind it, for clicking through it in a
 /// browser. Its address goes to the file MIKUDA_SERVE; it ends when that file
 /// is gone, or after three minutes.
@@ -491,10 +548,19 @@ fn a_page_to_click() {
     };
     let (desk, _, mut parts, _asked) = parts();
     parts.brains = true;
-    let (_window, first) = Window::open(parts).unwrap();
     let own = tempfile::tempdir().unwrap();
     desk.world().folder = Some(own.path().to_owned());
     desk.world().microphone_allowed = Some(true);
+    let apps = crate::apps::Apps::with(desk.clone(), Arc::new(pretend_apps()));
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    let cloud = Arc::new(crate::cloud::Cloud::new(desk.clone()));
+    parts.life = Arc::new(crate::life::Life::with(
+        &*desk,
+        timers,
+        Arc::new(apps),
+        cloud,
+    ));
+    let (_window, first) = Window::open(parts).unwrap();
     std::fs::write(&file, first).unwrap();
     for _ in 0..1800 {
         if !std::path::Path::new(&file).exists() {
@@ -503,6 +569,7 @@ fn a_page_to_click() {
         // Each click of the browser is a real press here.
         desk.now_happens(user(Hand::Key));
         std::thread::sleep(ms(100));
+        say_yes_in_the_browser(&desk);
     }
     let kept = std::fs::read_to_string(own.path().join("settings.toml"));
     println!("{}", kept.unwrap_or_default());
@@ -750,7 +817,7 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
         let state = window.answer(&get(&at("state"))).body;
         serde_json::from_slice::<Value>(&state).unwrap()["rail"].clone()
     };
-    assert_eq!(rail().as_array().unwrap().len(), 5);
+    assert_eq!(rail().as_array().unwrap().len(), 6);
     assert_eq!(status("rail", "chats,screen"), 200);
     assert_eq!(rail(), json!(["chats", "screen"]));
     assert_eq!(status("rail", "chats,elsewhere"), 404);

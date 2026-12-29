@@ -1240,6 +1240,7 @@ impl Worker {
             return true;
         }
         if !kept.repeat_once
+            && !(self.names_an_app(request) && crate::life::daily::understand(request).is_none())
             && (self.daily_asked(request)
                 || self.day_asked(kept, request)
                 || self.talk_asked(kept, request, cut_off))

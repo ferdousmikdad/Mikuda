@@ -33,7 +33,7 @@ const ROUNDS: usize = 8;
 /// Most letters of all that was read, given again in each round.
 const ALL_LETTERS: usize = 40_000;
 const ONLY_READS: &str = "I may only read there. Turn on \"May also make changes\" in Settings, \
-                          Connections.";
+                          Apps.";
 const NOT_SHOWN: &str = "Connected apps do not work in Show only and Guide. Choose Do it beside \
                          the message box.";
 const WAITS: &str = "It waits for your click in My day";
@@ -91,11 +91,28 @@ fn wants_change(request: &str) -> bool {
                 | "report"
                 | "file"
                 | "append"
+                | "edit"
+                | "complete"
+                | "finish"
+                | "draft"
+                | "schedule"
+                | "design"
+                | "generate"
+                | "assign"
+                | "mark"
+                | "rename"
         ) || crate::life::when::is(word, &["যোগ", "লেখো", "লিখে", "রাখো", "বানাও", "তৈরি"])
     })
 }
 
 impl Worker {
+    /// Whether a request names a connected app: then it is not a task or a
+    /// job of Mikuda's own.
+    pub(super) fn names_an_app(&self, request: &str) -> bool {
+        let on = self.life.apps.with_a_server();
+        !on.is_empty() && asks::in_an_app(request, &on).is_some()
+    }
+
     /// A request about people, mail, calendar, files or a work app. True
     /// when it was, and an app for it is connected.
     pub(super) fn apps_asked(&self, kept: &mut Kept, request: &str) -> bool {
@@ -114,7 +131,8 @@ impl Worker {
         {
             return true;
         }
-        let Some(ask) = asks::understand(request, now.day) else {
+        let named = asks::in_an_app(request, &apps.with_a_server());
+        let Some(ask) = named.or_else(|| asks::understand(request, now.day)) else {
             return false;
         };
         let needs = match &ask {
@@ -608,7 +626,7 @@ impl Worker {
             return Err(if apps.connected("gmail") {
                 ONLY_READS.into()
             } else {
-                "Gmail is not connected. Connect it in Settings, Connections.".into()
+                "Gmail is not connected. Connect it in Settings, Apps.".into()
             });
         }
         let name = person.as_ref().map_or(who, |one| &one.name).to_owned();
@@ -771,12 +789,12 @@ impl Worker {
         self.life.apps.google_for("drive")?.files(&wanted, picture)
     }
 
-    /// A request for Notion, Linear or GitHub: a brain says which tool, and
+    /// A request for a work app like Notion: a brain says which tool, and
     /// our code decides what each may do.
     fn work_in(&self, here: &mut Here, app: &'static str) -> Result<Done, String> {
         let apps = &self.life.apps;
         let choice = self.reads_with()?;
-        let title = apps::app(app).map_or(app, |one| one.title);
+        let title = &apps.title(app);
         self.service.display().step(&format!("Working in {title}"));
         let change = apps.may_change(app);
         let asked = wants_change(here.request);

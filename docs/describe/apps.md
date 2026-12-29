@@ -6,11 +6,12 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 
 | File | What it does |
 |---|---|
-| `src/apps/mod.rs` | The list of apps, connecting, the two switches, sending one that waits |
-| `sign.rs` | Sign-in in the browser; keys in the system's safe store |
+| `src/apps/list.rs` | The 41 apps in groups, and those the user adds by an address |
+| `src/apps/mod.rs` | Connecting, the two switches, sending one that waits |
+| `sign.rs` | Sign-in in the browser; asking for reading only; keys in the system's safe store |
 | `wire.rs` | The one way to the internet. https only, no redirects. Tests put a pretend one here |
 | `google.rs` | Gmail, Calendar and Drive by Google's own doors. Nothing deletes |
-| `mcp.rs` | An app's official server (Notion, Linear, GitHub), and the kind of each tool, by its name |
+| `mcp.rs` | An app's official server, and the kind of each tool, by its name |
 | `asks.rs` | What a request asks, in English and Bangla |
 | `mail.rs` | Three groups: answer today, good to know, can wait |
 | `follow.rs` | Mails with no answer, and promises. By rules |
@@ -24,12 +25,24 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 
 1. `asks` says what was asked. With no app connected for it, the request goes the old way.
 2. Our code finds the person and the file. No one, two of one name, or two files: it asks and sends nothing.
-3. A brain gets only what it needs, with no tools. For Notion, Linear and GitHub it names a tool in words, and our code decides if it may be used.
+3. A brain gets only what it needs, with no tools. For a work app it names a tool in words, and our code decides if it may be used.
 4. What others would see goes into the outbox. A click on Send in My day sends it, or a power, when the user's own words named that person and nothing that was read had a part in the text.
 
 ## Google
 
-Google gives mail only to a project it checked, or to the user's own project. So each user makes a small free one, once, and pastes its two names. While it is "in testing" the sign-in ends after 7 days.
+Google gives mail only to a project it knows. The Apps page leads the user through making a small free one, once, and takes its two names or the whole file. "Publish app" there ends the sign-in every 7 days; Google then warns that it did not check the app, as it is the user's own.
+
+One sign-in is for Gmail, Calendar and Drive. Only what the user left ticked at Google is on.
+
+**With no project for anybody:** the maker puts the file Google gives for a Desktop client at `installer/google.json` (never committed) and builds the installer. Then Connect works at once. Google lets 100 people in all use a project it has not checked, and shows them a warning. For more it must check Mikuda, which for reading mail means a yearly security test that costs money.
+
+## The Apps page
+
+Settings, Apps, or the plug on the left bar: search, groups, Connect. A window waits for the browser, with the link to copy, and says at the end what to ask first.
+
+- **An app is found by its name** in the request, after "in", "my", "to" and the like ("add milk to my list in Todoist"), and only when it is connected.
+- **Not every app lets every program in.** Some may refuse Mikuda; then the page says so and names Zapier.
+- **Not on the list:** Slack, Asana, HubSpot, Box and Zoom, as each wants a program that its maker registered there first. Zapier reaches them.
 
 ## WhatsApp
 

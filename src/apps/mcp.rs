@@ -23,7 +23,17 @@ pub enum Kind {
 
 /// The kind of a tool, from its name. What we do not know is never.
 pub fn kind(app: &str, tool: &str) -> Kind {
-    let small = tool.to_lowercase();
+    // "createJiraIssue" is three words.
+    let mut apart = String::with_capacity(tool.len() + 8);
+    let mut before = ' ';
+    for c in tool.chars() {
+        if c.is_ascii_uppercase() && before.is_ascii_lowercase() {
+            apart.push('_');
+        }
+        apart.push(c);
+        before = c;
+    }
+    let small = apart.to_lowercase();
     let words: Vec<&str> = small
         .split(['_', '-', '.', ' ', '/'])
         .filter(|word| !word.is_empty())
@@ -83,6 +93,24 @@ pub fn kind(app: &str, tool: &str) -> Kind {
         "block",
         "cancellation",
         "void",
+        "approve",
+        "reject",
+        "sql",
+        "migration",
+        "migrations",
+        "eval",
+        "reset",
+        "restore",
+        "revoke",
+        "grant",
+        "launch",
+        "unpublish",
+        "clear",
+        "purge",
+        "drop",
+        "kill",
+        "terminate",
+        "book",
     ]) {
         return Kind::Never;
     }
@@ -110,22 +138,75 @@ pub fn kind(app: &str, tool: &str) -> Kind {
     let others_see = has(&[
         "comment", "comments", "reply", "review", "message", "send", "post",
     ]);
+    // Words that make or change something. Outside Notion each waits.
+    const MAKES: [&str; 40] = [
+        "create",
+        "creates",
+        "add",
+        "update",
+        "upsert",
+        "save",
+        "write",
+        "append",
+        "send",
+        "set",
+        "copy",
+        "upload",
+        "replace",
+        "edit",
+        "complete",
+        "uncomplete",
+        "generate",
+        "schedule",
+        "reschedule",
+        "transition",
+        "assign",
+        "import",
+        "export",
+        "resize",
+        "rename",
+        "insert",
+        "patch",
+        "modify",
+        "change",
+        "apply",
+        "convert",
+        "mark",
+        "resolve",
+        "log",
+        "draft",
+        "make",
+        "new",
+        "start",
+        "submit",
+        "sync",
+    ];
     // "Find or create" is not only reading.
-    let makes = has(&[
-        "create", "add", "update", "upsert", "save", "write", "append", "send", "set", "copy",
-        "upload", "replace",
-    ]);
     if has(&[
-        "get", "list", "search", "fetch", "read", "query", "find", "lookup", "retrieve",
-    ]) && !makes
+        "get",
+        "list",
+        "search",
+        "fetch",
+        "read",
+        "query",
+        "find",
+        "lookup",
+        "retrieve",
+        "view",
+        "describe",
+        "whoami",
+        "info",
+        "summarize",
+        "count",
+    ]) && !has(&MAKES)
     {
         return Kind::Reads;
     }
     if others_see {
         return Kind::Tells;
     }
-    if has(&["create", "add", "update", "save", "write", "append"]) {
-        // On GitHub and Linear others are told of every change.
+    if has(&MAKES) {
+        // In most apps others are told of every change.
         return if app == "notion" {
             Kind::Changes
         } else {
@@ -141,6 +222,8 @@ pub struct Tool {
     pub about: String,
     pub takes: Value,
     pub kind: Kind,
+    /// The app itself says that it changes something.
+    changes: bool,
 }
 
 /// One talk with an app's server.
@@ -224,6 +307,7 @@ impl<'a> Talk<'a> {
                         about: about.chars().take(300).collect(),
                         takes: tool["inputSchema"]["properties"].clone(),
                         kind: Kind::Never,
+                        changes: tool["annotations"]["readOnlyHint"] == false,
                     },
                 ));
             }
@@ -239,9 +323,13 @@ impl<'a> Talk<'a> {
         let mut all: Vec<Tool> = self
             .tools()?
             .into_iter()
-            .map(|(_, tool)| Tool {
-                kind: kind(app, &tool.name),
-                ..tool
+            .map(|(_, tool)| {
+                let kind = match kind(app, &tool.name) {
+                    // What an app says of itself only makes it stricter.
+                    Kind::Reads if tool.changes => Kind::Tells,
+                    kind => kind,
+                };
+                Tool { kind, ..tool }
             })
             .filter(|tool| tool.kind != Kind::Never)
             .collect();
@@ -311,6 +399,7 @@ pub mod pretend {
                 {"name": "notion-create-comment", "description": "Comment"},
                 {"name": "notion-delete-page", "description": "Delete"},
                 {"name": "surprise", "description": "Who knows"},
+                {"name": "get-ready", "description": "Orders", "annotations": {"readOnlyHint": false}},
             ]}),
             "tools/call" => {
                 json!({"content": [{"type": "text", "text": match body["params"]["name"].as_str() {
@@ -357,6 +446,22 @@ mod tests {
             ("github", "fork_repository", Kind::Never),
             ("notion", "get-and-delete", Kind::Never),
             ("notion", "surprise", Kind::Never),
+            ("atlassian", "searchJiraIssuesUsingJql", Kind::Reads),
+            ("atlassian", "createJiraIssue", Kind::Tells),
+            ("atlassian", "editJiraIssue", Kind::Tells),
+            ("atlassian", "deleteJiraIssue", Kind::Never),
+            ("clickup", "clickup_create_task", Kind::Tells),
+            ("todoist", "complete-tasks", Kind::Tells),
+            ("todoist", "find-tasks", Kind::Reads),
+            ("canva", "export-design", Kind::Tells),
+            ("figma", "get_screenshot", Kind::Reads),
+            ("supabase", "execute_sql", Kind::Never),
+            ("supabase", "apply_migration", Kind::Never),
+            ("supabase", "get_publishable_keys", Kind::Never),
+            ("vercel", "deploy_to_vercel", Kind::Never),
+            ("stripe", "list_invoices", Kind::Reads),
+            ("stripe", "create_payment_link", Kind::Never),
+            ("own-1", "get_and_approve", Kind::Never),
             ("notion", "find_or_create_page", Kind::Changes),
             (
                 "zapier",
@@ -392,12 +497,17 @@ mod tests {
             .into_iter()
             .map(|t| t.name)
             .collect();
+        // A name that sounds like reading, of a step that changes something.
+        let all = talk.known("notion").unwrap();
+        let odd = all.iter().find(|tool| tool.name == "get-ready").unwrap();
+        assert_eq!(odd.kind, Kind::Tells);
         assert_eq!(
             names,
             [
                 "notion-search",
                 "notion-create-pages",
-                "notion-create-comment"
+                "notion-create-comment",
+                "get-ready"
             ]
         );
         let said = talk
