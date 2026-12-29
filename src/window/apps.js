@@ -1,6 +1,6 @@
 /* The apps, the people book, and what waits to be sent. */
 const appsPage = (() => {
-  let got = null, poll = null, open = "", asked = null, wait = "", seen = "", only = "", find = null;
+  let got = null, poll = null, open = "", asked = null, wait = "", stage = "", step = 0, trouble = "", busy = false, seen = "", only = "", find = null;
   const quiet = (text) => el("p", "quiet small", text);
   const act = async (what, body) => {
     const said = await change(what, typeof body === "string" || !body ? body : JSON.stringify(body));
@@ -38,9 +38,23 @@ const appsPage = (() => {
   }
   function tile(app) { return el("span", "apptile", [...app.title][0].toUpperCase()); }
 
+  /* One button for every app, and one small window for all that follows. */
+  function begin(app) {
+    wait = app.id;
+    trouble = "";
+    step = 0;
+    stage = app.sign === "key" ? "key" : app.sign === "google" && !got.google ? "file" : "";
+    if (stage) { waitFor(); } else { connect(app); }
+  }
   async function connect(app) {
     wait = app.id;
-    if (await act("app-connect", { id: app.id, change: false }) == null) { wait = ""; }
+    stage = "opening";
+    trouble = "";
+    waitFor();
+    const said = await act("app-connect", { id: app.id, change: false });
+    if (wait !== app.id) { if (said != null) { act("app-stop"); } return; }
+    stage = "";
+    if (said == null) { trouble = lastNo(); }
     waitFor();
   }
   function appCard(app) {
@@ -51,37 +65,24 @@ const appsPage = (() => {
     if (app.free) {
       right.append(el("span", "quiet small", "Ready"));
     } else if (app.signing) {
-      right.append(smallButton("Waiting…", () => { wait = app.id; waitFor(); }));
+      right.append(smallButton("Waiting…", () => { wait = app.id; stage = trouble = ""; waitFor(); }));
     } else if (app.on) {
       right.append(stateMark("ok", "Connected"));
-    } else if (app.sign === "browser" || app.sign === "own" || (app.sign === "google" && got.google)) {
-      right.append(smallButton("Connect", () => connect(app), app.sign === "google" && app.id !== "google" ? "" : "main"));
-    } else if (app.sign === "google") {
-      right.append(smallButton("Set up", () => { only = "Google"; find.value = ""; open = "google"; draw(); }));
     } else {
-      right.append(smallButton("Use a key", () => { open = open === app.id ? "" : app.id; draw(); }));
+      right.append(smallButton("Connect", () => begin(app)));
     }
     card.append(tile(app), said, right);
     if (app.problem) { card.append(el("p", "state no", app.problem)); }
     if (app.server) { card.append(el("p", "quiet small mine", app.server)); }
-    const keys = app.sign === "key" || app.sign === "own";
-    if (keys && !app.on && open === app.id) {
-      const steps = quiet("Make a key in the app, for reading only if you can, and paste it here. It is kept in the safe place of this computer.");
-      const key = field("Paste the key", "", "password");
-      if (app.id === "zapier") { steps.textContent = "At Zapier: add a server, choose Other, and choose to pick the actions yourself. Add only the actions you want. In its Settings, make an API token and paste it here. It is kept in the safe place of this computer."; }
-      card.append(steps);
-      if (app.help) { card.append(smallButton("Open the page for it", () => act("app-help", app.id))); }
-      card.append(form([key], "Save", async (value) => { key.value = ""; wait = app.id; if (await act("app-key", { id: app.id, key: value, change: false }) == null) { wait = ""; } waitFor(); }));
-    }
     if (app.sign === "own" && !app.on && !app.signing) {
       const row = el("div", "row more");
-      row.append(smallButton(open === app.id ? "Close" : "Use a key", () => { open = open === app.id ? "" : app.id; draw(); }), sureButton("Remove", () => act("app-drop", app.id)));
+      row.append(smallButton("Use a key", () => { begin(app); stage = "key"; waitFor(); }), sureButton("Remove", () => act("app-drop", app.id)));
       card.append(row);
     }
     if (app.on) {
       const more = el("div", "more");
       if (app.looks) { more.append(quiet(app.changes)); }
-      else { more.append(switchRow("May also make changes", app.changes, app.change, app.signing, (on) => { if (on) { wait = app.id; } act("app-change", { id: app.id, on }).then(waitFor); })); }
+      else { more.append(switchRow("May also make changes", app.changes, app.change, app.signing, (on) => { if (on) { wait = app.id; stage = trouble = ""; } act("app-change", { id: app.id, on }).then(waitFor); })); }
       const row = el("div", "row");
       row.append(sureButton("Disconnect", () => act("app-off", app.id)));
       if (app.sign === "own") { row.append(sureButton("Remove", () => act("app-drop", app.id))); }
@@ -94,30 +95,112 @@ const appsPage = (() => {
   /* The window that waits for the browser, and says how it ended. */
   function waitFor() {
     const box = $("appwait"), app = wait && got && known(wait);
-    if (!app) { wait = ""; box.classList.remove("shown"); return; }
+    if (!app) { wait = stage = trouble = ""; box.classList.remove("shown"); return; }
     const sheet = box.querySelector(".sheet");
     const shut = () => { wait = ""; waitFor(); };
-    sheet.replaceChildren(tile(app), el("h2", app.sign === "own" ? "mine" : null, app.title));
+    const pair = el("div", "pair" + (app.signing || stage === "opening" ? " goes" : app.on && !app.problem ? " done" : ""));
+    pair.append(mikudaTile(), el("span", "between"), tile(app));
+    sheet.replaceChildren(pair, el("h2", app.sign === "own" ? "mine" : null, app.title));
     const row = el("div", "row");
-    if (app.signing) {
-      sheet.append(el("p", "waits", "Waiting for your browser"), quiet("Sign in on the page that opened, then come back here. I never see your password."));
+    if (stage === "key" && !app.on) {
+      askKey(app, sheet, row, shut);
+    } else if (stage === "file") {
+      askFile(app, sheet, row, shut);
+    } else if (app.signing || stage === "opening") {
+      sheet.append(el("p", null, "Waiting for your browser"), quiet("Choose your account on the page that opened, then come back here. I never see your password."));
       const link = field("Its page", got.page || "");
       link.readOnly = true;
       const copy = smallButton("Copy the link", () => { link.select(); document.execCommand("copy"); copy.textContent = "Copied"; });
       copy.disabled = !got.page;
       sheet.append(link);
       row.append(copy, smallButton("Open it again", () => act("app-again")), smallButton("Cancel", () => { wait = ""; act("app-stop").then(waitFor); }));
-    } else if (app.on && !app.problem) {
+    } else if (app.on && !app.problem && !trouble) {
       const say = first(app);
       sheet.append(stateMark("ok", "Connected"), quiet("Now you can say:"), el("p", "trysay", "“" + say + "”"));
       row.append(smallButton("Put it in the message box", () => { shut(); closeSettings(); go("chats"); $("text").value = say; $("text").dispatchEvent(new Event("input")); $("text").focus(); }, "main"), smallButton("Close", shut));
     } else {
-      sheet.append(stateMark("no", "Not connected"), quiet(app.problem || "Nothing was changed."));
+      sheet.append(stateMark("no", "Not connected"), quiet(trouble || app.problem || "Nothing was changed."));
+      if (app.sign === "google" && got.google_own) { row.append(smallButton("Use another Google file", () => { stage = "file"; step = 0; trouble = ""; waitFor(); })); }
       if (app.sign !== "key") { row.append(smallButton("Try again", () => connect(app), "main")); }
       row.append(smallButton("Close", shut));
     }
     sheet.append(row);
     if (!box.classList.contains("shown")) { box.classList.add("shown"); const main = row.querySelector("button"); if (main) { main.focus(); } }
+  }
+
+  /* Why it was refused, said in the small window and not also behind it. */
+  function lastNo() {
+    const why = $("depnote").textContent;
+    $("depnote").textContent = "";
+    return why;
+  }
+  function mikudaTile() {
+    const own = el("span", "apptile own");
+    const face = el("img");
+    face.src = base + "face/bare-idle";
+    face.alt = "";
+    own.append(face);
+    return own;
+  }
+  /* A key instead of a sign-in, for the few apps that want one. */
+  function askKey(app, sheet, row, shut) {
+    const key = field("Paste the key", "", "password");
+    const go = smallButton("Connect", async () => {
+      if (busy) { return; }
+      busy = go.disabled = true;
+      const said = await act("app-key", { id: app.id, key: key.value.trim(), change: false });
+      busy = false;
+      if (wait !== app.id) { return; }
+      trouble = said == null ? lastNo() : "";
+      if (said != null) { stage = ""; }
+      waitFor();
+    }, "main");
+    key.addEventListener("keydown", (event) => { if (event.key === "Enter") { go.click(); } });
+    sheet.append(quiet(app.id === "zapier"
+      ? "At Zapier: add a server, choose Other, and choose to pick the actions yourself. Add only the actions you want. In its Settings, make an API token and paste it here. It is kept in the safe place of this computer."
+      : "Make a key in the app, for reading only if you can, and paste it here. It is kept in the safe place of this computer."), key);
+    if (trouble) { sheet.append(el("p", "state no", trouble)); }
+    if (app.help) { row.append(smallButton("Open the page for it", () => act("app-help", app.id))); }
+    row.append(smallButton("Cancel", shut), go);
+  }
+  /* Google lets in only a program it knows. The file that says so is given
+     once; the sign-in begins right after it. */
+  const STEPS = [["Make a project. Any name is fine.", "project"],
+    ["Turn on Gmail, Calendar and Drive: press Next, then Enable.", "services"],
+    ["Name it Mikuda, and choose External.", "name"],
+    ["Press Publish app. Without it Google asks you to sign in again every 7 days.", "audience"],
+    ["Make a client of the kind Desktop app, and press Download JSON. That is the file.", "client"]];
+  function askFile(app, sheet, row, shut) {
+    const pick = el("input");
+    pick.type = "file";
+    pick.accept = ".json,application/json";
+    pick.hidden = true;
+    pick.addEventListener("change", async () => {
+      const file = pick.files[0];
+      if (!file || busy) { return; }
+      busy = true;
+      const text = file.size < 20000 ? await file.text() : "";
+      const said = await act("app-google", { client: text, secret: "" });
+      busy = false;
+      if (wait !== app.id) { return; }
+      if (said != null) { connect(app); return; }
+      trouble = "That is not the file Google gives for a Desktop app.";
+      waitFor();
+    });
+    const choose = (kind) => smallButton("Choose the file", () => pick.click(), kind);
+    if (!step) {
+      sheet.append(el("p", null, "Only the first time: give me Mikuda's Google file."),
+        quiet("Google lets in only programs it knows. After this you just choose your account."));
+      row.append(smallButton("I have no file", () => { step = 1; trouble = ""; waitFor(); }), smallButton("Cancel", shut), choose("main"));
+    } else {
+      const [text, page] = STEPS[step - 1], last = step === STEPS.length;
+      const dots = el("div", "steps");
+      dots.append(...STEPS.map((_, at) => el("i", at < step ? "on" : null)));
+      sheet.append(dots, el("p", null, text), smallButton("Open the page", () => act("app-google-page", page), last ? "" : "main"));
+      row.append(smallButton("Back", () => { step -= 1; trouble = ""; waitFor(); }), last ? choose("main") : smallButton("Next", () => { step += 1; waitFor(); }));
+    }
+    if (trouble) { sheet.append(el("p", "state no", trouble)); }
+    sheet.append(pick);
   }
 
   function chips() {
@@ -146,8 +229,10 @@ const appsPage = (() => {
       if (only && only !== group) { continue; }
       const some = shown.filter((app) => app.group === group && !app.on);
       section(group, some);
-      if (group === "Google" && got.google && some.length) { box.lastElementChild.prepend(appCard({ ...known("google"), on: false, problem: null })); }
-      if (group === "Google" && !looks && (only === group || open === "google")) { google(box); }
+      if (group === "Google" && some.length) { box.lastElementChild.prepend(appCard({ ...known("google"), on: false, problem: null })); }
+      if (group === "Google" && only === group && got.google_own) {
+        box.append(smallButton("Use another Google file", () => { wait = "google"; stage = "file"; step = 0; trouble = ""; waitFor(); }));
+      }
     }
     if (!only || only === "Other apps") {
       section("Your own apps", own.filter((app) => !app.on));
@@ -164,25 +249,6 @@ const appsPage = (() => {
       form([field("Its name"), field("https://…")], "Add", async (title, server) => { if (await act("app-add", { title, server }) != null) { find.value = ""; only = ""; draw(); } }),
       quiet("Add only a server you trust: it sees what you ask it."));
     box.append(el("h3", null, "Add your own"), card);
-  }
-
-  /* The user's own Google project, once: each step opens its page. */
-  function google(box) {
-    const card = el("div", "card");
-    card.append(el("p", null, "Google opens mail and files only to a project it knows. Make a small one of your own: free, once, about five clicks. After that all of Google is one sign-in."));
-    [["Make a project. Any name is fine.", "project"],
-      ["Turn on Gmail, Calendar and Drive: press Next, then Enable.", "services"],
-      ["Name it Mikuda, and choose External.", "name"],
-      ["Press Publish app. Without it Google asks you to sign in again every 7 days.", "audience"],
-      ["Make a client of the kind Desktop app, and copy its two names here. You can also paste the whole file it gives into the first box.", "client"]].forEach(([text, page], at) => {
-      const row = el("div", "switch");
-      row.append(el("span", "stepnumber", String(at + 1)), el("span", "grow", text), smallButton("Open", () => act("app-google-page", page)));
-      card.append(row);
-    });
-    const secret = field("Client secret", "", "password");
-    card.append(form([field("Client ID"), secret], "Save", async (client, value) => { secret.value = ""; if (await act("app-google", { client, secret: value }) != null) { open = ""; only = ""; draw(); } }),
-      quiet("At the sign-in Google says that it has not checked this app. It is your own project: choose Advanced, then go on."));
-    box.append(card);
   }
 
   function powers(box) {

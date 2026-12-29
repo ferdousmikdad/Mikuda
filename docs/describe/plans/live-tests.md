@@ -376,7 +376,7 @@ On a computer with Linux. Run `mikuda` from a terminal. "X11" means the login sc
 | 238 | Ask something with a long answer ("tell me about the moon"), then put the mouse on the answer, in both styles | The bar grows down and shows the whole answer; it stays while the mouse is on it, and goes a few seconds after the mouse leaves | ⬜ |
 | 239 | Notch style: click the answer's words, then click the small face | The words open the quick panel; the face starts typing | ⬜ |
 | 240 | Notch style: ask something short | The answer slides down out of the notch. With Windows animations off it just appears | ⬜ |
-| 241 | Notch style: play a YouTube video full screen (F11 or the full screen button), then ask Mikuda something by its key | The notch is gone while the video fills the screen; it comes back to show the answer, and goes again when quiet. Leaving full screen brings it back | ⬜ |
+| 241 | Notch style, "Hide in full screen" on: play a YouTube video full screen (F11 or the full screen button), then ask Mikuda something by its key | The notch is gone while the video fills the screen; it comes back to show the answer, and goes again when quiet. Leaving full screen brings it back | ⬜ |
 | 242 | With two screens: Settings, General, Notch screen, Mouse; move the mouse to the other screen | Within 2 seconds the notch moves to the top of that screen. "Main" keeps it on the main screen | ⬜ |
 
 ### The Mac does what Windows does (2026-12-20)
@@ -660,7 +660,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 475 | Connect one more, and press Cancel in the window | Nothing is connected, and no problem stays on the card | ⬜ |
 | 476 | **Each app you use:** Connect, ask one thing, note which do not let Mikuda in | It works, or it says that the app does not let it in | ⬜ |
 | 477 | An app connected in 476: "May also make changes" on, then "add … in …" | It may ask to sign in once more; the change waits in My day, whole; it is done after your click | ⬜ |
-| 478 | Google, Set up: the five steps, then Connect on the first card | One sign-in turns on Gmail, Calendar and Drive; "check my mail" works | ⬜ |
+| 478 | Google, Connect on the first card; choose the Google file (or "I have no file" and the five steps); choose your account | The browser opens right after the file; one sign-in turns on Gmail, Calendar and Drive; "check my mail" works | ⬜ |
 | 479 | At Google leave the box of Drive empty | Drive stays off, the others are on | ⬜ |
 | 480 | Add your own, with an address you know; then Remove | It is asked only when you name it; after Remove it is gone | ⬜ |
 
@@ -673,7 +673,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 483 | In a helper's bubble click the box, write, Enter | The helper answers in the same bubble; the point is blue while it works | ⬜ |
 | 484 | Two helpers at work; Stop in the bubble of one | Only that one stops | ⬜ |
 | 485 | Click and scroll just beside the notch and beside an open bubble | It goes to the app below | ⬜ |
-| 486 | A film in full screen; then the switch in Settings, General | The notch is away; it comes back; off, it stays away | ⬜ |
+| 486 | Settings, General: "Notch at the right edge" off, then on | It goes; it comes back | ⬜ |
 | 487 | The arrow in a bubble; the plus; the amber number | The same chat in the window; a new helper; My day | ⬜ |
 | 488 | Ask what is on the screen with a bubble open | The AI does not see the notch or the bubble | ⬜ |
 
@@ -693,3 +693,6 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 493 | Say "remind me on Friday at 5 to call Rina"; open Calendar | It is on Friday at 17:00 | ⬜ |
 | 494 | Let Mikuda make a file; Files made; Show in folder | The file is first in the list; its folder opens with it | ⬜ |
 | 495 | Usage, All; add up two columns of task-times.csv yourself | The same numbers | ⬜ |
+| 496 | Chrome, then Orca, in full screen, in notch style | The thin line and the faces at the right edge stay on top, and a click on them works | ⬜ |
+| 497 | Settings, General: "Hide in full screen" on; play a film in full screen; leave it | Line and faces are away in the film, and come back after it | ⬜ |
+| 498 | Apps: Connect on GitHub; paste a wrong key; Cancel | The small window asks for the key and says what is wrong; nothing is connected | ⬜ |

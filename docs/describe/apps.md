@@ -30,7 +30,7 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 
 ## Google
 
-Google gives mail only to a project it knows. The Apps page leads the user through making a small free one, once, and takes its two names or the whole file. "Publish app" there ends the sign-in every 7 days; Google then warns that it did not check the app, as it is the user's own.
+Google gives mail only to a project it knows. Connect asks once for the file of such a project; "I have no file" leads through making a small free one, one step at a time. The sign-in begins right after the file is chosen. "Publish app" there ends the sign-in every 7 days; Google then warns that it did not check the app, as it is the user's own.
 
 One sign-in is for Gmail, Calendar and Drive. Only what the user left ticked at Google is on.
 
@@ -38,7 +38,7 @@ One sign-in is for Gmail, Calendar and Drive. Only what the user left ticked at 
 
 ## The Apps page
 
-Settings, Apps, or the plug on the left bar: search, groups, Connect. A window waits for the browser, with the link to copy, and says at the end what to ask first.
+Settings, Apps, or the plug on the left bar: search, groups, Connect. Every app has the same button, Connect, and one small window for all that follows: the key or the Google file if one is needed, the wait for the browser with the link to copy, and at the end what to ask first.
 
 - **An app is found by its name** in the request, after "in", "my", "to" and the like ("add milk to my list in Todoist"), and only when it is connected.
 - **Not every app lets every program in.** Some may refuse Mikuda; then the page says so and names Zapier.

@@ -411,10 +411,18 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 #appwait p { margin: 0; }
 #appwait input { width: 100%; font-size: 12px; color: var(--quiet); }
 #appwait .row { flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-#appwait .waits::after { content: ""; display: block; width: 120px; height: 3px; margin: 12px auto 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--blue), transparent) 0 0 / 60px 3px no-repeat var(--mine); animation: seek 1.4s ease-in-out infinite alternate; }
+#appwait .pair { display: flex; align-items: center; gap: 10px; }
+#appwait .apptile.own { background: transparent; }
+#appwait .apptile img { width: 52px; height: 52px; }
+#appwait .between { width: 64px; height: 3px; border-radius: 2px; background: var(--mine); }
+#appwait .done .between { background: var(--green); }
+#appwait .steps { display: flex; gap: 6px; }
+#appwait .steps i { width: 18px; height: 3px; border-radius: 2px; background: var(--mine); }
+#appwait .steps i.on { background: var(--words); }
+#appwait .goes .between { background: linear-gradient(90deg, transparent, var(--blue), transparent) 0 0 / 32px 3px no-repeat var(--mine); animation: seek 1.4s ease-in-out infinite alternate; }
 #appwait .trysay { font-size: 15px; font-weight: 600; }
 @keyframes seek { to { background-position: 60px 0; } }
-@media (prefers-reduced-motion: reduce) { #appwait .waits::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #appwait .goes .between { animation: none; } }
 .item textarea { width: 100%; resize: vertical; font-size: 13px; margin-top: 6px; }
 .part h2 { font-size: 18px; padding-right: 40px; }
 .card { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 4px 16px; }
@@ -833,6 +841,7 @@ body.quick .ways button svg { display: none; }
             </div>
           </div>
           <div class="switch"><span>Notch at the right edge<br><span class="quiet small">Mikuda and your helpers. Click a face to open its chat beside it. Never in the pictures the AI gets.</span></span><button type="button" id="sidebar" role="switch" aria-checked="true" aria-label="Notch at the right edge"></button></div>
+          <div class="switch"><span>Hide in full screen<br><span class="quiet small">The notch and the faces go away while a film, a game or another app fills the screen.</span></span><button type="button" id="hidefull" role="switch" aria-checked="false" aria-label="Hide in full screen"></button></div>
           <div class="switch"><span>Language</span>
             <div class="seg" role="group" aria-label="Language">
               <button type="button" data-language="english" aria-pressed="true">English</button>
@@ -1469,6 +1478,10 @@ $("sidebar").addEventListener("click", async () => {
   const on = $("sidebar").getAttribute("aria-checked") !== "true";
   if (await post("side-bar", on ? "on" : "off")) { $("sidebar").setAttribute("aria-checked", on ? "true" : "false"); }
 });
+$("hidefull").addEventListener("click", async () => {
+  const on = $("hidefull").getAttribute("aria-checked") !== "true";
+  if (await post("hide-full", on ? "on" : "off")) { $("hidefull").setAttribute("aria-checked", on ? "true" : "false"); }
+});
 for (const button of document.querySelectorAll("[data-screen-pick]")) {
   button.addEventListener("click", () => {
     for (const other of document.querySelectorAll("[data-screen-pick]")) {
@@ -1983,6 +1996,7 @@ function show(now) {
     button.setAttribute("aria-pressed", button.dataset.stylePick === now.style ? "true" : "false");
   }
   $("sidebar").setAttribute("aria-checked", now.sideBar ? "true" : "false");
+  $("hidefull").setAttribute("aria-checked", now.hideFull ? "true" : "false");
   for (const button of document.querySelectorAll("[data-screen-pick]")) {
     button.setAttribute("aria-pressed", button.dataset.screenPick === now.notchScreen ? "true" : "false");
   }

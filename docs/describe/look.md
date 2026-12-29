@@ -239,7 +239,7 @@ The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 - **Click on a face:** its chat comes out: a small dot, a bigger one, then the bubble, a little too big for a moment, as the name in the setup. 320 wide, in 0.42 s, and back in 0.16 s. A second click, ✕ or Esc closes it. So does 10 s without the mouse, unless this one works or the user writes.
 - **In the bubble:** who it is and what it does, Stop for only this one while it works, an arrow to the same chat in the window, the last lines, and a box to write in. The keyboard is taken only after a click in the box. What is written in a helper's chat goes to that helper.
 - **Clicks:** only a real hand presses here. Beside the black, clicks go to what is under it, and so do Mikuda's own.
-- **Hidden** while an app fills the screen, or switched off in Settings, General. As all of Mikuda's pieces it is not in the pictures the AI gets.
+- **Hidden** while an app fills the screen when "Hide in full screen" is on, or switched off in Settings, General. As all of Mikuda's pieces it is not in the pictures the AI gets.
 - Without animations in the system all of it comes at once.
 - Code: `src/ui/side.rs`, drawn in `src/ui/draw.rs`; who works is in `src/life/crew.rs`. `mikuda pictures <folder>` draws `mikuda-side.png`.
 

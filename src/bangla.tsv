@@ -468,7 +468,7 @@ Downloaded	নেমে গেছে
 Connected	যুক্ত হয়েছে
 Waiting…	অপেক্ষা করছি…
 Waiting for your browser	তোমার ব্রাউজারের অপেক্ষায়
-Sign in on the page that opened, then come back here. I never see your password.	যে পাতা খুলেছে সেখানে সাইন ইন করো, তারপর এখানে ফিরে এসো। তোমার পাসওয়ার্ড আমি কখনো দেখি না।
+Choose your account on the page that opened, then come back here. I never see your password.	যে পাতা খুলেছে সেখানে তোমার অ্যাকাউন্ট বেছে নাও, তারপর এখানে ফিরে এসো। তোমার পাসওয়ার্ড আমি কখনো দেখি না।
 Make a free key at aistudio.google.com, and paste it here. Google may learn from what you send on the free amount.	aistudio.google.com-এ একটা ফ্রি চাবি বানাও, আর এখানে বসাও। ফ্রি ব্যবহারে তুমি যা পাঠাও, তা থেকে Google শিখতে পারে।
 What	কী
 When	কখন
@@ -740,7 +740,6 @@ Google	গুগল
 Settings: Apps	সেটিংস: অ্যাপ
 Search apps	অ্যাপ খোঁজো
 All	সব
-Set up	ঠিক করো
 Its page	তার পাতা
 Copy the link	লিংক কপি করো
 Copied	কপি হয়েছে
@@ -757,12 +756,11 @@ An app that is not in the list: add the address of its server for assistants (MC
 Add only a server you trust: it sees what you ask it.	শুধু বিশ্বস্ত সার্ভার যোগ করো: তুমি যা চাও, সে তা দেখে।
 Mikuda only looks there. That cannot be changed.	মিকুডা সেখানে শুধু দেখে। এটা বদলানো যায় না।
 Its sign-in still waits in your browser.	তার সাইন ইন এখনো তোমার ব্রাউজারে অপেক্ষা করছে।
-Google opens mail and files only to a project it knows. Make a small one of your own: free, once, about five clicks. After that all of Google is one sign-in.	গুগল মেইল আর ফাইল শুধু চেনা প্রজেক্টকে দেখায়। নিজের ছোট একটা বানাও: ফ্রি, একবার, পাঁচ ধাপে। তারপর পুরো গুগল এক সাইন ইনে।
 Make a project. Any name is fine.	একটা প্রজেক্ট বানাও। যেকোনো নাম চলবে।
 Turn on Gmail, Calendar and Drive: press Next, then Enable.	Gmail, Calendar আর Drive চালু করো: Next চাপো, তারপর Enable।
 Name it Mikuda, and choose External.	নাম দাও Mikuda, আর External বেছে নাও।
 Press Publish app. Without it Google asks you to sign in again every 7 days.	Publish app চাপো। না হলে গুগল প্রতি ৭ দিনে আবার সাইন ইন চায়।
-Make a client of the kind Desktop app, and copy its two names here. You can also paste the whole file it gives into the first box.	Desktop app ধরনের একটা client বানাও, আর তার দুটি নাম এখানে বসাও। পুরো ফাইলটাও প্রথম ঘরে বসাতে পারো।
+Make a client of the kind Desktop app, and press Download JSON. That is the file.	Desktop app ধরনের একটা client বানাও, আর Download JSON চাপো। ওটাই ফাইল।
 At the sign-in Google says that it has not checked this app. It is your own project: choose Advanced, then go on.	সাইন ইনে গুগল বলে যে সে এই অ্যাপ যাচাই করেনি। এটা তোমার নিজের প্রজেক্ট: Advanced বেছে নাও, তারপর এগোও।
 Gmail, Calendar and Drive with one sign-in.	এক সাইন ইনে Gmail, Calendar আর Drive।
 Google gave no permission. Sign in again, and tick the boxes there.	গুগল অনুমতি দেয়নি। আবার সাইন ইন করো, আর সেখানে ঘরগুলোতে টিক দাও।
@@ -816,3 +814,12 @@ No files yet. What Mikuda makes or changes for you is listed here.	এখনো 
 Show in folder	ফোল্ডারে দেখাও
 That file is not there any more.	ফাইলটা আর সেখানে নেই।
 Most on one day:	এক দিনে সবচেয়ে বেশি:
+Only the first time: give me Mikuda's Google file.	শুধু প্রথমবার: আমাকে Mikuda-র গুগল ফাইলটা দাও।
+Google lets in only programs it knows. After this you just choose your account.	গুগল শুধু চেনা প্রোগ্রামকে ঢুকতে দেয়। এরপর তুমি শুধু অ্যাকাউন্ট বেছে নেবে।
+Choose the file	ফাইল বেছে নাও
+I have no file	আমার ফাইল নেই
+Open the page	পাতা খোলো
+That is not the file Google gives for a Desktop app.	এটা Desktop app-এর জন্য গুগলের দেওয়া ফাইল নয়।
+Use another Google file	অন্য গুগল ফাইল নাও
+Hide in full screen	ফুল স্ক্রিনে লুকাও
+The notch and the faces go away while a film, a game or another app fills the screen.	সিনেমা, গেম বা অন্য অ্যাপ পুরো পর্দা জুড়ে থাকলে নচ আর মুখগুলো সরে যায়।

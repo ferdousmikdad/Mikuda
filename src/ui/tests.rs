@@ -917,7 +917,7 @@ fn timers_count_down_under_the_notch_and_x_cancels_one() {
 }
 
 #[test]
-fn in_the_notch_a_long_answer_opens_in_full_and_a_full_screen_app_hides_it() {
+fn in_the_notch_a_long_answer_opens_in_full_and_a_full_screen_app_hides_it_only_when_asked() {
     let mut rig = rig();
     let dir = tempfile::tempdir().unwrap();
     rig.desk.world().folder = Some(dir.path().to_owned());
@@ -970,7 +970,13 @@ fn in_the_notch_a_long_answer_opens_in_full_and_a_full_screen_app_hides_it() {
     });
     rig.ui.looked = None;
     rig.pass(ms(1));
-    assert!(rig.ui.notch_drawn.is_none());
+    // It stays: work in full screen is work too.
+    assert!(rig.ui.notch_drawn.is_some() && !rig.ui.side.hidden);
+    // With the switch, it keeps out of the film's way.
+    settings::set(&*rig.desk, &[(HIDE_FULL, Some("true".into()))]).unwrap();
+    rig.ui.looked = None;
+    rig.pass(ms(1));
+    assert!(rig.ui.notch_drawn.is_none() && rig.ui.side.hidden);
     assert!(!rig.record.lock().unwrap().visible.contains(&Piece::Bar));
 
     // Something to say brings it back.

@@ -853,6 +853,7 @@ impl Window {
             "style": settings::get(&**system, "style")
                 .filter(|style| STYLES.contains(&style.as_str()))
                 .unwrap_or_else(|| "floating".into()),
+            "hideFull": settings::on(&**system, crate::ui::HIDE_FULL) == Some(true),
             "sideBar": settings::get(&**system, crate::ui::side::SETTING).as_deref() != Some("off"),
             "notchScreen": settings::get(&**system, "notch_screen")
                 .filter(|screen| NOTCH_SCREENS.contains(&screen.as_str()))
@@ -2282,6 +2283,10 @@ impl Window {
                     &**system,
                     &[(crate::ui::side::SETTING, value)],
                 ))
+            }
+            ("hide-full", on @ ("on" | "off")) => {
+                let value = (on == "on").then(|| "true".to_string());
+                answered(settings::set(&**system, &[(crate::ui::HIDE_FULL, value)]))
             }
             ("notch-screen", screen) if NOTCH_SCREENS.contains(&screen) => answered(settings::set(
                 &**system,

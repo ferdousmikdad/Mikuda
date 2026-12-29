@@ -716,6 +716,8 @@ impl Ui {
             self.placed = None;
         }
         self.full_screen = false;
+        // Only when the user asked for it: people work in full screen too.
+        let hides = settings::on(&*self.system, HIDE_FULL) == Some(true);
         let mut at = self.at;
         if self.notch {
             // The notch is on the main monitor, or on the one the mouse is on,
@@ -731,8 +733,7 @@ impl Ui {
                 self.scale = monitor.dpi as f32 / 96.0;
                 self.free = self.system.notch_area(monitor);
                 self.real_notch = self.system.notch(monitor);
-                // A film or a game fills the screen: the notch keeps out of it.
-                self.full_screen = fills(&*self.system, monitor);
+                self.full_screen = hides && fills(&*self.system, monitor);
                 at = monitor.area.middle();
             }
         } else if let Some(monitor) = self.monitor(self.at) {
@@ -741,7 +742,7 @@ impl Ui {
             self.at = layout::keep_inside(self.at, self.free, self.scale);
         }
         if let Some(monitor) = self.monitor(at) {
-            let full = fills(&*self.system, &monitor);
+            let full = hides && fills(&*self.system, &monitor);
             let free = self.system.free_area(&monitor);
             self.look_at_side(free, full);
         }
@@ -2272,6 +2273,10 @@ fn fills(system: &dyn System, monitor: &Monitor) -> bool {
             && covers(front.area, monitor.area)
     })
 }
+
+/// The setting that hides the notch and the faces while an app, such as a
+/// film or a game, fills the screen.
+pub const HIDE_FULL: &str = "hide_full";
 
 /// Whether a window covers the whole of a screen.
 fn covers(window: Rect, screen: Rect) -> bool {

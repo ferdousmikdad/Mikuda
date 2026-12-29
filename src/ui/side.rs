@@ -113,7 +113,7 @@ pub struct Drawn {
 pub struct Side {
     looked: Option<Duration>,
     /// Switched off, or an app fills the screen.
-    hidden: bool,
+    pub(super) hidden: bool,
     free: Option<Rect>,
     items: Vec<Item>,
     /// How much bigger each face is, as the mouse is on it.
