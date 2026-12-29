@@ -527,6 +527,13 @@ impl Undone {
         Self { undo, made }
     }
 
+    /// The files that were made or changed, where they are now.
+    pub fn files(&self) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        made_of(&self.undo, &mut files);
+        files
+    }
+
     pub fn to_json(&self) -> Value {
         let mut value = undo_json(&self.undo);
         let mut files = Vec::new();

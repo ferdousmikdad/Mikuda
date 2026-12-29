@@ -2254,7 +2254,7 @@ struct LiveLine {
 const COUNTS_DOWN: u64 = 86_400;
 
 /// What a timer is for, short: "call mom" for a reminder, else "Timer".
-fn timer_label(message: &str) -> String {
+pub fn timer_label(message: &str) -> String {
     message
         .strip_prefix("Reminder: ")
         .map(|about| about.trim_end_matches('.').to_owned())

@@ -684,3 +684,12 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 489 | With the notch: ask for something that needs a yes; press Confirm in the notch | The question is beside the target and in the notch; one click does it once | ⬜ |
 | 490 | The same, and Cancel in the notch | Nothing is done, and both are gone | ⬜ |
 | 491 | Give two helpers work at once | Both faces are in the notch, and one goes when it is done | ⬜ |
+
+**Calendar, Files made and Usage (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 492 | The three dots on the left bar; open Calendar, Files made and Usage; pin one | Each opens; the pinned one stays on the bar | ⬜ |
+| 493 | Say "remind me on Friday at 5 to call Rina"; open Calendar | It is on Friday at 17:00 | ⬜ |
+| 494 | Let Mikuda make a file; Files made; Show in folder | The file is first in the list; its folder opens with it | ⬜ |
+| 495 | Usage, All; add up two columns of task-times.csv yourself | The same numbers | ⬜ |

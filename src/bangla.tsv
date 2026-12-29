@@ -774,3 +774,45 @@ Waits for you	তোমার অপেক্ষায়
 Notch at the right edge	ডান পাশের নচ
 Mikuda and your helpers. Click a face to open its chat beside it. Never in the pictures the AI gets.	মিকুদা আর তোমার সহকারীরা। কোনো মুখে ক্লিক করলে তার চ্যাট পাশেই খোলে। এআই যে ছবি পায় তাতে এটা কখনো থাকে না।
 Write a message	বার্তা লেখো
+Calendar	ক্যালেন্ডার
+Files made	বানানো ফাইল
+Usage	ব্যবহার
+Your days: what Mikuda does by itself, your own jobs, reminders and tasks.	তোমার দিনগুলো: মিকুদা নিজে যা করে, তোমার নিজের কাজ, রিমাইন্ডার আর টাস্ক।
+Say "remind me on Friday at 5 to call Rina", or "every Monday at 9, check my sales page and tell me".	বলো "শুক্রবার ৫টায় রিনাকে ফোন করতে মনে করিয়ে দিও", বা "প্রতি সোমবার ৯টায় আমার সেলস পেজ দেখে আমাকে বলো"।
+Find a file	ফাইল খোঁজো
+Files Mikuda made or changed in the last 200 tasks and that are still there. A click shows a file in its folder.	শেষ ২০০ কাজে মিকুদা যে ফাইল বানিয়েছে বা বদলেছে আর এখনো আছে। ক্লিক করলে ফাইলটা তার ফোল্ডারে দেখায়।
+How much you asked, and how much AI it took. Counted on this computer and sent nowhere.	তুমি কতটা চেয়েছ, আর তাতে কতটা এআই লেগেছে। এই কম্পিউটারেই গোনা, কোথাও পাঠানো হয় না।
+Go to Calendar	ক্যালেন্ডারে যাও
+Go to Files made	বানানো ফাইলে যাও
+Go to Usage	ব্যবহারে যাও
+7 days	৭ দিন
+30 days	৩০ দিন
+Days	দিন
+Nothing yet. Each request to Mikuda is counted here.	এখনো কিছু নেই। মিকুদাকে করা প্রতিটা অনুরোধ এখানে গোনা হয়।
+Requests	অনুরোধ
+With no AI	এআই ছাড়া
+AI answers	এআইয়ের উত্তর
+Tokens	টোকেন
+Tokens are what the AI read and wrote, as its service counted them. Not every AI says it. The numbers are the same as in task-times.csv, in Mikuda's folder on this computer.	টোকেন মানে এআই যা পড়েছে আর লিখেছে, তার সেবা যেমন গুনেছে। সব এআই এটা বলে না। সংখ্যাগুলো এই কম্পিউটারে মিকুদার ফোল্ডারের task-times.csv-এর মতোই।
+Each day	প্রতিদিন
+What answered	কে উত্তর দিয়েছে
+Read	পড়েছে
+Written	লিখেছে
+Time	সময়
+Mikuda does it	মিকুদা করে
+Reminder	রিমাইন্ডার
+Task	টাস্ক
+Today	আজ
+The month before	আগের মাস
+The next month	পরের মাস
+Nothing on this day.	এই দিনে কিছু নেই।
+Pictures	ছবি
+Documents	ডকুমেন্ট
+Tables	টেবিল
+Video and sound	ভিডিও আর শব্দ
+Other	অন্য
+Nothing here with these words.	এই কথায় এখানে কিছু নেই।
+No files yet. What Mikuda makes or changes for you is listed here.	এখনো কোনো ফাইল নেই। মিকুদা তোমার জন্য যা বানায় বা বদলায় তা এখানে থাকে।
+Show in folder	ফোল্ডারে দেখাও
+That file is not there any more.	ফাইলটা আর সেখানে নেই।
+Most on one day:	এক দিনে সবচেয়ে বেশি:

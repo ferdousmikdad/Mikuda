@@ -48,6 +48,9 @@ pub struct Row {
     pub replies: Option<f32>,
     pub ended: String,
     pub listing: Option<f32>,
+    /// Tokens, as the AI's service counted them. 0 where it said nothing.
+    pub read: u64,
+    pub written: u64,
     /// What the user wrote: yes or no.
     pub correct: Option<bool>,
 }
@@ -93,6 +96,7 @@ pub fn rows(text: &str) -> Vec<Row> {
     let (time, brain, request) = (at("time (UTC)"), at("brain"), at("request"));
     let (first, all, replies) = (at("first action (s)"), at("all (s)"), at("replies"));
     let (ended, listing, correct) = (at("ended"), at("list (ms)"), at("correct"));
+    let (read, written) = (at("tokens read"), at("tokens written"));
     let (Some(time), Some(brain), Some(request)) = (time, brain, request) else {
         return Vec::new();
     };
@@ -120,6 +124,8 @@ pub fn rows(text: &str) -> Vec<Row> {
                 replies: number(replies),
                 ended: text(ended),
                 listing: number(listing),
+                read: text(read).parse().unwrap_or(0),
+                written: text(written).parse().unwrap_or(0),
                 correct: yes_or_no(&text(correct)),
             }
         })
@@ -380,7 +386,7 @@ pub fn table(rows: &[Row], hand: &ByHand, since: Option<&str>) -> String {
 
 /// Every task-times file in the folder: the one in use and those kept from
 /// before its columns changed.
-fn all_rows(folder: &Path) -> Vec<Row> {
+pub fn all_rows(folder: &Path) -> Vec<Row> {
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };

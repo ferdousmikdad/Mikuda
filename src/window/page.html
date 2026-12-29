@@ -131,8 +131,8 @@ button:disabled { opacity: .45; cursor: default; }
 .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--edge); background: var(--well); border-radius: 12px; padding: 0 12px; color: var(--quiet); }
 .search:focus-within { border-color: var(--quiet); }
 .search svg { width: 16px; height: 16px; }
-#search { border: 0; background: transparent; padding: 8px 0; width: 100%; color: var(--words); }
-#search:focus-visible { outline: none; }
+#search, #libraryfind { border: 0; background: transparent; padding: 8px 0; width: 100%; color: var(--words); }
+#search:focus-visible, #libraryfind:focus-visible { outline: none; }
 .pane { display: none; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; }
 .pane.shown { display: flex; }
 .pane > * { flex: none; }
@@ -315,6 +315,44 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .facts dd { margin: 0; }
 
 /* The live screen. */
+/* Usage, calendar and files made. Grey only: blue is for work that runs now. */
+.lookview .body { overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.lookhead { display: flex; align-items: center; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font-size: 24px; font-weight: 700; }
+.chartcard { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 12px 16px; }
+.bars { display: flex; height: 150px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+.slot { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+.slot i { display: block; width: 100%; max-width: 22px; border-radius: 4px 4px 0 0; background: var(--quiet); }
+.slot:hover { background: var(--hover); }
+.slot:hover i { background: var(--ink); }
+.ends { display: flex; justify-content: space-between; padding-top: 6px; }
+.tablebox { overflow-x: auto; flex: none; }
+.looktable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.looktable th, .looktable td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-weight: 400; }
+.looktable th:first-child { text-align: left; }
+.looktable tr:first-child th { color: var(--quiet); font-size: 12px; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.weekday { color: var(--quiet); font-size: 12px; text-align: center; padding: 2px 0; }
+.date { min-height: 78px; padding: 6px; border-radius: 10px; background: var(--card); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; text-align: left; overflow: hidden; }
+.date b { font-size: 12px; font-weight: 600; align-self: flex-start; min-width: 20px; padding: 1px 5px; text-align: center; }
+.date.over { opacity: .6; }
+.date.today b { background: var(--ink); color: var(--onink); border-radius: 999px; }
+.date[aria-pressed="true"] { border-color: var(--ink); }
+.bit { font-size: 11px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 5px; padding: 0 5px; background: var(--mine); }
+.bit.k-done { text-decoration: line-through; color: var(--quiet); }
+.bit.k-reminder { background: transparent; border: 1px solid var(--edge); }
+.bit.more { background: transparent; color: var(--quiet); }
+.agenda { display: flex; flex-direction: column; gap: 6px; }
+.agendarow { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); overflow-wrap: anywhere; }
+.agendarow .at { min-width: 42px; font-variant-numeric: tabular-nums; }
+.filerow { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); }
+.filerow b, .filerow .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filerow button { flex: none; }
+.fileend { width: 38px; height: 38px; flex: none; border-radius: 9px; background: var(--mine); color: var(--quiet); font-size: 11px; font-weight: 600; text-transform: uppercase; display: grid; place-items: center; }
+#pane-library .chips { margin: 10px 0; }
+@media (max-width: 760px) { .bit { display: none; } .date { min-height: 44px; } }
 #screenview { padding: 16px; gap: 10px; align-items: center; justify-content: center; }
 #shot { max-width: 100%; max-height: 100%; border-radius: 10px; border: 1px solid var(--line); display: none; }
 #screenview.seeing #shot { display: block; }
@@ -526,6 +564,9 @@ body.quick .ways button svg { display: none; }
     <button type="button" class="icon" data-place="day" title="My day" aria-label="My day">
       <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.8l2 2 4-4"/></svg>
     </button>
+    <button type="button" class="icon" data-place="calendar" title="Calendar" aria-label="Calendar" hidden>
+      <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 13.5h.1M12 13.5h.1M16 13.5h.1M8 16.8h.1M12 16.8h.1"/></svg>
+    </button>
     <button type="button" class="icon" data-place="past" title="History" aria-label="History">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
       <span class="badge" id="pastcount"></span>
@@ -533,6 +574,12 @@ body.quick .ways button svg { display: none; }
     <button type="button" class="icon" data-place="saved" title="Saved steps" aria-label="Saved steps">
       <svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10.5 21 19 10.5h-6z"/></svg>
       <span class="badge" id="savedcount"></span>
+    </button>
+    <button type="button" class="icon" data-place="library" title="Files made" aria-label="Files made" hidden>
+      <svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2.5h5.5A2.5 2.5 0 0 1 20 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/></svg>
+    </button>
+    <button type="button" class="icon" data-place="usage" title="Usage" aria-label="Usage" hidden>
+      <svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg>
     </button>
     <button type="button" class="icon" data-place="screen" title="Screen" aria-label="Screen">
       <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>
@@ -624,6 +671,21 @@ body.quick .ways button svg { display: none; }
       <div class="list" id="savedlist"></div>
     </div>
 
+    <div class="pane" id="pane-calendar">
+      <p class="blurb">Your days: what Mikuda does by itself, your own jobs, reminders and tasks.</p>
+      <p class="blurb">Say "remind me on Friday at 5 to call Rina", or "every Monday at 9, check my sales page and tell me".</p>
+    </div>
+
+    <div class="pane" id="pane-library">
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="libraryfind" type="search" placeholder="Find a file" aria-label="Find a file"></label>
+      <div class="chips" id="librarychips"></div>
+      <p class="blurb">Files Mikuda made or changed in the last 200 tasks and that are still there. A click shows a file in its folder.</p>
+    </div>
+
+    <div class="pane" id="pane-usage">
+      <p class="blurb">How much you asked, and how much AI it took. Counted on this computer and sent nowhere.</p>
+    </div>
+
     <div class="pane" id="pane-screen">
       <div class="card">
         <div class="switch"><span>See the screen here<br><span class="quiet small">A picture every few seconds, only while this is on. Nothing is sent anywhere.</span></span><button id="see" type="button" role="switch" aria-checked="false" aria-label="See the screen here"></button></div>
@@ -708,6 +770,10 @@ body.quick .ways button svg { display: none; }
       <div class="view" id="teamview" aria-label="A helper or a branch">
         <div class="body" id="teambody"></div>
       </div>
+
+      <div class="view lookview" id="calendarview" aria-label="Calendar"><div class="body" id="calendarbody"></div></div>
+      <div class="view lookview" id="libraryview" aria-label="Files made"><div class="body" id="librarybody"></div></div>
+      <div class="view lookview" id="usageview" aria-label="Usage"><div class="body" id="usagebody"></div></div>
 
       <div class="view" id="screenview" aria-label="The screen">
         <img id="shot" alt="The screen now">
@@ -1417,7 +1483,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themed);
 function view(name) {
   for (const section of document.querySelectorAll(".view")) { section.classList.toggle("shown", section.id === name); }
 }
-const TITLES = { agents: "Agents", chats: "Chat", day: "My day", past: "History", saved: "Saved steps", screen: "Screen" };
+const TITLES = { agents: "Agents", chats: "Chat", day: "My day", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen" };
+const LOOKBACK = ["calendar", "library", "usage"];
 function go(name) {
   place = name;
   $("listtitle").textContent = TITLES[name];
@@ -1427,7 +1494,8 @@ function go(name) {
   }
   drawRail();
   for (const pane of document.querySelectorAll(".pane")) { pane.classList.toggle("shown", pane.id === "pane-" + name); }
-  if (name === "screen") { view("screenview"); }
+  if (LOOKBACK.includes(name)) { view(name + "view"); lookPage.load(name); }
+  else if (name === "screen") { view("screenview"); }
   else if (name === "past" && shownTask >= 0) { view("taskview"); }
   else { view("chatview"); }
   if (name === "agents") { loadAgents(); }
@@ -2237,7 +2305,7 @@ function part(name) {
   if (name === "cloud") { setTimeout(cloudPage.load, 0); }
 }
 /* The bar on the left keeps what the user pinned; the rest is in its menu. */
-const RAIL = ["agents", "chats", "day", "past", "saved", "screen", "openapps", "openskills", "openchrome"];
+const RAIL = ["agents", "chats", "day", "calendar", "past", "saved", "library", "usage", "screen", "openapps", "openskills", "openchrome"];
 let pinned = ["agents", "chats", "day", "past", "openapps", "openskills"];
 const railButton = (which) => document.querySelector('#rail [data-place=' + which + ']') || $(which);
 function drawRail() {
@@ -3315,6 +3383,7 @@ async function loadYou() {
   }
 }
 /*APPS-PAGE*/
+/*LOOK-PAGE*/
 /*CLOUD-PAGE*/
 /* Skills: what Mikuda knows about each app, in files on this PC. */
 function flash(button) {
@@ -3680,7 +3749,7 @@ refresh();
 /* Mikuda's own words in Bangla: whole known sentences only, never what the
    user or a brain wrote. */
 let bangla = null;
-const OURS = "#chat, #teamlist b, #teamlist .last, #teambody label span, .what, .item .sub, input, textarea, script, style, #pastlist, #setyou input, .mine";
+const OURS = "#chat, #teamlist b, #teamlist .last, #teambody label span, .what, .item .sub, input, textarea, script, style, #pastlist, #setyou input, .mine, .bit, .agendarow .grow, .filerow b, .filerow .sub";
 function inBangla(node) {
   if (!bangla) { return; }
   if (node.nodeType === Node.TEXT_NODE) {
@@ -3742,6 +3811,9 @@ const COMMANDS = [
   ["Go to Chat", () => go("chats")],
   ["Go to History", () => go("past")],
   ["Go to Saved steps", () => go("saved")],
+  ["Go to Calendar", () => go("calendar")],
+  ["Go to Files made", () => go("library")],
+  ["Go to Usage", () => go("usage")],
   ["Go to Screen", () => go("screen")],
   ["Open Settings", () => openSettings("general")],
   ["Settings: Apps", () => openSettings("apps")],

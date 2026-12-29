@@ -6,7 +6,7 @@ use std::sync::{
 use super::*;
 use crate::{
     guard::Hand,
-    pretend::{Pretend, ms, rig, user},
+    pretend::{Drawer, Pretend, ms, rig, user},
     voice::Controls,
 };
 
@@ -560,6 +560,7 @@ fn a_page_to_click() {
         Arc::new(apps),
         cloud,
     ));
+    some_days(&desk, &parts, own.path());
     let (_window, first) = Window::open(parts).unwrap();
     std::fs::write(&file, first).unwrap();
     for _ in 0..1800 {
@@ -862,7 +863,9 @@ fn every_place_and_settings_section_has_its_own_part() {
     let places = named("data-place=\"");
     assert_eq!(
         places,
-        ["agents", "chats", "day", "past", "saved", "screen"]
+        [
+            "agents", "chats", "day", "calendar", "past", "saved", "library", "usage", "screen"
+        ]
     );
     for place in places {
         assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
@@ -1670,4 +1673,175 @@ fn team_chat(window: &Window, name: &str) -> String {
         crate::life::team::Named::Helper(one) => one.chat(),
         _ => String::new(),
     }
+}
+
+/// Some days of use: the task times, files that were made, and what is
+/// planned. The pretend clock says 15 January 2027, 10:00, two hours ahead.
+fn some_days(desk: &Pretend, parts: &Parts, folder: &std::path::Path) {
+    use crate::instant::actions::{Undo, Undone};
+    let mut text = crate::brain::times::HEAD.to_owned();
+    for day in 1..=14 {
+        for n in 0..day % 5 + 1 {
+            text += &format!(
+                "2027-01-{day:02} 09:0{n}:00,claude-code,\"job {n}, of the \"\"shop\"\"\",1.0,30.5,2,finished,,,{},{},\n",
+                9000 + day * 700,
+                300 + n
+            );
+        }
+        text += &format!("2027-01-{day:02} 12:00:00,instant,scroll down,,0.4,0,finished,,,,,\n");
+    }
+    // Late in the evening in UTC is the next day here.
+    text += "2027-01-14 23:30:00,codex,a late one,,12.0,1,finished,,,500,40,\n";
+    std::fs::write(folder.join(crate::brain::times::FILE), text).unwrap();
+    let made = folder.join("Shop reports");
+    std::fs::create_dir_all(&made).unwrap();
+    for (name, request) in [
+        ("orders.csv", "put today's orders in a table"),
+        ("poster.png", "make a poster for the sale"),
+        ("letter.txt", "write a letter to the landlord"),
+    ] {
+        let file = made.join(name);
+        std::fs::write(&file, "x").unwrap();
+        let undo = Undone::new(Undo::Made(vec![file]));
+        let entry = crate::history::Entry::new(request, "Made.", "claude-code", "finished", 900);
+        parts.history.add(entry.with_undo(Some(undo)));
+    }
+    let now = Moment::now(desk).unwrap();
+    let life = &parts.life;
+    life.tasks
+        .add("Pay the rent", Some(now.day + 1), Some(17 * 60), now)
+        .unwrap();
+    life.duties
+        .add("Fill my sales sheet every day at 10:30 am", now)
+        .unwrap();
+    life.timers.remind(ms(2 * 3_600_000), "call Rina");
+}
+
+fn looks() -> (Arc<Pretend>, Window, tempfile::TempDir) {
+    let (desk, _, mut parts, _) = parts();
+    let own = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(own.path().to_owned());
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    parts.life = Arc::new(crate::life::Life::new(desk.clone(), timers));
+    some_days(&desk, &parts, own.path());
+    (desk, Window::new(parts, PORT), own)
+}
+
+fn read_from(window: &Window, what: &str) -> Value {
+    let answer = window.answer(&get(&format!("/{}/{what}", window.secret)));
+    assert_eq!(answer.status, 200);
+    serde_json::from_slice(&answer.body).unwrap()
+}
+
+#[test]
+fn the_numbers_of_usage_are_those_of_the_file() {
+    let (_, window, own) = looks();
+    let got = read_from(&window, "usage");
+    let rows = got["rows"].as_array().unwrap();
+    let sum = |name: &str| {
+        rows.iter()
+            .map(|row| row[name].as_f64().unwrap())
+            .sum::<f64>()
+    };
+    let text = std::fs::read_to_string(own.path().join(crate::brain::times::FILE)).unwrap();
+    // Counted by hand from the ends of the lines.
+    let (mut read, mut written, mut replies) = (0.0, 0.0, 0.0);
+    for line in text.lines().skip(1) {
+        let ends: Vec<&str> = line.rsplit(',').collect();
+        let number = |at: usize| ends[at].parse::<f64>().unwrap_or(0.0);
+        written += number(1);
+        read += number(2);
+        replies += number(6);
+    }
+    assert_eq!(sum("tasks") as usize, text.lines().count() - 1);
+    assert_eq!(
+        (sum("read"), sum("written"), sum("replies")),
+        (read, written, replies)
+    );
+    assert!(read > 0.0 && replies > 0.0);
+    // By the day it was here, and with no words of a request.
+    assert_eq!(rows[0]["brain"], "codex");
+    assert_eq!(rows[0]["day"], got["today"]);
+    assert!(!got.to_string().contains("scroll down") && !got.to_string().contains("shop"));
+}
+
+#[test]
+fn the_calendar_has_each_day_with_what_is_planned() {
+    let (_, window, _own) = looks();
+    let got = read_from(&window, "calendar");
+    let today = got["today"].as_i64().unwrap();
+    let on = |day: i64| -> Vec<(String, String, Value)> {
+        let all = got["days"].as_array().unwrap().iter();
+        all.filter(|one| one["day"] == day)
+            .map(|one| {
+                let text = |name: &str| one[name].as_str().unwrap().to_owned();
+                (text("kind"), text("what"), one["at"].clone())
+            })
+            .collect()
+    };
+    let one = |kind: &str, what: &str, at: u32| (kind.to_owned(), what.to_owned(), json!(at));
+    let sheet = one("mine", "Fill my sales sheet", 630);
+    assert_eq!(
+        on(today),
+        [sheet.clone(), one("reminder", "call Rina", 720)]
+    );
+    assert_eq!(
+        on(today + 1),
+        [sheet.clone(), one("task", "Pay the rent", 1020)]
+    );
+    assert_eq!(on(today + 30), [sheet]);
+    assert!(on(today - 1).is_empty());
+}
+
+#[test]
+fn made_files_are_listed_and_only_shown_in_their_folder_after_a_real_press() {
+    let (desk, window, own) = looks();
+    desk.world().drawer = Some(Drawer::kept(own.path()));
+    let got = read_from(&window, "library");
+    let files = got["files"].as_array().unwrap();
+    assert_eq!(files.len(), 3);
+    assert_eq!(files[0]["folder"], "Shop reports");
+    // The page never learns where they are.
+    assert!(!got.to_string().contains(&*own.path().to_string_lossy()));
+    let show = |which: &str| {
+        let path = format!("/{}/library-show", window.secret);
+        window.answer(&post(&path, which)).status
+    };
+    let id = files[0]["id"].as_str().unwrap();
+    assert_ne!(show(id), 200, "no real press");
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(show(id), 200);
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(show("nothing 0"), 404);
+    // One that was taken away is not listed.
+    let name = files[0]["name"].as_str().unwrap();
+    std::fs::remove_file(own.path().join("Shop reports").join(name)).unwrap();
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(show(id), 404);
+    let left = read_from(&window, "library");
+    assert_eq!(left["files"].as_array().unwrap().len(), 2);
+}
+
+/// A name made twice stops the whole page, and no other test here runs it.
+#[test]
+fn no_name_of_the_page_is_made_twice() {
+    let (_, _, window, _) = window();
+    let page = window.answer(&get(&format!("/{}", once(&window))));
+    let text = String::from_utf8(page.body).unwrap();
+    let mut seen = std::collections::HashSet::new();
+    for line in text.lines() {
+        // The names of the page itself stand at the start of a line.
+        let start = ["const ", "let ", "function ", "async function "]
+            .iter()
+            .find_map(|start| line.strip_prefix(start));
+        let Some(rest) = start.filter(|rest| rest.starts_with(|c: char| c.is_alphabetic())) else {
+            continue;
+        };
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        assert!(seen.insert(name.clone()), "{name} is made twice");
+    }
+    assert!(seen.len() > 100, "{}", seen.len());
 }

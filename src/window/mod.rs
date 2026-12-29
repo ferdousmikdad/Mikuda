@@ -11,6 +11,7 @@ mod about;
 pub mod apps;
 mod cloud;
 pub mod guide;
+mod look;
 pub mod plan;
 pub mod story;
 
@@ -100,12 +101,15 @@ const THEMES: [&str; 3] = ["system", "light", "dark"];
 pub const THEME: &str = "dark";
 /// The places of the bar on the left, as the page names them, and those that
 /// are on it until the user pins others.
-const RAIL: [&str; 9] = [
+const RAIL: [&str; 12] = [
     "agents",
     "chats",
     "day",
+    "calendar",
     "past",
     "saved",
+    "library",
+    "usage",
     "screen",
     "openapps",
     "openskills",
@@ -626,6 +630,9 @@ impl Window {
             ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
             ("GET", "day") => self.day(),
+            ("GET", "usage") => self.usage(),
+            ("GET", "calendar") => self.calendar(),
+            ("GET", "library") => self.library(),
             ("GET", "you") => self.you(),
             ("GET", "apps") => self.apps_view(),
             ("GET", "cloud") => {
@@ -707,6 +714,7 @@ impl Window {
             .replace("/*GUIDE-LOOK*/", GUIDE_LOOK)
             .replace("/*GUIDE*/", GUIDE)
             .replace("/*APPS-PAGE*/", APPS)
+            .replace("/*LOOK-PAGE*/", include_str!("look.js"))
             .replace("/*CLOUD-PAGE*/", include_str!("cloud.js"))
             .replace("/*GUIDE-WORDS*/{}", &guide::words())
             .replace("{{NONCE}}", &nonce)
@@ -1505,6 +1513,7 @@ impl Window {
         }
         match (what, body) {
             ("ask", text) => self.ask_now(text),
+            ("library-show", which) => self.library_show(which),
             ("resume", _) => {
                 guard.resume();
                 Answer::text(200, "")

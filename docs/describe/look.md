@@ -242,3 +242,13 @@ The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 - **Hidden** while an app fills the screen, or switched off in Settings, General. As all of Mikuda's pieces it is not in the pictures the AI gets.
 - Without animations in the system all of it comes at once.
 - Code: `src/ui/side.rs`, drawn in `src/ui/draw.rs`; who works is in `src/life/crew.rs`. `mikuda pictures <folder>` draws `mikuda-side.png`.
+
+## 11. Calendar, Files made and Usage (phase 51)
+
+Three places of the bar on the left, at first only in its menu "All places"; who uses one pins it.
+
+- **Calendar:** a month, from two months ago to about three ahead. On each day what Mikuda does by itself, the user's own jobs, reminders and tasks; a click on a day lists it whole below. It only shows: changes are in My day, or said.
+- **Files made:** the files of the last 200 tasks that Mikuda made or changed and that are still there, with kinds and a search. The page gets the name of a file and of its folder, never the whole path. "Show in folder" needs a real press, and never opens the file, so nothing can start from here.
+- **Usage:** requests, how many needed no AI, AI answers and tokens, for 7 days, 30 days or all; a bar for each day and a table by what answered. All added up from task-times.csv and its older files, by the user's own day. The words of the requests do not go to the page.
+- **Colours:** grey bars. Blue stays for work that runs now.
+- Code: `src/window/look.rs` and `look.js`.
