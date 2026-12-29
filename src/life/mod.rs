@@ -2,6 +2,7 @@
 //! All of it is in readable files in Mikuda's folder on this computer, read
 //! and spoken with no brain. See `safety.md` 12l.
 
+pub mod crew;
 pub mod daily;
 pub mod duties;
 pub mod manner;
@@ -37,6 +38,8 @@ pub struct Life {
     pub you: you::You,
     pub talks: talk::Talks,
     pub team: team::Team,
+    /// Who of them works now.
+    pub crew: crew::Crew,
     /// The last card of research.
     pub cards: crate::brain::research::Cards,
     pub timers: Arc<Timers>,
@@ -73,6 +76,7 @@ impl Life {
             you: you::You::new(system),
             talks: talk::Talks::new(system),
             team: team::Team::new(system),
+            crew: crew::Crew::default(),
             cards: Default::default(),
             timers,
         }

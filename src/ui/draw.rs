@@ -13,6 +13,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::{
     layout::{self, Button, Kind},
+    side,
     song::{Cover, Song},
     wording,
 };
@@ -171,7 +172,7 @@ impl Writer {
     }
 
     /// The end of the text that fits in `width`, for the text box.
-    fn tail(&mut self, text: &str, width: f32, size: f32) -> String {
+    pub fn tail(&mut self, text: &str, width: f32, size: f32) -> String {
         let letters: Vec<&str> = text.graphemes(true).collect();
         // No letter is narrower than a fifth of its size.
         let most = (width / (size * 0.2)) as usize;
@@ -502,6 +503,460 @@ pub fn between(
         fill(&mut pixels, round(x, y, width, height, height / 2.0), light);
     }
     Some(pixels)
+}
+
+/// The notch at the right edge, with its top left at `at`: black, with a soft
+/// curve above and below where it meets the edge, and a face for each.
+pub fn side(
+    pixels: &mut Pixmap,
+    mut writer: Option<&mut Writer>,
+    items: &[side::Item],
+    lifts: &[f32],
+    (face, mood): (Face, Mood),
+    at: (f32, f32),
+    s: f32,
+) {
+    let wide = side::WIDTH * s;
+    let high = (items.len() as f32 * side::CELL + 2.0 * side::PAD) * s;
+    let (left, top, right, bottom) = (at.0, at.1, at.0 + wide, at.1 + high);
+    let (ear, corner) = (side::EAR * s, 20.0 * s);
+    // How far the handles of a quarter circle are from its corner.
+    let (e, c) = (ear * 0.447_7, corner * 0.447_7);
+    let mut path = PathBuilder::new();
+    path.move_to(right + 2.0, top - ear);
+    path.line_to(right, top - ear);
+    path.cubic_to(right, top - e, right - e, top, right - ear, top);
+    path.line_to(left + corner, top);
+    path.cubic_to(left + c, top, left, top + c, left, top + corner);
+    path.line_to(left, bottom - corner);
+    path.cubic_to(left, bottom - c, left + c, bottom, left + corner, bottom);
+    path.line_to(right - ear, bottom);
+    path.cubic_to(right - e, bottom, right, bottom + e, right, bottom + ear);
+    path.line_to(right + 2.0, bottom + ear);
+    path.close();
+    fill(pixels, path.finish(), NOTCH);
+    for (row, item) in items.iter().enumerate() {
+        let lift = lifts.get(row).copied().unwrap_or(0.0);
+        let middle = (
+            left + wide / 2.0,
+            top + (side::PAD + (row as f32 + 0.5) * side::CELL) * s,
+        );
+        side_mark(
+            pixels,
+            writer.as_deref_mut(),
+            item,
+            middle,
+            lift,
+            (face, mood),
+            s,
+        );
+    }
+}
+
+fn side_mark(
+    pixels: &mut Pixmap,
+    writer: Option<&mut Writer>,
+    item: &side::Item,
+    middle: (f32, f32),
+    lift: f32,
+    (face, mood): (Face, Mood),
+    s: f32,
+) {
+    let big = 1.0 + 0.16 * lift;
+    let count = |pixels: &mut Pixmap, text: String, back: Color, ink: Color| {
+        fill(
+            pixels,
+            PathBuilder::from_circle(middle.0, middle.1, 13.0 * s * big),
+            back,
+        );
+        if let Some(writer) = writer {
+            let size = 12.5 * s;
+            let from = (
+                middle.0 - writer.width(&text, size, true) / 2.0,
+                middle.1 - size * 0.66,
+            );
+            writer.write(pixels, &text, from, 40.0 * s, 1, size, ink, true);
+        }
+    };
+    match item.mark {
+        side::Mark::Mikuda => {
+            let cloud = 31.0 * s * big;
+            character(pixels, middle, cloud, mood, face, cloud / layout::CLOUD);
+        }
+        side::Mark::Helper(kind) => {
+            let own = Face {
+                head: crate::character::art::Head::Expert(kind),
+                bare: true,
+                ..Face::default()
+            };
+            let mood = if item.works {
+                Mood::Working
+            } else {
+                Mood::Idle
+            };
+            let cloud = 41.0 * s * big;
+            character(pixels, middle, cloud, mood, own, cloud / layout::CLOUD);
+        }
+        side::Mark::Waits(many) => count(pixels, many.min(99).to_string(), AMBER, DARK),
+        side::Mark::More(many) => count(pixels, format!("+{}", many.min(99)), NOTCH_BUTTON, MAIN),
+        side::Mark::Plus => {
+            if lift > 0.0 {
+                let round = PathBuilder::from_circle(middle.0, middle.1, 14.0 * s);
+                fill(
+                    pixels,
+                    round,
+                    Color::rgba(255, 255, 255, (34.0 * lift) as u8),
+                );
+            }
+            let arm = 5.6 * s * big;
+            for (dx, dy) in [(arm, 0.0), (0.0, arm)] {
+                let mut plus = PathBuilder::new();
+                plus.move_to(middle.0 - dx, middle.1 - dy);
+                plus.line_to(middle.0 + dx, middle.1 + dy);
+                line(pixels, plus.finish(), QUIET, 1.8 * s);
+            }
+        }
+    }
+    // Blue is work that runs now, amber waits for the user.
+    if item.works || item.waits {
+        let color = if item.waits { AMBER } else { BLUE };
+        let point = (middle.0 + 12.0 * s * big, middle.1 + 11.0 * s * big);
+        for (radius, color) in [(5.6, NOTCH), (3.7, color)] {
+            let point = PathBuilder::from_circle(point.0, point.1, radius * s);
+            fill(pixels, point, color);
+        }
+    }
+}
+
+/// Who it is, beside the face the mouse is on. `at` is the notch's side.
+pub fn tag(
+    pixels: &mut Pixmap,
+    writer: Option<&mut Writer>,
+    item: &side::Item,
+    at: (f32, f32),
+    s: f32,
+) {
+    let Some(writer) = writer else {
+        return;
+    };
+    let size = 12.5 * s;
+    let wide = writer.width(&item.name, size, true).min(150.0 * s);
+    let (w, h) = (wide + 24.0 * s, 28.0 * s);
+    let (x, y) = (at.0 - 8.0 * s - w, at.1 - h / 2.0);
+    fill(pixels, round(x, y, w, h, h / 2.0), NOTCH);
+    let from = (x + 12.0 * s, at.1 - size * 0.67);
+    writer.write(pixels, &item.name, from, wide + 1.0, 1, size, MAIN, true);
+}
+
+/// The bubble on its way out of a face: a small dot, a bigger one, then the
+/// bubble itself. `ways` is how much of each is there.
+pub fn comes_out(
+    pixels: &mut Pixmap,
+    bubble: &Pixmap,
+    at: (f32, f32),
+    from: (f32, f32),
+    notch: f32,
+    ways: [f32; 3],
+    s: f32,
+) {
+    let [small, bigger, whole] = ways.map(|way| way.max(0.0));
+    for (way, away, radius) in [(small, 7.0, 3.2), (bigger, 18.5, 5.6)] {
+        if way > 0.0 {
+            // They come from behind the notch.
+            let x = notch - away * way.min(1.0) * s;
+            fill(
+                pixels,
+                PathBuilder::from_circle(x, from.1, radius * way * s),
+                NOTCH,
+            );
+        }
+    }
+    if whole > 0.02 {
+        let place = Transform::from_translate(at.0 - from.0, at.1 - from.1)
+            .post_scale(whole, whole)
+            .post_translate(from.0, from.1);
+        let paint = tiny_skia::PixmapPaint {
+            quality: if whole == 1.0 {
+                FilterQuality::Nearest
+            } else {
+                FilterQuality::Bilinear
+            },
+            ..Default::default()
+        };
+        pixels.draw_pixmap(0, 0, bubble.as_ref(), &paint, place, None);
+    }
+}
+
+/// How many lines of one message the bubble shows.
+const SAID_LINES: usize = 8;
+
+/// One's chat, in a black bubble: who it is, the last lines, and a box to
+/// write in.
+pub fn bubble(
+    mut writer: Option<&mut Writer>,
+    bubble: &side::Bubble,
+    s: f32,
+) -> Option<side::Drawn> {
+    const TOP: f32 = 58.0;
+    const FOOT: f32 = 56.0;
+    const MOST: f32 = 270.0;
+    let size = 13.0 * s;
+    let high = size * 1.35;
+    let w = side::BUBBLE * s;
+    let edge = 16.0 * s;
+    // From the newest line up, as many as there is room for.
+    let empty = [side::Said {
+        mine: false,
+        note: true,
+        text: bubble.empty.clone(),
+    }];
+    let all = if bubble.lines.is_empty() {
+        &empty[..]
+    } else {
+        &bubble.lines[..]
+    };
+    let mut parts = Vec::new();
+    let mut body = 0.0;
+    for said in all.iter().rev() {
+        let room = if said.mine {
+            w * 0.72 - 24.0 * s
+        } else {
+            w - 2.0 * edge
+        };
+        let mut left = SAID_LINES;
+        let mut words = Vec::new();
+        let mut widest = 0.0_f32;
+        for text in said.text.split('\n').map(str::trim) {
+            if text.is_empty() || left == 0 {
+                continue;
+            }
+            let (count, wide) = match writer.as_deref_mut() {
+                Some(writer) => (
+                    writer.lines(text, size, false, room).clamp(1, left),
+                    writer.width(text, size, false).min(room),
+                ),
+                None => (1, room),
+            };
+            left -= count;
+            widest = widest.max(wide);
+            words.push((text, count));
+        }
+        let rows = SAID_LINES - left;
+        let pad = if said.mine { 7.0 * s } else { 0.0 };
+        let tall = rows as f32 * high + 2.0 * pad;
+        let next = body + tall + if parts.is_empty() { 0.0 } else { 9.0 * s };
+        if next > MOST * s && !parts.is_empty() {
+            break;
+        }
+        body = next;
+        parts.push((said, words, widest, room, tall, pad));
+    }
+    let h = (TOP + FOOT) * s + body.max(20.0 * s);
+    let mut pixels = Pixmap::new(w as u32, h as u32)?;
+    let half = 0.5 * s;
+    let corner = 22.0 * s;
+    fill(&mut pixels, round(0.0, 0.0, w, h, corner), NOTCH);
+    line(
+        &mut pixels,
+        round(half, half, w - s, h - s, corner - half),
+        Color::rgba(255, 255, 255, 30),
+        s,
+    );
+    let mut spots = Vec::new();
+    let lit = |act: &side::Act| bubble.lit.as_ref() == Some(act);
+
+    // Who it is.
+    let middle = (edge + 16.0 * s, 32.0 * s);
+    let mark = side::Item {
+        works: false,
+        waits: false,
+        ..bubble.who.clone()
+    };
+    let face = (Face::default(), Mood::Idle);
+    side_mark(&mut pixels, None, &mark, middle, 0.0, face, s);
+    let side::Act::Chat(chat) = &bubble.who.act else {
+        return None;
+    };
+    let mut right = w - 27.0 * s;
+    let mut buttons = vec![side::Act::Close, side::Act::Open(format!("chat {chat}"))];
+    buttons.extend(bubble.who.stop.clone());
+    for act in buttons {
+        let at = (right, middle.1);
+        let stops = matches!(act, side::Act::Stop(_) | side::Act::StopAll);
+        if lit(&act) || stops {
+            let back = if lit(&act) { RAISED } else { NOTCH_BUTTON };
+            fill(
+                &mut pixels,
+                PathBuilder::from_circle(at.0, at.1, 12.0 * s),
+                back,
+            );
+        }
+        let mut path = PathBuilder::new();
+        let d = 3.8 * s;
+        match &act {
+            side::Act::Close => {
+                path.move_to(at.0 - d, at.1 - d);
+                path.line_to(at.0 + d, at.1 + d);
+                path.move_to(at.0 + d, at.1 - d);
+                path.line_to(at.0 - d, at.1 + d);
+                line(&mut pixels, path.finish(), QUIET, 1.6 * s);
+            }
+            side::Act::Open(_) => {
+                path.move_to(at.0 - d, at.1 + d);
+                path.line_to(at.0 + d, at.1 - d);
+                path.move_to(at.0 - 0.4 * d, at.1 - d);
+                path.line_to(at.0 + d, at.1 - d);
+                path.line_to(at.0 + d, at.1 + 0.4 * d);
+                line(&mut pixels, path.finish(), QUIET, 1.6 * s);
+            }
+            _ => fill(
+                &mut pixels,
+                round(at.0 - d, at.1 - d, 2.0 * d, 2.0 * d, 1.5 * s),
+                CREAM,
+            ),
+        }
+        spots.push((
+            spot(at.0 - 14.0 * s, at.1 - 16.0 * s, 28.0 * s, 32.0 * s),
+            act,
+        ));
+        right -= 29.0 * s;
+    }
+    let mut write = |pixels: &mut Pixmap, text: &str, at, wide, lines, size, color, bold| {
+        if let Some(writer) = writer.as_deref_mut() {
+            writer.write(pixels, text, at, wide, lines, size, color, bold);
+        }
+    };
+    let left = edge + 42.0 * s;
+    let wide = right + 12.0 * s - left;
+    let name = (left, middle.1 - 18.0 * s);
+    write(
+        &mut pixels,
+        &bubble.who.name,
+        name,
+        wide,
+        1,
+        14.0 * s,
+        MAIN,
+        true,
+    );
+    let sub = (
+        left + if bubble.who.works { 11.0 * s } else { 0.0 },
+        middle.1,
+    );
+    if bubble.who.works {
+        let point = PathBuilder::from_circle(left + 3.5 * s, middle.1 + 8.0 * s, 3.2 * s);
+        fill(&mut pixels, point, BLUE);
+    }
+    write(
+        &mut pixels,
+        &bubble.who.sub,
+        sub,
+        wide - (sub.0 - left),
+        1,
+        11.5 * s,
+        QUIET,
+        false,
+    );
+
+    // What was said, the newest at the bottom.
+    let mut below = TOP * s + body;
+    for (said, words, widest, room, tall, pad) in parts {
+        let top = below - tall;
+        let x = if said.mine {
+            let back = widest + 24.0 * s;
+            fill(
+                &mut pixels,
+                round(w - edge - back, top, back, tall, 13.0 * s),
+                NOTCH_BUTTON,
+            );
+            w - edge - back + 12.0 * s
+        } else {
+            edge
+        };
+        let mut y = top + pad;
+        let color = if said.note { QUIET } else { MAIN };
+        for (text, count) in words {
+            // The same width for all, or the last words would wrap elsewhere.
+            write(
+                &mut pixels,
+                text,
+                (x, y),
+                room + 1.0,
+                count,
+                size,
+                color,
+                false,
+            );
+            y += count as f32 * high;
+        }
+        below = top - 9.0 * s;
+    }
+
+    // The box to write in.
+    let field = (12.0 * s, h - 48.0 * s, w - 24.0 * s, 36.0 * s);
+    let back = round(field.0, field.1, field.2, field.3, field.3 / 2.0);
+    let lit_box = bubble.writes || lit(&side::Act::Write);
+    fill(
+        &mut pixels,
+        back.clone(),
+        if lit_box {
+            Color::rgb(38, 40, 44)
+        } else {
+            Color::rgb(27, 28, 31)
+        },
+    );
+    let send = (field.0 + field.2 - 18.0 * s, field.1 + field.3 / 2.0);
+    let from = (field.0 + 14.0 * s, field.1 + field.3 / 2.0 - 8.6 * s);
+    let room = field.2 - 54.0 * s;
+    if let Some(writer) = writer {
+        let text = writer.tail(&bubble.typed, room, size);
+        if bubble.typed.is_empty() {
+            let hint = crate::tongue::shown("Write a message");
+            let at = (from.0 + if bubble.writes { 4.0 * s } else { 0.0 }, from.1);
+            writer.write(&mut pixels, &hint, at, room, 1, size, QUIET, false);
+        } else {
+            writer.write(&mut pixels, &text, from, room + 1.0, 1, size, MAIN, false);
+        }
+        if bubble.writes {
+            let x = from.0 + writer.width(&text, size, false) + s;
+            let caret = round(x, from.1 + s, 1.6 * s, 16.0 * s, 0.8 * s);
+            fill(&mut pixels, caret, BLUE);
+        }
+    }
+    let ready = !bubble.typed.trim().is_empty();
+    let (disc, ink) = if ready {
+        (WHITE, DARK)
+    } else {
+        (NOTCH_BUTTON, QUIET)
+    };
+    fill(
+        &mut pixels,
+        PathBuilder::from_circle(send.0, send.1, 13.0 * s),
+        disc,
+    );
+    let mut up = PathBuilder::new();
+    up.move_to(send.0, send.1 + 5.0 * s);
+    up.line_to(send.0, send.1 - 5.0 * s);
+    up.move_to(send.0 - 4.2 * s, send.1 - 0.8 * s);
+    up.line_to(send.0, send.1 - 5.0 * s);
+    up.line_to(send.0 + 4.2 * s, send.1 - 0.8 * s);
+    line(&mut pixels, up.finish(), ink, 1.8 * s);
+    if ready {
+        let area = spot(send.0 - 18.0 * s, field.1, 36.0 * s, field.3);
+        spots.push((area, side::Act::Send));
+    }
+    let area = spot(field.0, field.1, field.2, field.3);
+    spots.push((area, side::Act::Write));
+    Some(side::Drawn { pixels, spots })
+}
+
+fn spot(x: f32, y: f32, width: f32, height: f32) -> crate::screen::Rect {
+    crate::screen::Rect {
+        x: x as i32,
+        y: y as i32,
+        width: width as i32,
+        height: height as i32,
+    }
 }
 
 /// Where a bar's words may go, from its left: after the notch's face, and

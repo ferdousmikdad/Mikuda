@@ -188,7 +188,7 @@ fn private_mode_goes_on_by_words_and_off_only_by_a_click() {
     assert!(!done.private_now);
     assert!(settings::private(&*desk.desk), "still on");
     assert!(done.said.contains("click"), "{}", done.said);
-    assert_eq!(desk.story.opened(), (1, "privacy"));
+    assert_eq!(desk.story.opened(), (1, "privacy".into()));
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn a_cloud_brain_is_never_chosen_by_words() {
     let done = desk.apply("use codex");
     assert_eq!(Choice::saved(&*desk.desk), None);
     assert!(done.said.contains("click"), "{}", done.said);
-    assert_eq!(desk.story.opened(), (1, "picker"));
+    assert_eq!(desk.story.opened(), (1, "picker".into()));
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn voice_switches_change_at_once() {
     assert_eq!(settings::on(&*desk.desk, "wake_word"), Some(false));
     let said = desk.apply("wake word on").said;
     assert!(!desk.controls.wake.load(Ordering::Relaxed), "{said}");
-    assert_eq!(desk.story.opened(), (1, "voice"));
+    assert_eq!(desk.story.opened(), (1, "voice".into()));
 
     let said = desk.apply("use the boy voice").said;
     assert!(said.contains("next start"), "{said}");
@@ -271,13 +271,13 @@ fn the_way_of_working_only_narrows_by_words() {
         desk.answer_only.load(Ordering::Relaxed),
         "still answer only"
     );
-    assert_eq!(desk.story.opened(), (1, "way"));
+    assert_eq!(desk.story.opened(), (1, "way".into()));
     // Showing and guiding look at the screen; answer only never does.
     let said = desk.apply("guide me").said;
     assert!(said.contains("needs a"), "{said}");
     assert!(desk.answer_only.load(Ordering::Relaxed));
     assert!(!desk.showing.guide.load(Ordering::Relaxed));
-    assert_eq!(desk.story.opened(), (2, "way"));
+    assert_eq!(desk.story.opened(), (2, "way".into()));
 }
 
 #[test]
@@ -340,7 +340,7 @@ fn the_worker_changes_settings_with_no_brain() {
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[0].starts_with("Private mode is on"), "{said:?}");
     assert!(said[1].contains("click"), "{said:?}");
-    assert_eq!(story.opened(), (1, "privacy"));
+    assert_eq!(story.opened(), (1, "privacy".into()));
 }
 
 #[test]

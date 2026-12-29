@@ -181,6 +181,8 @@ pub enum Piece {
     /// Circles, arrows and words that show the user something.
     Drawing,
     Outline,
+    /// The bar at the right edge of the screen.
+    Side,
     Bar,
     Character,
     Cursor,

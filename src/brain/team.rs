@@ -77,6 +77,9 @@ struct Came {
 struct Beside {
     to: Arc<dyn Display>,
     name: String,
+    /// Its place in the bar at the right edge.
+    life: Arc<crate::life::Life>,
+    number: std::sync::atomic::AtomicU64,
     problems: Mutex<Vec<String>>,
 }
 
@@ -96,6 +99,8 @@ impl Display for Beside {
             Some(mark @ ('✓' | '✗')) => (format!("{mark} "), words[mark.len_utf8()..].trim()),
             _ => (String::new(), words),
         };
+        let number = self.number.load(Ordering::Relaxed);
+        self.life.crew.step(number, rest);
         self.to.step(&format!("{mark}{}: {rest}", self.name));
     }
 
@@ -391,7 +396,13 @@ impl Worker {
             own.role = Some(self.role(who));
             own.past = kept.pasts.remove(&who.id).unwrap_or_default();
             own.llama = kept.llama.take();
+            let stop = self.guard.clone();
+            let works = self
+                .life
+                .crew
+                .begins(&who.id, &who.name, move || stop.stop());
             self.one_here(&mut own, &errand.task);
+            drop(works);
             self.showing.behind.store(false, Ordering::Relaxed);
             kept.llama = own.llama.take();
             self.count(who, own.spent);
@@ -582,6 +593,8 @@ impl Worker {
         let display = Arc::new(Beside {
             to: self.service.display().clone(),
             name: who.name.clone(),
+            life: self.life.clone(),
+            number: Default::default(),
             problems: Mutex::default(),
         });
         let guard = Arc::new(Guard::part_of(
@@ -590,6 +603,13 @@ impl Worker {
             lane,
             display.clone(),
         ));
+        // Stopped from the bar at the right edge, only this one ends.
+        let stop = guard.clone();
+        let works = self
+            .life
+            .crew
+            .begins(&who.id, &who.name, move || stop.stop());
+        display.number.store(works.number(), Ordering::Relaxed);
         let worker = Worker {
             guard: guard.clone(),
             service: self.service.beside(guard.clone(), display.clone(), lane),
@@ -634,7 +654,7 @@ impl Worker {
             .unwrap_or_else(|e| e.into_inner())
             .last()
             .cloned();
-        let (how, said) = if self.guard.is_over(ticket) {
+        let (how, said) = if self.guard.is_over(ticket) || guard.stops() > 0 {
             ("stopped", STOPPED.to_string())
         } else if own.unfinished.is_some() || own.ended.is_none() {
             let why = problem.unwrap_or_else(|| "It ended with a problem.".into());

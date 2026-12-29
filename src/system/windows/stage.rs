@@ -47,9 +47,10 @@ use crate::{
 };
 
 /// Lowest first.
-const PIECES: [Piece; 6] = [
+const PIECES: [Piece; 7] = [
     Piece::Drawing,
     Piece::Outline,
+    Piece::Side,
     Piece::Bar,
     Piece::Character,
     Piece::Cursor,
@@ -190,7 +191,7 @@ struct Window {
 }
 
 pub struct Windows {
-    windows: [Window; 6],
+    windows: [Window; 7],
     /// Paint over these windows in Mikuda's own pictures.
     cover: bool,
     /// The app in front before the text box.

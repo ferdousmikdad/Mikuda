@@ -663,3 +663,16 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 478 | Google, Set up: the five steps, then Connect on the first card | One sign-in turns on Gmail, Calendar and Drive; "check my mail" works | ⬜ |
 | 479 | At Google leave the box of Drive empty | Drive stays off, the others are on | ⬜ |
 | 480 | Add your own, with an address you know; then Remove | It is asked only when you name it; after Remove it is gone | ⬜ |
+
+**The notch at the right edge (built 2026-12-29)**
+
+| # | Do | It should | |
+|---|---|---|---|
+| 481 | Look at the right edge; mouse on each face | A small black notch with the faces; each grows a little and says its name | ⬜ |
+| 482 | Click Mikuda, then a helper, then the same helper again | Two dots and a bubble with that chat; it changes; it goes back | ⬜ |
+| 483 | In a helper's bubble click the box, write, Enter | The helper answers in the same bubble; the point is blue while it works | ⬜ |
+| 484 | Two helpers at work; Stop in the bubble of one | Only that one stops | ⬜ |
+| 485 | Click and scroll just beside the notch and beside an open bubble | It goes to the app below | ⬜ |
+| 486 | A film in full screen; then the switch in Settings, General | The notch is away; it comes back; off, it stays away | ⬜ |
+| 487 | The arrow in a bubble; the plus; the amber number | The same chat in the window; a new helper; My day | ⬜ |
+| 488 | Ask what is on the screen with a bubble open | The AI does not see the notch or the bubble | ⬜ |

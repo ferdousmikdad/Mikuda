@@ -332,6 +332,94 @@ fn opening_sheet(writer: &mut Writer) -> Option<Pixmap> {
     Some(sheet)
 }
 
+/// The notch at the right edge on dark and light: at rest, with a name, and
+/// with a chat on its way out and open.
+fn side_sheet(writer: &mut Writer) -> Option<Pixmap> {
+    use super::side::{self, Act, Bubble, Item, Mark, Said};
+    let s = 2.0;
+    let item = |mark, name: &str, sub: &str, works: bool| Item {
+        mark,
+        name: name.into(),
+        sub: sub.into(),
+        works,
+        waits: false,
+        stop: works.then_some(Act::Stop(1)),
+        act: Act::Chat(name.into()),
+    };
+    let items = [
+        item(Mark::Mikuda, "Mikuda", "Ready", false),
+        item(
+            Mark::Helper(0),
+            "Orla",
+            "Reading the new orders of today",
+            true,
+        ),
+        item(Mark::Helper(2), "Finn", "Writing", true),
+        item(Mark::Helper(4), "Dot", "Ready", false),
+        item(Mark::Waits(2), "Waits for you", "", false),
+        item(Mark::Plus, "New helper", "", false),
+    ];
+    let said = |mine, note, text: &str| Said {
+        mine,
+        note,
+        text: text.into(),
+    };
+    let chat = Bubble {
+        who: items[1].clone(),
+        lines: vec![
+            said(true, false, "What came in today?"),
+            said(false, true, "Opened the shop's orders"),
+            said(
+                false,
+                false,
+                "Three new orders. Two are paid. One waits for its address, so I wrote a short \
+                 mail to ask for it.\nIt is in My day for your yes.",
+            ),
+            said(true, false, "Good. Look again at five."),
+        ],
+        empty: String::new(),
+        typed: String::new(),
+        writes: false,
+        lit: None,
+    };
+    let bubble = draw::bubble(Some(writer), &chat, s)?;
+    let cell = (900, 900);
+    let mut sheet = Pixmap::new(4 * 560 + 340, 2 * cell.1)?;
+    for (row, back) in [(24, 26, 32), (226, 230, 238)].into_iter().enumerate() {
+        let mut left = 0;
+        for (column, ways) in [[0.0; 3], [0.0; 3], [1.0, 1.05, 0.3], [1.0; 3]]
+            .into_iter()
+            .enumerate()
+        {
+            let wide = [200, 500, 900, 900][column];
+            let mut part = Pixmap::new(wide, cell.1)?;
+            part.fill(Color::from_rgba8(back.0, back.1, back.2, 255));
+            let at = (wide as f32 - side::WIDTH * s, 100.0);
+            let down = at.1 + (side::PAD + 1.5 * side::CELL) * s;
+            let mut lifts = [0.0; 6];
+            if column > 0 {
+                lifts[1] = 1.0;
+            }
+            if column > 1 {
+                let place = (
+                    at.0 - side::GAP * s - bubble.pixels.width() as f32,
+                    down - 32.0 * s,
+                );
+                let from = (at.0 + side::WIDTH * s / 2.0, down);
+                draw::comes_out(&mut part, &bubble.pixels, place, from, at.0, ways, s);
+            }
+            let face = (Face::default(), Mood::Idle);
+            draw::side(&mut part, Some(writer), &items, &lifts, face, at, s);
+            if column == 1 {
+                draw::tag(&mut part, Some(writer), &items[1], (at.0, down), s);
+            }
+            put(&mut sheet, &part, (left, row as i32 * cell.1 as i32));
+            left += wide as i32 + 20;
+        }
+    }
+    Some(sheet)
+}
+
 /// The idle notch with two timers under it.
 fn lines_sheet(writer: &mut Writer) -> Option<Pixmap> {
     let s = 1.5;
@@ -785,6 +873,12 @@ pub fn pictures(system: &dyn System, folder: &str) -> Result<(), String> {
     println!("Wrote {}", file.display());
     let file = Path::new(folder).join("mikuda-notch-opens.png");
     opening_sheet(&mut writer)
+        .ok_or_else(failed)?
+        .save_png(&file)
+        .map_err(|_| failed())?;
+    println!("Wrote {}", file.display());
+    let file = Path::new(folder).join("mikuda-side.png");
+    side_sheet(&mut writer)
         .ok_or_else(failed)?
         .save_png(&file)
         .map_err(|_| failed())?;

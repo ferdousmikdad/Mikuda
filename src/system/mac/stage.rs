@@ -26,9 +26,10 @@ use crate::{
 };
 
 /// Lowest first.
-const PIECES: [Piece; 6] = [
+const PIECES: [Piece; 7] = [
     Piece::Drawing,
     Piece::Outline,
+    Piece::Side,
     Piece::Bar,
     Piece::Character,
     Piece::Cursor,

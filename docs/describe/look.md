@@ -230,3 +230,15 @@ The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 
 - Draw every mood, screen and theme to a picture and show the user. A look is only done when the user has seen it.
 - Check at 100%, 150% and 200%, in light and dark, and on a white and a black background.
+
+## 10. The notch at the right edge (phase 49)
+
+- **Always there, and small:** a black shape 54 wide that grows out of the edge with a soft curve above and below, in the middle of its height. In it only faces: Mikuda, up to 6 helpers in their own colours, how many wait for the user (amber), and a plus for a new helper. More helpers are behind "+3".
+- **Points on a face:** blue works now, amber left something for the user. The faces keep their order; who works or waits is always among them.
+- **Mouse on a face:** it grows a little, and its name stands beside it.
+- **Click on a face:** its chat comes out: a small dot, a bigger one, then the bubble, a little too big for a moment, as the name in the setup. 320 wide, in 0.42 s, and back in 0.16 s. A second click, ✕ or Esc closes it. So does 10 s without the mouse, unless this one works or the user writes.
+- **In the bubble:** who it is and what it does, Stop for only this one while it works, an arrow to the same chat in the window, the last lines, and a box to write in. The keyboard is taken only after a click in the box. What is written in a helper's chat goes to that helper.
+- **Clicks:** only a real hand presses here. Beside the black, clicks go to what is under it, and so do Mikuda's own.
+- **Hidden** while an app fills the screen, or switched off in Settings, General. As all of Mikuda's pieces it is not in the pictures the AI gets.
+- Without animations in the system all of it comes at once.
+- Code: `src/ui/side.rs`, drawn in `src/ui/draw.rs`; who works is in `src/life/crew.rs`. `mikuda pictures <folder>` draws `mikuda-side.png`.

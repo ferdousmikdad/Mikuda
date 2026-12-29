@@ -1039,3 +1039,155 @@ fn now_do_it_is_offered_beside_the_answer_and_only_a_real_hand_takes_it() {
     let (_, bar) = rig.ui.drawn_bar.as_ref().unwrap();
     assert!(!bar.buttons.iter().any(|(b, _)| *b == Button::DoIt));
 }
+
+/// The bar at the right edge, with two helpers.
+fn with_helpers() -> (Rig, Arc<crate::life::Life>, tempfile::TempDir) {
+    let mut rig = rig();
+    let dir = tempfile::tempdir().unwrap();
+    rig.desk.world().folder = Some(dir.path().to_owned());
+    let timers = Arc::new(crate::instant::timers::Timers::new(rig.desk.clone()));
+    let life = Arc::new(crate::life::Life::new(rig.desk.clone(), timers));
+    for name in ["Orla", "Finn"] {
+        let helper = crate::life::team::Helper {
+            name: name.into(),
+            job: "Look at orders.".into(),
+            ..Default::default()
+        };
+        life.team.add_helper(helper).unwrap();
+    }
+    rig.panel.side_with(life.clone());
+    rig.pass(Duration::from_secs(2));
+    (rig, life, dir)
+}
+
+/// Some time goes by, in small pieces.
+fn passes(rig: &mut Rig, time: u64) {
+    for _ in 0..time / 40 {
+        rig.pass(ms(40));
+    }
+}
+
+/// The middle of what does this at the right edge.
+fn on_side(rig: &Rig, act: &side::Act) -> (i32, i32) {
+    let side = &rig.ui.side;
+    let areas: Vec<Rect> = side.areas().collect();
+    let mut places = areas.iter().flat_map(|area| {
+        (area.y..area.y + area.height)
+            .step_by(4)
+            .flat_map(move |y| {
+                (area.x..area.x + area.width)
+                    .step_by(4)
+                    .map(move |x| (x, y))
+            })
+    });
+    places
+        .find(|(x, y)| side.spot(*x, *y).and_then(|at| side.act(at)) == Some(act))
+        .unwrap_or_else(|| panic!("no place for {act:?}"))
+}
+
+fn press_on(rig: &mut Rig, act: &side::Act, from: Whose) {
+    let at = on_side(rig, act);
+    rig.click_at(at, from);
+    passes(rig, 600);
+}
+
+#[test]
+fn the_notch_at_the_edge_takes_clicks_only_where_it_is() {
+    let (mut rig, _life, _dir) = with_helpers();
+    let shown = |rig: &Rig| rig.record.lock().unwrap().visible.contains(&Piece::Side);
+    let through = |rig: &Rig| rig.record.lock().unwrap().through.contains(&Piece::Side);
+    rig.desk.world().pointer = (600, 360);
+    passes(&mut rig, 200);
+    assert!(shown(&rig) && through(&rig));
+    let notch = rig.ui.side.areas().next().unwrap();
+    assert_eq!(notch.x + notch.width, 1280);
+    assert_eq!(notch.width, side::WIDTH as i32);
+    // The mouse on it: a name comes, and beside the notch clicks go on.
+    rig.desk.world().pointer = (1260, notch.y + 20);
+    passes(&mut rig, 200);
+    assert!(!through(&rig));
+    rig.desk.world().pointer = (notch.x - 60, notch.y + 20);
+    passes(&mut rig, 80);
+    assert!(through(&rig));
+    // Switched off, it is gone.
+    settings::set(&*rig.desk, &[(side::SETTING, Some("off".into()))]).unwrap();
+    passes(&mut rig, 2000);
+    assert!(!shown(&rig) && rig.ui.side.areas().next().is_none());
+}
+
+#[test]
+fn a_face_opens_its_own_chat_and_what_is_written_there_goes_to_it() {
+    use side::Act;
+    let (mut rig, life, _dir) = with_helpers();
+    rig.ui.answers = true;
+    let orla = life.team.helpers()[0].chat();
+    let chat = Act::Chat(orla.clone());
+    press_on(&mut rig, &chat, Whose::Program);
+    assert_eq!(rig.ui.side.areas().count(), 1, "only a real hand");
+    press_on(&mut rig, &chat, Whose::User);
+    assert_eq!(rig.ui.side.areas().count(), 2);
+    // To open it takes no keyboard, and pauses nothing.
+    assert!(!rig.record.lock().unwrap().has_keyboard);
+    press_on(&mut rig, &Act::Write, Whose::User);
+    assert!(rig.record.lock().unwrap().has_keyboard);
+    let types = |rig: &Rig, typed: Typed| rig.record.lock().unwrap().typed.push(typed);
+    types(&rig, Typed::Text("look again at five".into()));
+    passes(&mut rig, 80);
+    // The words are in the bubble, and not also on the bar.
+    assert!(rig.ui.drawn_bar.is_none());
+    types(&rig, Typed::Enter { real: false });
+    passes(&mut rig, 80);
+    assert_eq!(rig.ui.take_request(), None);
+    types(&rig, Typed::Enter { real: true });
+    passes(&mut rig, 80);
+    assert_eq!(
+        rig.ui.take_request().as_deref(),
+        Some("@Orla look again at five")
+    );
+    assert_eq!(rig.ui.side.areas().count(), 2, "the chat stays open");
+    // With the button, and to Mikuda itself.
+    press_on(&mut rig, &Act::Chat("mikuda".into()), Whose::User);
+    press_on(&mut rig, &Act::Write, Whose::User);
+    types(&rig, Typed::Text("what time is it".into()));
+    passes(&mut rig, 80);
+    press_on(&mut rig, &Act::Send, Whose::User);
+    assert_eq!(rig.ui.take_request().as_deref(), Some("what time is it"));
+    // The arrow leads to the same chat in the window, and closes this one.
+    press_on(&mut rig, &chat, Whose::User);
+    let place = format!("chat {orla}");
+    press_on(&mut rig, &Act::Open(place.clone()), Whose::User);
+    assert_eq!(rig.panel.story().opened().1, place);
+    assert_eq!(rig.ui.side.areas().count(), 1);
+    // Left alone, an open chat goes away.
+    press_on(&mut rig, &chat, Whose::User);
+    rig.desk.world().pointer = (300, 360);
+    passes(&mut rig, 9000);
+    assert_eq!(rig.ui.side.areas().count(), 2);
+    passes(&mut rig, 2000);
+    assert_eq!(rig.ui.side.areas().count(), 1);
+}
+
+#[test]
+fn a_real_hand_stops_one_helper_at_the_edge_and_the_other_goes_on() {
+    use side::Act;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let (mut rig, life, _dir) = with_helpers();
+    let all = life.team.helpers();
+    let stopped = [Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(0))];
+    let count = |at: usize| {
+        let one = stopped[at].clone();
+        move || {
+            one.fetch_add(1, Ordering::Relaxed);
+        }
+    };
+    let _orla = life.crew.begins(&all[0].id, "Orla", count(0));
+    let finn = life.crew.begins(&all[1].id, "Finn", count(1));
+    passes(&mut rig, 500);
+    press_on(&mut rig, &Act::Chat(all[1].chat()), Whose::User);
+    let stop = Act::Stop(finn.number());
+    press_on(&mut rig, &stop, Whose::Program);
+    assert_eq!(stopped[1].load(Ordering::Relaxed), 0, "only a real hand");
+    press_on(&mut rig, &stop, Whose::User);
+    assert_eq!(stopped[1].load(Ordering::Relaxed), 1);
+    assert_eq!(stopped[0].load(Ordering::Relaxed), 0);
+}

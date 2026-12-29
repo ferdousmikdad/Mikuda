@@ -49,7 +49,7 @@ pub const DESIGN: &str = "design";
 #[derive(Default)]
 pub struct Story(
     Mutex<(VecDeque<Line>, u64)>,
-    Mutex<(u64, &'static str)>,
+    Mutex<(u64, String)>,
     Mutex<Now>,
 );
 
@@ -177,14 +177,14 @@ impl Story {
     }
 
     /// Ask the window to open a place: a part of Settings, `picker` or `way`.
-    pub fn open(&self, place: &'static str) {
+    pub fn open(&self, place: &str) {
         let mut asked = self.1.lock().unwrap_or_else(|e| e.into_inner());
-        *asked = (asked.0 + 1, place);
+        *asked = (asked.0 + 1, place.into());
     }
 
     /// The last place asked for, and how many were asked.
-    pub fn opened(&self) -> (u64, &'static str) {
-        *self.1.lock().unwrap_or_else(|e| e.into_inner())
+    pub fn opened(&self) -> (u64, String) {
+        self.1.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The lines after this number.

@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 54] = [
+pub const NAMES: [&str; 55] = [
     // The small brain watches, and may do small jobs alone: `small::watch`.
     "small_brain",
     "small_brain_acts",
@@ -51,6 +51,8 @@ pub const NAMES: [&str; 54] = [
     "style",
     // "mouse" for the notch on the screen the mouse is on; else the main one.
     "notch_screen",
+    // "off" without the bar at the right edge: see `ui::side`.
+    "side_bar",
     "private",
     // More windows no brain may see, with commas: see `private`.
     "private_names",

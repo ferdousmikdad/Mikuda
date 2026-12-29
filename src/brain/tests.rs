@@ -96,9 +96,8 @@ fn server(cloud: bool, limit: Duration, plays: Vec<Play>) -> Pretended {
                         thread::sleep(ms(2));
                     }
                 }
-                _ => {
-                    let _ = stream.read(&mut [0]);
-                }
+                // Beside the others, as a real server does.
+                _ => drop(thread::spawn(move || stream.read(&mut [0]))),
             }
         }
     });
@@ -3337,6 +3336,47 @@ fn several_side_by_side_leave_the_risky_step_and_end_with_the_whole() {
     assert!(!add_on.did().contains(&"click".to_string()));
     assert_eq!(office.worker.guard.state(), State::Ready);
     assert!(office.desk.world().sent.is_empty());
+}
+
+#[test]
+fn one_helper_stopped_at_the_edge_leaves_the_other_at_work() {
+    let office = Office::new(vec![
+        tells("Red, blue."),
+        Play::Silence,
+        tells("The shop is fine."),
+        tells("The shop is fine."),
+    ]);
+    helper(&office, "Nova", &[]);
+    helper(&office, "Rio", &[]);
+    let life = office.worker.life.clone();
+    let heard = office.heard.clone();
+    let guard = office.worker.guard.clone();
+    let hand = thread::spawn(move || {
+        // Whoever asked its brain first waits for an answer that never comes.
+        for _ in 0..500 {
+            let asked = heard.lock().unwrap().get(1).map(|(_, one)| one.to_string());
+            let all = life.crew.all();
+            let is = |name: &str| {
+                let words = format!("You do this as {name}");
+                asked.as_ref().is_some_and(|asked| asked.contains(&words))
+            };
+            if let Some(first) = all.iter().find(|one| is(&one.name)) {
+                assert!(life.crew.stop(first.number));
+                return first.name.clone();
+            }
+            thread::sleep(ms(10));
+        }
+        // Else the test would wait for good.
+        guard.stop();
+        "nobody".into()
+    });
+    office.ask(&["Nova and Rio, look at the shop"]);
+    let first = hand.join().unwrap();
+    let told = format!("{:?}", office.told());
+    assert!(told.contains("The shop is fine."), "{first}: {told}");
+    assert!(told.to_lowercase().contains("stopped"), "{told}");
+    assert!(office.worker.life.crew.all().is_empty());
+    assert_eq!(office.worker.guard.state(), State::Ready);
 }
 
 #[test]

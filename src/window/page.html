@@ -766,6 +766,7 @@ body.quick .ways button svg { display: none; }
               <button type="button" data-screen-pick="mouse" aria-pressed="false">Mouse</button>
             </div>
           </div>
+          <div class="switch"><span>Notch at the right edge<br><span class="quiet small">Mikuda and your helpers. Click a face to open its chat beside it. Never in the pictures the AI gets.</span></span><button type="button" id="sidebar" role="switch" aria-checked="true" aria-label="Notch at the right edge"></button></div>
           <div class="switch"><span>Language</span>
             <div class="seg" role="group" aria-label="Language">
               <button type="button" data-language="english" aria-pressed="true">English</button>
@@ -1398,6 +1399,10 @@ for (const button of document.querySelectorAll("[data-style-pick]")) {
     post("style", button.dataset.stylePick);
   });
 }
+$("sidebar").addEventListener("click", async () => {
+  const on = $("sidebar").getAttribute("aria-checked") !== "true";
+  if (await post("side-bar", on ? "on" : "off")) { $("sidebar").setAttribute("aria-checked", on ? "true" : "false"); }
+});
 for (const button of document.querySelectorAll("[data-screen-pick]")) {
   button.addEventListener("click", () => {
     for (const other of document.querySelectorAll("[data-screen-pick]")) {
@@ -1909,6 +1914,7 @@ function show(now) {
   for (const button of document.querySelectorAll("[data-style-pick]")) {
     button.setAttribute("aria-pressed", button.dataset.stylePick === now.style ? "true" : "false");
   }
+  $("sidebar").setAttribute("aria-checked", now.sideBar ? "true" : "false");
   for (const button of document.querySelectorAll("[data-screen-pick]")) {
     button.setAttribute("aria-pressed", button.dataset.screenPick === now.notchScreen ? "true" : "false");
   }
@@ -2281,8 +2287,19 @@ function openSettings(name) {
 }
 // Mikuda's own pages, as they are asked for in words.
 const PAGES = { history: "past", day: "day", agents: "agents" };
-function openPlace(name) {
+async function openPlace(name) {
   tellWindow("open");
+  // From the notch at the right edge: a chat, new work or a new helper.
+  if (name.startsWith("chat ") || name === "new work" || name === "new helper") {
+    if ($("prefs").classList.contains("shown")) { closeSettings(); }
+    closeTask();
+    go("chats");
+    if (name === "new helper") { $("newhelper").click(); return; }
+    await loadAgents();
+    showChat(name.startsWith("chat ") ? name.slice(5) : "mikuda");
+    $("text").focus();
+    return;
+  }
   if (name === "picker" || name === "way") {
     if ($("prefs").classList.contains("shown")) { closeSettings(); }
     go("chats");

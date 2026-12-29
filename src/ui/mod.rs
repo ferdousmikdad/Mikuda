@@ -7,6 +7,7 @@
 pub mod demo;
 pub mod draw;
 pub mod layout;
+pub mod side;
 pub mod song;
 pub mod wording;
 
@@ -34,6 +35,7 @@ use crate::{
     },
     guard::{Asked, Display, Drawing, Guard, Press, READ_FIRST, Shape, Snapshot, State, Whose},
     instant::timers::Timers,
+    life::Life,
     live,
     screen::{Monitor, Rect},
     settings,
@@ -146,6 +148,8 @@ pub struct Panel {
     story: Arc<Story>,
     /// Timers, shown counting down under the notch.
     timers: Arc<OnceLock<Arc<Timers>>>,
+    /// The helpers and what waits, for the bar at the right edge.
+    life: Arc<OnceLock<Arc<Life>>>,
 }
 
 impl Panel {
@@ -156,12 +160,18 @@ impl Panel {
             mouth: Arc::default(),
             story: Arc::default(),
             timers: Arc::default(),
+            life: Arc::default(),
         }
     }
 
     /// From now on the notch shows these timers.
     pub fn timers_with(&self, timers: Arc<Timers>) {
         let _ = self.timers.set(timers);
+    }
+
+    /// From now on the bar at the right edge shows who works.
+    pub fn side_with(&self, life: Arc<Life>) {
+        let _ = self.life.set(life);
     }
 
     fn lock(&self) -> MutexGuard<'_, Shared> {
@@ -420,6 +430,8 @@ enum Spot {
     Words,
     /// The ✕ of a live line under the notch.
     Line(usize),
+    /// Something on the bar at the right edge.
+    Side(usize),
 }
 
 struct Down {
@@ -535,6 +547,7 @@ pub struct Ui {
     awake: Option<Duration>,
     /// The front app fills the notch's screen.
     full_screen: bool,
+    side: side::Side,
     /// Whether anybody answers requests.
     pub answers: bool,
     /// How loud the user speaks, for the head.
@@ -617,6 +630,7 @@ impl Ui {
             small_face: [0.0; 3],
             awake: None,
             full_screen: false,
+            side: Default::default(),
             answers: false,
             voice: 0,
             notch: false,
@@ -702,6 +716,7 @@ impl Ui {
             self.placed = None;
         }
         self.full_screen = false;
+        let mut at = self.at;
         if self.notch {
             // The notch is on the main monitor, or on the one the mouse is on,
             // and never moves.
@@ -717,16 +732,18 @@ impl Ui {
                 self.free = self.system.notch_area(monitor);
                 self.real_notch = self.system.notch(monitor);
                 // A film or a game fills the screen: the notch keeps out of it.
-                self.full_screen = self.system.front().is_some_and(|front| {
-                    !front.app.eq_ignore_ascii_case("explorer")
-                        && !front.app.eq_ignore_ascii_case("mikuda")
-                        && covers(front.area, monitor.area)
-                });
+                self.full_screen = fills(&*self.system, monitor);
+                at = monitor.area.middle();
             }
         } else if let Some(monitor) = self.monitor(self.at) {
             self.scale = monitor.dpi as f32 / 96.0;
             self.free = self.system.free_area(&monitor);
             self.at = layout::keep_inside(self.at, self.free, self.scale);
+        }
+        if let Some(monitor) = self.monitor(at) {
+            let full = fills(&*self.system, &monitor);
+            let free = self.system.free_area(&monitor);
+            self.look_at_side(free, full);
         }
     }
 
@@ -921,6 +938,9 @@ impl Ui {
         {
             return Some(Spot::Button(Button::Confirm));
         }
+        if self.side.holds(x, y) {
+            return self.side.spot(x, y).map(Spot::Side);
+        }
         if self.notch {
             if let Some(i) = self
                 .lines_drawn
@@ -986,6 +1006,9 @@ impl Ui {
         }
         if touch.down {
             let question = self.panel.lock().question.as_ref().map(|q| q.number);
+            if let Some(Spot::Side(at)) = self.spot_at(touch.x, touch.y) {
+                self.hold_side(at);
+            }
             self.down = self.spot_at(touch.x, touch.y).map(|spot| Down {
                 spot,
                 at: (touch.x, touch.y),
@@ -1027,6 +1050,7 @@ impl Ui {
                         timers.cancel(line.due, &line.message);
                     }
                 }
+                Spot::Side(at) => self.press_side(at),
                 Spot::Words if !self.just_confirmed() => self.start_typing(),
                 Spot::Words => {}
             }
@@ -1160,6 +1184,7 @@ impl Ui {
             return;
         }
         self.typing = false;
+        self.side.writes = false;
         self.typed.clear();
         self.guard.end_typing(sent);
         self.stage.give_keyboard_back();
@@ -1193,18 +1218,30 @@ impl Ui {
                 }
             }
             Typed::Enter { real } => {
-                let request = self.typed.trim().to_string();
-                if real && !request.is_empty() {
-                    self.stop_typing(true);
-                    if self.answers {
-                        self.asked = Some(request);
-                    } else {
-                        self.say(wording::ONLY_A_TEST);
-                    }
+                if real {
+                    self.send_typed();
                 }
             }
-            Typed::Escape => self.stop_typing(false),
+            Typed::Escape => {
+                self.side_escape();
+                self.stop_typing(false);
+            }
             Typed::Left => self.stop_typing(false),
+        }
+    }
+
+    /// A real hand sent what is in the box.
+    fn send_typed(&mut self) {
+        let request = self.typed.trim().to_string();
+        if !self.typing || request.is_empty() {
+            return;
+        }
+        let request = self.side_request(request);
+        self.stop_typing(true);
+        if self.answers {
+            self.asked = Some(request);
+        } else {
+            self.say(wording::ONLY_A_TEST);
         }
     }
 
@@ -1450,7 +1487,8 @@ impl Ui {
                 Mood::Editing => {
                     words.kind = Kind::Typing;
                     words.typed = self.typed.clone();
-                    true
+                    // In the bubble at the right edge it is written there.
+                    !self.side.writes
                 }
                 Mood::Listening | Mood::Thinking | Mood::Working | Mood::Done => {
                     words.main = match (mood, title) {
@@ -1666,6 +1704,7 @@ impl Ui {
         self.last = now;
 
         let face = self.face(view.mood, view.fun, now, elapsed);
+        self.render_side(view, face, now, elapsed);
         if self.notch {
             if self.full_screen && quiet(view) {
                 self.hide_notch();
@@ -2040,7 +2079,11 @@ impl Ui {
         let running = matches!(self.mood, Mood::Working | Mood::Thinking);
         let places = {
             let mut shared = self.panel.lock();
-            shared.covers = bar.into_iter().chain([room]).collect();
+            shared.covers = bar
+                .into_iter()
+                .chain([room])
+                .chain(self.side.areas())
+                .collect();
             shared
                 .aim
                 .as_ref()
@@ -2051,6 +2094,8 @@ impl Ui {
         let under = |area: Rect| places.iter().any(|(x, y)| area.contains(*x, *y));
         self.stage.pass_through(Piece::Character, under(room));
         self.stage.pass_through(Piece::Bar, bar.is_some_and(under));
+        let aimed = self.aimed_now(now);
+        self.side_clicks(&aimed);
     }
 
     /// The fun face to show now, if any. `busy_bar`: the bar already says
@@ -2201,6 +2246,15 @@ fn timer_label(message: &str) -> String {
 
 /// How often to look whether other apps play sound.
 const SOUND_LOOK: Duration = Duration::from_secs(2);
+
+/// Whether another app fills this screen: a film or a game.
+fn fills(system: &dyn System, monitor: &Monitor) -> bool {
+    system.front().is_some_and(|front| {
+        !front.app.eq_ignore_ascii_case("explorer")
+            && !front.app.eq_ignore_ascii_case("mikuda")
+            && covers(front.area, monitor.area)
+    })
+}
 
 /// Whether a window covers the whole of a screen.
 fn covers(window: Rect, screen: Rect) -> bool {
