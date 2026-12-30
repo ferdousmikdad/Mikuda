@@ -56,8 +56,11 @@ jobs:
           name: mac
           path: target/installer/Mikuda.dmg
 
+  # When GitHub has no Mac to build on, the website goes out all the same,
+  # with the Mac file of the newest release.
   site:
     needs: [windows, mac]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -67,9 +70,15 @@ jobs:
           name: windows
           path: target/installer
       - uses: actions/download-artifact@v4
+        if: needs.mac.result == 'success'
         with:
           name: mac
           path: target/installer
+      - name: Take the Mac file of the newest release
+        if: needs.mac.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern Mikuda.dmg --dir target/installer
 
       - run: node site/build.cjs
 
