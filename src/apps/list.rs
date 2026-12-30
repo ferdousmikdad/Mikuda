@@ -125,7 +125,11 @@ const CUSTOMERS: usize = 4;
 const SITES: usize = 5;
 
 /// Each address is the app maker's own, from their public papers.
-pub const APPS: [App; 44] = [
+/// Slack lets in only programs registered there, and one that is not in its
+/// Marketplace only in the workspace it was registered in.
+pub const SLACK: &str = "slack";
+
+pub const APPS: [App; 45] = [
     google(
         "gmail",
         "Gmail",
@@ -153,6 +157,24 @@ pub const APPS: [App; 44] = [
         ),
     ),
     // WhatsApp needs no sign-in here: it is only told of in the list.
+    App {
+        changes: "Prepare messages. Each waits for your yes.",
+        scopes: (
+            "search:read.public search:read.private search:read.mpim search:read.im \
+             search:read.files search:read.users channels:history groups:history mpim:history \
+             im:history channels:read groups:read mpim:read im:read users:read files:read \
+             canvases:read",
+            "chat:write",
+        ),
+        ..click(
+            SLACK,
+            "Slack",
+            DAILY,
+            "https://mcp.slack.com/mcp",
+            "Find and read messages, in the workspace Mikuda is registered in.",
+            &[],
+        )
+    },
     App {
         changes: "You press Send there yourself.",
         ..click(
@@ -686,7 +708,8 @@ mod tests {
             if !app.server.is_empty() {
                 assert_eq!(address(app.server).unwrap(), app.server);
             }
-            assert_eq!(app.sign == Sign::Google, app.scopes.0.ends_with("readonly"));
+            let google = app.scopes.0.ends_with("readonly");
+            assert_eq!(app.sign == Sign::Google, google);
             assert_eq!(app.only_reads, app.group == "Money", "{}", app.id);
             // Every word of it is there in Bangla too.
             for words in [app.reads, app.changes, app.group] {

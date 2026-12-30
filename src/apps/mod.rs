@@ -59,6 +59,40 @@ fn built_in() -> Option<(String, String)> {
     (!pair.0.is_empty() && !pair.1.is_empty()).then(|| (pair.0.into(), pair.1.into()))
 }
 
+/// Mikuda's name at Slack, put in when the installer is made
+/// (`installer/slack.txt`). It is no secret: Slack asks a program on the
+/// user's computer for none. Without it Slack is not on the list.
+fn slack_name() -> Option<&'static str> {
+    let name = if cfg!(test) {
+        Some("12.34")
+    } else {
+        option_env!("MIKUDA_SLACK_CLIENT")
+    };
+    name.filter(|name| !name.is_empty())
+}
+
+/// Slack sends the browser back only to addresses it knows beforehand.
+const SLACK_PORTS: [u16; 3] = [47318, 47319, 47320];
+
+fn slack_door(client: &str, change: bool) -> Door {
+    let app = APPS_LIST.iter().find(|app| app.id == list::SLACK);
+    let (reads, more) = app.map_or(("", ""), |app| app.scopes);
+    let all = if change {
+        format!("{reads} {more}")
+    } else {
+        reads.to_owned()
+    };
+    Door {
+        page: "https://slack.com/oauth/v2_user/authorize".into(),
+        token_url: "https://slack.com/api/oauth.v2.user.access".into(),
+        client: client.into(),
+        // Slack writes them with commas.
+        scopes: all.replace(' ', ","),
+        reads_only: !change,
+        ..Door::default()
+    }
+}
+
 /// The two names in the file Google gives, or in what the user pasted.
 fn two_names(client: &str, secret: &str) -> (String, String) {
     let whole = [client, secret]
@@ -124,7 +158,9 @@ impl Apps {
 
     /// Every app there is: those of the list, then the user's own.
     pub fn all(&self) -> Vec<&'static App> {
-        APPS_LIST.iter().chain(list::own(&*self.system)).collect()
+        let here = |app: &&App| app.id != list::SLACK || slack_name().is_some();
+        let listed = APPS_LIST.iter().filter(here);
+        listed.chain(list::own(&*self.system)).collect()
     }
 
     pub fn app(&self, id: &str) -> Option<&'static App> {
@@ -279,8 +315,15 @@ impl Apps {
         change: bool,
         open: &dyn Fn(&str) -> Result<(), String>,
     ) -> Result<(), String> {
-        let waiting = Waiting::new()?;
+        let waiting = if app.id == list::SLACK {
+            Waiting::at(&SLACK_PORTS)?
+        } else {
+            Waiting::new()?
+        };
         let door = match app.sign {
+            _ if app.id == list::SLACK => {
+                slack_door(slack_name().ok_or("I do not know that app.")?, change)
+            }
             Sign::Google => {
                 let (client, client_secret) = self.google().ok_or("No Google project yet.")?;
                 Door {
@@ -750,6 +793,65 @@ mod tests {
         // Nothing to connect, and nothing that is not there.
         assert!(apps.connect("whatsapp", false).is_err());
         assert!(apps.connect("elsewhere", false).is_err());
+    }
+
+    #[test]
+    fn slack_is_asked_only_for_reading_and_comes_back_to_a_known_address() {
+        let door = slack_door("12.34", false);
+        assert!(door.reads_only && door.client_secret.is_empty());
+        assert!(door.scopes.split(',').all(|one| !one.contains("write")));
+        assert!(slack_door("12.34", true).scopes.ends_with(",chat:write"));
+
+        let (desk, wire, apps, _dir) = rig(Pretended::new(|ask| {
+            let sent = String::from_utf8_lossy(&ask.body).into_owned();
+            match ask.url.as_str() {
+                "https://slack.com/api/oauth.v2.user.access" if sent.contains("code=good") => {
+                    assert!(sent.contains("code_verifier=") && !sent.contains("client_secret"));
+                    says(
+                        200,
+                        json!({"ok": true, "access_token": "first", "refresh_token": "old",
+                               "expires_in": 43200, "scope": "users:read"}),
+                    )
+                }
+                // Slack says no with a 200.
+                "https://slack.com/api/oauth.v2.user.access" => {
+                    says(200, json!({"ok": false, "error": "invalid_refresh_token"}))
+                }
+                "https://mcp.slack.com/mcp" => {
+                    says(200, json!({"jsonrpc": "2.0", "id": 1, "result": {}}))
+                }
+                _ => says(404, json!({})),
+            }
+        }));
+        let slack = apps.app("slack").unwrap();
+        let browser = |page: &str| {
+            assert!(page.starts_with("https://slack.com/oauth/v2_user/authorize?"));
+            let fields = wire::read_query(page.split_once('?').unwrap().1);
+            let get = |name: &str| fields.iter().find(|one| one.0 == name).unwrap().1.clone();
+            let back = get("redirect_uri");
+            let rest = back.strip_prefix("http://localhost:").unwrap();
+            let port: u16 = rest.strip_suffix("/connected").unwrap().parse().unwrap();
+            assert!(SLACK_PORTS.contains(&port));
+            let state = get("state");
+            thread::spawn(move || {
+                use std::io::{Read, Write};
+                let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+                write!(
+                    stream,
+                    "GET /connected?code=good&state={state} HTTP/1.1\r\n\r\n"
+                )
+                .unwrap();
+                let _ = stream.read_to_string(&mut String::new());
+            });
+            Ok(())
+        };
+        apps.sign_in(slack, false, &browser).unwrap();
+        assert!(apps.connected("slack") && !apps.may_change("slack"));
+        assert!(!wire.urls().iter().any(|url| url.contains("well-known")));
+        let mut keys = Keys::kept(&*desk, "slack").unwrap();
+        assert!(keys.reads_only);
+        let why = keys.renew(&*wire, 0, true).unwrap_err();
+        assert!(why.contains("Connect it again"), "{why}");
     }
 
     #[test]

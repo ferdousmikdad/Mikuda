@@ -530,4 +530,32 @@ mod tests {
         let asked = wire.asked.lock().unwrap();
         assert_eq!(asked.last().unwrap().header("mcp-session-id"), Some("s1"));
     }
+
+    #[test]
+    fn slack_is_read_and_every_message_there_waits() {
+        for name in [
+            "search_public",
+            "search_users",
+            "read_channel",
+            "read_thread",
+        ] {
+            assert_eq!(
+                kind("slack", &format!("slack_{name}")),
+                Kind::Reads,
+                "{name}"
+            );
+        }
+        for name in [
+            "send_message",
+            "schedule_message",
+            "send_message_draft",
+            "add_reaction",
+        ] {
+            assert_eq!(
+                kind("slack", &format!("slack_{name}")),
+                Kind::Tells,
+                "{name}"
+            );
+        }
+    }
 }

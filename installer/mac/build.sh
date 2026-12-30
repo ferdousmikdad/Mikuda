@@ -20,6 +20,13 @@ if [ -f installer/google.json ]; then
   echo "With Mikuda's own Google project."
 fi
 
+# Mikuda's name at Slack, when it is registered there: one line, no secret.
+if [ -f installer/slack.txt ]; then
+  MIKUDA_SLACK_CLIENT=$(tr -d '[:space:]' < installer/slack.txt)
+  export MIKUDA_SLACK_CLIENT
+  echo "With Slack."
+fi
+
 # One program for both Apple chips and Intel.
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo build --release --target aarch64-apple-darwin

@@ -14,6 +14,10 @@ try {
         $env:MIKUDA_GOOGLE_CLIENT = $google.client_id
         $env:MIKUDA_GOOGLE_SECRET = $google.client_secret
     }
+    # Mikuda's name at Slack, when it is registered there: one line, no secret.
+    if (Test-Path installer\slack.txt) {
+        $env:MIKUDA_SLACK_CLIENT = (Get-Content installer\slack.txt -Raw).Trim()
+    }
     cargo build --release
     if ($LASTEXITCODE) { throw 'The build failed.' }
     foreach ($file in 'mikuda.exe', 'WebView2Loader.dll') {

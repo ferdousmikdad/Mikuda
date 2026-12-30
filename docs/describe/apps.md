@@ -6,7 +6,7 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 
 | File | What it does |
 |---|---|
-| `src/apps/list.rs` | The 44 apps in groups, and those the user adds by an address |
+| `src/apps/list.rs` | The 45 apps in groups, and those the user adds by an address |
 | `src/apps/mod.rs` | Connecting, the two switches, sending one that waits |
 | `sign.rs` | Sign-in in the browser; asking for reading only; keys in the system's safe store |
 | `wire.rs` | The one way to the internet. https only, no redirects. Tests put a pretend one here |
@@ -48,7 +48,8 @@ Settings, Apps, or the plug on the left bar: search, "Add your own", and groups 
 
 - **An app is found by its name** in the request, after "in", "my", "to" and the like ("add milk to my list in Todoist"), and only when it is connected.
 - **Not every app lets every program in.** Some may refuse Mikuda; then the page says so and names Zapier.
-- **Not on the list:** Slack, Asana, HubSpot, Box and Zoom, as each wants a program that its maker registered there first. Zapier reaches them.
+- **Slack** lets in only programs registered there. Mikuda is registered, with sign-in for a program on a computer (PKCE), so there is no secret; its name at Slack stands in `installer/slack.txt` (not in git) and goes in when the installer is built. Without it Slack is not on the page. The browser comes back to `localhost` at one of three known ports. **Until Slack takes Mikuda into its Marketplace, it works only in the one workspace it was registered in.** It asks for reading; `chat:write` only after "May also make changes", and each message waits.
+- **Not on the list:** Asana, HubSpot, Box and Zoom, as each wants a program that its maker registered there first. Zapier reaches them.
 
 ## WhatsApp
 

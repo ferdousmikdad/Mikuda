@@ -83,6 +83,8 @@ fn wants_change(request: &str) -> bool {
         matches!(
             word.as_str(),
             "add"
+                | "send"
+                | "post"
                 | "create"
                 | "write"
                 | "make"

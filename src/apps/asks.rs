@@ -1434,4 +1434,24 @@ mod tests {
             assert_eq!(of(request), app, "{request}");
         }
     }
+
+    #[test]
+    fn slack_is_named_in_a_question_and_in_a_message() {
+        let slack = crate::apps::APPS
+            .iter()
+            .find(|app| app.id == "slack")
+            .unwrap();
+        for request in [
+            "what is new in Slack",
+            "check my Slack messages",
+            "send hello team to general in Slack",
+        ] {
+            let asked = in_an_app(request, &[slack]);
+            assert!(
+                matches!(asked, Some(Ask::Work { app: "slack" })),
+                "{request}"
+            );
+        }
+        assert!(in_an_app("open my Slack", &[slack]).is_none());
+    }
 }

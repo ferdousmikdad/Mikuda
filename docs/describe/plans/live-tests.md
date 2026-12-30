@@ -707,3 +707,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 507 | "Do I have a mail from (name)?" and "what did (name) say in the last email to me?" | An answer from your mail; no tab opens | ⬜ |
 | 508 | Calendar connected: "am I free on Friday?" | An answer from your calendar | ⬜ |
 | 509 | "Open my Gmail" | The page opens, as before | ⬜ |
+| 510 | Apps, Slack, Connect; Allow on Slack's page | It says Connected; the page named only things Mikuda can view | ⬜ |
+| 511 | "What is new in Slack?" | An answer from the real channels; no window opens | ⬜ |
+| 512 | Slack, "May also make changes" on; Allow once more; "send hello to general in Slack" | It waits in My day, whole; after the click it is in the channel, once | ⬜ |
+| 513 | Slack the next day, after more than 12 hours | It still answers, with no new sign-in | ⬜ |

@@ -18,3 +18,5 @@ settings.toml
 
 # The names of Mikuda's own Google project, for the installer
 /installer/google.json
+# and its name at Slack
+/installer/slack.txt

@@ -125,6 +125,8 @@ impl Keys {
         let names = (&*self.client, &*self.client_secret, self.on_top);
         let reply = wire.send(&for_keys(&self.token_url, fields, names))?;
         match reply.json().filter(|_| reply.ok()) {
+            // Slack says no with a 200.
+            Some(answer) if answer["ok"] == false => Err(AGAIN.into()),
             Some(answer) => self.take(&answer, now).map(|()| true),
             None if (400..500).contains(&reply.status) => Err(AGAIN.into()),
             None => Err("That app does not answer well just now.".into()),
@@ -338,13 +340,26 @@ pub struct Waiting {
 impl Waiting {
     /// A small door on this computer only, for the browser to come back to.
     pub fn new() -> Result<Self, String> {
+        Self::open(&[0], "127.0.0.1")
+    }
+
+    /// The same at one of a few known places, for an app that must know the
+    /// address beforehand.
+    pub fn at(ports: &[u16]) -> Result<Self, String> {
+        Self::open(ports, "localhost")
+    }
+
+    fn open(ports: &[u16], name: &str) -> Result<Self, String> {
         const NO: &str = "I could not open a place for the browser to come back to.";
-        let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|_| NO)?;
+        let mut free = ports
+            .iter()
+            .filter_map(|port| TcpListener::bind(("127.0.0.1", *port)).ok());
+        let listener = free.next().ok_or(NO)?;
         listener.set_nonblocking(true).map_err(|_| NO)?;
         let port = listener.local_addr().map_err(|_| NO)?.port();
         Ok(Self {
             listener,
-            back: format!("http://127.0.0.1:{port}/connected"),
+            back: format!("http://{name}:{port}/connected"),
             state: random(),
             proof: random(),
         })
