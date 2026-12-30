@@ -130,6 +130,42 @@ fn gone(system: &dyn System) -> Vec<&'static Part> {
         .collect()
 }
 
+/// The library that runs the voice, and the small Bangla model.
+fn engine(system: &dyn System) -> Option<&'static Part> {
+    let library = system.voice_library();
+    PARTS
+        .iter()
+        .find(|part| fits(system, part) && part.files.contains(&library))
+}
+
+/// Where that library is and its files, on a system that can use it.
+pub fn engine_files(system: &dyn System) -> Option<Vec<PathBuf>> {
+    let folder = folder(system, Place::Voice)?;
+    let part = engine(system)?;
+    Some(part.files.iter().map(|file| folder.join(file)).collect())
+}
+
+/// How much of it is still to be fetched.
+pub fn engine_size(system: &dyn System) -> u64 {
+    let missing = engine_files(system).is_some_and(|files| files.iter().any(|f| !f.is_file()));
+    engine(system)
+        .filter(|_| missing)
+        .map_or(0, |part| part.size)
+}
+
+/// Fetch only that library, when it is not here.
+pub(super) fn fetch_engine(
+    system: &dyn System,
+    stop: &AtomicBool,
+    tell: &dyn Fn(u64),
+    grab: &Grab,
+) -> Result<(), String> {
+    match engine(system).filter(|_| engine_size(system) > 0) {
+        Some(part) => fetch(system, part, stop, tell, grab),
+        None => Ok(()),
+    }
+}
+
 /// The English model, when it is the chosen one and not here.
 fn english(system: &dyn System) -> Option<models::Model> {
     let model = models::chosen(system);
@@ -157,8 +193,32 @@ pub fn pieces(system: &dyn System) -> Vec<(&'static str, u64)> {
 }
 
 /// Fetches a file, checks it and puts it in its place.
-type Grab<'a> =
+pub(super) type Grab<'a> =
     dyn Fn(&str, &Path, u64, &str, &AtomicBool, &dyn Fn(u64)) -> Result<(), String> + 'a;
+
+const NO_PLACE: &str = "I cannot write the folder for the voice files.";
+
+/// One part, into its place.
+fn fetch(
+    system: &dyn System,
+    part: &Part,
+    stop: &AtomicBool,
+    tell: &dyn Fn(u64),
+    grab: &Grab,
+) -> Result<(), String> {
+    let into = folder(system, part.place).ok_or(NO_PLACE)?;
+    fs::create_dir_all(&into).map_err(|_| NO_PLACE)?;
+    let Some(inside) = part.inside else {
+        let to = into.join(part.files[0]);
+        return grab(part.url, &to, part.size, part.sha256, stop, tell);
+    };
+    let fresh = into.join("unpacking");
+    let _ = fs::remove_dir_all(&fresh);
+    fs::create_dir_all(&fresh).map_err(|_| NO_PLACE)?;
+    let done = unpack(system, part, inside, &fresh, &into, stop, tell, grab);
+    let _ = fs::remove_dir_all(&fresh);
+    done
+}
 
 fn install(
     system: &dyn System,
@@ -166,23 +226,9 @@ fn install(
     tell: &dyn Fn(u64),
     grab: &Grab,
 ) -> Result<(), String> {
-    const NO_PLACE: &str = "I cannot write the folder for the voice files.";
     let mut before = 0;
     for part in gone(system) {
-        let into = folder(system, part.place).ok_or(NO_PLACE)?;
-        fs::create_dir_all(&into).map_err(|_| NO_PLACE)?;
-        let so_far = |got| tell(before + got);
-        if let Some(inside) = part.inside {
-            let fresh = into.join("unpacking");
-            let _ = fs::remove_dir_all(&fresh);
-            fs::create_dir_all(&fresh).map_err(|_| NO_PLACE)?;
-            let done = unpack(system, part, inside, &fresh, &into, stop, &so_far, grab);
-            let _ = fs::remove_dir_all(&fresh);
-            done?;
-        } else {
-            let to = into.join(part.files[0]);
-            grab(part.url, &to, part.size, part.sha256, stop, &so_far)?;
-        }
+        fetch(system, part, stop, &|got| tell(before + got), grab)?;
         before += part.size;
     }
     if let Some(model) = english(system)
@@ -288,6 +334,10 @@ pub fn download(system: Arc<dyn System>) -> Result<(), String> {
     }
     if models::is_going(models::FIRST) {
         return Err("The English model is downloading. Wait for it, or stop it.".into());
+    }
+    // Both would write the same library.
+    if models::is_going(models::SMALL) && engine_size(&*system) > 0 {
+        return Err("The small Bangla model is downloading. Wait for it, or stop it.".into());
     }
     models::begin(PACK, total, move |stop, tell| {
         install(&*system, stop, tell, &models::grab)

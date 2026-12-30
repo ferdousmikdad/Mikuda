@@ -14,7 +14,9 @@ use std::{
 };
 
 use super::{
-    Unwanted, heard,
+    Unwanted,
+    fast_bangla::Small,
+    heard,
     models::{self, Ear, Language},
     sarvam,
 };
@@ -98,8 +100,6 @@ fn form(sound: &[f32], hint: &str) -> Vec<u8> {
 /// The running server. Dropping it ends the program.
 pub struct Whisper {
     child: Child,
-    /// What it was started with.
-    ear: Ear,
     url: String,
     agent: ureq::Agent,
 }
@@ -142,13 +142,8 @@ impl Whisper {
             .timeout_global(Some(ONE_TIME))
             .build()
             .new_agent();
-        let ear = Ear::Whisper {
-            model: model.to_owned(),
-            language,
-        };
         let mut whisper = Self {
             child,
-            ear,
             url: format!("http://127.0.0.1:{port}"),
             agent,
         };
@@ -185,13 +180,54 @@ impl Drop for Whisper {
     }
 }
 
-/// What hears now. A running Whisper is kept while it is still the chosen one,
-/// and started or changed when another one is.
-fn ready(
-    system: &dyn System,
-    program: &Path,
-    whisper: &mut Option<Whisper>,
-) -> Result<Ear, &'static str> {
+/// A model that hears on this PC, running.
+pub struct Local {
+    /// What it was started with.
+    ear: Ear,
+    engine: Engine,
+}
+
+enum Engine {
+    Whisper(Whisper),
+    Small(Small),
+}
+
+impl Local {
+    /// `None` when the chosen one is in the cloud.
+    pub fn start(system: &dyn System, ear: &Ear) -> Result<Option<Self>, String> {
+        const NO_FILES: &str = "Get the voice files first, in Settings, Voice.";
+        let engine = match ear {
+            Ear::Whisper { model, language } => {
+                let program = super::ears_file(system)
+                    .filter(|program| program.is_file())
+                    .ok_or(NO_FILES)?;
+                Engine::Whisper(Whisper::start(system, &program, model, *language)?)
+            }
+            Ear::Small { model } => {
+                let us = std::env::current_exe().map_err(|_| NO_FILES)?;
+                let library = super::voice_folder(system).ok_or(NO_FILES)?;
+                Engine::Small(Small::start(system, &us, &library, model)?)
+            }
+            Ear::Sarvam { .. } => return Ok(None),
+        };
+        Ok(Some(Self {
+            ear: ear.clone(),
+            engine,
+        }))
+    }
+
+    /// The hint is only for Whisper.
+    pub fn write(&mut self, sound: &[f32], hint: &str) -> Result<String, &'static str> {
+        match &mut self.engine {
+            Engine::Whisper(whisper) => whisper.write(sound, hint),
+            Engine::Small(small) => small.write(sound),
+        }
+    }
+}
+
+/// What hears now. A running model is kept while it is still the chosen one,
+/// and started or changed when another one is. The cloud needs none here.
+fn ready(system: &dyn System, local: &mut Option<Local>) -> Result<Ear, &'static str> {
     let ear = models::ear(system).map_err(|why| {
         if why == settings::PRIVATE {
             settings::PRIVATE
@@ -199,17 +235,11 @@ fn ready(
             NOT_READY
         }
     })?;
-    if whisper.as_ref().is_some_and(|running| running.ear != ear) {
-        *whisper = None;
+    if local.as_ref().is_some_and(|running| running.ear != ear) {
+        *local = None;
     }
-    match &ear {
-        Ear::Whisper { model, language } if whisper.is_none() => {
-            let started = Whisper::start(system, program, model, *language);
-            *whisper = Some(started.map_err(|_| wording::NO_EARS)?);
-        }
-        // Its memory is not needed while the cloud hears.
-        Ear::Sarvam { .. } => *whisper = None,
-        Ear::Whisper { .. } => {}
+    if local.is_none() {
+        *local = Local::start(system, &ear).map_err(|_| wording::NO_EARS)?;
     }
     Ok(ear)
 }
@@ -234,16 +264,15 @@ pub(super) fn again(
 /// answer, and those that are not needed any more an empty one.
 pub fn run(
     system: &Arc<dyn System>,
-    program: &Path,
     jobs: &Receiver<Job>,
     texts: &Sender<Text>,
     unwanted: &Unwanted,
 ) {
-    let mut whisper = None;
+    let mut local = None;
     for job in jobs {
         let Job::Write { id, sound, hint } = job else {
             // A problem is told when it matters.
-            let _ = ready(&**system, program, &mut whisper);
+            let _ = ready(&**system, &mut local);
             continue;
         };
         let skip = {
@@ -255,28 +284,33 @@ pub fn run(
         let text = if skip {
             Ok(String::new())
         } else {
-            match ready(&**system, program, &mut whisper) {
+            match ready(&**system, &mut local) {
                 Err(why) => Err(why),
                 Ok(Ear::Sarvam { language }) => sarvam::hear(&**system, &wav(&sound), language),
-                Ok(Ear::Whisper { language, .. }) => {
+                Ok(ear) => {
                     // The hint is English, and would pull other languages
                     // towards it.
-                    let hint = if language == Language::English {
-                        &hint[..]
-                    } else {
-                        ""
-                    };
-                    let written = whisper.as_ref().map(|running| running.write(&sound, hint));
-                    let written = written.unwrap_or(Err(wording::NO_EARS));
-                    let written = match (written, &whisper) {
-                        (Ok(text), Some(running)) if language == Language::English => {
-                            Ok(again(text, |hint| running.write(&sound, hint)))
+                    let english = matches!(
+                        ear,
+                        Ear::Whisper {
+                            language: Language::English,
+                            ..
                         }
-                        (written, _) => written,
+                    );
+                    let hint = if english { &hint[..] } else { "" };
+                    let written = match &mut local {
+                        Some(running) => running.write(&sound, hint).map(|text| {
+                            if english {
+                                again(text, |hint| running.write(&sound, hint))
+                            } else {
+                                text
+                            }
+                        }),
+                        None => Err(wording::NO_EARS),
                     };
                     if written.is_err() {
                         // One that fails is started again next time.
-                        whisper = None;
+                        local = None;
                     }
                     written
                 }

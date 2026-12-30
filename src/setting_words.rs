@@ -649,7 +649,17 @@ fn read_whole(words: &str) -> Option<Change> {
         "use the bangla recognition",
         "bangla hearing",
     ]) {
-        return Some(Change::Hearing("bangla"));
+        return Some(Change::Hearing(models::BANGLA));
+    }
+    if is(&[
+        "use fast bangla recognition",
+        "use the fast bangla recognition",
+        "fast bangla recognition",
+        "use fast bangla",
+        "use the fast bangla model",
+        "use the small bangla model",
+    ]) {
+        return Some(Change::Hearing(models::SMALL));
     }
     if is(&[
         "use many languages",
@@ -1517,11 +1527,12 @@ fn bangla(on: bool, here: &Here) -> Done {
     if hears != voice::models::Language::English {
         return said("Bangla mode is on.");
     }
-    match hearing("bangla", here) {
+    match hearing(models::bangla_here(system), here) {
         Ok(_) => said("Bangla mode is on. I hear Bangla now too."),
         Err(_) => said(
-            "Bangla mode is on for my words. To understand spoken Bangla I need the Bangla speech \
-             model, 823 MB. I opened Voice in Settings: press Download there.",
+            "Bangla mode is on for my words. To understand spoken Bangla I need a Bangla speech \
+             model: the fast one is about 100 MB, the one with fewer mistakes 823 MB. I opened \
+             Voice in Settings: press Download there.",
         ),
     }
 }

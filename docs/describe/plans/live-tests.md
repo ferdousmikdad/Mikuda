@@ -785,3 +785,15 @@ It needs Input Monitoring, Screen Recording and Accessibility.
 | 578 | Settings, General, Point and ask: Control, then Off | Control draws, Option does not; then neither does | ⬜ |
 | 579 | Do it on a second screen | Line and bubble are at the right place and size | ⬜ |
 | 580 | Language Bangla: circle and ask in Bangla | The bubble, the buttons and the voice are Bangla | ⬜ |
+
+## Bangla, fast (N5)
+
+| # | Do | Right when | Result |
+|---|---|---|---|
+| 581 | Settings, Voice, Speech to text: Download on "Bangla, fast" | The percent goes up, then the row shows Use. Click it: In use | ⬜ |
+| 582 | Hold the talk key and say a Bangla sentence | The words come almost at once when you let go | ⬜ |
+| 583 | Say "হেই মিকুডা, থামো", then "মিকুডা, আজকে কী কী কাজ আছে?" | It hears its name both times | ⬜ |
+| 584 | Say the same five sentences with "Bangla, fast" and with "Bangla" | The fast one is quicker; count the wrong words of both | ⬜ |
+| 585 | Turn on private mode and speak Bangla | It still hears you | ⬜ |
+| 586 | Say "use fast Bangla recognition", then "use Bangla recognition" | The model changes each time, when both are here | ⬜ |
+| 587 | On Windows: 581 and 582, also with a user name in Bangla letters | The same | ⬜ |

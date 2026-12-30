@@ -25,6 +25,8 @@ use crate::{
 use saw::Saw;
 
 mod covers;
+#[cfg(any(windows, target_os = "macos"))]
+mod ear_process;
 mod layout;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -632,6 +634,11 @@ pub trait System: Send + Sync {
     /// Be the voice process: text in, sound out, until the input ends.
     fn voice_process(&self, _folder: &Path) -> Result<(), String> {
         Err("The voice is not built on this system yet.".into())
+    }
+    /// Be the process of the small Bangla model: sound in, words out, until
+    /// the input ends.
+    fn ear_process(&self, _library: &Path, _model: &Path) -> Result<(), String> {
+        Err("The small Bangla model is not built on this system yet.".into())
     }
     /// Whether voices can be told apart here.
     fn knows_voices(&self) -> bool {

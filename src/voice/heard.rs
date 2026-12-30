@@ -62,10 +62,19 @@ fn english(word: &str) -> Option<&'static str> {
         return None;
     }
     let core = plain_bangla(core);
-    BANGLA
-        .iter()
-        .find(|(bangla, _)| plain_bangla(bangla) == core)
-        .map(|(_, english)| *english)
+    let known = |core: &str| {
+        let mut all = BANGLA.iter();
+        let found = all.find(|(bangla, _)| plain_bangla(bangla) == core);
+        found.map(|(_, english)| *english)
+    };
+    // The small Bangla model writes "hey" and the name as one word.
+    let joined = || {
+        let name = ["হেই", "হে"]
+            .iter()
+            .find_map(|hey| core.strip_prefix(hey))?;
+        (known(name) == Some("Mikuda")).then_some("hey Mikuda")
+    };
+    known(&core).or_else(joined)
 }
 
 /// Drop the notes Whisper writes for sounds, such as `[BLANK_AUDIO]`.
@@ -483,6 +492,8 @@ mod tests {
         let call = ears.hear("হে মিকুডা, ক্রোম খোলো।", How::default(), false, "", now);
         assert_eq!(call, Some(Voice::Command("ক্রোম খোলো".into())));
         assert!(named("হেই মিকুড়া"));
+        assert!(named("হেমিকুদা") && named("হেইমিকুডা"));
+        assert!(!named("হেমন্ত") && !named("হে"));
         assert_eq!(ears.hear("থামো।", held, true, "", now), Some(Voice::Stop));
         assert_eq!(ears.hear("বাই", held, false, "", now), Some(Voice::Bye));
         assert_eq!(cut_in("চুপ", "আমি বলছি"), Some(Cut::Quiet));

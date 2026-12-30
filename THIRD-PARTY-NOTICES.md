@@ -276,7 +276,8 @@ These are downloaded into Mikuda's data folder on the user's computer and keep t
 | Whisper model `small.en`, only if the user downloads it | MIT | https://github.com/openai/whisper |
 | Whisper model large-v3 turbo, only if the user downloads it | MIT | https://github.com/openai/whisper |
 | Bangla Whisper Medium (Bengali.AI), only if the user downloads it | Apache-2.0 | https://huggingface.co/SayedShaun/bengali-whisper-medium-ggml |
-| sherpa-onnx (speaking, Voice ID) | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx |
+| Vosk small streaming Bangla model (Alpha Cephei), only if the user downloads it | Apache-2.0 | https://huggingface.co/csukuangfj2/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09 |
+| sherpa-onnx (speaking, Voice ID, fast Bangla) | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx |
 | ONNX Runtime (inside sherpa-onnx) | MIT | https://github.com/microsoft/onnxruntime |
 | Kokoro 82M voice model, without its GPL folder | Apache-2.0 | https://huggingface.co/hexgrad/Kokoro-82M |
 | 3D-Speaker CAM++ voice model, Chinese and English (Voice ID) | Apache-2.0 | https://github.com/modelscope/3D-Speaker |

@@ -484,6 +484,11 @@ fn every_mode_is_reached_in_the_users_own_words() {
         ("evening report off", Change::Talk(talk::EVENING_ON, false)),
         ("use better recognition", Change::Hearing("english-clear")),
         ("use fast recognition", Change::Hearing(FIRST)),
+        ("use Bangla recognition", Change::Hearing("bangla")),
+        (
+            "use fast Bangla recognition",
+            Change::Hearing("bangla-fast"),
+        ),
         ("change the microphone", Change::Microphone(None)),
         ("use the USB microphone", microphone("usb")),
         ("use the usual microphone", microphone("")),

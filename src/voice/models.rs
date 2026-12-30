@@ -19,6 +19,7 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
+use super::fast_bangla;
 use crate::{
     brain::messages::tls,
     keys::{self, Key},
@@ -81,6 +82,9 @@ pub enum Kind {
         url: &'static str,
         sha256: &'static str,
     },
+    /// The small Bangla model: several files in a folder of their own. The
+    /// library of the voice runs it.
+    Small,
     /// A Whisper file the user added.
     Own(PathBuf),
     /// Sarvam: the sound goes to the cloud.
@@ -101,9 +105,55 @@ pub struct Model {
 /// What hears, once chosen.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ear {
-    Whisper { model: PathBuf, language: Language },
-    Sarvam { language: Language },
+    Whisper {
+        model: PathBuf,
+        language: Language,
+    },
+    /// The small Bangla model, in this folder.
+    Small {
+        model: PathBuf,
+    },
+    Sarvam {
+        language: Language,
+    },
 }
+
+impl Ear {
+    /// It hears on this PC, and the sound stays here.
+    pub fn is_here(&self) -> bool {
+        !matches!(self, Self::Sarvam { .. })
+    }
+}
+
+/// The small, fast Bangla model.
+pub const SMALL: &str = "bangla-fast";
+/// The bigger one, which makes fewer mistakes.
+pub const BANGLA: &str = "bangla";
+const SMALL_FOLDER: &str = "bangla-fast";
+const SMALL_FROM: &str = "https://huggingface.co/csukuangfj2/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09/resolve/4a761bfbd996b144c15ab101c0feb3a10078df0c/";
+/// Its files, with their size and SHA-256.
+const SMALL_FILES: [(&str, u64, &str); 4] = [
+    (
+        fast_bangla::ENCODER,
+        90_994_145,
+        "779f2412d6fa56f76be9fe71349cdf3edd10434ae9b1fc5e49834fb904320516",
+    ),
+    (
+        fast_bangla::DECODER,
+        2_093_080,
+        "fc03e8ca154593b95748198a56de115d4e6048d97c41692f93dfefb05f3693b4",
+    ),
+    (
+        fast_bangla::JOINER,
+        1_026_462,
+        "1df7319f4f9c36d7130cacaf629e1d52e904070e7a14bca9d4f209edeb162da6",
+    ),
+    (
+        fast_bangla::WORD_PARTS,
+        6_252,
+        "6f3a4d64d7da07e7dd7f3fd679e07607be3ec149d1b807726dbb8bbcc80a9fe1",
+    ),
+];
 
 /// Used when nothing else is chosen: the English model Mikuda has always had.
 pub const FIRST: &str = "english";
@@ -150,7 +200,16 @@ fn ours() -> Vec<Model> {
             },
         ),
         model(
-            "bangla",
+            SMALL,
+            "Bangla, fast",
+            "A small model for Bangla only. Well under a second a sentence. Makes more mistakes \
+             than the big Bangla model, and writes no commas or full stops. Apache 2.0.",
+            SMALL_FILES.iter().map(|(_, size, _)| size).sum(),
+            Language::Bangla,
+            Kind::Small,
+        ),
+        model(
+            BANGLA,
             "Bangla",
             "Whisper Medium, trained on Bangla. Far fewer mistakes than plain Whisper. \
              About 1 to 3 s a sentence. Apache 2.0.",
@@ -232,6 +291,15 @@ fn slug(name: &str) -> String {
 /// Every model there is to choose from, ours first.
 pub fn all(system: &dyn System) -> Vec<Model> {
     let mut all = ours();
+    // Only where the library that runs it is built. Without the voice files
+    // that library comes with it.
+    let can = super::pack::engine_files(system).is_some();
+    all.retain(|model| can || model.kind != Kind::Small);
+    for model in &mut all {
+        if model.kind == Kind::Small {
+            model.size += super::pack::engine_size(system);
+        }
+    }
     all.extend(own(system));
     all
 }
@@ -240,12 +308,39 @@ pub fn find(system: &dyn System, id: &str) -> Option<Model> {
     all(system).into_iter().find(|model| model.id == id)
 }
 
-/// Where the model's file is, if it has one.
+/// The folder of the small Bangla model.
+fn small_folder(system: &dyn System) -> Option<PathBuf> {
+    Some(whisper_folder(system)?.join(SMALL_FOLDER))
+}
+
+/// All that must be here to hear with this model, apart from Whisper's program.
+pub fn files(system: &dyn System, model: &Model) -> Vec<PathBuf> {
+    if model.kind != Kind::Small {
+        return file(system, model).into_iter().collect();
+    }
+    let folder = small_folder(system).unwrap_or_default();
+    let ours = SMALL_FILES.iter().map(|(file, ..)| folder.join(file));
+    ours.chain(super::pack::engine_files(system).unwrap_or_default())
+        .collect()
+}
+
+/// Which Bangla model to use: the better one, or the fast one when only that
+/// is here.
+pub fn bangla_here(system: &dyn System) -> &'static str {
+    let here = |id| find(system, id).is_some_and(|model| problem(system, &model).is_none());
+    if !here(BANGLA) && here(SMALL) {
+        SMALL
+    } else {
+        BANGLA
+    }
+}
+
+/// Where the model's file is, if it is one file.
 pub fn file(system: &dyn System, model: &Model) -> Option<PathBuf> {
     match &model.kind {
         Kind::Download { file, .. } => Some(whisper_folder(system)?.join(file)),
         Kind::Own(path) => Some(path.clone()),
-        Kind::Cloud => None,
+        Kind::Small | Kind::Cloud => None,
     }
 }
 
@@ -260,6 +355,10 @@ pub fn problem(system: &dyn System, model: &Model) -> Option<String> {
         Kind::Download { .. } => file(system, model)
             .filter(|file| file.is_file())
             .is_none()
+            .then(|| "Not downloaded yet.".into()),
+        Kind::Small => files(system, model)
+            .iter()
+            .any(|file| !file.is_file())
             .then(|| "Not downloaded yet.".into()),
         Kind::Own(path) => {
             (!path.is_file()).then(|| format!("The file is not there any more: {}", path.display()))
@@ -284,6 +383,10 @@ pub fn ear(system: &dyn System) -> Result<Ear, String> {
     let model = chosen(system);
     if let Some(why) = problem(system, &model) {
         return Err(why);
+    }
+    if model.kind == Kind::Small {
+        let model = small_folder(system).ok_or("There is no folder for models here.")?;
+        return Ok(Ear::Small { model });
     }
     Ok(match file(system, &model) {
         Some(model_file) => Ear::Whisper {
@@ -416,6 +519,18 @@ pub fn is_going(id: &str) -> bool {
 /// Start downloading one of ours, beside everything else.
 pub fn download(system: Arc<dyn System>, id: &str) -> Result<(), String> {
     let model = find(&*system, id).ok_or("I do not know that model.")?;
+    if model.kind == Kind::Small {
+        if problem(&*system, &model).is_none() {
+            return Err("It is downloaded already.".into());
+        }
+        // Both would write the same library.
+        if is_going(super::pack::PACK) && super::pack::engine_size(&*system) > 0 {
+            return Err("The voice files are downloading. Wait for them, or stop them.".into());
+        }
+        return begin(id, model.size, move |stop, tell| {
+            fetch_small(&*system, stop, tell, &grab)
+        });
+    }
     let Kind::Download { url, sha256, .. } = model.kind else {
         return Err("Only Mikuda's own models can be downloaded here.".into());
     };
@@ -430,6 +545,36 @@ pub fn download(system: Arc<dyn System>, id: &str) -> Result<(), String> {
     begin(id, model.size, move |stop, tell| {
         grab(url, &to, model.size, sha256, stop, tell)
     })
+}
+
+/// The small Bangla model, and the library that runs it when it is not here.
+fn fetch_small(
+    system: &dyn System,
+    stop: &AtomicBool,
+    tell: &dyn Fn(u64),
+    grab: &super::pack::Grab,
+) -> Result<(), String> {
+    let mut before = super::pack::engine_size(system);
+    super::pack::fetch_engine(system, stop, tell, grab)?;
+    let folder = small_folder(system).ok_or("There is no folder for models here.")?;
+    for (file, size, sha256) in SMALL_FILES {
+        let to = folder.join(file);
+        // From an earlier try. Only a file that was checked has this name.
+        if !to.is_file() {
+            let so_far = |got| tell(before + got);
+            grab(
+                &format!("{SMALL_FROM}{file}"),
+                &to,
+                size,
+                sha256,
+                stop,
+                &so_far,
+            )?;
+        }
+        before += size;
+        tell(before);
+    }
+    Ok(())
 }
 
 /// Run a download beside everything else, with its progress under this name.
@@ -815,6 +960,85 @@ mod tests {
         // Gone again: it says so, and is not used.
         fs::remove_file(&path).unwrap();
         assert!(ear(&desk).is_err());
+    }
+
+    /// Puts an empty file where each one belongs.
+    fn pretend_grab(
+        url: &str,
+        to: &Path,
+        size: u64,
+        _: &str,
+        _: &AtomicBool,
+        tell: &dyn Fn(u64),
+    ) -> Result<(), String> {
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::write(to, url).unwrap();
+        tell(size);
+        Ok(())
+    }
+
+    #[test]
+    fn the_small_bangla_model_comes_with_its_library_and_hears() {
+        let (desk, dir) = desk();
+        let small = || find(&desk, SMALL).unwrap();
+        assert_eq!(size_in_words(small().size), "123 MB", "with the library");
+        assert!(choose(&desk, SMALL).is_err());
+        let (stop, seen) = (AtomicBool::new(false), Mutex::new(0));
+        let total = small().size;
+        let tell = |got| {
+            let mut seen = seen.lock().unwrap();
+            assert!(got >= *seen && got <= total, "{got} after {seen}");
+            *seen = got;
+        };
+        // It breaks off at the last file: not used, and the rest stays.
+        let breaks =
+            |url: &str, to: &Path, size, sum: &str, stop: &AtomicBool, tell: &dyn Fn(u64)| {
+                if url.ends_with(fast_bangla::WORD_PARTS) {
+                    return Err("broke off".into());
+                }
+                pretend_grab(url, to, size, sum, stop, tell)
+            };
+        assert!(fetch_small(&desk, &stop, &tell, &breaks).is_err());
+        assert!(problem(&desk, &small()).is_some());
+        assert_eq!(size_in_words(small().size), "94 MB", "the library is here");
+
+        *seen.lock().unwrap() = 0;
+        let asked = Mutex::new(Vec::new());
+        let count =
+            |url: &str, to: &Path, size, sum: &str, stop: &AtomicBool, tell: &dyn Fn(u64)| {
+                asked.lock().unwrap().push(url.to_owned());
+                pretend_grab(url, to, size, sum, stop, tell)
+            };
+        fetch_small(&desk, &stop, &tell, &count).unwrap();
+        assert_eq!(*seen.lock().unwrap(), small().size);
+        assert_eq!(asked.lock().unwrap().len(), 1, "only what was missing");
+        assert_eq!(bangla_here(&desk), SMALL);
+        choose(&desk, SMALL).unwrap();
+        let model = dir.path().join("whisper").join(SMALL_FOLDER);
+        assert_eq!(
+            ear(&desk),
+            Ok(Ear::Small {
+                model: model.clone()
+            })
+        );
+        // It needs no Whisper, and stays on this PC in private mode.
+        assert_eq!(super::super::cannot_hear(&desk), None);
+        settings::set(&desk, &[("private", Some("true".into()))]).unwrap();
+        assert!(ear(&desk).unwrap().is_here());
+        // With both here, "Bangla" means the one with fewer mistakes.
+        let big = file(&desk, &find(&desk, BANGLA).unwrap()).unwrap();
+        fs::write(big, MAGIC).unwrap();
+        assert_eq!(bangla_here(&desk), BANGLA);
+        fs::remove_file(model.join(fast_bangla::ENCODER)).unwrap();
+        assert!(ear(&desk).is_err() && super::super::cannot_hear(&desk).is_some());
+    }
+
+    #[test]
+    fn the_small_bangla_model_is_not_offered_where_its_library_is_not_built() {
+        let (desk, dir) = desk();
+        desk.world().ears = Some(dir.path().join("ears"));
+        assert_eq!(find(&desk, SMALL), None);
+        assert_eq!(bangla_here(&desk), BANGLA);
     }
 
     #[test]

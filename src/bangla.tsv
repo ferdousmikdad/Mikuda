@@ -221,6 +221,7 @@ Cloud AI: no download	ক্লাউড এআই: ডাউনলোড লা
 Cloud: Sarvam	ক্লাউড: Sarvam
 Connect	যুক্ত করো
 English, better recognition	ইংরেজি, আরও ভালো শোনে
+Bangla, fast	বাংলা, দ্রুত
 English, fast	ইংরেজি, দ্রুত
 Enter sends. Shift+Enter makes a new line.	Enter পাঠায়। Shift+Enter নতুন লাইন।
 Esc hides this	Esc চাপলে লুকায়
@@ -358,6 +359,7 @@ What is sent.	কী পাঠানো হয়।
 What it will not do.	সে যা করবে না।
 What the AI saw	এআই যা দেখেছে
 When you speak of "yesterday", the AI you chose gets the words of your last requests.	তুমি "গতকাল" বললে তোমার বাছা এআই আগের অনুরোধের কথাগুলো পায়।
+A small model for Bangla only. Well under a second a sentence. Makes more mistakes than the big Bangla model, and writes no commas or full stops. Apache 2.0.	শুধু বাংলার জন্য ছোট মডেল। এক বাক্যে এক সেকেন্ডেরও কম। বড় বাংলা মডেলের চেয়ে বেশি ভুল করে, আর কমা বা দাঁড়ি লেখে না। Apache 2.0।
 Whisper Medium, trained on Bangla. Far fewer mistakes than plain Whisper. About 1 to 3 s a sentence. Apache 2.0.	Whisper Medium, বাংলায় শেখানো। সাধারণ Whisper-এর চেয়ে অনেক কম ভুল। এক বাক্যে ১ থেকে ৩ সেকেন্ড। Apache 2.0।
 Whisper Turbo, 99 languages, finds the language itself. Slower, and weaker in Bangla than the Bangla model.	Whisper Turbo, ৯৯ ভাষা, ভাষা নিজেই বোঝে। ধীর, আর বাংলায় বাংলা মডেলের চেয়ে দুর্বল।
 Whisper base.en. Quick on any PC: about 0.3 s a sentence. English only.	Whisper base.en। যেকোনো কম্পিউটারে দ্রুত: এক বাক্যে প্রায় ০.৩ সেকেন্ড। শুধু ইংরেজি।

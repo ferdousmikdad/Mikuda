@@ -321,6 +321,15 @@ impl System for Windows {
         })
     }
 
+    fn ear_process(&self, library: &Path, model: &Path) -> Result<(), String> {
+        let library = library::Library::load(library)?;
+        super::ear_process::serve(model, &|name| {
+            library
+                .find(name)
+                .map(|found| found as *const std::ffi::c_void)
+        })
+    }
+
     fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, String> {
         seal::seal(plain)
     }

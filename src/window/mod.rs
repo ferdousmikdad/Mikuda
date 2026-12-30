@@ -2397,7 +2397,7 @@ fn hearing(system: &dyn System) -> Value {
         .into_iter()
         .map(|model| {
             let (kind, path) = match &model.kind {
-                Kind::Download { .. } => ("download", None),
+                Kind::Download { .. } | Kind::Small => ("download", None),
                 Kind::Own(path) => ("own", Some(path.display().to_string())),
                 Kind::Cloud => ("cloud", None),
             };

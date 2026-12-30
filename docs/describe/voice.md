@@ -60,6 +60,7 @@ Settings > Voice > Speech to text. Code: `src/voice/models.rs`, `src/voice/sarva
 |---|---|---|---|
 | English, fast | `ggml-base.en.bin` | 148 MB | As before; used until another is chosen |
 | English, better recognition | `ggml-small.en-q5_1.bin` | 190 MB | Whisper small.en; may be slower on an old PC |
+| Bangla, fast | `bangla-fast`, four files | 94 MB | Vosk's small Bangla model (Alpha Cephei), a streaming Zipformer packed for sherpa-onnx, Apache 2.0. The voice library (21 MB on a Mac, 29 MB on Windows) comes with it when it is not here yet |
 | Bangla | `SayedShaun/bengali-whisper-medium-ggml`, q8_0 | 823 MB | Whisper Medium trained on Bangla (Bengali.AI), Apache 2.0 |
 | Many languages | `ggml-large-v3-turbo-q5_0.bin` | 574 MB | Finds the language itself; weak in Bangla |
 | Cloud: Sarvam | none | | `saaras:v4`; fewest mistakes in Bangla; needs a Sarvam key |
@@ -69,6 +70,8 @@ Settings > Voice > Speech to text. Code: `src/voice/models.rs`, `src/voice/sarva
 - A file the user adds must start like every whisper.cpp model (`lmgg`). Other formats (.safetensors, .onnx, .nemo, .gguf) are refused with a reason. Removing it only forgets it; the file stays.
 - The choice is the `hearing` setting. Whisper is started again with the new model and language at the next sentence; no restart.
 - Plain Whisper is weak in Bangla: in one test of 1,001 Bangla clips, Whisper large-v3 got about 72 of 100 words wrong. Sarvam got about 18, and the Bangla Whisper Medium about 14 on clean read speech (FLEURS, another test).
+- **Bangla, fast** is no Whisper: `mikuda ear-process` runs it through sherpa-onnx, in a process of its own (`src/voice/fast_bangla.rs`, `src/system/ear_process.rs`), about 270 MB of memory while it is chosen. On an M1 it is ready in 0.7 s and writes a 2 s sentence in under 0.1 s. By its makers it gets 21 of 100 words wrong on FLEURS, against 14 for the big one. It writes no commas or full stops, and English words badly. It is told to expect Mikuda's name, which it otherwise wrote as "মিউজ". It is not offered on Linux, where the library is not built yet.
+- "Use Bangla recognition" and Bangla mode take the big one when both are here, else the one that is here. "Use fast Bangla recognition" takes the small one.
 - **Sarvam** is used only when it is chosen and a Sarvam key is saved, and **never in private mode**: then it says so and sends nothing. The sound goes to Sarvam in India.
 - With a Bangla model the ears know Bangla for the name (মিকুডা and its spellings), hey, stop (থামো), bye (বাই), wait and quiet. Instant commands are English only for now; a brain understands Bangla, and is told to answer in the request's language.
 

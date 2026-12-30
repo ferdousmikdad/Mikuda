@@ -289,6 +289,15 @@ impl System for Mac {
         super::who_process::serve(folder, &|name| library.find(name))
     }
 
+    fn ear_process(
+        &self,
+        library: &std::path::Path,
+        model: &std::path::Path,
+    ) -> Result<(), String> {
+        let library = library::Library::load(library)?;
+        super::ear_process::serve(model, &|name| library.find(name))
+    }
+
     fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, String> {
         seal::seal(plain)
     }
