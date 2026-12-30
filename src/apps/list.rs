@@ -1,7 +1,7 @@
 //! The apps Mikuda knows, in groups, and those the user adds by the address
 //! of their server. See `safety.md` 12y.
 
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 
 use serde_json::{Value, json};
 
@@ -52,10 +52,13 @@ pub struct App {
     pub only_reads: bool,
 }
 
-pub const GROUPS: [&str; 7] = [
+pub const GROUPS: [&str; 10] = [
     "Productivity",
     "Documents",
     "Design",
+    "Research",
+    "Numbers and ads",
+    "Posts and automation",
     "Meetings",
     "Customers",
     "Websites and code",
@@ -113,23 +116,58 @@ const fn money(
     App {
         changes: ONLY,
         only_reads: true,
-        ..click(id, title, 6, server, reads, &[])
+        ..click(id, title, MONEY, server, reads, &[])
     }
 }
 
 const DAILY: usize = 0;
 const PAPERS: usize = 1;
 const DESIGN: usize = 2;
-const MEETINGS: usize = 3;
-const CUSTOMERS: usize = 4;
-const SITES: usize = 5;
+const MEETINGS: usize = 6;
+const CUSTOMERS: usize = 7;
+const SITES: usize = 8;
+const MONEY: usize = 9;
 
-/// Each address is the app maker's own, from their public papers.
 /// Slack lets in only programs registered there, and one that is not in its
 /// Marketplace only in the workspace it was registered in.
 pub const SLACK: &str = "slack";
 
-pub const APPS: [App; 45] = [
+/// Every app of the list, at one place in memory for as long as Mikuda runs:
+/// the first ones, then those of `more.tsv`.
+pub static APPS: LazyLock<Vec<App>> = LazyLock::new(|| {
+    let more = include_str!("more.tsv").lines().filter_map(one_more);
+    FIRST.into_iter().chain(more).collect()
+});
+
+/// A line of `more.tsv`. The tests read every one.
+fn one_more(line: &'static str) -> Option<App> {
+    if line.starts_with('#') {
+        return None;
+    }
+    let mut parts = line.split('\t');
+    let mut next = || parts.next();
+    let (group, title, server, reads, said) = (next()?, next()?, next()?, next()?, next()?);
+    let group = GROUPS.iter().position(|one| *one == group)?;
+    let id: String = title
+        .to_lowercase()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect();
+    let id: &'static str = Box::leak(id.into_boxed_str());
+    let names: Vec<&str> = said.split(',').filter(|name| !name.is_empty()).collect();
+    let app = if group == MONEY {
+        money(id, title, server, reads)
+    } else {
+        click(id, title, group, server, reads, &[])
+    };
+    Some(App {
+        said: Box::leak(names.into_boxed_slice()),
+        ..app
+    })
+}
+
+/// Each address is the app maker's own, from their public papers.
+const FIRST: [App; 45] = [
     google(
         "gmail",
         "Gmail",
@@ -698,6 +736,21 @@ pub fn drop_own(system: &dyn System, id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::pretend::Pretend;
+
+    #[test]
+    fn every_line_of_more_apps_is_read() {
+        let lines = include_str!("more.tsv").lines();
+        let lines = lines.filter(|line| !line.starts_with('#')).count();
+        assert!(lines > 100);
+        assert_eq!(APPS.len(), FIRST.len() + lines);
+        for app in APPS.iter() {
+            let small = app.title.to_lowercase();
+            let same = |one: &&App| one.title.to_lowercase() == small;
+            assert_eq!(APPS.iter().filter(same).count(), 1, "{small}");
+            let server = |one: &&App| !app.server.is_empty() && one.server == app.server;
+            assert!(APPS.iter().filter(server).count() < 2, "{small}");
+        }
+    }
 
     #[test]
     fn each_app_is_there_once_in_a_known_group_and_over_https() {

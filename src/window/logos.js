@@ -1,6 +1,7 @@
 /* Small signs for the apps, drawn by us so they are easy to find. The names
    and marks belong to their makers. A sign is a colour and either a letter or
-   shapes; an app without one gets its first letter on grey. */
+   shapes; an app without one gets its first letter on
+   a colour that is always the same for it. */
 const appSign = (() => {
   const P = (d, fill) => `<path d="${d}" fill="${fill || "#fff"}" stroke="none"/>`;
   const L = (d, color, width) => `<path d="${d}" fill="none" stroke="${color || "#fff"}" stroke-width="${width || 2}"/>`;
@@ -56,10 +57,19 @@ const appSign = (() => {
     paypal: ["#fff", P("M8 3h6.500c3 0 4.700 1.700 4.200 4.500-.6 3.500-3 5-6.200 5H9.800L8.800 18H4.900z", "#003087") + P("M11.500 13.500h2c3.200 0 5.500-1.500 6.200-5 .9 1 .9 2.300.6 3.600-.7 3-2.800 4.400-5.800 4.400h-1.200l-.8 4.500H8.800l.4-2.500h.7z", "#0095df")],
     stripe: ["#635bff", "S"],
   };
+  const PLAIN = ["#3b5bdb", "#0b7285", "#2b8a3e", "#a14a00", "#c2255c", "#862e9c", "#5f3dc4", "#495057", "#a61e4d", "#1864ab"];
   return (app) => {
     const [color, shape, ink] = SIGNS[app.id] || [];
     const tile = el("span", "apptile");
-    if (!color) { tile.textContent = [...app.title][0].toUpperCase(); return tile; }
+    if (!color) {
+      tile.textContent = [...app.title][0].toUpperCase();
+      if (app.sign !== "own") {
+        const sum = [...app.id].reduce((all, one) => (all * 31 + one.charCodeAt(0)) % 9973, 7);
+        tile.style.background = PLAIN[sum % PLAIN.length];
+        tile.style.color = "#fff";
+      }
+      return tile;
+    }
     tile.style.background = color;
     if (shape.length === 1) { tile.textContent = shape; tile.style.color = ink || "#fff"; return tile; }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

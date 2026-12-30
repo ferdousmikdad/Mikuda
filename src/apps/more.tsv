@@ -1,0 +1,148 @@
+# More apps, each signed in to on its own page. Tabs between: group, name, its server, what is read, other names.
+# Each address is the app maker's own. In Money Mikuda only looks.
+Productivity	Basecamp	https://mcp.basecamp.com/mcp	Look at your work there.	base camp
+Productivity	Akiflow	https://mcp.akiflow.com/mcp	Find and read your tasks.	
+Productivity	Sunsama	https://api.sunsama.com/mcp	Find and read your tasks.	
+Productivity	Fastmail	https://api.fastmail.com/mcp	Find and read your mail there.	fast mail
+Productivity	Superhuman	https://mcp.mail.superhuman.com/mcp	Find and read your mail there.	super human
+Productivity	Quo	https://mcp.quo.com/mcp	Look at your work there.	
+Productivity	2Chat	https://mcp.2chat.io/mcp	Look at your work there.	two chat
+Productivity	Planning Center	https://mcp.planningcenteronline.com/mcp	Look at your work there.	
+Productivity	Workable	https://mcp.workable.com/mcp	Look at your work there.	
+Productivity	Hospitable	https://mcp.hospitable.com/mcp	Look at your work there.	
+Productivity	Upwork	https://mcp.upwork.com/mcp	Look at your work there.	up work
+Productivity	Kajabi	https://mcp.kajabi.com/mcp	Look at your work there.	
+Productivity	Ticket Tailor	https://mcp.tickettailor.ai/mcp	Look at your work there.	
+Documents	Evernote	https://mcp.evernote.com/mcp	Find and read your notes.	ever note
+Documents	Raindrop.io	https://api.raindrop.io/rest/v2/ai/mcp	Find what you saved to read.	raindrop,raindrop io,rain drop
+Documents	Readwise	https://mcp2.readwise.io/mcp	Find what you saved to read.	read wise
+Documents	Roam Research	https://mcp.roamresearch.com/mcp	Find and read your notes.	roam
+Documents	Mem	https://mcp.mem.ai/mcp	Find and read your notes.	mem ai
+Documents	Supermemory	https://mcp.supermemory.ai/mcp	Find what you saved there for later.	super memory
+Documents	Mem0	https://mcp.mem0.ai/mcp	Find what you saved there for later.	mem zero
+Documents	Littlebird	https://mcp.littlebird.ai/mcp	Find what you saved there for later.	little bird
+Documents	Guru	https://mcp.api.getguru.com/mcp	Find and read your documents.	
+Documents	Typeform	https://api.typeform.com/mcp	Read your forms and their answers.	type form
+Documents	PandaDoc	https://mcp.pandadoc.com/v1/mcp	Find and read your documents.	panda doc
+Design	Runway	https://mcp.runwayml.com/mcp	Make pictures, videos or sound when you say yes.	runway ml
+Design	fal	https://mcp.fal.ai/mcp	Make pictures, videos or sound when you say yes.	fal ai
+Design	Cartesia	https://mcp.cartesia.ai/mcp	Make pictures, videos or sound when you say yes.	
+Design	invideo	https://mcp.invideo.io/mcp	Make pictures, videos or sound when you say yes.	in video
+Design	Magnific	https://mcp.magnific.com/mcp	Make pictures, videos or sound when you say yes.	
+Design	Omneky	https://mcp.omneky.com/mcp	Make pictures, videos or sound when you say yes.	
+Design	OpenArt	https://mcp.openart.ai/mcp	Make pictures, videos or sound when you say yes.	open art
+Design	OpusClip	https://mcp.opus.pro/mcp	Make pictures, videos or sound when you say yes.	opus clip,opus
+Design	Picsart	https://api.picsart.com/gen-ai/mcp	Make pictures, videos or sound when you say yes.	pics art
+Design	VideoGen	https://mcp.videogen.io/mcp	Make pictures, videos or sound when you say yes.	video gen
+Design	Magic Patterns	https://mcp.magicpatterns.com/mcp	Look at your work there.	
+Design	Mural	https://mcp-canvas.mural.co/mcp	Find and read your boards.	
+Design	Refero	https://api.refero.design/mcp	Find designs for ideas.	
+Research	Tavily	https://mcp.tavily.com/mcp	Search the web and read pages.	
+Research	Parallel Search	https://search-mcp.parallel.ai/mcp	Search the web and read pages.	
+Research	Bright Data	https://mcp.brightdata.com/mcp	Search the web and read pages.	
+Research	Apify	https://mcp.apify.com	Search the web and read pages.	
+Research	TranscriptAPI	https://transcriptapi.com/mcp	Search the web and read pages.	transcript api
+Research	Ahrefs	https://api.ahrefs.com/mcp/mcp	See how sites are found in search.	
+Research	SE Ranking	https://api.seranking.com/mcp	See how sites are found in search.	
+Research	Search Atlas	https://mcp.searchatlas.com/mcp	See how sites are found in search.	
+Research	DataForSEO	https://mcp.dataforseo.com/mcp	See how sites are found in search.	data for seo
+Research	Apollo	https://mcp.apollo.io/mcp	Look up people and companies.	apollo io
+Research	Amplemarket	https://mcp.amplemarket.com/mcp	Look up people and companies.	ample market
+Research	Lusha	https://mcp.lusha.com/mcp	Look up people and companies.	
+Research	Crustdata	https://install.crustdata.com/mcp	Look up people and companies.	crust data
+Research	Harmonic	https://mcp.api.harmonic.ai	Look up people and companies.	
+Research	Gojiberry	https://mcp.gojiberry.ai/mcp	Look up people and companies.	goji berry
+Research	SuperMe	https://mcp.superme.ai/mcp	Look up people and companies.	super me
+Numbers and ads	PostHog	https://mcp.posthog.com/mcp	Read your numbers and reports.	post hog
+Numbers and ads	Amplitude	https://mcp.amplitude.com/mcp	Read your numbers and reports.	
+Numbers and ads	Mixpanel	https://mcp.mixpanel.com/mcp	Read your numbers and reports.	mix panel
+Numbers and ads	Metricool	https://ai.metricool.com/mcp	Read your numbers and reports.	
+Numbers and ads	Meta Ads	https://mcp.facebook.com/ads	See how your ads do.	facebook ads
+Numbers and ads	Adspirer	https://mcp.adspirer.com/mcp	See how your ads do.	
+Numbers and ads	Northbeam	https://mcp.northbeam.io/mcp	See how your ads do.	north beam
+Numbers and ads	vidIQ	https://mcp.vidiq.com/mcp	Read your numbers and reports.	vid iq
+Numbers and ads	Helium 10	https://mcp.helium10.com/mcp	Read your numbers and reports.	helium
+Numbers and ads	Hex	https://app.hex.tech/mcp	Read your numbers and reports.	
+Numbers and ads	Atlan	https://mcp.atlan.com/mcp	Read your numbers and reports.	
+Numbers and ads	Artie	https://mcp.artie.com/mcp	Read your numbers and reports.	
+Numbers and ads	ClickHouse	https://mcp.clickhouse.cloud/mcp	Read your numbers and reports.	click house
+Numbers and ads	Aleph	https://mcp.getaleph.com/mcp	Read your numbers and reports.	
+Posts and automation	Buffer	https://mcp.buffer.com/mcp	See your posts and what is planned.	
+Posts and automation	Typefully	https://mcp.typefully.com/mcp	See your posts and what is planned.	
+Posts and automation	Blotato	https://mcp.blotato.com/mcp	See your posts and what is planned.	
+Posts and automation	TryPost	https://app.trypost.it/mcp/trypost	See your posts and what is planned.	try post
+Posts and automation	BulkPublish	https://mcp.bulkpublish.com/mcp	See your posts and what is planned.	bulk publish
+Posts and automation	Make	https://mcp.make.com/mcp	Look at your automations.	make com
+Posts and automation	IFTTT	https://ifttt.com/mcp	Look at your automations.	
+Posts and automation	Composio	https://connect.composio.dev/mcp	Look at your automations.	
+Posts and automation	Resend	https://mcp.resend.com/mcp	Find and read your mail there.	
+Posts and automation	AgentMail	https://mcp.agentmail.to/mcp	Find and read your mail there.	agent mail
+Posts and automation	Bird	https://mcp.bird.com	Look at your work there.	bird com
+Posts and automation	Speko	https://mcp.speko.ai/mcp	Look at your work there.	
+Meetings	Otter.ai	https://mcp.otter.ai/mcp	Find and read notes of your meetings.	otter,otter ai
+Meetings	Fathom	https://api.fathom.ai/mcp	Find and read notes of your meetings.	
+Meetings	Krisp	https://mcp.krisp.ai/mcp	Find and read notes of your meetings.	
+Meetings	Plaud	https://mcp.plaud.ai/mcp	Find and read notes of your meetings.	
+Meetings	Circleback	https://circleback.ai/api/mcp	Find and read notes of your meetings.	circle back
+Meetings	Fellow	https://fellow.app/mcp	Find and read notes of your meetings.	fellow app
+Meetings	Read AI	https://api.read.ai/mcp	Find and read notes of your meetings.	
+Meetings	Riverside	https://mcp.riverside.com/mcp	Find and read notes of your meetings.	river side
+Meetings	Restream	https://mcp.restream.io/mcp	Look at your work there.	re stream
+Customers	Mailchimp	https://mcp.mailchimp.com/mcp	See how your campaigns do.	mail chimp
+Customers	beehiiv	https://mcp.beehiiv.com/mcp	See how your campaigns do.	beehive
+Customers	MailerLite	https://mcp.mailerlite.com/mcp	See how your campaigns do.	mailer lite
+Customers	Kit	https://app.kit.com/mcp	See how your campaigns do.	kit com
+Customers	Customer.io	https://mcp.customer.io/mcp	See how your campaigns do.	customer io
+Customers	Omnisend	https://mcp.omnisend.com/mcp	See how your campaigns do.	omni send
+Customers	lemlist	https://app.lemlist.com/mcp	See how your campaigns do.	lem list
+Customers	Instantly	https://mcp.instantly.ai	See how your campaigns do.	instantly ai
+Customers	Smartlead	https://mcp.smartlead.ai/mcp	See how your campaigns do.	smart lead
+Customers	Salesloft	https://mcp.salesloft.com/mcp	Find people, companies and deals.	sales loft
+Customers	folk	https://mcp.folk.app/mcp	Find people, companies and deals.	folk app
+Customers	Clarify CRM	https://api.clarify.ai/mcp	Find people, companies and deals.	clarify
+Customers	Pylon	https://mcp.usepylon.com/	Read what customers ask you.	
+Customers	Whop	https://mcp.whop.com/mcp	Look at your work there.	
+Websites and code	GitLab	https://gitlab.com/api/v4/mcp	Look at your projects and what is online.	git lab
+Websites and code	Cloudflare	https://mcp.cloudflare.com/mcp	Look at your projects and what is online.	cloud flare
+Websites and code	Netlify	https://netlify-mcp.netlify.app/mcp	Look at your projects and what is online.	
+Websites and code	Railway	https://mcp.railway.com	Look at your projects and what is online.	
+Websites and code	DigitalOcean	https://mcp.digitalocean.com/mcp	Look at your projects and what is online.	digital ocean
+Websites and code	Hostinger	https://mcp.hostinger.com	Read your websites.	
+Websites and code	WPVibe	https://mcp.wpvibe.ai/mcp	Read your websites.	wp vibe
+Websites and code	Spacefast	https://mcp.spacefast.com	Look at your projects and what is online.	space fast
+Websites and code	Lovable	https://mcp.lovable.dev	Look at your projects and what is online.	
+Websites and code	Sanity	https://mcp.sanity.io	Find and read your documents.	
+Websites and code	Algolia	https://mcp.algolia.com/mcp	Read your numbers and reports.	
+Websites and code	Neon	https://mcp.neon.tech/mcp	Look at your projects and tables.	
+Websites and code	Prisma	https://mcp.prisma.io/mcp	Look at your projects and tables.	
+Websites and code	PlanetScale	https://mcp.pscale.dev/mcp/planetscale	Look at your projects and tables.	planet scale
+Websites and code	Better Stack	https://mcp.betterstack.com	Find and read errors of your programs.	
+Websites and code	Datadog	https://mcp.datadoghq.com/api/unstable/mcp-server/mcp	Find and read errors of your programs.	data dog
+Websites and code	Grafana	https://mcp.grafana.com/mcp	Find and read errors of your programs.	
+Websites and code	incident.io	https://mcp.incident.io/mcp	Find and read errors of your programs.	incident io
+Websites and code	Buildkite	https://mcp.buildkite.com/mcp	Look at your projects and what is online.	build kite
+Websites and code	LaunchDarkly	https://mcp.launchdarkly.com/mcp	Look at your projects and what is online.	launch darkly
+Websites and code	Statsig	https://api.statsig.com/v1/mcp	Read your numbers and reports.	stat sig
+Websites and code	Postman	https://mcp.postman.com/mcp	Look at your projects and what is online.	post man
+Websites and code	Runpod	https://mcp.runpod.io/mcp	Look at your projects and what is online.	run pod
+Websites and code	21st	https://21st.dev/api/mcp	Find designs for ideas.	21st dev
+Money	Square	https://mcp.squareup.com/mcp	See your money and what came in or went out.	
+Money	Mercury	https://mcp.mercury.com/mcp	See your money and what came in or went out.	
+Money	Brex	https://api.brex.com/mcp	See your money and what came in or went out.	
+Money	Ramp	https://mcp.ramp.com/mcp	See your money and what came in or went out.	
+Money	Airwallex	https://mcp.airwallex.com/mcp	See your money and what came in or went out.	air wallex
+Money	Extend	https://mcp.paywithextend.com/mcp	See your money and what came in or went out.	
+Money	Qonto	https://mcp.qonto.com/mcp	See your money and what came in or went out.	
+Money	Pennylane	https://mcp.pennylane.com/mcp	See your money and what came in or went out.	penny lane
+Money	DeepLedger	https://mcp.deepledger.ai/bill/mcp	See your money and what came in or went out.	deep ledger
+Money	RevenueCat	https://mcp.revenuecat.ai/mcp	See your money and what came in or went out.	revenue cat
+Money	Navan	https://mcp.navan.com/mcp	See your money and what came in or went out.	
+Money	Era	https://mcp.era.app/mcp	Look at your accounts and investments.	era app
+Money	Truthifi	https://api.truthifi.com/mcp	Look at your accounts and investments.	
+Money	SnapTrade	https://agent.snaptrade.com/mcp/portfolio	Look at your accounts and investments.	snap trade
+Money	Longbridge	https://mcp.longbridge.com	Look at your accounts and investments.	long bridge
+Money	moomoo	https://mcp.moomoo.com/mcp	Look at your accounts and investments.	moo moo
+Money	TradingView	https://mcp.tradingview.com/mcp	Look up prices and markets.	trading view
+Money	CoinMarketCap	https://mcp.coinmarketcap.com/mcp	Look up prices and markets.	coin market cap
+Money	Alpha Vantage	https://mcp.alphavantage.co/mcp	Look up prices and markets.	
+Money	Massive	https://mcp.massive.com	Look up prices and markets.	massive com

@@ -35,9 +35,6 @@ pub use list::{APPS, App, GROUPS, Sign};
 use sign::{Door, Keys, Waiting};
 use wire::Wire;
 
-/// The list at one place in memory, for as long as Mikuda runs.
-static APPS_LIST: &[App] = &APPS;
-
 /// Google's own names for the user's project, both pasted once.
 const GOOGLE_CLIENT: &str = "google-client";
 /// One sign-in for all of Google.
@@ -75,7 +72,7 @@ fn slack_name() -> Option<&'static str> {
 const SLACK_PORTS: [u16; 3] = [47318, 47319, 47320];
 
 fn slack_door(client: &str, change: bool) -> Door {
-    let app = APPS_LIST.iter().find(|app| app.id == list::SLACK);
+    let app = APPS.iter().find(|app| app.id == list::SLACK);
     let (reads, more) = app.map_or(("", ""), |app| app.scopes);
     let all = if change {
         format!("{reads} {more}")
@@ -159,7 +156,7 @@ impl Apps {
     /// Every app there is: those of the list, then the user's own.
     pub fn all(&self) -> Vec<&'static App> {
         let here = |app: &&App| app.id != list::SLACK || slack_name().is_some();
-        let listed = APPS_LIST.iter().filter(here);
+        let listed = APPS.iter().filter(here);
         listed.chain(list::own(&*self.system)).collect()
     }
 
@@ -214,7 +211,7 @@ impl Apps {
             && !self.app(id).is_some_and(|app| app.only_reads)
     }
 
-    pub fn now(&self, id: &str) -> Now {
+    pub fn now(&self, id: &str, connected: bool) -> Now {
         let state = self.lock();
         let whole = |one: &str| one == GOOGLE && list::is_google(id);
         if state.signing.is_some_and(|one| one == id || whole(one)) {
@@ -222,16 +219,11 @@ impl Apps {
         } else if let Some((_, why)) = state
             .problem
             .as_ref()
-            .filter(|one| one.0 == id || whole(one.0) && !self.connected(id))
+            .filter(|one| one.0 == id || whole(one.0) && !connected)
         {
             Now::Problem(why.clone())
         } else {
-            drop(state);
-            if self.connected(id) {
-                Now::On
-            } else {
-                Now::Off
-            }
+            if connected { Now::On } else { Now::Off }
         }
     }
 
@@ -352,7 +344,7 @@ impl Apps {
     /// files by name through Drive, so it comes with them.
     fn parts_of(&self, app: &App) -> Vec<&'static App> {
         let drive = office::is(app.id) && !self.connected("drive");
-        let all = APPS_LIST.iter().filter(|one| one.sign == Sign::Google);
+        let all = APPS.iter().filter(|one| one.sign == Sign::Google);
         all.filter(|one| app.id == GOOGLE || app.id == one.id || drive && one.id == "drive")
             .collect()
     }
@@ -632,11 +624,15 @@ impl Apps {
 
     /// For the settings page. Never a key.
     pub fn view(&self) -> Value {
+        // The settings are read once, not for each of the many apps.
+        let (all_on, all_change) = (self.listed("apps"), self.listed("apps_change"));
         let apps: Vec<Value> = self
             .all()
             .into_iter()
             .map(|app| {
-                let now = self.now(app.id);
+                let among = |all: &[String]| all.iter().any(|one| one == app.id);
+                let on = among(&all_on);
+                let now = self.now(app.id, on);
                 json!({
                     "id": app.id,
                     "title": app.title,
@@ -648,8 +644,8 @@ impl Apps {
                     "help": !app.help.is_empty(),
                     "changes": app.changes,
                     "looks": app.only_reads,
-                    "on": self.connected(app.id),
-                    "change": self.may_change(app.id),
+                    "on": on,
+                    "change": on && among(&all_change) && !app.only_reads,
                     "signing": now == Now::Signing,
                     "problem": match now { Now::Problem(why) => Some(why), _ => None },
                 })

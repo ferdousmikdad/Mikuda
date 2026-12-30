@@ -232,13 +232,18 @@ const appsPage = (() => {
   }
   function apps(box) {
     const looks = find.value.trim().toLowerCase();
-    const shown = got.apps.filter((app) => !looks || words(app).includes(looks) || (app.on && "connected".includes(looks)));
+    const fits = got.apps.filter((app) => !looks || words(app).includes(looks) || (app.on && "connected".includes(looks)));
+    // Inside a group the search stays there, unless it finds nothing.
+    const inside = only && fits.some((app) => app.group === only) ? only : "";
+    const shown = inside ? fits.filter((app) => app.group === inside) : fits;
+    const first = !looks && !only;
     if (adding) { add(box); }
-    if (only && !looks) { box.append(withIcon(BEFORE, "All apps", () => { only = ""; draw(); }, "seeall back")); }
-    if (!only || looks) { group(box, "Your own apps", shown.filter((app) => app.sign === "own"), true); }
+    if (only) { box.append(withIcon(BEFORE, "All apps", () => { only = find.value = ""; draw(); }, "seeall back")); }
+    if (first) { group(box, "Connected apps", shown.filter((app) => app.on && app.sign !== "own"), true); }
+    if (!inside) { group(box, "Your own apps", shown.filter((app) => app.sign === "own"), true); }
     for (const name of got.groups) {
-      if (only && !looks && only !== name) { continue; }
-      group(box, name, shown.filter((app) => app.group === name), looks || only);
+      if (inside && inside !== name) { continue; }
+      group(box, name, shown.filter((app) => app.group === name && !(first && app.on)), !first);
     }
     if (looks && !shown.length) { box.append(quiet("No app of that name here. Zapier reaches many more, or press Add your own.")); }
     if (!looks && !only && got.google_own) {

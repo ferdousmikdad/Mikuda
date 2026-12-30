@@ -711,3 +711,6 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 511 | "What is new in Slack?" | An answer from the real channels; no window opens | ⬜ |
 | 512 | Slack, "May also make changes" on; Allow once more; "send hello to general in Slack" | It waits in My day, whole; after the click it is in the channel, once | ⬜ |
 | 513 | Slack the next day, after more than 12 hours | It still answers, with no new sign-in | ⬜ |
+| 514 | Apps page: look at the groups, open one with "See all", search inside it | Ten groups with signs in colour; the search stays in the group; "All apps" goes back | ⬜ |
+| 515 | Connect one of the new apps you use (Evernote, Mailchimp, Buffer …) and ask "what is new in my …" | Its own page opens; Connected; an answer from it, and no window opens | ⬜ |
+| 516 | Money: open an app there that you use | It says that Mikuda only looks; there is no switch for changes | ⬜ |

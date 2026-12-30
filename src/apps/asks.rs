@@ -652,6 +652,36 @@ const BEFORE: [&str; 9] = [
     "in", "on", "to", "from", "my", "into", "with", "inside", "at",
 ];
 
+/// Names of apps that are usual words too. "To make", "my kit" and "on
+/// instantly" are not the app: only "in Make", "from Square".
+const USUAL: [&str; 25] = [
+    "close",
+    "make",
+    "buffer",
+    "extend",
+    "square",
+    "mercury",
+    "ramp",
+    "era",
+    "massive",
+    "guru",
+    "mem",
+    "kit",
+    "bird",
+    "folk",
+    "fellow",
+    "instantly",
+    "resend",
+    "hex",
+    "neon",
+    "railway",
+    "opus",
+    "roam",
+    "clarify",
+    "mural",
+    "runway",
+];
+
 /// The connected app a request names: "find the spring plan in ClickUp". Only
 /// those that are connected: else these are usual words.
 pub fn in_an_app(request: &str, connected: &[&'static App]) -> Option<Ask> {
@@ -687,7 +717,15 @@ pub fn in_an_app(request: &str, connected: &[&'static App]) -> Option<Ask> {
                 });
                 let before = at.checked_sub(1).map(|at| plain[at]);
                 // In Bangla the small word comes after: "ক্যানভাতে".
-                here && (bengali || before.is_some_and(|word| BEFORE.contains(&word)))
+                let usual = name.len() == 1 && USUAL.contains(&name[0]);
+                let fits = |word: &str| {
+                    if usual {
+                        matches!(word, "in" | "from" | "inside")
+                    } else {
+                        BEFORE.contains(&word)
+                    }
+                };
+                here && (bengali || before.is_some_and(fits))
             })
         })
     };
@@ -1326,6 +1364,29 @@ mod tests {
             ask("add a row with 20 eggs to my sheet with zapier"),
             Some(Ask::Work { app: "zapier" })
         );
+    }
+
+    #[test]
+    fn of_all_the_apps_the_right_one_is_found_and_no_usual_word_is_one() {
+        let all: Vec<&'static App> = super::super::APPS.iter().collect();
+        for (said, app) in [
+            ("find the plan of monday's call in Otter", "otterai"),
+            ("which campaigns run in customer.io", "customerio"),
+            ("find my note about goats in Evernote", "evernote"),
+            ("what came in this week from Square", "square"),
+            ("which scenarios failed in Make", "make"),
+        ] {
+            assert_eq!(in_an_app(said, &all), Some(Ask::Work { app }), "{said}");
+        }
+        for said in [
+            "change this text to make it shorter",
+            "help me to extend the fence",
+            "write to my guru about the visit",
+            "put the hammer into my kit",
+            "tell me about my fellow farmers",
+        ] {
+            assert_eq!(in_an_app(said, &all), None, "{said}");
+        }
     }
 
     #[test]
