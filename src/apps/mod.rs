@@ -9,6 +9,7 @@ pub mod google;
 pub mod list;
 pub mod mail;
 pub mod mcp;
+pub mod office;
 pub mod outbox;
 pub mod power;
 pub mod sign;
@@ -42,7 +43,7 @@ const GOOGLE_CLIENT: &str = "google-client";
 const GOOGLE: &str = "google";
 static ALL_OF_GOOGLE: App = App {
     title: "Google",
-    ..list::google(GOOGLE, "Google", "", "", ("", ""))
+    ..list::google(GOOGLE, "Google", 0, ("", ""), ("", ""))
 };
 
 /// The names of Mikuda's own Google project, put in when the installer is
@@ -134,10 +135,12 @@ impl Apps {
     }
 
     /// The connected apps a request may name.
-    pub fn with_a_server(&self) -> Vec<&'static App> {
+    pub fn with_tools(&self) -> Vec<&'static App> {
         let on = self.listed("apps");
         let mut all = self.all();
-        all.retain(|app| !app.server.is_empty() && on.iter().any(|one| one == app.id));
+        all.retain(|app| {
+            (!app.server.is_empty() || office::is(app.id)) && on.iter().any(|one| one == app.id)
+        });
         all
     }
 
@@ -301,20 +304,28 @@ impl Apps {
         self.keep(app, &keys, change)
     }
 
-    /// The parts of Google a sign-in is for.
-    fn parts_of(app: &App) -> Vec<&'static App> {
+    /// The parts of Google a sign-in is for. Docs, Sheets and Slides find
+    /// files by name through Drive, so it comes with them.
+    fn parts_of(&self, app: &App) -> Vec<&'static App> {
+        let drive = office::is(app.id) && !self.connected("drive");
         let all = APPS_LIST.iter().filter(|one| one.sign == Sign::Google);
-        all.filter(|one| app.id == GOOGLE || app.id == one.id)
+        all.filter(|one| app.id == GOOGLE || app.id == one.id || drive && one.id == "drive")
             .collect()
+    }
+
+    /// Changing is asked for only where the user switched it on: not for
+    /// Drive when it only comes with another.
+    fn wants_change(&self, app: &App, part: &App, change: bool) -> bool {
+        change && (app.id == GOOGLE || app.id == part.id) || self.may_change(part.id)
     }
 
     /// What to ask Google for: reading, and changing only where the user
     /// allowed it.
     fn google_scopes(&self, app: &App, change: bool) -> String {
         let mut all = Vec::new();
-        for part in Self::parts_of(app) {
+        for part in self.parts_of(app) {
             all.push(part.scopes.0);
-            if change || self.may_change(part.id) {
+            if self.wants_change(app, part, change) {
                 all.push(part.scopes.1);
             }
         }
@@ -326,12 +337,12 @@ impl Apps {
         let gave =
             |scope: &str| keys.gave.is_empty() || keys.gave.split(' ').any(|one| one == scope);
         let mut any = false;
-        for part in Self::parts_of(app) {
+        for part in self.parts_of(app) {
             if !gave(part.scopes.0) {
                 continue;
             }
-            any = true;
-            let changes = (change || self.may_change(part.id)) && gave(part.scopes.1);
+            any |= app.id == GOOGLE || app.id == part.id;
+            let changes = self.wants_change(app, part, change) && gave(part.scopes.1);
             self.keep(part, keys, changes)?;
         }
         if any {
@@ -479,6 +490,17 @@ impl Apps {
         Ok(google::Google::new(&*self.wire, self.token(id, false)?))
     }
 
+    /// A piece of work in Google Docs, Sheets or Slides.
+    pub fn office<'a>(&'a self, id: &'a str, request: &str) -> Result<office::Office<'a>, String> {
+        let drive = self.google_for("drive").ok();
+        Ok(office::Office::new(
+            id,
+            self.google_for(id)?,
+            drive,
+            request,
+        ))
+    }
+
     /// Send one that waits. A real click, or a power, came before this.
     pub fn send(&self, id: &str) -> Result<outbox::Item, String> {
         let item = self.outbox.take(id)?;
@@ -511,6 +533,12 @@ impl Apps {
                 // and the user presses Send there.
                 let page = files::whatsapp(text("phone"), text("body"))?;
                 self.system.open(&Launch::Website(page))
+            }
+            id if office::is(id) => {
+                if !self.may_change(id) {
+                    return Err("That app may only read. Allow changes in Settings.".into());
+                }
+                self.office(id, "")?.finish(&item.data)
             }
             id if self.app(id).is_some() => {
                 if !self.may_change(id) {
@@ -644,7 +672,7 @@ mod tests {
         assert_eq!(apps.google().unwrap().1, "GOCSPX-12345678");
 
         let asked = apps.google_scopes(&ALL_OF_GOOGLE, false);
-        assert_eq!(asked.split(' ').count(), 3);
+        assert_eq!(asked.split(' ').count(), 6);
         assert!(asked.split(' ').all(|one| one.ends_with("readonly")));
         // The box of the calendar was not ticked.
         let gave = ["gmail", "drive"].map(|id| apps.app(id).unwrap().scopes.0);
@@ -662,8 +690,21 @@ mod tests {
         apps.list("apps_change", "gmail", true).unwrap();
         assert_eq!(
             apps.google_scopes(&ALL_OF_GOOGLE, false).split(' ').count(),
-            4
+            7
         );
+        // Drive comes with Docs, and only for reading.
+        apps.disconnect("drive").unwrap();
+        let docs = apps.app("docs").unwrap();
+        let asked = apps.google_scopes(docs, true);
+        assert!(asked.ends_with("/auth/documents") && asked.contains("drive.readonly"));
+        assert!(!asked.contains("drive.file"));
+        let only_drive = Keys {
+            access: "good".into(),
+            gave: apps.app("drive").unwrap().scopes.0.into(),
+            ..Keys::default()
+        };
+        assert!(apps.keep_all_of_google(docs, &only_drive, true).is_err());
+        assert!(!apps.connected("docs") && !apps.may_change("drive"));
         let none = Keys {
             access: "good".into(),
             gave: "openid".into(),
@@ -725,8 +766,8 @@ mod tests {
             false,
         )
         .unwrap();
-        assert_eq!(apps.with_a_server()[0].title, "My shop");
-        let ask = asks::in_an_app("find red shirts in My shop", &apps.with_a_server());
+        assert_eq!(apps.with_tools()[0].title, "My shop");
+        let ask = asks::in_an_app("find red shirts in My shop", &apps.with_tools());
         assert_eq!(ask, Some(asks::Ask::Work { app: "own-1" }));
         apps.drop_own("own-1").unwrap();
         assert!(apps.app("own-1").is_none() && !apps.any());

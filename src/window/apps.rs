@@ -21,7 +21,8 @@ const GOOGLE_PAGES: [(&str, &str); 5] = [
     (
         "services",
         "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,\
-         calendar-json.googleapis.com,drive.googleapis.com",
+         calendar-json.googleapis.com,drive.googleapis.com,docs.googleapis.com,\
+         sheets.googleapis.com,slides.googleapis.com",
     ),
     ("name", "https://console.cloud.google.com/auth/branding"),
     ("audience", "https://console.cloud.google.com/auth/audience"),
@@ -175,6 +176,8 @@ impl Window {
                     let name = item.to.split(['<', '+']).next().unwrap_or_default().trim();
                     let said = if item.app == "whatsapp" {
                         format!("The chat with {name} is open. Press Send there.")
+                    } else if item.app != "gmail" {
+                        format!("Done in {name}.")
                     } else {
                         format!("Sent to {name}.")
                     };

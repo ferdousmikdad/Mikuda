@@ -713,6 +713,7 @@ impl Window {
         let page = PAGE
             .replace("/*GUIDE-LOOK*/", GUIDE_LOOK)
             .replace("/*GUIDE*/", GUIDE)
+            .replace("/*APP-SIGNS*/", include_str!("logos.js"))
             .replace("/*APPS-PAGE*/", APPS)
             .replace("/*LOOK-PAGE*/", include_str!("look.js"))
             .replace("/*CLOUD-PAGE*/", include_str!("cloud.js"))

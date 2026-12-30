@@ -14,6 +14,7 @@ use crate::{
         google::{Event, File, Mail, address_in, name_in, plain_address},
         mail,
         mcp::Kind,
+        office::Ready,
         outbox, power,
     },
     guard::{State, Ticket},
@@ -109,7 +110,7 @@ impl Worker {
     /// Whether a request names a connected app: then it is not a task or a
     /// job of Mikuda's own.
     pub(super) fn names_an_app(&self, request: &str) -> bool {
-        let on = self.life.apps.with_a_server();
+        let on = self.life.apps.with_tools();
         !on.is_empty() && asks::in_an_app(request, &on).is_some()
     }
 
@@ -131,7 +132,7 @@ impl Worker {
         {
             return true;
         }
-        let named = asks::in_an_app(request, &apps.with_a_server());
+        let named = asks::in_an_app(request, &apps.with_tools());
         let Some(ask) = named.or_else(|| asks::understand(request, now.day)) else {
             return false;
         };
@@ -798,8 +799,17 @@ impl Worker {
         self.service.display().step(&format!("Working in {title}"));
         let change = apps.may_change(app);
         let asked = wants_change(here.request);
-        let tools: Vec<_> = apps
-            .talk(app, |talk| talk.known(app))?
+        let mut office = apps::office::is(app)
+            .then(|| apps.office(app, here.request))
+            .transpose()?;
+        if office.is_some() && asked && !change {
+            return Err(ONLY_READS.into());
+        }
+        let tools = match office {
+            Some(_) => apps::office::tools(app),
+            None => apps.talk(app, |talk| talk.known(app))?,
+        };
+        let tools: Vec<_> = tools
             .into_iter()
             .filter(|tool| tool.kind == Kind::Reads || change && asked)
             .collect();
@@ -824,7 +834,10 @@ impl Worker {
             quoted(here.request),
             list.join("\n")
         );
-        let mut read = String::new();
+        let linked = office.as_ref().and_then(|office| office.linked());
+        let mut read = linked.map_or(String::new(), |files| {
+            format!("\nThe person linked:\n{}\n", Value::from(files))
+        });
         let mut waits = Vec::new();
         for _ in 0..ROUNDS {
             let answer = self.think_here(here, &choice, &format!("{start}{read}"))?;
@@ -845,18 +858,29 @@ impl Worker {
                 None | Some(Kind::Never) => Err("You may not use that.".into()),
                 Some(Kind::Reads | Kind::Changes) => {
                     self.service.display().step(&format!("{title}: {tool}"));
-                    apps.talk(app, |talk| talk.call(&tool, &with))
+                    match &mut office {
+                        Some(office) => office.read(&tool, &with),
+                        None => apps.talk(app, |talk| talk.call(&tool, &with)),
+                    }
                 }
                 Some(Kind::Tells) => {
-                    let words = plain_words(&with);
-                    let to = format!("{title}: {}", tool.replace(['_', '-'], " "));
-                    let data = json!({"tool": tool, "with": with});
-                    apps.outbox
-                        .put(app, (&to, ""), &words, data, here.now.day)
-                        .map(|_| {
-                            waits.push(format!("{to}\n{words}"));
-                            "Prepared. It waits for the person's click. Do not do it again.".into()
-                        })
+                    let ready = match &office {
+                        Some(office) => office.prepare(&tool, &with),
+                        None => Ok(Ready {
+                            to: format!("{title}: {}", tool.replace(['_', '-'], " ")),
+                            words: plain_words(&with),
+                            data: json!({"tool": tool, "with": with}),
+                        }),
+                    };
+                    ready.and_then(|Ready { to, words, data }| {
+                        apps.outbox
+                            .put(app, (&to, ""), &words, data, here.now.day)
+                            .map(|_| {
+                                waits.push(format!("{to}\n{words}"));
+                                "Prepared. It waits for the person's click. Do not do it again."
+                                    .into()
+                            })
+                    })
                 }
             };
             let result = match result {

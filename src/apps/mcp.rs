@@ -226,6 +226,19 @@ pub struct Tool {
     changes: bool,
 }
 
+impl Tool {
+    /// A tool of our own code, not of an app's server.
+    pub fn ours(name: &str, about: &str, takes: Value, kind: Kind) -> Self {
+        Self {
+            name: name.into(),
+            about: about.into(),
+            takes,
+            kind,
+            changes: kind != Kind::Reads,
+        }
+    }
+}
+
 /// One talk with an app's server.
 pub struct Talk<'a> {
     wire: &'a dyn Wire,

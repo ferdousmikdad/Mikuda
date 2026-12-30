@@ -385,25 +385,39 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .stack .linkcode path { fill: #000; stroke: none; }
 .stack .linkcode path:first-child { fill: #fff; }
 .stack .keyrow, .stack .card > button { margin: 0 0 12px; }
-.appfind { position: sticky; top: -20px; z-index: 2; }
-.appfind { background: var(--panel); }
-.appfind input { flex: 1; border: 0; background: transparent; padding: 8px 0; }
-.appfind input:focus-visible { outline: none; }
+.apptop { position: sticky; top: -20px; z-index: 2; display: flex; gap: 10px; background: var(--panel); padding: 6px 0; }
+.appfind { flex: 1; margin: 0; }
+.apptop input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 0; }
+.apptop input:focus-visible { outline: none; }
+.apptop button, .appcard > button { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.apptop button svg, .appcard > button svg { width: 15px; height: 15px; }
 .stepnumber { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--mine); font-size: 12px; font-weight: 600; }
 .switch > .grow { flex: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { font-size: 12px; padding: 5px 12px; border-radius: 999px; }
 .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--onink); }
-.appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
-.appcard { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 12px 14px; }
-.appcard:hover { border-color: var(--quiet); }
+.appgroup { border-top: 1px solid var(--line); padding: 18px 0 6px; }
+.grouphead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.grouphead h3 { margin: 0; font-size: 15px; color: var(--words); text-transform: none; letter-spacing: 0; }
+.seeall { display: flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--quiet); padding: 2px 4px; margin-left: auto; }
+.seeall:hover { color: var(--words); }
+.seeall.back { margin: 0; align-self: flex-start; }
+.seeall svg { width: 15px; height: 15px; }
+.appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 20px; align-items: start; }
+.appcard { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-radius: 12px; padding: 10px 8px; min-width: 0; }
+.appcard:hover { background: var(--hover); }
 .appcard .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.appcard .grow > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .appcard .grow b { font-weight: 600; }
-.appcard > .row button { font-size: 12px; padding: 5px 12px; white-space: nowrap; }
+.appcard > button { font-size: 13px; padding: 7px 13px; }
+.appcard > .appon { border-color: transparent; background: transparent; color: var(--quiet); }
+.appcard > .appon svg { color: var(--green); stroke-width: 2.4; }
 .appcard > p, .appcard > .more, .appcard > .keyrow { flex-basis: 100%; overflow-wrap: anywhere; white-space: normal; margin: 0; }
-.appcard > .more { border-top: 1px solid var(--line); padding-top: 4px; }
 .appcard > .row.more { padding-top: 10px; }
-.apptile { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--mine); color: var(--words); font-weight: 700; }
+.apptile { flex: none; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--edge); display: grid; place-items: center; background: var(--mine); color: var(--words); font-weight: 700; }
+.apptile svg { width: 26px; height: 26px; }
+#appwait .apptile svg { width: 36px; height: 36px; }
+#appwait .switch { width: 100%; text-align: left; }
 #appwait { z-index: 11; }
 #appwait .sheet { background: var(--card); width: min(400px, 92vw); padding: 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; animation: rise var(--move) ease-out; }
 #appwait .apptile { width: 56px; height: 56px; border-radius: 16px; font-size: 24px; }
@@ -3396,6 +3410,7 @@ async function loadYou() {
     box.append(sureButton("Delete the whole book", () => again("you-clear", "")));
   }
 }
+/*APP-SIGNS*/
 /*APPS-PAGE*/
 /*LOOK-PAGE*/
 /*CLOUD-PAGE*/

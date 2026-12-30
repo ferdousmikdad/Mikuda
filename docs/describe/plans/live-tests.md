@@ -696,3 +696,10 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 496 | Chrome, then Orca, in full screen, in notch style | The thin line and the faces at the right edge stay on top, and a click on them works | ⬜ |
 | 497 | Settings, General: "Hide in full screen" on; play a film in full screen; leave it | Line and faces are away in the film, and come back after it | ⬜ |
 | 498 | Apps: Connect on GitHub; paste a wrong key; Cancel | The small window asks for the key and says what is wrong; nothing is connected | ⬜ |
+| 499 | Apps: look at the page in Dark and Light; "See all", "All apps", "Add your own" | Groups in two columns with signs; nothing jumps | ⬜ |
+| 500 | Google Docs, Connect; choose your account; at Google's warning choose Advanced, then go on | No file is asked for; Docs and Drive are on | ⬜ |
+| 501 | "What does my (name) doc say?" | An answer from that document | ⬜ |
+| 502 | Google Sheets on, with changes; "add milk, 60 to my (name) sheet"; Do it in My day | The row waits, whole; after the click it is in the sheet, once | ⬜ |
+| 503 | A test document, with changes: "change (old words) to (new words) in my (name) doc"; edit the document before you press Do it | It is refused, and nothing is changed | ⬜ |
+| 504 | Google Slides on, with changes: "add a slide about prices to my (name) deck"; Do it | A new last slide | ⬜ |
+| 505 | "Connect all of Google" in the small window | The rest is on after one sign-in | ⬜ |

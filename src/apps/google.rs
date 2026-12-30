@@ -190,6 +190,9 @@ impl<'a> Google<'a> {
         let reply = self.wire.send(&ask.signed(&self.token))?;
         match reply.status {
             200..=299 => Ok(reply),
+            400 => {
+                Err("Google did not take that. The file may have changed: ask once more.".into())
+            }
             401 => Err("Google signed you out. Connect it again in Settings, Apps.".into()),
             403 => Err("Google does not allow this. Is that API turned on in your project?".into()),
             404 => Err("Google does not find that.".into()),
@@ -198,14 +201,14 @@ impl<'a> Google<'a> {
         }
     }
 
-    fn get(&self, url: String) -> Result<Value, String> {
+    pub(super) fn get(&self, url: String) -> Result<Value, String> {
         let reply = self.send_it(Ask::get(url))?;
         reply
             .json()
             .ok_or_else(|| "Google gave no clear answer.".into())
     }
 
-    fn put(&self, url: String, body: &Value) -> Result<Value, String> {
+    pub(super) fn put(&self, url: String, body: &Value) -> Result<Value, String> {
         let reply = self.send_it(Ask::json(url, body))?;
         reply
             .json()
@@ -335,6 +338,15 @@ impl<'a> Google<'a> {
 
     /// Files with these words in the name, or else inside, the newest first.
     pub fn files(&self, words: &[&str], picture: bool) -> Result<Vec<File>, String> {
+        self.look(words, picture.then_some("mimeType contains 'image/'"))
+    }
+
+    /// The same, for one of Google's own kinds.
+    pub fn files_of(&self, words: &[&str], kind: &str) -> Result<Vec<File>, String> {
+        self.look(words, Some(&format!("mimeType = '{kind}'")))
+    }
+
+    fn look(&self, words: &[&str], more: Option<&str>) -> Result<Vec<File>, String> {
         let safe = |word: &&&str| word.replace('\\', "\\\\").replace('\'', "\\'");
         for place in ["name", "fullText"] {
             let mut parts: Vec<String> = words
@@ -343,9 +355,7 @@ impl<'a> Google<'a> {
                 .collect();
             parts.push("trashed = false".into());
             parts.push("mimeType != 'application/vnd.google-apps.folder'".into());
-            if picture {
-                parts.push("mimeType contains 'image/'".into());
-            }
+            parts.extend(more.map(str::to_owned));
             let search = parts.join(" and ");
             // Google allows no order when it looks inside.
             let mut fields = vec![

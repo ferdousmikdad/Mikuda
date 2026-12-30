@@ -6,11 +6,12 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 
 | File | What it does |
 |---|---|
-| `src/apps/list.rs` | The 41 apps in groups, and those the user adds by an address |
+| `src/apps/list.rs` | The 44 apps in groups, and those the user adds by an address |
 | `src/apps/mod.rs` | Connecting, the two switches, sending one that waits |
 | `sign.rs` | Sign-in in the browser; asking for reading only; keys in the system's safe store |
 | `wire.rs` | The one way to the internet. https only, no redirects. Tests put a pretend one here |
 | `google.rs` | Gmail, Calendar and Drive by Google's own doors. Nothing deletes |
+| `office.rs` | Google Docs, Sheets and Slides: the few steps there are, each checked against the file as it is |
 | `mcp.rs` | An app's official server, and the kind of each tool, by its name |
 | `asks.rs` | What a request asks, in English and Bangla |
 | `mail.rs` | Three groups: answer today, good to know, can wait |
@@ -32,13 +33,15 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 
 Google gives mail only to a project it knows. Connect asks once for the file of such a project; "I have no file" leads through making a small free one, one step at a time. The sign-in begins right after the file is chosen. "Publish app" there ends the sign-in every 7 days; Google then warns that it did not check the app, as it is the user's own.
 
-One sign-in is for Gmail, Calendar and Drive. Only what the user left ticked at Google is on.
+Each Google app has its own Connect. "Connect all of Google" in the small window does the rest with one sign-in. Only what the user left ticked at Google is on. Docs, Sheets and Slides connect Drive too, only for reading, as files are found there by name.
+
+**Docs, Sheets and Slides:** a brain picks from a short list of steps: find, read, add text, change words, add a row, set a cell, add a slide. It can only use a file it found for this request or that the user linked. Every change waits in My day, whole. Words are changed only when they are there exactly once and the file is still as it was read. Mikuda never writes a formula, as one could send the table elsewhere. Nothing deletes a file or shares it.
 
 **With no project for anybody:** the maker puts the file Google gives for a Desktop client at `installer/google.json` (never committed) and builds the installer. Then Connect works at once. Google lets 100 people in all use a project it has not checked, and shows them a warning. For more it must check Mikuda, which for reading mail means a yearly security test that costs money.
 
 ## The Apps page
 
-Settings, Apps, or the plug on the left bar: search, groups, Connect. Every app has the same button, Connect, and one small window for all that follows: the key or the Google file if one is needed, the wait for the browser with the link to copy, and at the end what to ask first.
+Settings, Apps, or the plug on the left bar: search, "Add your own", and groups in two columns with six apps each and "See all". A click on "Connected" opens what can be set. The small signs are drawn by us (`src/window/logos.js`). Every app has the same button, Connect, and one small window for all that follows: the key or the Google file if one is needed, the wait for the browser with the link to copy, and at the end what to ask first.
 
 - **An app is found by its name** in the request, after "in", "my", "to" and the like ("add milk to my list in Todoist"), and only when it is connected.
 - **Not every app lets every program in.** Some may refuse Mikuda; then the page says so and names Zapier.

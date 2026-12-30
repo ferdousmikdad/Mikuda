@@ -52,16 +52,14 @@ pub struct App {
     pub only_reads: bool,
 }
 
-pub const GROUPS: [&str; 9] = [
-    "Google",
-    "Notes and files",
-    "Tasks and projects",
+pub const GROUPS: [&str; 7] = [
+    "Productivity",
+    "Documents",
     "Design",
     "Meetings",
     "Customers",
     "Websites and code",
     "Money",
-    "Other apps",
 ];
 
 const WAITS: &str = "Prepare changes. Each waits for your yes.";
@@ -94,15 +92,15 @@ const fn click(
 pub(super) const fn google(
     id: &'static str,
     title: &'static str,
-    reads: &'static str,
-    changes: &'static str,
+    group: usize,
+    (reads, changes): (&'static str, &'static str),
     scopes: (&'static str, &'static str),
 ) -> App {
     App {
         sign: Sign::Google,
         changes,
         scopes,
-        ..click(id, title, 0, "", reads, &[])
+        ..click(id, title, group, "", reads, &[])
     }
 }
 
@@ -115,24 +113,27 @@ const fn money(
     App {
         changes: ONLY,
         only_reads: true,
-        ..click(id, title, 7, server, reads, &[])
+        ..click(id, title, 6, server, reads, &[])
     }
 }
 
-const NOTES: usize = 1;
-const TASKS: usize = 2;
-const DESIGN: usize = 3;
-const MEETINGS: usize = 4;
-const CUSTOMERS: usize = 5;
-const SITES: usize = 6;
+const DAILY: usize = 0;
+const PAPERS: usize = 1;
+const DESIGN: usize = 2;
+const MEETINGS: usize = 3;
+const CUSTOMERS: usize = 4;
+const SITES: usize = 5;
 
 /// Each address is the app maker's own, from their public papers.
-pub const APPS: [App; 41] = [
+pub const APPS: [App; 44] = [
     google(
         "gmail",
         "Gmail",
-        "Read your mail and say what matters.",
-        "Write drafts, and send what you say yes to.",
+        DAILY,
+        (
+            "Read your mail and say what matters.",
+            "Write drafts, and send what you say yes to.",
+        ),
         (
             "https://www.googleapis.com/auth/gmail.readonly",
             "https://www.googleapis.com/auth/gmail.compose",
@@ -141,29 +142,101 @@ pub const APPS: [App; 41] = [
     google(
         "calendar",
         "Google Calendar",
-        "See what is on your days.",
-        "Add entries for you, with a reminder. No guests.",
+        DAILY,
+        (
+            "See what is on your days.",
+            "Add entries for you, with a reminder. No guests.",
+        ),
         (
             "https://www.googleapis.com/auth/calendar.events.readonly",
             "https://www.googleapis.com/auth/calendar.events",
         ),
     ),
+    // WhatsApp needs no sign-in here: it is only told of in the list.
+    App {
+        changes: "You press Send there yourself.",
+        ..click(
+            "whatsapp",
+            "WhatsApp",
+            DAILY,
+            "",
+            "Open the chat with your words in it. Nothing to connect.",
+            &[],
+        )
+    },
     google(
         "drive",
-        "Google Drive and Docs",
-        "Find your files and read your documents.",
-        "Write new documents. It never changes or deletes yours.",
+        "Google Drive",
+        PAPERS,
+        (
+            "Find and read your files.",
+            "Write new documents. It never changes or deletes yours.",
+        ),
         (
             "https://www.googleapis.com/auth/drive.readonly",
             "https://www.googleapis.com/auth/drive.file",
         ),
     ),
+    // Files are found by their names through Drive, so Drive comes with these.
+    App {
+        said: &[
+            "google doc",
+            "google document",
+            "google documents",
+            "গুগল ডক",
+        ],
+        ..google(
+            "docs",
+            "Google Docs",
+            PAPERS,
+            (
+                "Read your documents.",
+                "Add and change text. Each change waits for your yes.",
+            ),
+            (
+                "https://www.googleapis.com/auth/documents.readonly",
+                "https://www.googleapis.com/auth/documents",
+            ),
+        )
+    },
+    App {
+        said: &["google sheet", "google spreadsheet", "গুগল শিট"],
+        ..google(
+            "sheets",
+            "Google Sheets",
+            PAPERS,
+            (
+                "Read your spreadsheets.",
+                "Add rows and change cells. Each change waits for your yes.",
+            ),
+            (
+                "https://www.googleapis.com/auth/spreadsheets.readonly",
+                "https://www.googleapis.com/auth/spreadsheets",
+            ),
+        )
+    },
+    App {
+        said: &["google slide", "google presentation", "গুগল স্লাইড"],
+        ..google(
+            "slides",
+            "Google Slides",
+            PAPERS,
+            (
+                "Read your presentations.",
+                "Add slides and change text. Each change waits for your yes.",
+            ),
+            (
+                "https://www.googleapis.com/auth/presentations.readonly",
+                "https://www.googleapis.com/auth/presentations",
+            ),
+        )
+    },
     App {
         changes: "Add pages and change them. Comments wait for your yes.",
         ..click(
             "notion",
             "Notion",
-            NOTES,
+            PAPERS,
             "https://mcp.notion.com/mcp",
             "Find and read your pages.",
             &[],
@@ -172,7 +245,7 @@ pub const APPS: [App; 41] = [
     click(
         "airtable",
         "Airtable",
-        NOTES,
+        PAPERS,
         "https://mcp.airtable.com/mcp",
         "Find and read your tables.",
         &["air table"],
@@ -180,7 +253,7 @@ pub const APPS: [App; 41] = [
     click(
         "coda",
         "Coda",
-        NOTES,
+        PAPERS,
         "https://coda.io/apis/mcp",
         "Find and read your documents.",
         &[],
@@ -188,7 +261,7 @@ pub const APPS: [App; 41] = [
     click(
         "craft",
         "Craft",
-        NOTES,
+        PAPERS,
         "https://mcp.craft.do/my/mcp",
         "Find and read your documents.",
         &[],
@@ -196,7 +269,7 @@ pub const APPS: [App; 41] = [
     click(
         "dropbox",
         "Dropbox",
-        NOTES,
+        PAPERS,
         "https://mcp.dropbox.com/mcp",
         "Find and read your files.",
         &["drop box"],
@@ -204,7 +277,7 @@ pub const APPS: [App; 41] = [
     click(
         "gitbook",
         "GitBook",
-        NOTES,
+        PAPERS,
         "https://mcp.gitbook.com/mcp",
         "Find and read your documents.",
         &["git book"],
@@ -214,7 +287,7 @@ pub const APPS: [App; 41] = [
         ..click(
             "linear",
             "Linear",
-            TASKS,
+            DAILY,
             "https://mcp.linear.app/mcp",
             "Find and read issues and projects.",
             &[],
@@ -223,7 +296,7 @@ pub const APPS: [App; 41] = [
     click(
         "atlassian",
         "Jira and Confluence",
-        TASKS,
+        DAILY,
         "https://mcp.atlassian.com/v1/mcp",
         "Find and read issues and pages.",
         &["jira", "confluence", "atlassian"],
@@ -231,7 +304,7 @@ pub const APPS: [App; 41] = [
     click(
         "clickup",
         "ClickUp",
-        TASKS,
+        DAILY,
         "https://mcp.clickup.com/mcp",
         "Find and read your tasks.",
         &["click up"],
@@ -239,7 +312,7 @@ pub const APPS: [App; 41] = [
     click(
         "monday",
         "monday.com",
-        TASKS,
+        DAILY,
         "https://mcp.monday.com/mcp",
         "Find and read your boards.",
         &["monday com", "monday app"],
@@ -247,7 +320,7 @@ pub const APPS: [App; 41] = [
     click(
         "ticktick",
         "TickTick",
-        TASKS,
+        DAILY,
         "https://mcp.ticktick.com",
         "Find and read your tasks.",
         &["tick tick"],
@@ -255,7 +328,7 @@ pub const APPS: [App; 41] = [
     click(
         "todoist",
         "Todoist",
-        TASKS,
+        DAILY,
         "https://ai.todoist.net/mcp",
         "Find and read your tasks.",
         &["to doist"],
@@ -461,23 +534,11 @@ pub const APPS: [App; 41] = [
         ..click(
             "zapier",
             "Zapier, for other apps",
-            8,
+            DAILY,
             "https://mcp.zapier.com/api/v1/connect",
             "Look things up in the apps you picked at Zapier. What is asked and found goes \
              through Zapier.",
             &["zapier"],
-        )
-    },
-    // WhatsApp needs no sign-in here: it is only told of in the list.
-    App {
-        changes: "You press Send there yourself.",
-        ..click(
-            "whatsapp",
-            "WhatsApp",
-            8,
-            "",
-            "Open the chat with your words in it. Nothing to connect.",
-            &[],
         )
     },
 ];
@@ -513,7 +574,7 @@ fn kept(id: &str, title: &str, server: &str) -> &'static App {
         ..click(
             long(id),
             long(title),
-            8,
+            DAILY,
             long(server),
             "Look things up there when you ask.",
             &[],
@@ -625,7 +686,7 @@ mod tests {
             if !app.server.is_empty() {
                 assert_eq!(address(app.server).unwrap(), app.server);
             }
-            assert_eq!(app.sign == Sign::Google, app.group == "Google");
+            assert_eq!(app.sign == Sign::Google, app.scopes.0.ends_with("readonly"));
             assert_eq!(app.only_reads, app.group == "Money", "{}", app.id);
             // Every word of it is there in Bangla too.
             for words in [app.reads, app.changes, app.group] {

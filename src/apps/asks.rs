@@ -486,8 +486,75 @@ pub fn in_an_app(request: &str, connected: &[&'static App]) -> Option<Ask> {
             })
         })
     };
-    let app = connected.iter().find(|app| named(app))?;
-    Some(Ask::Work { app: app.id })
+    let app = connected.iter().find(|app| named(app)).map(|app| app.id);
+    let app = app.or_else(|| {
+        let app = a_named_file(&plain)?;
+        connected.iter().any(|one| one.id == app).then_some(app)
+    })?;
+    Some(Ask::Work { app })
+}
+
+/// "Add milk, 60 to my shopping sheet": which of Google's three it is for.
+/// Only a file with a name, not "this sheet" or "a new deck": those are on
+/// the screen.
+fn a_named_file(plain: &[&str]) -> Option<&'static str> {
+    const VERBS: [&str; 18] = [
+        "add",
+        "put",
+        "read",
+        "what",
+        "whats",
+        "what's",
+        "which",
+        "how",
+        "find",
+        "check",
+        "show",
+        "summarize",
+        "summarise",
+        "change",
+        "update",
+        "set",
+        "tell",
+        "replace",
+    ];
+    // Of another program, or a job for later.
+    const NOT: [&str; 14] = [
+        "excel",
+        "numbers",
+        "word",
+        "powerpoint",
+        "keynote",
+        "pdf",
+        "drive",
+        "folder",
+        "screen",
+        "every",
+        "remind",
+        "calendar",
+        "front",
+        "open",
+    ];
+    if !VERBS.contains(plain.first()?) || plain.iter().any(|word| NOT.contains(word)) {
+        return None;
+    }
+    plain.iter().enumerate().skip(2).find_map(|(at, word)| {
+        let app = match *word {
+            "doc" | "docs" => "docs",
+            "sheet" | "spreadsheet" => "sheets",
+            "slides" | "presentation" | "deck" => "slides",
+            _ => return None,
+        };
+        const SMALL: [&str; 14] = [
+            "this", "that", "these", "those", "a", "an", "new", "the", "my", "our", "same",
+            "current", "to", "in",
+        ];
+        let named = !SMALL.contains(&plain[at - 1]);
+        let whose = plain[at.saturating_sub(6)..at - 1]
+            .iter()
+            .any(|word| matches!(*word, "my" | "the" | "our"));
+        (named && whose).then_some(app)
+    })
 }
 
 /// Which way was said, and where the words for it are.
@@ -1052,5 +1119,37 @@ mod tests {
         ] {
             assert_eq!(in_an_app(said, &apps), None, "{said}");
         }
+    }
+
+    #[test]
+    fn a_file_of_google_is_named_and_the_one_on_the_screen_is_not() {
+        let on: Vec<&App> = crate::apps::APPS
+            .iter()
+            .filter(|app| crate::apps::office::is(app.id) || app.id == "notion")
+            .collect();
+        let of = |request: &str| match in_an_app(request, &on) {
+            Some(Ask::Work { app }) => app,
+            _ => "",
+        };
+        for (request, app) in [
+            ("add milk, 60 to my shopping sheet", "sheets"),
+            ("what does the price list doc say", "docs"),
+            ("summarize my pitch deck", "slides"),
+            ("what does my plan doc say", "docs"),
+            ("add a line to Plan in Google Docs", "docs"),
+            ("গুগল শিটে আমার বাজেট কত", "sheets"),
+            ("add milk to my shopping list in notion", "notion"),
+            ("add a row to this sheet", ""),
+            ("add a total to the sheet", ""),
+            ("make a new sheet for my budget", ""),
+            ("add a row to my budget sheet in Excel", ""),
+            ("check my sales sheet every morning", ""),
+            ("open my budget sheet", ""),
+            ("find the budget sheet in my drive", ""),
+            ("write a google doc about goats", ""),
+        ] {
+            assert_eq!(of(request), app, "{request}");
+        }
+        assert_eq!(in_an_app("summarize my pitch deck", &[]), None);
     }
 }
