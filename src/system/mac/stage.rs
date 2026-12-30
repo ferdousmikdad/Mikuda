@@ -26,7 +26,7 @@ use crate::{
 };
 
 /// Lowest first.
-const PIECES: [Piece; 7] = [
+const PIECES: [Piece; 8] = [
     Piece::Drawing,
     Piece::Outline,
     Piece::Side,
@@ -34,6 +34,7 @@ const PIECES: [Piece; 7] = [
     Piece::Character,
     Piece::Cursor,
     Piece::Pill,
+    Piece::Mark,
 ];
 /// The screen saver's level: above full-screen apps and the menu bar.
 const LEVEL: isize = 1000;

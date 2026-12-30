@@ -76,6 +76,8 @@ pub struct Live<'a> {
     pub model: &'a str,
     pub about: &'a str,
     pub past: &'a [Past],
+    /// What the user marked, to look at with the request.
+    pub picture: Option<Vec<u8>>,
     /// The longest it may stay silent while nothing runs.
     pub limit: Duration,
 }
@@ -453,6 +455,13 @@ impl Live<'_> {
             };
             newest = Some(self.send_frame(ticket, line, frame)?);
         }
+        if let Some(file) = &self.picture {
+            self.guard.check(ticket).map_err(|_| None)?;
+            line.put(&json!({"realtimeInput": {"video": {
+                "data": BASE64_STANDARD.encode(file),
+                "mimeType": "image/jpeg",
+            }}}))?;
+        }
         let mut last_frame = Instant::now();
         let mut turns = Vec::new();
         for past in self.past {
@@ -735,6 +744,7 @@ mod pretend_tests {
                 model: MODEL,
                 about: "You are Mikuda.",
                 past: &[],
+                picture: None,
                 limit: Duration::from_secs(10),
             }
         }

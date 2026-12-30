@@ -25,8 +25,8 @@ use std::{
 
 use objc2_core_foundation::{CFMachPort, CFRunLoop, kCFRunLoopCommonModes};
 use objc2_core_graphics::{
-    CGEvent, CGEventField, CGEventFlags, CGEventMask, CGEventTapLocation, CGEventTapOptions,
-    CGEventTapPlacement, CGEventTapProxy, CGEventType,
+    CGEvent, CGEventField, CGEventFlags, CGEventMask, CGEventSource, CGEventSourceStateID,
+    CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType,
 };
 
 use super::{MARK, Mac, screen::Screens};
@@ -35,6 +35,7 @@ use crate::{
     screen::Rect,
     system::{
         System, Touch, mac_keys,
+        point_key::{PointKey, hold},
         saw::{self, Saw},
         tab::{Tabbed, tab},
     },
@@ -124,6 +125,40 @@ fn held(event: &CGEvent) -> saw::Held {
     }
 }
 
+/// Tell the pointing key what the user's own hand did.
+fn pointed(kind: CGEventType, event: &CGEvent) {
+    let mut hold = hold();
+    match kind {
+        CGEventType::FlagsChanged => {
+            let held = held(event);
+            let alone = match (held.alt, held.ctrl, held.shift || held.win) {
+                (true, false, false) => Some(PointKey::Option),
+                (false, true, false) => Some(PointKey::Control),
+                _ => None,
+            };
+            hold.keys(alone, held.any() || held.shift, Mac.now());
+        }
+        CGEventType::KeyDown
+            if CGEvent::integer_value_field(Some(event), CGEventField::KeyboardEventKeycode)
+                == i64::from(mac_keys::ESC) =>
+        {
+            hold.escape();
+        }
+        CGEventType::KeyDown
+        | CGEventType::LeftMouseDown
+        | CGEventType::RightMouseDown
+        | CGEventType::OtherMouseDown
+        | CGEventType::ScrollWheel => hold.other(),
+        _ => {}
+    }
+}
+
+/// Whether a key that points is down now, as the keyboard itself says.
+pub fn pointing_key_down() -> bool {
+    CGEventSource::flags_state(CGEventSourceStateID::HIDSystemState)
+        .intersects(CGEventFlags::MaskAlternate | CGEventFlags::MaskControl)
+}
+
 fn tell(what: Hand, from: Whose) {
     if let Some(inbox) = INBOX.get() {
         inbox.push(Event::Hand {
@@ -148,6 +183,7 @@ fn heard(kind: CGEventType, event: &CGEvent) {
     // A real hand's events come from no program.
     let from = if field(CGEventField::EventSourceUnixProcessID) == 0 {
         HAND.store(true, Ordering::Relaxed);
+        pointed(kind, event);
         Whose::User
     } else {
         Whose::Program

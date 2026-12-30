@@ -756,3 +756,32 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 556 | Usage with an OpenRouter or DeepSeek key: Ask now | The credit is the same as on their page | ⬜ |
 | 557 | Usage: Cost, and the table | About the same as the bill of your key; a model with no price shows – | ⬜ |
 | 558 | Language Bangla: Work, Dashboard, Add a card, Usage | All words are Bangla, except your own | ⬜ |
+
+## Point and ask, on the Mac (phases 58 to 60)
+
+It needs Input Monitoring, Screen Recording and Accessibility.
+
+| # | Do | Right when | Result |
+|---|---|---|---|
+| 559 | Hold Option for a moment | A small blue cursor, as big as the Mac's, shows behind your own | ⬜ |
+| 560 | Hold Option, circle something, say "what is this?", let go | A blue line follows the mouse. Then a bubble beside it says what it is, and you hear it | ⬜ |
+| 561 | After the answer say or type "why?", then "make it shorter" | Both answers are about the same thing | ⬜ |
+| 562 | Circle something and say nothing | Explain, Translate, Copy text and Ask… show; each works | ⬜ |
+| 563 | Hold Option on a button or picture without moving, say "what is this?" | It explains that one thing | ⬜ |
+| 564 | Draw a line under a sentence, say "translate this" | The sentence in the other language | ⬜ |
+| 565 | Circle two prices, one after the other, say "compare these" | The answer is about both | ⬜ |
+| 566 | Circle a list of numbers, say "add these up" | The right sum. Check it yourself | ⬜ |
+| 567 | Circle some words, say "copy this", then paste | The same words | ⬜ |
+| 568 | Circle a message, say "make a task from this" | It is in the Planner | ⬜ |
+| 569 | Circle a fact, say "remember this" | It is in the Book of You | ⬜ |
+| 570 | Circle a price on a web page, say "put this on my dashboard" | A new card; its round arrow reads it | ⬜ |
+| 571 | Circle a usual button, say "click this" | It is clicked | ⬜ |
+| 572 | Circle a Send button of a mail to yourself, say "click this" | It asks before it sends | ⬜ |
+| 573 | Circle a mail, say "write a reply", then Copy | A reply to paste; nothing is sent | ⬜ |
+| 574 | Option+Space, Option with a letter, Option with a click | They work as before, and no line stays | ⬜ |
+| 575 | Press Esc while drawing, while it thinks, and after the answer | All of it goes away, and it stops talking | ⬜ |
+| 576 | Circle something in a private browser window; then in a password manager | It says that it does not look | ⬜ |
+| 577 | Private mode with a cloud AI, then circle | It says no, and nothing is sent | ⬜ |
+| 578 | Settings, General, Point and ask: Control, then Off | Control draws, Option does not; then neither does | ⬜ |
+| 579 | Do it on a second screen | Line and bubble are at the right place and size | ⬜ |
+| 580 | Language Bangla: circle and ask in Bangla | The bubble, the buttons and the voice are Bangla | ⬜ |

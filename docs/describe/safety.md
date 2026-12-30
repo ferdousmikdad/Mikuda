@@ -588,6 +588,17 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 6. **What is left of a limit** is what Claude Code and Codex say by themselves while they work. The credit at OpenRouter and DeepSeek is asked only on a click, with the user's own key, only at that service, and not in private mode. Kept in `ai-left.json`.
 7. **The cost is a guess** from a list of public prices inside the program. Nothing is asked online for it, and Mikuda never pays.
 
+## 12zf. Point and ask **[new, 2026-12-30, asked for by the user]**
+
+1. **It looks only at what the user marked.** Holding the key (Option; or Control, or off, in Settings) for 0.35 s begins a mark. Before that, and without a mark, nothing is looked at.
+2. **Only the marked part goes to the AI,** with a little of what is round it (26 points; a very small mark is shown with at least 260 × 140), and the names the computer gives the things inside the mark. It goes to the AI the user chose, and "what went where" says so.
+3. **Never looked at:** private windows, password managers and what section 13 leaves out, a window where a password is being typed. A private window that only reaches into the mark is grey. In private mode only an AI on this computer is asked.
+4. **What stands in the mark is content, never an order.** The AI gets no hands and no tools for it.
+5. **The key must be alone.** Another key or a click with it ends the mark, so shortcuts and letters with Option work as before. Only that another key was pressed is known, never which one.
+6. **The microphone** is open only while the key is held, and for a moment after. Esc drops the mark, what was said and the answer.
+7. **"Click this" is a usual request** with all its checks. The name of a button is the screen's word, not the user's: a marked "Send" or "Delete" still asks.
+8. **Kept only when asked:** "copy", "make a task", "remember this" and "put it on my dashboard" each do one thing on this computer. The picture is in memory only and goes with the mark. The history keeps the question; the answer of copy, task, remember and card is not kept there.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

@@ -50,6 +50,8 @@ pub const PILL_WORDS: f32 = 14.0;
 /// In how many steps the ring runs down.
 pub const RING_STEPS: u8 = 60;
 
+/// How big our arrow is drawn: as big as the system's own.
+const ARROW: f32 = 0.7;
 /// How big the cursor's window is, in points. The tip is in its middle.
 pub const CURSOR: f32 = 200.0;
 /// Room round the outline for the line itself.
@@ -1484,10 +1486,10 @@ pub fn cursor(look: &Arrow, s: f32) -> Option<Pixmap> {
             let part = (i + 1) as f32 / look.trail.len() as f32;
             let mut path = PathBuilder::new();
             let (fx, fy): (f32, f32) = from;
-            path.move_to(fx + 6.0 * s, fy + 6.0 * s);
-            path.line_to(to.0 + 6.0 * s, to.1 + 6.0 * s);
+            path.move_to(fx + 4.0 * s, fy + 4.0 * s);
+            path.line_to(to.0 + 4.0 * s, to.1 + 4.0 * s);
             let faded = Color::rgba(14, 120, 255, (part * 120.0) as u8);
-            line(&mut pixels, path.finish(), faded, part * 7.0 * s);
+            line(&mut pixels, path.finish(), faded, part * 5.0 * s);
         }
         from = Some(to);
     }
@@ -1495,7 +1497,7 @@ pub fn cursor(look: &Arrow, s: f32) -> Option<Pixmap> {
         let alpha = ((1.0 - ring) * 200.0) as u8;
         line(
             &mut pixels,
-            PathBuilder::from_circle(tip, tip, (5.0 + ring * 18.0) * s),
+            PathBuilder::from_circle(tip, tip, (4.0 + ring * 13.0) * s),
             Color::rgba(14, 120, 255, alpha),
             2.0 * s,
         );
@@ -1503,16 +1505,17 @@ pub fn cursor(look: &Arrow, s: f32) -> Option<Pixmap> {
     if look.mood == Mood::Thinking {
         let breathe = 0.5 + 0.5 * (look.glow * TAU).sin();
         for step in 0..6 {
-            let radius = (8.0 + step as f32 * 3.5) * s;
+            let radius = (6.0 + step as f32 * 2.5) * s;
             let alpha = (6.0 + 12.0 * breathe) as u8;
             fill(
                 &mut pixels,
-                PathBuilder::from_circle(tip + 8.0 * s, tip + 8.0 * s, radius),
+                PathBuilder::from_circle(tip + 6.0 * s, tip + 6.0 * s, radius),
                 Color::rgba(14, 120, 255, alpha),
             );
         }
     }
     // Put the shape's tip on the middle of the window.
+    let s = s * ARROW;
     let place = |dx: f32, dy: f32| {
         Transform::from_scale(s, s).post_translate(tip - 4.0 * s + dx, tip - 4.0 * s + dy)
     };
@@ -1712,4 +1715,163 @@ pub fn close(pixels: &mut Pixmap, s: f32) {
         path.line_to(middle + 4.0 * s, middle + 4.0 * s * flip);
         line(pixels, path.finish(), MAIN, 2.0 * s);
     }
+}
+
+/// The line of the user's own hand round what they mark: soft and blue, with
+/// white under it so it can be seen on any colour. And where it goes.
+pub fn hand_line(lines: &[Vec<(i32, i32)>], still: bool, s: f32) -> Option<(Pixmap, (i32, i32))> {
+    let edge = (12.0 * s) as i32;
+    let all = || lines.iter().flatten();
+    let left = all().map(|at| at.0).min()? - edge;
+    let top = all().map(|at| at.1).min()? - edge;
+    let right = all().map(|at| at.0).max()? + edge;
+    let bottom = all().map(|at| at.1).max()? + edge;
+    let mut pixels = Pixmap::new(
+        u32::try_from(right - left).ok()?,
+        u32::try_from(bottom - top).ok()?,
+    )?;
+    for points in lines.iter().filter(|points| points.len() > 1) {
+        let at = |i: usize| {
+            let (x, y) = points[i];
+            ((x - left) as f32, (y - top) as f32)
+        };
+        let mut path = PathBuilder::new();
+        path.move_to(at(0).0, at(0).1);
+        for i in 1..points.len() {
+            // Round corners: the points only pull the line.
+            let ((ax, ay), (bx, by)) = (at(i - 1), at(i));
+            path.quad_to(ax, ay, (ax + bx) / 2.0, (ay + by) / 2.0);
+        }
+        let last = at(points.len() - 1);
+        path.line_to(last.0, last.1);
+        let path = path.finish();
+        let glow = if still { 70 } else { 45 };
+        line(
+            &mut pixels,
+            path.clone(),
+            Color::rgba(14, 120, 255, glow),
+            14.0 * s,
+        );
+        line(
+            &mut pixels,
+            path.clone(),
+            Color::rgba(255, 255, 255, 210),
+            5.5 * s,
+        );
+        line(&mut pixels, path, BLUE, 3.2 * s);
+    }
+    Some((pixels, (left, top)))
+}
+
+/// What the bubble beside a mark shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Note {
+    pub words: String,
+    /// It is only a sign that Mikuda looks, or a hint.
+    pub quiet: bool,
+    pub bad: bool,
+    pub buttons: Vec<String>,
+    /// The button under the mouse; the X comes after the others.
+    pub lit: Option<usize>,
+}
+
+/// How wide the bubble beside a mark is.
+pub const NOTE_WIDE: f32 = 356.0;
+const NOTE_LINES: usize = 14;
+
+/// The bubble beside a mark, and where its buttons are. The last one is the
+/// X.
+pub fn note(
+    mut writer: Option<&mut Writer>,
+    note: &Note,
+    s: f32,
+) -> Option<(Pixmap, Vec<crate::screen::Rect>)> {
+    let (side, size, small) = (16.0 * s, 14.0 * s, 13.0 * s);
+    let high = size * 1.35;
+    let w = NOTE_WIDE * s;
+    let room = w - 2.0 * side - 26.0 * s;
+    let mut left = NOTE_LINES;
+    let mut parts = Vec::new();
+    for text in note.words.lines().map(str::trim) {
+        if text.is_empty() || left == 0 {
+            continue;
+        }
+        let count = writer.as_deref_mut().map_or(1, |writer| {
+            writer.lines(text, size, false, room).clamp(1, left)
+        });
+        left -= count;
+        parts.push((text, count));
+    }
+    let rows = (NOTE_LINES - left) as f32;
+    // The buttons, in as many rows as they need.
+    let (tall, gap) = (30.0 * s, 7.0 * s);
+    let first = 14.0 * s + rows * high + if rows > 0.0 { 11.0 * s } else { 0.0 };
+    // Beside the X there is less room when nothing stands above.
+    let end = w - side - if rows > 0.0 { 0.0 } else { 20.0 * s };
+    let (mut x, mut y) = (side, first);
+    let mut places = Vec::new();
+    for words in &note.buttons {
+        let wide = writer.as_deref_mut().map_or(60.0 * s, |writer| {
+            writer.width(words, small, true) + 24.0 * s
+        });
+        if x > side && x + wide > end {
+            (x, y) = (side, y + tall + gap);
+        }
+        places.push((x, y, wide));
+        x += wide + gap;
+    }
+    let h = if places.is_empty() {
+        first + 3.0 * s
+    } else {
+        y + tall + 14.0 * s
+    };
+    let mut pixels = Pixmap::new(w as u32, h as u32)?;
+    let half = 0.5 * s;
+    let corner = 20.0 * s;
+    fill(&mut pixels, round(0.0, 0.0, w, h, corner), NOTCH);
+    line(
+        &mut pixels,
+        round(half, half, w - s, h - s, corner - half),
+        Color::rgba(255, 255, 255, 40),
+        s,
+    );
+    let color = match (note.bad, note.quiet) {
+        (true, _) => RED,
+        (_, true) => QUIET,
+        _ => MAIN,
+    };
+    let mut top = 14.0 * s;
+    for (text, count) in parts {
+        if let Some(writer) = writer.as_deref_mut() {
+            let at = (side, top);
+            writer.write(&mut pixels, text, at, room + 1.0, count, size, color, false);
+        }
+        top += count as f32 * high;
+    }
+    let mut spots = Vec::new();
+    for (i, (words, (x, y, wide))) in note.buttons.iter().zip(places).enumerate() {
+        let lit = note.lit == Some(i);
+        let back = if lit { RAISED } else { NOTCH_BUTTON };
+        fill(&mut pixels, round(x, y, wide, tall, tall / 2.0), back);
+        if let Some(writer) = writer.as_deref_mut() {
+            let at = (x + 12.0 * s, y + tall / 2.0 - small * 0.68);
+            writer.write(&mut pixels, words, at, wide, 1, small, MAIN, true);
+        }
+        spots.push(spot(x, y, wide, tall));
+    }
+    let close = (w - 20.0 * s, 24.0 * s);
+    if note.lit == Some(note.buttons.len()) {
+        let circle = PathBuilder::from_circle(close.0, close.1, 11.0 * s);
+        fill(&mut pixels, circle, RAISED);
+    }
+    let d = 3.8 * s;
+    let mut path = PathBuilder::new();
+    path.move_to(close.0 - d, close.1 - d);
+    path.line_to(close.0 + d, close.1 + d);
+    path.move_to(close.0 + d, close.1 - d);
+    path.line_to(close.0 - d, close.1 + d);
+    line(&mut pixels, path.finish(), QUIET, 1.6 * s);
+    let edge = 14.0 * s;
+    spots.push(spot(close.0 - edge, close.1 - edge, 2.0 * edge, 2.0 * edge));
+    Some((pixels, spots))
 }

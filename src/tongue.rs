@@ -59,7 +59,13 @@ pub fn own(text: &str) -> String {
 }
 
 /// Pieces of the answers about tasks and days, the longer ones first.
-const PIECES: [(&str, &str); 80] = [
+const PIECES: [(&str, &str); 83] = [
+    ("Copied: ", "কপি হয়েছে: "),
+    ("The card is on your dashboard: ", "কার্ডটা তোমার ড্যাশবোর্ডে: "),
+    (
+        ". Press its round arrow to read it.",
+        "। পড়তে গোল তীরে চাপ দাও।",
+    ),
     ("Was this right? ", "এটা কি ঠিক ছিল? "),
     ("It is time for: ", "এখন সময়: "),
     (" parts are done", "টি ভাগ শেষ"),

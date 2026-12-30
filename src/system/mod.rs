@@ -31,6 +31,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
 mod mac_keys;
+pub mod point_key;
 pub mod saw;
 mod single_file;
 mod tab;
@@ -189,6 +190,8 @@ pub enum Piece {
     /// The small box beside a target or our cursor: a question to click, or
     /// a message.
     Pill,
+    /// The bubble beside what the user marked.
+    Mark,
 }
 
 /// What another app plays now. Only shown, never sent anywhere.
@@ -430,6 +433,16 @@ pub trait System: Send + Sync {
     /// Tab cannot be watched and kept from the app.
     fn watch_tab(&self, _when: Option<(Duration, Duration)>) -> bool {
         false
+    }
+
+    /// Whether holding a key can point at something here.
+    fn can_point(&self) -> bool {
+        false
+    }
+    /// What the pointing key does, and whether Esc was pressed since the last
+    /// time this was asked. `None` where that is not built.
+    fn point_key(&self) -> Option<(point_key::Pointing, bool)> {
+        None
     }
 
     /// The real name of what is at a place, if the system knows it quickly.

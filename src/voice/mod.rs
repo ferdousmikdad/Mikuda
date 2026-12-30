@@ -264,6 +264,8 @@ pub struct Controls {
     pub reopen: AtomicBool,
     /// Mikuda hears the PC's own sound for "what is this reel saying".
     pub hearing_pc: AtomicBool,
+    /// What is being recorded for a key is not wanted any more.
+    drop: AtomicBool,
     /// Said "stop" while it did: stop hearing, and sum up what was heard.
     pub enough: AtomicBool,
     /// Writing mode, and what was said for it.
@@ -282,9 +284,15 @@ impl Controls {
             id: VoiceId::load(system),
             reopen: AtomicBool::new(false),
             hearing_pc: AtomicBool::new(false),
+            drop: AtomicBool::new(false),
             enough: AtomicBool::new(false),
             writing: Writing::default(),
         }
+    }
+
+    /// Forget what is being recorded for the key.
+    pub fn drop_held(&self) {
+        self.drop.store(true, Ordering::Relaxed);
     }
 
     /// The microphone button of the app window: like holding the talk key.
@@ -363,6 +371,9 @@ impl Voice {
         self.look_at_others(now);
         while let Ok(down) = self.keys.try_recv() {
             self.key(down, now);
+        }
+        if self.switches.drop.swap(false, Ordering::Relaxed) {
+            self.held = None;
         }
         self.look_after_microphone(now);
         self.take_sound(now, audible);
@@ -572,7 +583,11 @@ impl Voice {
                 && held.until.is_none()
                 && held.tapped.is_none()
             {
-                if now.saturating_sub(held.since) < TAP {
+                // Something was marked and nothing said yet: the question may
+                // still come.
+                let waits = self.panel.marks().is_some_and(|marks| marks.waits())
+                    && !has_speech(&held.sound);
+                if waits || now.saturating_sub(held.since) < TAP {
                     held.tapped = Some(now);
                 } else {
                     held.until = Some(now + TAIL);
@@ -583,6 +598,8 @@ impl Voice {
         // A second tap ends a tapped request at once.
         if let Some(held) = &mut self.held
             && held.tapped.is_some()
+            // Another mark begins: it is recorded anew.
+            && !self.panel.marks().is_some_and(|marks| marks.draws())
         {
             held.until.get_or_insert(now);
             return;
@@ -817,8 +834,12 @@ impl Voice {
         let Some(held) = self.held.take() else {
             return;
         };
+        // Marking something with no word is fine.
+        let silent = self.panel.marks().is_some_and(|marks| marks.silent());
         if !has_speech(&held.sound) {
-            self.panel.tell(wording::HEARD_NOTHING);
+            if !silent {
+                self.panel.tell(wording::HEARD_NOTHING);
+            }
             return;
         }
         let how = How {
@@ -958,6 +979,10 @@ impl Voice {
         self.asked = Some(now);
         self.follow = self.wake.then_some(now + FOLLOW);
         self.told_name = false;
+        let request = match self.panel.marks() {
+            Some(marks) => marks.claim(request),
+            None => request,
+        };
         let _ = self.ask.send(request);
     }
 
@@ -1195,6 +1220,7 @@ pub fn start(
         id: VoiceId::load(system.clone()),
         reopen: AtomicBool::new(false),
         hearing_pc: AtomicBool::new(false),
+        drop: AtomicBool::new(false),
         enough: AtomicBool::new(false),
         writing: Writing::default(),
     });
@@ -1250,6 +1276,7 @@ impl Voice {
                 id,
                 reopen: AtomicBool::new(false),
                 hearing_pc: AtomicBool::new(false),
+                drop: AtomicBool::new(false),
                 enough: AtomicBool::new(false),
                 writing: Writing::default(),
             }),

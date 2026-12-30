@@ -872,6 +872,14 @@ impl Window {
                 .filter(|style| STYLES.contains(&style.as_str()))
                 .unwrap_or_else(|| "floating".into()),
             "hideFull": settings::on(&**system, crate::ui::HIDE_FULL) == Some(true),
+            // None where no key can point yet.
+            "pointKey": system.can_point().then(|| {
+                match settings::get(&**system, crate::life::marks::SETTING).as_deref() {
+                    Some("off") => "off",
+                    Some("control") => "control",
+                    _ => "option",
+                }
+            }),
             "sideBar": settings::get(&**system, crate::ui::side::SETTING).as_deref() != Some("off"),
             "notchScreen": settings::get(&**system, "notch_screen")
                 .filter(|screen| NOTCH_SCREENS.contains(&screen.as_str()))
@@ -2320,6 +2328,13 @@ impl Window {
                 answered(settings::set(
                     &**system,
                     &[(crate::ui::side::SETTING, value)],
+                ))
+            }
+            ("point-key", key @ ("option" | "control" | "off")) => {
+                let value = (key != "option").then(|| key.to_string());
+                answered(settings::set(
+                    &**system,
+                    &[(crate::life::marks::SETTING, value)],
                 ))
             }
             ("hide-full", on @ ("on" | "off")) => {

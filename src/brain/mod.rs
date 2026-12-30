@@ -16,6 +16,7 @@ pub mod link;
 pub mod live;
 pub mod local_files;
 pub mod local_model;
+mod mark;
 pub mod messages;
 pub mod plans;
 pub mod quick;
@@ -55,7 +56,7 @@ use crate::{
     instant::{self, Instant, Order, direct},
     job::{self, Job, Jobs},
     keys::{self, Key},
-    life::{daily, when::Moment},
+    life::{daily, marks, when::Moment},
     memory::{self, Memory},
     notes::Notes,
     routines::{self, Routines},
@@ -824,6 +825,11 @@ struct Kept {
     given: Option<String>,
     /// For the dashboard: it may only read, whatever the words say.
     reads: bool,
+    /// The marked part of the screen, for the next question only, and whether
+    /// the question can do without it.
+    look: Option<(Vec<u8>, bool)>,
+    /// The conversation about what the user marks.
+    mark: Option<Box<Kept>>,
     /// What an app brought for a step of a workflow: how it went, and all of
     /// it.
     brought: Option<(&'static str, String)>,
@@ -1160,6 +1166,8 @@ impl Worker {
             gives: Vec::new(),
             given: None,
             reads: false,
+            look: None,
+            mark: None,
             brought: None,
             spent: Default::default(),
             draft: None,
@@ -1191,11 +1199,14 @@ impl Worker {
                 if !newer.starts_with(daily::DAILY_MARK)
                     && !newer.starts_with(crate::cloud::host::MARK)
                     && newer != crate::writing::MARK
+                    && newer != marks::SOON
                 {
                     request = newer;
                 }
             }
-            if request != crate::writing::MARK {
+            if request == marks::SOON {
+                self.mark_soon(&mut kept);
+            } else if request != crate::writing::MARK {
                 self.asked(&mut kept, &request);
             }
             // Every sentence counts here, not only the newest.
@@ -1206,6 +1217,12 @@ impl Worker {
     /// A request that came in. One with a mark is not in the user's own words
     /// of now, so no word in it counts as a yes.
     fn asked(&self, kept: &mut Kept, request: &str) {
+        if let Some(words) = request.strip_prefix(marks::MARK) {
+            kept.own_words = true;
+            self.marked(kept, words);
+            kept.own_words = false;
+            return;
+        }
         let made = request.strip_prefix(MADE_MARK);
         kept.own_words = made.is_none() && !request.starts_with('\u{1}');
         self.one(kept, made.unwrap_or(request));
@@ -3066,9 +3083,17 @@ impl Worker {
         quick: bool,
     ) -> Result<Ending, String> {
         self.guard.eyes.asked(&choice.reader());
-        let (server, model) = match choice {
+        // One that cannot see still gets the words that stand there.
+        let mut picture = kept.look.take();
+        let mut sees = |sees: bool| match picture.take() {
+            Some((_, false)) if !sees => Err(mark::BLIND.to_string()),
+            Some((picture, _)) if sees => Ok(Some(picture)),
+            _ => Ok(None),
+        };
+        let (server, model, picture) = match choice {
             Choice::ClaudeCode => {
                 let about = self.introduce(hands.is_some());
+                kept.code.picture = sees(true)?;
                 let ending = kept.code.run(
                     &self.guard,
                     ticket,
@@ -3084,6 +3109,7 @@ impl Worker {
             }
             Choice::Codex => {
                 let about = self.introduce(hands.is_some());
+                kept.codex.picture = sees(true)?;
                 let ending = kept.codex.run(
                     &self.guard,
                     ticket,
@@ -3110,7 +3136,7 @@ impl Worker {
                     cloud: true,
                     limit: CLAUDE_TIME,
                 };
-                (Arc::new(server), CLAUDE_MODEL)
+                (Arc::new(server), CLAUDE_MODEL, sees(true)?)
             }
             Choice::Linked(link) => {
                 if kept.past.is_empty() || kept.talk.is_empty() {
@@ -3119,7 +3145,7 @@ impl Worker {
                 // Without eyes it must not click.
                 hands = hands.filter(|_| link.sees);
                 let server = link.server(&*self.system, &kept.talk)?;
-                (Arc::new(server), link.model.as_str())
+                (Arc::new(server), link.model.as_str(), sees(link.sees)?)
             }
             Choice::GeminiLive => {
                 let key = gemini_key(&*self.system)
@@ -3133,15 +3159,16 @@ impl Worker {
                     model: live::MODEL,
                     about: &self.introduce(hands.is_some()),
                     past: &kept.past,
+                    picture: sees(true)?,
                     limit: LIVE_TIME,
                 };
                 return Ok(live.run(ticket, request));
             }
             Choice::Local(path) => {
-                let (server, sees) = self.load(kept, path, ticket)?;
+                let (server, eyes) = self.load(kept, path, ticket)?;
                 // Without eyes it must not click.
-                hands = hands.filter(|_| sees);
-                (server, "local")
+                hands = hands.filter(|_| eyes);
+                (server, "local", sees(eyes)?)
             }
         };
         let talk = Talk {
@@ -3153,6 +3180,7 @@ impl Worker {
             quick: (quick && choice == &Choice::Claude).then_some(quick::QUICK_API),
             about: &self.introduce(hands.is_some()),
             past: &kept.past,
+            picture: picture.as_deref(),
         };
         Ok(talk.run(ticket, request))
     }

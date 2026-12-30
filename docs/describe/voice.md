@@ -111,6 +111,7 @@ Settings > Voice > Speech to text. Code: `src/voice/models.rs`, `src/voice/sarva
 - Ctrl+Space, can be changed. It needs Ctrl, Alt, Shift or Win, or that key is lost for every other program.
 - Ask Windows for the key, so the app in front does not get it too. If another program has it, say so.
 - Pressing it stops Mikuda talking. While held, the head swells with the voice.
+- **Point and ask** (Mac, `look.md` 14): while Option is held for a mark the microphone is open as with the talk key. Nothing said is no mistake there: the small buttons show.
 - **Early words:** in a pause while the key is held or after a tap, Whisper on this PC already writes down what was said. If you go on, that is thrown away. Nothing is asked or done before the request is over. Not with Sarvam: it would send the sound twice.
 
 ## 8. How to test

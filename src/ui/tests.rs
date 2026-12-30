@@ -9,9 +9,13 @@ use std::{
 use super::{layout::Button, *};
 use crate::{
     guard::{Hand, Ticket, Trouble},
+    life::marks::{self, Stage as At},
     pretend::{Pretend, ms, user},
     screen::{Picture, Rect},
-    system::Touch,
+    system::{
+        Touch,
+        point_key::{PointKey, Pointing},
+    },
 };
 
 #[derive(Default)]
@@ -1254,4 +1258,197 @@ fn the_notch_shows_the_faces_of_who_works() {
     passes(&mut rig, 500);
     assert_eq!(crew(&rig), [all[1].face]);
     drop(finn);
+}
+
+/// A rig where requests are answered and the pointing key works.
+fn pointing() -> Rig {
+    let mut rig = rig();
+    rig.ui.answers = true;
+    rig.panel.side_with(Life::for_test());
+    rig.pass(ms(1));
+    rig
+}
+
+fn hold(rig: &Rig) {
+    let mut world = rig.desk.world();
+    let since = world.clock;
+    world.point_key.0 = Pointing::Held(PointKey::Option, since);
+}
+
+fn round(rig: &mut Rig) {
+    for i in 0..=40 {
+        let turn = i as f32 / 40.0 * std::f32::consts::TAU;
+        let at = (400.0 + 120.0 * turn.cos(), 300.0 + 60.0 * turn.sin());
+        rig.desk.world().pointer = (at.0 as i32, at.1 as i32);
+        rig.pass(ms(40));
+    }
+}
+
+fn shows(rig: &Rig, piece: Piece) -> bool {
+    rig.record.lock().unwrap().visible.contains(&piece)
+}
+
+fn stage_now(rig: &Rig) -> Option<At> {
+    rig.panel.marks().unwrap().now().map(|mark| mark.stage)
+}
+
+#[test]
+fn a_circle_with_the_key_held_is_a_mark_with_buttons() {
+    let mut rig = pointing();
+    rig.desk.world().pointer = (520, 300);
+    // A short press is nothing.
+    hold(&rig);
+    rig.pass(ms(200));
+    rig.desk.world().point_key.0 = Pointing::Up;
+    rig.pass(ms(200));
+    assert_eq!(stage_now(&rig), None);
+    assert!(!shows(&rig, Piece::Cursor));
+    hold(&rig);
+    rig.pass(ms(400));
+    assert!(shows(&rig, Piece::Cursor), "our cursor is there");
+    round(&mut rig);
+    assert!(shows(&rig, Piece::Drawing) && !shows(&rig, Piece::Mark));
+    assert_eq!(rig.ui.take_request().as_deref(), Some(marks::SOON));
+    rig.desk.world().point_key.0 = Pointing::Up;
+    rig.pass(ms(20));
+    assert_eq!(stage_now(&rig), Some(At::Choosing));
+    assert!(shows(&rig, Piece::Mark) && !shows(&rig, Piece::Cursor));
+    let mark = rig.panel.marks().unwrap().now().unwrap();
+    assert!((mark.areas[0].width - 240).abs() < 6, "{:?}", mark.areas);
+    // The user's own mouse was never moved and nothing was clicked.
+    assert!(rig.desk.world().sent.is_empty());
+    // A program cannot press the buttons; a hand can.
+    let explain = rig.ui.marking.button(0);
+    rig.click_at(explain, Whose::Program);
+    assert_eq!(rig.ui.take_request(), None);
+    rig.click_at(explain, Whose::User);
+    let asked = rig.ui.take_request().unwrap();
+    assert_eq!(asked, format!("{}Explain this", marks::MARK));
+    // Esc takes it all away.
+    rig.desk.world().point_key.1 = true;
+    rig.pass(ms(20));
+    rig.pass(ms(20));
+    assert_eq!(stage_now(&rig), None);
+    assert!(!shows(&rig, Piece::Mark) && !shows(&rig, Piece::Drawing));
+}
+
+#[test]
+fn a_shortcut_or_the_switch_marks_nothing() {
+    let mut rig = pointing();
+    let folder = tempfile::tempdir().unwrap();
+    rig.desk.world().folder = Some(folder.path().to_owned());
+    rig.desk.world().pointer = (520, 300);
+    hold(&rig);
+    rig.pass(ms(400));
+    round(&mut rig);
+    rig.desk.world().point_key.0 = Pointing::Spoiled;
+    rig.pass(ms(20));
+    rig.pass(ms(20));
+    assert_eq!(stage_now(&rig), None);
+    assert!(!shows(&rig, Piece::Drawing) && !shows(&rig, Piece::Cursor));
+    // Another key, or none.
+    for (setting, points) in [("control", false), ("off", false), ("", true)] {
+        let value = Some(setting.to_string()).filter(|set| !set.is_empty());
+        settings::set(&*rig.desk, &[(marks::SETTING, value)]).unwrap();
+        rig.desk.world().point_key.0 = Pointing::Up;
+        rig.pass(ms(20));
+        hold(&rig);
+        rig.pass(ms(400));
+        assert_eq!(stage_now(&rig).is_some(), points, "{setting}");
+    }
+}
+
+#[test]
+fn an_answer_stays_beside_the_mark_and_then_goes() {
+    let mut rig = pointing();
+    rig.desk.world().pointer = (520, 300);
+    hold(&rig);
+    rig.pass(ms(400));
+    round(&mut rig);
+    rig.desk.world().point_key.0 = Pointing::Up;
+    rig.pass(ms(20));
+    let marks = rig.panel.marks().unwrap().now().unwrap().number;
+    let now = rig.desk.world().clock;
+    let life = rig.panel.life.get().unwrap().clone();
+    life.marks
+        .answered(marks, "what", &Ok("A price list.".into()), now);
+    // The mouse on it keeps it.
+    rig.pass(ms(20));
+    let first = rig.ui.marking.button(0);
+    rig.desk.world().pointer = first;
+    rig.pass(Duration::from_secs(300));
+    assert!(shows(&rig, Piece::Mark));
+    rig.desk.world().pointer = (5, 5);
+    rig.pass(ms(20));
+    rig.pass(ms(20));
+    assert!(!shows(&rig, Piece::Mark) && !shows(&rig, Piece::Drawing));
+}
+
+/// `cargo test pictures_of_a_mark -- --ignored` writes them to look at.
+#[test]
+#[ignore = "only to look at"]
+fn pictures_of_a_mark() {
+    let mut writer = Writer::new(crate::system::shared().font());
+    let folder = std::env::temp_dir().join("mikuda-mark");
+    std::fs::create_dir_all(&folder).unwrap();
+    let s = 2.0;
+    let save = |name: &str, pixels: tiny_skia::Pixmap| {
+        pixels.save_png(folder.join(name)).unwrap();
+    };
+    for (name, mood) in [
+        ("cursor", Mood::Working),
+        ("paused", Mood::Paused),
+        ("done", Mood::Done),
+    ] {
+        let arrow = Arrow {
+            mood,
+            trail: Vec::new(),
+            ring: None,
+            glow: 0.0,
+            solid: 1.0,
+        };
+        save(&format!("{name}.png"), draw::cursor(&arrow, s).unwrap());
+    }
+    let line: Vec<(i32, i32)> = (0..=70)
+        .map(|i| {
+            let turn = i as f32 / 66.0 * std::f32::consts::TAU;
+            let far = 1.0 + 0.04 * (turn * 3.0).sin();
+            (
+                (500.0 + 330.0 * far * turn.cos()) as i32,
+                (300.0 + 130.0 * far * turn.sin()) as i32,
+            )
+        })
+        .collect();
+    save("line.png", draw::hand_line(&[line], true, s).unwrap().0);
+    let buttons = |all: &[&str]| all.iter().map(|one| (*one).to_string()).collect();
+    let choose = draw::Note {
+        buttons: buttons(&["Explain", "Translate", "Copy text", "Ask…"]),
+        lit: Some(0),
+        ..Default::default()
+    };
+    save(
+        "choose.png",
+        draw::note(Some(&mut writer), &choose, s).unwrap().0,
+    );
+    let answer = draw::Note {
+        words: "This is the price list of a feed shop. A 50 kg bag costs 2,450 taka, which is \
+                150 more than last month.\nThe red line says the offer ends on Friday."
+            .into(),
+        buttons: buttons(&["Ask…", "Copy"]),
+        ..Default::default()
+    };
+    save(
+        "answer.png",
+        draw::note(Some(&mut writer), &answer, s).unwrap().0,
+    );
+    let bangla = draw::Note {
+        words: "এটা একটা খাবারের দোকানের দামের তালিকা। ৫০ কেজির বস্তা ২,৪৫০ টাকা।".into(),
+        buttons: buttons(&["জিজ্ঞেস করো…", "কপি"]),
+        ..Default::default()
+    };
+    save(
+        "bangla.png",
+        draw::note(Some(&mut writer), &bangla, s).unwrap().0,
+    );
+    println!("{}", folder.display());
 }

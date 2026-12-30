@@ -47,7 +47,7 @@ use crate::{
 };
 
 /// Lowest first.
-const PIECES: [Piece; 7] = [
+const PIECES: [Piece; 8] = [
     Piece::Drawing,
     Piece::Outline,
     Piece::Side,
@@ -55,6 +55,7 @@ const PIECES: [Piece; 7] = [
     Piece::Character,
     Piece::Cursor,
     Piece::Pill,
+    Piece::Mark,
 ];
 const CF_UNICODETEXT: u32 = 13;
 /// `IMO_HARDWARE`: a real device, not a program.
@@ -191,7 +192,7 @@ struct Window {
 }
 
 pub struct Windows {
-    windows: [Window; 7],
+    windows: [Window; 8],
     /// Paint over these windows in Mikuda's own pictures.
     cover: bool,
     /// The app in front before the text box.

@@ -232,6 +232,19 @@ impl System for Mac {
         names::area_at(x, y)
     }
 
+    fn can_point(&self) -> bool {
+        true
+    }
+
+    fn point_key(&self) -> Option<(super::point_key::Pointing, bool)> {
+        let mut hold = super::point_key::hold();
+        // A letting go that was not seen, as while a password is typed.
+        if !watch::pointing_key_down() {
+            hold.up(self.now());
+        }
+        Some(hold.read(self.now()))
+    }
+
     fn watch_tab(&self, when: Option<(Duration, Duration)>) -> bool {
         watch::watch_tab(when)
     }

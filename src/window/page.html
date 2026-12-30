@@ -839,6 +839,13 @@ body.quick .ways button svg { display: none; }
           </div>
           <div class="switch"><span>Notch at the right edge<br><span class="quiet small">Mikuda and your helpers. Click a face to open its chat beside it. Never in the pictures the AI gets.</span></span><button type="button" id="sidebar" role="switch" aria-checked="true" aria-label="Notch at the right edge"></button></div>
           <div class="switch"><span>Hide in full screen<br><span class="quiet small">The notch and the faces go away while a film, a game or another app fills the screen.</span></span><button type="button" id="hidefull" role="switch" aria-checked="false" aria-label="Hide in full screen"></button></div>
+          <div class="switch" id="pointrow" hidden><span>Point and ask<br><span class="quiet small">Hold the key alone, draw round anything on the screen and say your question. Only that part goes to the AI you chose.</span></span>
+            <div class="seg" role="group" aria-label="Point and ask">
+              <button type="button" data-point-pick="option" aria-pressed="true">Option</button>
+              <button type="button" data-point-pick="control" aria-pressed="false">Control</button>
+              <button type="button" data-point-pick="off" aria-pressed="false">Off</button>
+            </div>
+          </div>
           <div class="switch"><span>Language</span>
             <div class="seg" role="group" aria-label="Language">
               <button type="button" data-language="english" aria-pressed="true">English</button>
@@ -1471,6 +1478,15 @@ $("hidefull").addEventListener("click", async () => {
   const on = $("hidefull").getAttribute("aria-checked") !== "true";
   if (await post("hide-full", on ? "on" : "off")) { $("hidefull").setAttribute("aria-checked", on ? "true" : "false"); }
 });
+for (const button of document.querySelectorAll("[data-point-pick]")) {
+  button.addEventListener("click", async () => {
+    if (await post("point-key", button.dataset.pointPick)) { showPointKey(button.dataset.pointPick); }
+  });
+}
+function showPointKey(key) {
+  $("pointrow").hidden = !key;
+  for (const button of document.querySelectorAll("[data-point-pick]")) { button.setAttribute("aria-pressed", button.dataset.pointPick === key ? "true" : "false"); }
+}
 for (const button of document.querySelectorAll("[data-screen-pick]")) {
   button.addEventListener("click", () => {
     for (const other of document.querySelectorAll("[data-screen-pick]")) {
@@ -2002,6 +2018,7 @@ function show(now) {
   }
   $("sidebar").setAttribute("aria-checked", now.sideBar ? "true" : "false");
   $("hidefull").setAttribute("aria-checked", now.hideFull ? "true" : "false");
+  showPointKey(now.pointKey);
   for (const button of document.querySelectorAll("[data-screen-pick]")) {
     button.setAttribute("aria-pressed", button.dataset.screenPick === now.notchScreen ? "true" : "false");
   }

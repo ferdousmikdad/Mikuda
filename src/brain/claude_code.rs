@@ -260,6 +260,8 @@ pub struct ClaudeCode {
     size: u64,
     /// When the last message was sent.
     last: Option<Duration>,
+    /// What the user marked, for the next message only.
+    pub picture: Option<Vec<u8>>,
 }
 
 impl ClaudeCode {
@@ -271,6 +273,7 @@ impl ClaudeCode {
             warm: None,
             size: 0,
             last: None,
+            picture: None,
         }
     }
 
@@ -437,7 +440,11 @@ impl ClaudeCode {
         let Some(warm) = self.warm.as_mut() else {
             return Err("Claude Code could not be started.".into());
         };
-        let message = json!({"type": "user", "message": {"role": "user", "content": message}});
+        let content = match self.picture.take() {
+            Some(file) => json!([work::picture(&file), {"type": "text", "text": message}]),
+            None => json!(message),
+        };
+        let message = json!({"type": "user", "message": {"role": "user", "content": content}});
         match writeln!(warm.input, "{message}").and_then(|()| warm.input.flush()) {
             Ok(()) => listen(
                 &ForRequest {

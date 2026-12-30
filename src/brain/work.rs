@@ -41,6 +41,8 @@ pub struct Talk<'a> {
     /// Who it is and how to behave.
     pub about: &'a str,
     pub past: &'a [Past],
+    /// What the user marked, to look at with the request.
+    pub picture: Option<&'a [u8]>,
 }
 
 /// One whole reply: its last words, all its parts, and what came of each
@@ -112,7 +114,11 @@ impl Talk<'_> {
             Some(hands) => format!("{request}{}", hands.surroundings()),
             None => request.to_string(),
         };
-        messages.push(json!({"role": "user", "content": request}));
+        let content = match self.picture {
+            Some(file) => json!([picture(file), {"type": "text", "text": request}]),
+            None => json!(request),
+        };
+        messages.push(json!({"role": "user", "content": content}));
 
         let mut ending = Ending::default();
         while ending.replies < REPLIES_AT_MOST {

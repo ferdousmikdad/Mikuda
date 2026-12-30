@@ -53,10 +53,9 @@ In points, multiplied by the display scaling.
 
 ## 4. Our cursor
 
-Not drawn yet. Show the user two or three pictures before building (N3).
-
-- **Starting idea:** a small rounded arrow in the cloud's blue with a thin white edge and a soft shadow. Make it look related to the cloud: soft and round, with a hint of a lobe at its tail. Not a drop.
-- It must read well on white, black and busy screens, at about 28 points.
+- A small rounded arrow in the cloud's blue with a thin white edge and a soft shadow. Not a drop.
+- **As small as the system's own cursor,** about 17 points, and **behind the user's own:** 5 points to the right and down (asked for by the user on 2026-12-30; it was about 24 before).
+- It must read well on white, black and busy screens.
 
 | State | What it shows |
 |---|---|
@@ -279,3 +278,14 @@ This replaces the home and the settings sheet of section 6.
 - **Colours:** grey bars and lines. Red only for what did not work.
 - The name of a place stands once, in the bar above, not again on the page.
 - Code: `src/window/dash.rs`, `dash.js`, `work.rs`, `work.js`, `look.rs`, `look.js`; `src/life/dash.rs`; `src/brain/cards.rs`, `left.rs`, `prices.tsv`.
+
+## 14. Point and ask (phases 58 to 60, asked for by the user on 2026-12-30)
+
+- **Hold Option** alone for 0.35 s: our cursor shows behind the user's own. Moving the mouse draws a soft blue line, with no click. The user speaks while holding, then lets go.
+- **What a mark means:** a circle is what is in it; a line under words is those words; resting on a thing is that thing; two or three marks, each within 8 s, are asked about together.
+- **The answer** is in a small black bubble beside the mark, never on it, and by voice. It has Ask… and Copy, and an X. The bar is quiet meanwhile.
+- **Nothing said:** the bubble has Explain, Translate, Copy text and Ask…. After resting for less than 1.2 s with nothing said, nothing shows.
+- **More questions** ("why?", "make it shorter") are about the same mark until Esc, the X, a new mark, or some time with no use.
+- **Said about a mark:** explain, translate, add up, compare, write a reply; copy this; make a task; remember this; put it on my dashboard; click this.
+- Settings, General: Option, Control or Off.
+- Code: `src/system/point_key.rs`, `src/life/marks.rs`, `src/ui/mark.rs`, `src/brain/mark.rs`.

@@ -7,6 +7,7 @@
 pub mod demo;
 pub mod draw;
 pub mod layout;
+mod mark;
 pub mod side;
 pub mod song;
 pub mod wording;
@@ -176,6 +177,11 @@ impl Panel {
 
     fn lock(&self) -> MutexGuard<'_, Shared> {
         self.shared.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What the user marked on the screen.
+    pub fn marks(&self) -> Option<&crate::life::marks::Marks> {
+        self.life.get().map(|life| &life.marks)
     }
 
     /// From now on answers are also spoken.
@@ -432,6 +438,8 @@ enum Spot {
     Line(usize),
     /// Something on the bar at the right edge.
     Side(usize),
+    /// A button of the bubble beside a mark.
+    Mark(usize),
 }
 
 struct Down {
@@ -548,6 +556,9 @@ pub struct Ui {
     /// The front app fills the notch's screen.
     full_screen: bool,
     side: side::Side,
+    marking: mark::Marking,
+    /// The voice, which also listens while the user marks something.
+    pub controls: crate::voice::Late,
     /// Whether anybody answers requests.
     pub answers: bool,
     /// How loud the user speaks, for the head.
@@ -631,6 +642,8 @@ impl Ui {
             awake: None,
             full_screen: false,
             side: Default::default(),
+            marking: Default::default(),
+            controls: Default::default(),
             answers: false,
             voice: 0,
             notch: false,
@@ -770,6 +783,7 @@ impl Ui {
             self.touch(touch);
         }
         self.drag();
+        self.mark_frame(now);
         if self.closed {
             return false;
         }
@@ -950,6 +964,9 @@ impl Ui {
         {
             return Some(Spot::Button(Button::Confirm));
         }
+        if self.marking.holds(x, y) {
+            return self.marking.spot(x, y).map(Spot::Mark);
+        }
         if self.side.holds(x, y) {
             return self.side.spot(x, y).map(Spot::Side);
         }
@@ -1063,6 +1080,7 @@ impl Ui {
                     }
                 }
                 Spot::Side(at) => self.press_side(at),
+                Spot::Mark(at) => self.press_mark(at),
                 Spot::Words if !self.just_confirmed() => self.start_typing(),
                 Spot::Words => {}
             }
@@ -1251,7 +1269,11 @@ impl Ui {
         let request = self.side_request(request);
         self.stop_typing(true);
         if self.answers {
-            self.asked = Some(request);
+            let marks = self.panel.life.get().map(|life| &life.marks);
+            self.asked = Some(match marks {
+                Some(marks) => marks.claim(request),
+                None => request,
+            });
         } else {
             self.say(wording::ONLY_A_TEST);
         }
@@ -1362,6 +1384,8 @@ impl Ui {
             crew: Vec::new(),
         };
         let at_work = matches!(snapshot.state, State::Running);
+        // The bubble beside a mark says it already.
+        let in_bubble = self.mark_speaks();
         // Where a small box goes, and the one that is there.
         // The box that was just clicked stays a moment, and does nothing.
         let mut pill = self
@@ -1383,7 +1407,7 @@ impl Ui {
             words.main = note.into();
             true
         } else if let Some((said, _)) = said.filter(|(_, ring)| {
-            (*ring && !matches!(mood, Mood::Asking | Mood::Editing))
+            !in_bubble && (*ring && !matches!(mood, Mood::Asking | Mood::Editing))
                 || match mood {
                     Mood::Thinking | Mood::Working | Mood::Done | Mood::Idle => true,
                     // A follow-up is open: the answer stays until the user speaks.
@@ -1540,7 +1564,9 @@ impl Ui {
         {
             words.kind = Kind::Full(lines);
         }
-        let cursor = if snapshot.behind {
+        let cursor = if let Some(ours) = self.mark_cursor() {
+            Some(ours)
+        } else if snapshot.behind {
             self.spot = None;
             None
         } else {
@@ -1640,9 +1666,12 @@ impl Ui {
             });
         }
         if mood == Mood::Working {
-            let pointer = self.system.pointer();
-            self.spot = Some(pointer);
-            self.trail.push_back((now, pointer));
+            // A little behind the user's own, so both can be seen.
+            let (x, y) = self.system.pointer();
+            let behind = (mark::BEHIND * s) as i32;
+            let place = (x + behind, y + behind);
+            self.spot = Some(place);
+            self.trail.push_back((now, place));
         }
         while self
             .trail
@@ -2036,7 +2065,11 @@ impl Ui {
             all.extend(shared.tags.iter().cloned());
             all
         };
-        if drawings != self.drawn {
+        let marked = self.render_mark(now);
+        if marked {
+            // Ours come back when the line is gone.
+            self.drawn.clear();
+        } else if drawings != self.drawn {
             match draw::drawings(self.writer.as_mut(), &drawings, s) {
                 Some((pixels, at)) => {
                     self.stage.show(Piece::Drawing, at, &draw::picture(pixels));
@@ -2045,7 +2078,7 @@ impl Ui {
             }
             self.drawn = drawings;
         }
-        self.busy = matches!(view.mood, Mood::Working);
+        self.busy = matches!(view.mood, Mood::Working) || self.marking.draws;
         self.let_clicks_through(now);
     }
 
@@ -2101,6 +2134,7 @@ impl Ui {
                 .into_iter()
                 .chain([room])
                 .chain(self.side.areas())
+                .chain(self.marking.area())
                 .collect();
             shared
                 .aim
@@ -2233,8 +2267,8 @@ fn arrow_room(tip: (i32, i32), s: f32) -> Rect {
     Rect {
         x: tip.0 - (2.0 * s) as i32,
         y: tip.1 - (2.0 * s) as i32,
-        width: (30.0 * s) as i32,
-        height: (30.0 * s) as i32,
+        width: (22.0 * s) as i32,
+        height: (22.0 * s) as i32,
     }
 }
 

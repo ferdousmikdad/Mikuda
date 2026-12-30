@@ -192,6 +192,7 @@ impl Rig {
             quick: None,
             about: "You are Mikuda.",
             past,
+            picture: None,
         }
         .run(self.ticket, "type hello")
     }
@@ -1769,6 +1770,7 @@ fn a_quick_model_hands_over_to_the_clever_one_after_two_failures() {
         quick: Some("quick-model"),
         about: "You are Mikuda.",
         past: &[],
+        picture: None,
     }
     .run(rig.ticket, "open dogs");
     assert!(ending.finished);

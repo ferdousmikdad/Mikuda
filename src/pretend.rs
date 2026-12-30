@@ -15,7 +15,7 @@ use crate::{
     sight::Layer,
     system::{
         Abilities, AskBox, Caught, Files, Front, Launch, OpenWindow, PIECE, Place, Speaker, System,
-        TextBox, Thing, Touch, WindowAction, saw::Saw,
+        TextBox, Thing, Touch, WindowAction, point_key::Pointing, saw::Saw,
     },
 };
 
@@ -46,6 +46,8 @@ pub fn change(what: impl FnOnce(&mut World) + Send + 'static) -> Happens {
 pub struct World {
     /// What Windows names in the front window, after the named places.
     pub things: Vec<Thing>,
+    /// What the pointing key does, and whether Esc was pressed.
+    pub point_key: (Pointing, bool),
     pub clock: Duration,
     pub monitors: Vec<Monitor>,
     pub shade: u8,
@@ -271,6 +273,7 @@ impl Pretend {
             learner: None,
             menus: None,
             things: Vec::new(),
+            point_key: Default::default(),
             watch_fails: false,
             watching: false,
             hands_down: false,
@@ -561,6 +564,17 @@ impl System for Pretend {
         let mut world = self.world();
         world.tab = when;
         !world.no_tab
+    }
+
+    fn can_point(&self) -> bool {
+        true
+    }
+
+    fn point_key(&self) -> Option<(Pointing, bool)> {
+        let mut world = self.world();
+        let now = world.point_key;
+        world.point_key.1 = false;
+        Some(now)
     }
 
     fn touches(&self) -> Vec<Touch> {

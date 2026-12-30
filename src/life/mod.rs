@@ -8,6 +8,7 @@ pub mod dash;
 pub mod duties;
 pub mod flows;
 pub mod manner;
+pub mod marks;
 pub mod people;
 pub mod planner;
 pub mod projects;
@@ -57,6 +58,8 @@ pub struct Life {
     pub planner: planner::Planner,
     pub flows: flows::Flows,
     pub dash: dash::Dash,
+    /// What the user marked on the screen.
+    pub marks: marks::Marks,
     /// What the AIs said about their limits.
     pub left: crate::brain::left::Left,
 }
@@ -90,6 +93,7 @@ impl Life {
             talks: talk::Talks::new(system),
             team: team::Team::new(system),
             crew: crew::Crew::default(),
+            marks: Default::default(),
             cards: Default::default(),
             timers,
         }

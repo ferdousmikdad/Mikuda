@@ -19,6 +19,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
 
 use super::{Ending, ForRequest, Past, Watch, claude_code, on_path, work::TURN};
@@ -395,6 +396,8 @@ pub struct Codex {
     warm: Option<Warm>,
     /// When the last message was sent.
     last: Option<Duration>,
+    /// What the user marked, for the next message only.
+    pub picture: Option<Vec<u8>>,
 }
 
 impl Codex {
@@ -404,6 +407,7 @@ impl Codex {
             service,
             warm: None,
             last: None,
+            picture: None,
         }
     }
 
@@ -519,6 +523,7 @@ impl Codex {
                 },
                 warm,
                 &request,
+                self.picture.take().as_deref(),
                 &mut ending,
             ),
             None => Err("Codex could not be started.".into()),
@@ -541,12 +546,18 @@ fn turn(
     watch: &dyn Watch,
     warm: &mut Warm,
     request: &str,
+    picture: Option<&[u8]>,
     ending: &mut Ending,
 ) -> Result<(), String> {
     warm.turns += 1;
+    let mut input = vec![json!({"type": "text", "text": request})];
+    if let Some(file) = picture {
+        let url = format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(file));
+        input.push(json!({"type": "image", "url": url}));
+    }
     let mut params = json!({
         "threadId": warm.thread,
-        "input": [{"type": "text", "text": request}],
+        "input": input,
         "effort": warm.preferences.effort,
     });
     if !warm.preferences.model.is_empty() {
@@ -715,7 +726,7 @@ pub fn job(
         _inside: None,
     };
     let mut ending = Ending::default();
-    turn(watch, &mut warm, request, &mut ending)?;
+    turn(watch, &mut warm, request, None, &mut ending)?;
     Ok(ending.answer)
 }
 
@@ -971,6 +982,7 @@ mod tests {
             },
             &mut warm,
             "type hello",
+            None,
             &mut ending,
         )
         .unwrap();
@@ -1018,6 +1030,7 @@ mod tests {
             },
             &mut warm,
             "list files",
+            None,
             &mut ending,
         );
         done.join().unwrap();
@@ -1057,6 +1070,7 @@ mod tests {
             },
             &mut warm,
             "wait",
+            None,
             &mut ending,
         )
         .unwrap();
@@ -1092,6 +1106,7 @@ mod tests {
             },
             &mut warm,
             "hi",
+            None,
             &mut ending,
         )
         .unwrap_err();
