@@ -17,6 +17,7 @@ use std::{
 use crate::{
     character::fun::Fun,
     input::{Button, Input, Key},
+    said::{Said, What},
     screen::{Monitor, Rect},
     sight::Eyes,
     system::{Front, System},
@@ -423,6 +424,8 @@ struct Inner {
     shots: VecDeque<Shot>,
     shot_count: u64,
     last_same: Option<(Sameness, u32)>,
+    /// What the user's own words ordered, for this work only.
+    said: Said,
     /// Waiting for the hands to come off: nothing counts as a takeover yet.
     settling: bool,
     care: Care,
@@ -525,6 +528,7 @@ impl Guard {
                 shots: VecDeque::new(),
                 shot_count: 0,
                 last_same: None,
+                said: Said::default(),
                 settling: false,
                 care: Care::Full,
                 words_only: false,
@@ -901,6 +905,7 @@ impl Guard {
         inner.question = None;
         inner.shots.clear();
         inner.last_same = None;
+        inner.said = Said::default();
         inner.settling = false;
         inner.moves.clear();
         inner.acted = None;
@@ -998,6 +1003,7 @@ impl Guard {
             inner.state = State::Running;
             inner.shots.clear();
             inner.last_same = None;
+            inner.said = Said::default();
             inner.moves.clear();
             inner.settling = false;
             inner.care = care;
@@ -1673,6 +1679,25 @@ impl Guard {
                 ));
             }
             Ok(())
+        })
+    }
+
+    /// The user's own request ordered this, so it needs no question.
+    pub fn said(&self, ticket: Ticket, said: Said) {
+        self.with(|inner, _| {
+            if Self::alive(inner, ticket).is_ok() {
+                inner.said = said;
+            }
+        });
+    }
+
+    /// Whether the user ordered this one. It counts once, and never for work
+    /// with nobody there.
+    pub fn was_said(&self, ticket: Ticket, what: Option<What>) -> bool {
+        what.is_some_and(|what| {
+            self.with(|inner, _| {
+                Self::alive(inner, ticket).is_ok() && !inner.alone && inner.said.take(what)
+            })
         })
     }
 

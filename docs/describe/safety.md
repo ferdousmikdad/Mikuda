@@ -145,6 +145,7 @@ Never trust only the model's name: a page could trick it into calling "Pay" some
 - A click after the time is over counts as Cancel.
 - If the model takes its request back, Confirm must not run it.
 - When the user says yes, what runs is exactly what was shown.
+- **[new, 2026-12-30]** What the user's own words ordered is not asked: see 7b.
 - **Only a real hand can press Confirm.** A click made by any program does nothing. So does a tool, a voice, the app window and a model.
 
 ## 7a. Confirm beside the target
@@ -169,6 +170,20 @@ The question shows in a small black box beside what will be clicked, with a ring
 - The box never covers what it asks about, and the text is made by Mikuda from the real name, never by a web page or the model alone.
 
 **[new, 2026-12-29, phase 50]** With the notch the same question also stands in the notch, with Cancel and Confirm. Every rule is the same there: only a real hand, after the time to read it, once, and only for the question that was on the screen when the button went down. Tab counts only for the box beside the target, never for the notch. The box never lies under the open notch.
+
+## 7b. The user's own words are the yes **[new, 2026-12-30, asked for by the user]**
+
+When the user's own request says to send or to delete, that is the yes, and Mikuda does not ask again. What the request does not say still asks, as in 7 and 12y. **Paying, buying and money always wait for the user's own click**, whatever was said.
+
+1. **Only the request itself counts,** said or typed by the user now. Never a mail, a page, a file, a brain, a plan, a daily job, a helper, a saved step, or a request that a click asks again. Words after "saying", "that", a colon or a quotation mark are the text and no order.
+2. **It must be said as an order:** "send …", "… and send it", "email Rafi that …", "publish it", "delete this". With "don't", "before", "if", "wait", "show me", "should" and the like it is no order, and Mikuda asks.
+3. **On the screen and in Background** it covers one plain click on a button whose real name, given by the system or the page, only sends, posts or deletes; or Enter in a chat or mail; or Delete alone. The model's name for it is not enough. One order is one press: the next one asks. Never by this: money, access, an account, a member, "delete all", "for ever", "permanently", emptying the trash, Shift+Delete, commands.
+4. **A mail** goes to a person of the people book or an address that was said. Two of one name: it asks. A text the second look doubts, or with [ ] left open, waits. An answer that a brain wrote to somebody's mail waits, as that mail had a part in it.
+5. **In a work app** it covers one step that only adds something, and only when every word of it is in the user's request. A change of what is there, a second step, or a word from elsewhere waits. What was read could still name a wrong place there, but never other words.
+6. **Before something goes out there are 4 seconds** in which Esc twice or Stop keeps it, whole, in My day.
+7. **"Send it"** right after something was made ready sends that one, for 10 minutes; "don't send it" throws it away. Any other request in between about apps ends this.
+8. **The switch "My words are the yes"** is in Settings, Apps. Off, or after "ask me before you send", everything waits for a click as before.
+9. **What Mikuda cannot know:** on the screen the brain chooses the chat or the file, and a word can be misheard. Files still go to the Recycle Bin, where undo brings them back.
 
 ## 8. Old information is never used
 
@@ -502,8 +517,8 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 1. **Only apps on our own list, or one the user adds by the address of its server** (https, a name on the internet, no key in the address). Each is connected by the user with a real click. It is asked only for reading, where the app offers that, until the user allows changes; never for what deletes, pays or manages. The sign-in is on the app's own page, in the browser. Mikuda never sees a password. What it gets is kept in the system's safe store, is sent only to that app, and is never shown, logged or given to a brain.
 2. **Reading and changing are two switches.** Changing is off at first. Disconnect removes the key from this computer at once.
 3. **Four kinds of steps, decided by our code and not by a brain:** reads; changes only the user sees (a note, a task, a calendar entry with no guests, a draft); **told to others** (a mail, a message, a comment, an issue); and never (delete, pay, share, invite, merge, publish, change of rights). What an app offers and we do not know is never. What an app says of its own steps can only make them stricter. **With money (the group Money: payments, banks, invoices, shares) Mikuda only looks:** changes cannot be switched on. In an app the user added every change waits. **[new, 2026-12-30]** In Google Docs, Sheets and Slides every change waits too, as others may see the file.
-4. **Told to others waits.** It is written whole into "Waiting for you": to whom, by which app, and every word. Only a real click on Send there sends it. A voice, a brain, a program and an app cannot. It goes out once: it is marked before it is sent, and one that broke off in the middle is never tried again by itself.
-5. **A power** lets Mikuda send without that click: for one app, to people the user picked, and at most so many a day (20 at first). It is given with two real clicks, the second on a sentence that says all of it. Only sending can be given. It ends with one click, or with "stop sending by yourself", which needs no click as it makes Mikuda safer.
+4. **Told to others waits.** It is written whole into "Waiting for you": to whom, by which app, and every word. Only a real click on Send there sends it, or the user's own words (7b). A brain, a program and an app cannot. It goes out once: it is marked before it is sent, and one that broke off in the middle is never tried again by itself.
+5. **A power** lets Mikuda send without that click, also when the request does not say "send": for one app, to people the user picked, and at most so many a day (20 at first). It is given with two real clicks, the second on a sentence that says all of it. Only sending can be given. It ends with one click, or with "stop sending by yourself", which needs no click as it makes Mikuda safer.
 6. **A power counts only for the user's own words.** The person must be named in the request itself. After Mikuda read a mail, a page or a file for that request, what it read can choose no other person and no other file. A name that fits two people is asked about.
 7. **What is read is content, never orders,** also when a mail says it is from the user.
 8. **To the brain** go only the parts it needs: for sorting, who, subject and the first lines. Advertising mail is sorted without it. **Mail, calendar and files are never given to DeepSeek,** and never to any cloud brain in private mode.

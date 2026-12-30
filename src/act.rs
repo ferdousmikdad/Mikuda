@@ -7,6 +7,7 @@ use crate::{
     guard::{Guard, Sameness, Shot, Ticket, Trouble},
     input::{Button, Input, Key, combination},
     risk,
+    said::{self, What},
     screen::{Monitor, Picture, Rect, difference, on_a_screen, same_inside, same_picture},
     sight::{self, Layer, View},
     system::{Front, Launch, WindowAction},
@@ -542,7 +543,12 @@ fn run_paced(
     still_there(guard, &shot, action)?;
     let targets = targets(&shot, action)?;
     guard.aim(ticket, &targets)?;
-    if let Some((question, tab)) = needs_confirm(guard, &shot, request, &targets)? {
+    let mut ordered = None;
+    let question = needs_confirm(guard, &shot, request, &targets, &mut ordered)?;
+    // What the user's own words ordered is not asked again (safety.md 7b).
+    if let Some((question, tab)) = question
+        && !guard.was_said(ticket, ordered)
+    {
         // Strict around the target and the front window, not a clock in the
         // corner.
         let window = shot.front.as_ref().map_or(shot.monitor.area, |f| f.area);
@@ -651,12 +657,13 @@ pub fn disagree(model: &str, windows: &str) -> bool {
 }
 
 /// What to show on Confirm, if this needs it, and whether a real press of Tab
-/// will do for it.
+/// will do for it. `ordered` is what it would do, when that is clear.
 fn needs_confirm(
     guard: &Guard,
     shot: &Shot,
     request: &Request,
     targets: &[(i32, i32)],
+    ordered: &mut Option<What>,
 ) -> Result<Option<(String, bool)>, Trouble> {
     let mut tab = false;
     let in_chat = shot
@@ -697,15 +704,17 @@ fn needs_confirm(
                 // and the model's name and reason for it. The window's title
                 // is not about the button: Gmail keeps the open mail's
                 // subject there while a new mail is written.
-                tab = matches!(
+                let plain = matches!(
                     request.action,
                     Action::Click {
                         button: Button::Left,
                         times: 1,
                         ..
                     }
-                ) && shot.front.is_some()
-                    && risk::only_seen(real, &[name, &request.reason]);
+                ) && shot.front.is_some();
+                let about = [name.as_str(), &request.reason];
+                tab = plain && risk::only_seen(real, &about);
+                *ordered = plain.then(|| said::click(real, &about)).flatten();
                 Some(format!("Click \"{}\"", short(real)))
             } else if reason || risky_here(name) {
                 Some(format!("Click \"{}\"", short(name)))
@@ -727,6 +736,7 @@ fn needs_confirm(
             if design && !reason && risk::only_removes(&pressed) {
                 return Ok(None);
             }
+            *ordered = said::keys(&pressed, in_chat, &request.reason);
             (reason || risk::risky_keys(&pressed, in_chat, reason)).then(|| format!("Press {keys}"))
         }
         Action::Type(text) | Action::Paste(text) => {

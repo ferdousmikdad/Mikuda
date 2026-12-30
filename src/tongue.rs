@@ -83,8 +83,8 @@ const PIECES: [(&str, &str); 78] = [
     ("No new mail.", "নতুন মেইল নেই।"),
     ("Ready for ", "তৈরি: "),
     (
-        "It waits for your click in My day",
-        "আমার দিন-এ তোমার ক্লিকের অপেক্ষায় আছে",
+        "Say \"send it\", or click in My day",
+        "বলো \"পাঠাও\", বা আমার দিন-এ ক্লিক করো",
     ),
     ("Sent to ", "পাঠানো হয়েছে: "),
     ("In your calendar", "তোমার ক্যালেন্ডারে"),

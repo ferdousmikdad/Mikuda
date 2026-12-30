@@ -24,16 +24,16 @@ Documents	Littlebird	https://mcp.littlebird.ai/mcp	Find what you saved there for
 Documents	Guru	https://mcp.api.getguru.com/mcp	Find and read your documents.	
 Documents	Typeform	https://api.typeform.com/mcp	Read your forms and their answers.	type form
 Documents	PandaDoc	https://mcp.pandadoc.com/v1/mcp	Find and read your documents.	panda doc
-Design	Runway	https://mcp.runwayml.com/mcp	Make pictures, videos or sound when you say yes.	runway ml
-Design	fal	https://mcp.fal.ai/mcp	Make pictures, videos or sound when you say yes.	fal ai
-Design	Cartesia	https://mcp.cartesia.ai/mcp	Make pictures, videos or sound when you say yes.	
-Design	invideo	https://mcp.invideo.io/mcp	Make pictures, videos or sound when you say yes.	in video
-Design	Magnific	https://mcp.magnific.com/mcp	Make pictures, videos or sound when you say yes.	
-Design	Omneky	https://mcp.omneky.com/mcp	Make pictures, videos or sound when you say yes.	
-Design	OpenArt	https://mcp.openart.ai/mcp	Make pictures, videos or sound when you say yes.	open art
-Design	OpusClip	https://mcp.opus.pro/mcp	Make pictures, videos or sound when you say yes.	opus clip,opus
-Design	Picsart	https://api.picsart.com/gen-ai/mcp	Make pictures, videos or sound when you say yes.	pics art
-Design	VideoGen	https://mcp.videogen.io/mcp	Make pictures, videos or sound when you say yes.	video gen
+Design	Runway	https://mcp.runwayml.com/mcp	Make pictures, videos or sound.	runway ml
+Design	fal	https://mcp.fal.ai/mcp	Make pictures, videos or sound.	fal ai
+Design	Cartesia	https://mcp.cartesia.ai/mcp	Make pictures, videos or sound.	
+Design	invideo	https://mcp.invideo.io/mcp	Make pictures, videos or sound.	in video
+Design	Magnific	https://mcp.magnific.com/mcp	Make pictures, videos or sound.	
+Design	Omneky	https://mcp.omneky.com/mcp	Make pictures, videos or sound.	
+Design	OpenArt	https://mcp.openart.ai/mcp	Make pictures, videos or sound.	open art
+Design	OpusClip	https://mcp.opus.pro/mcp	Make pictures, videos or sound.	opus clip,opus
+Design	Picsart	https://api.picsart.com/gen-ai/mcp	Make pictures, videos or sound.	pics art
+Design	VideoGen	https://mcp.videogen.io/mcp	Make pictures, videos or sound.	video gen
 Design	Magic Patterns	https://mcp.magicpatterns.com/mcp	Look at your work there.	
 Design	Mural	https://mcp-canvas.mural.co/mcp	Find and read your boards.	
 Design	Refero	https://api.refero.design/mcp	Find designs for ideas.	

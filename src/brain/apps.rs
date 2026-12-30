@@ -2,6 +2,8 @@
 //! decides who, what and whether; a brain only sorts and writes, with no
 //! tools. What others would see waits in the outbox.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use super::{Choice, Ending, Kept, NO_BRAIN, Worker, quoted, second, times};
@@ -23,6 +25,7 @@ use crate::{
         people::{self, Person, which},
         when::Moment,
     },
+    said::{self, Said, What},
     settings,
     tongue::{finish, own},
     window::story::Who,
@@ -37,7 +40,11 @@ const ONLY_READS: &str = "I may only read there. Turn on \"May also make changes
                           Apps.";
 const NOT_SHOWN: &str = "Connected apps do not work in Show only and Guide. Choose Do it beside \
                          the message box.";
-const WAITS: &str = "It waits for your click in My day";
+const WAITS: &str = "Say \"send it\", or click in My day";
+/// A mail cannot be called back, so the user can stop it for a moment.
+const BEFORE_SENT: Duration = Duration::from_secs(4);
+/// For how long "send it" is about what was made ready last.
+const READY_FOR: Duration = Duration::from_secs(600);
 
 /// The steps of our own code for Google's apps.
 enum Ours<'a> {
@@ -73,6 +80,8 @@ struct Here<'a> {
     ticket: Ticket,
     request: &'a str,
     now: Moment,
+    /// What the user's own words ordered (`safety.md` 7b).
+    said: Said,
     used: (u32, times::Used),
 }
 
@@ -127,7 +136,11 @@ impl Worker {
     pub(super) fn apps_asked(&self, kept: &mut Kept, request: &str) -> bool {
         let apps = &self.life.apps;
         if power::end_asked(request) {
-            let said = apps.powers.end(None);
+            let off = Some("off".to_string());
+            let said = apps
+                .powers
+                .end(None)
+                .and_then(|()| settings::set(&*self.system, &[(said::SETTING, off)]));
             let said = said.map(|()| "Okay. I send nothing without your click now.".into());
             self.answer("apps", request, said);
             return true;
@@ -140,9 +153,47 @@ impl Worker {
         {
             return true;
         }
+        let ready = kept.ready.take();
+        let orders = kept.orders();
+        if orders && self.about_ready(ready, request) {
+            return true;
+        }
+        let orders = orders && said::on(&*self.system);
+        let ordered = if orders {
+            said::read(request)
+        } else {
+            Said::default()
+        };
+        // "… and send it" is no part of the text.
+        let whole = said::without_send_it(request);
+        let sends = whole.is_some();
+        let words = whole.as_deref().unwrap_or(request);
         let named = asks::in_an_app(request, &apps.with_tools());
-        let Some(ask) = named.or_else(|| asks::understand(request, now.day)) else {
+        let Some(ask) = named.or_else(|| asks::understand(words, now.day)) else {
             return false;
+        };
+        let ask = match ask {
+            Ask::Reply { who, words, .. } if sends => Ask::Reply {
+                who,
+                words,
+                draft: false,
+            },
+            Ask::Send {
+                who,
+                by,
+                words,
+                about,
+                file,
+                ..
+            } if sends => Ask::Send {
+                who,
+                by,
+                words,
+                about,
+                file,
+                draft: false,
+            },
+            other => other,
         };
         let needs = match &ask {
             Ask::Check | Ask::From(_) | Ask::Reply { .. } | Ask::NoAnswer => "gmail",
@@ -184,6 +235,7 @@ impl Worker {
             ticket,
             request,
             now,
+            said: ordered,
             used: Default::default(),
         };
         let done = self.do_ask(&mut here, ask);
@@ -712,7 +764,7 @@ impl Worker {
     /// A mail that is ready: a draft in Gmail, or into the outbox.
     fn out(
         &self,
-        here: &Here,
+        here: &mut Here,
         out: &Out,
         person: Option<&Person>,
         draft: bool,
@@ -740,10 +792,10 @@ impl Worker {
         self.maybe_now(here, &item, power, out.file)
     }
 
-    /// Send it now by a power the user gave, or say that it waits.
+    /// Send it now, as the user said so or gave a power, or say that it waits.
     fn maybe_now(
         &self,
-        here: &Here,
+        here: &mut Here,
         item: &outbox::Item,
         power: bool,
         file: Option<&File>,
@@ -759,15 +811,23 @@ impl Worker {
             file.map_or(String::new(), |file| format!("With the file {}", file.name)),
             item.words
         );
-        let may = power
-            && !item.person.is_empty()
-            && !self.guard.is_over(here.ticket)
-            && apps.powers.use_one(&item.app, &item.person, here.now.day);
+        // What a brain left open for the user to fill in is never sent.
+        let whole = power && !item.words.contains("[ ]") && !self.guard.is_over(here.ticket);
+        let ordered = whole && here.said.take(What::Send);
+        let may = ordered
+            || whole
+                && !item.person.is_empty()
+                && apps.powers.use_one(&item.app, &item.person, here.now.day);
         if !may {
+            here.kept.ready = Some((item.id.clone(), self.system.now()));
             return Ok(Done {
                 said: format!("Ready for {}. {WAITS}.", own(name)),
                 card: Some(shown),
             });
+        }
+        // WhatsApp only opens the chat: the user presses Send there.
+        if ordered && item.app != "whatsapp" {
+            self.a_moment(here, name)?;
         }
         apps.send(&item.id)?;
         self.life.sent(item);
@@ -779,6 +839,47 @@ impl Worker {
             },
             card: Some(shown),
         })
+    }
+
+    /// A few seconds in which Esc twice or "stop" still keeps it here.
+    fn a_moment(&self, here: &Here, name: &str) -> Result<(), String> {
+        let words = format!("Sending to {name}. Esc twice stops it.");
+        self.service.display().step(&words);
+        self.guard
+            .wait(here.ticket, BEFORE_SENT)
+            .map_err(|_| "Not sent. It waits in My day.".into())
+    }
+
+    /// "Send it" or "don't send it", right after something was made ready.
+    fn about_ready(&self, ready: Option<(String, Duration)>, request: &str) -> bool {
+        let (go, no) = (said::send_it(request), said::do_not_send_it(request));
+        let now = self.system.now();
+        let Some((id, _)) = ready.filter(|(_, at)| now.saturating_sub(*at) < READY_FOR) else {
+            return false;
+        };
+        let apps = &self.life.apps;
+        let waits = |one: &outbox::Item| one.id == id && one.state == outbox::State::Waits;
+        if !(go || no) || !apps.outbox.all().iter().any(waits) {
+            return false;
+        }
+        let done = if no {
+            let dropped = apps.outbox.drop_one(&id);
+            dropped.map(|()| "Okay. It is not sent.".to_owned())
+        } else if settings::private(&*self.system) {
+            Err(settings::PRIVATE.into())
+        } else {
+            apps.send(&id).map(|item| {
+                self.life.sent(&item);
+                let name = item.to.split(['<', '+']).next().unwrap_or_default().trim();
+                if item.app == "whatsapp" {
+                    format!("The chat with {} is open. Press Send there.", own(name))
+                } else {
+                    format!("Sent to {}.", own(name))
+                }
+            })
+        };
+        self.answer("apps", request, done);
+        true
     }
 
     fn files(&self, what: &str) -> Result<Vec<File>, String> {
@@ -860,7 +961,7 @@ impl Worker {
         let mut read = linked.map_or(String::new(), |files| {
             format!("\nThe person linked:\n{}\n", Value::from(files))
         });
-        let mut waits = Vec::new();
+        let (mut waits, mut done) = (Vec::new(), Vec::new());
         for _ in 0..ROUNDS {
             let answer = self.think_here(here, &choice, &format!("{start}{read}"))?;
             let Some((tool, with)) = use_in(&answer) else {
@@ -872,7 +973,10 @@ impl Worker {
                 };
                 return Ok(Done {
                     said,
-                    card: (!waits.is_empty()).then(|| waits.join("\n\n")),
+                    card: {
+                        done.append(&mut waits);
+                        (!done.is_empty()).then(|| done.join("\n\n"))
+                    },
                 });
             };
             let known = tools.iter().find(|one| one.name == tool);
@@ -896,14 +1000,25 @@ impl Worker {
                             data: json!({"tool": tool, "with": with}),
                         }),
                     };
+                    // The user ordered it, and it adds only words of theirs.
+                    let ordered = matches!(ours, None | Some(Ours::Office(_)))
+                        && adds(&tool, &mut here.said)
+                        && own_words(&with, here.request);
                     ready.and_then(|Ready { to, words, data }| {
-                        apps.outbox
-                            .put(app, (&to, ""), &words, data, here.now.day)
-                            .map(|_| {
-                                waits.push(format!("{to}\n{words}"));
-                                "Prepared. It waits for the person's click. Do not do it again."
-                                    .into()
-                            })
+                        let item = apps
+                            .outbox
+                            .put(app, (&to, ""), &words, data, here.now.day)?;
+                        if ordered && waits.is_empty() {
+                            self.a_moment(here, title)?;
+                            apps.send(&item.id)?;
+                            done.push(format!("{to}\n{words}"));
+                            return Ok("Done. Do not do it again.".into());
+                        }
+                        here.kept.ready = waits
+                            .is_empty()
+                            .then(|| (item.id.clone(), self.system.now()));
+                        waits.push(format!("{to}\n{words}"));
+                        Ok("Prepared. It waits for the person's yes. Do not do it again.".into())
                     })
                 }
             };
@@ -935,6 +1050,66 @@ struct Out<'a> {
     body: &'a str,
     thread: &'a str,
     file: Option<&'a File>,
+}
+
+/// Whether this step only adds something, and the user ordered that. It is
+/// used up: a second one waits.
+fn adds(tool: &str, said: &mut Said) -> bool {
+    let small = tool.to_lowercase();
+    let has = |any: &[&str]| any.iter().any(|word| small.contains(word));
+    if has(&[
+        "update", "replace", "edit", "set", "change", "patch", "upsert", "rename",
+    ]) {
+        return false;
+    }
+    let one = if has(&["comment", "reply"]) {
+        &mut said.comment
+    } else if has(&["send", "message"]) {
+        &mut said.send
+    } else if has(&["post", "publish"]) {
+        &mut said.post
+    } else if has(&["add", "create", "append", "insert"]) {
+        &mut said.add
+    } else {
+        return false;
+    };
+    std::mem::take(one)
+}
+
+/// Whether every word that would be written is in the user's request. What is
+/// neither that nor an id was made up, or read somewhere: then it waits.
+fn own_words(with: &Value, request: &str) -> bool {
+    let words_of = |text: &str| -> Vec<String> {
+        text.to_lowercase()
+            .split(|c: char| c.is_whitespace() || c.is_ascii_punctuation() || c == '।')
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let known = words_of(request);
+    let said = |text: &str| words_of(text).iter().all(|word| known.contains(word));
+    let id = |text: &str| {
+        text.len() <= 64
+            && text.chars().any(|c| c.is_ascii_digit())
+            && text.chars().any(|c| c.is_ascii_alphabetic())
+            && text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    };
+    match with {
+        Value::Null | Value::Bool(_) => true,
+        Value::Number(number) => said(&number.to_string()),
+        Value::String(text) => said(text) || id(text),
+        Value::Array(all) => all.iter().all(|one| own_words(one, request)),
+        Value::Object(all) => all.iter().all(|(name, one)| {
+            // What kind of text it is, not a text.
+            let kind = matches!(name.as_str(), "type" | "format" | "content_type")
+                && one.as_str().is_some_and(|word| {
+                    word.len() < 20 && word.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+                });
+            kind || own_words(one, request)
+        }),
+    }
 }
 
 /// "USE {…}" in an answer.

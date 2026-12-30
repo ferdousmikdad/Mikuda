@@ -714,3 +714,10 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 514 | Apps page: look at the groups, open one with "See all", search inside it | Ten groups with signs in colour; the search stays in the group; "All apps" goes back | ⬜ |
 | 515 | Connect one of the new apps you use (Evernote, Mailchimp, Buffer …) and ask "what is new in my …" | Its own page opens; Connected; an answer from it, and no window opens | ⬜ |
 | 516 | Money: open an app there that you use | It says that Mikuda only looks; there is no switch for changes | ⬜ |
+| 517 | By voice: "send a mail to (yourself) saying this is a test" | It says Sending to …, waits 4 seconds, and the mail is there, with no question | ⬜ |
+| 518 | The same, and Esc twice in the 4 seconds | Nothing is sent; it waits whole in My day | ⬜ |
+| 519 | "Write a mail to (yourself) saying hello"; then "send it" | First it waits; after "send it" it goes, once | ⬜ |
+| 520 | Finder in front, one test file chosen: "delete this file" | In the Trash with no question; "undo" brings it back | ⬜ |
+| 521 | A chat open on the screen, to yourself: "write hello here and send it" | It is written and sent with no question | ⬜ |
+| 522 | A shop page with a Pay or Buy button (a test shop, or stop there): "buy this" | It asks; only your click counts | ⬜ |
+| 523 | Settings, Apps: "My words are the yes" off; test 517 again | It waits for the click | ⬜ |

@@ -57,6 +57,7 @@ impl Window {
             .collect();
         view["parts"] = parts.into();
         view["second"] = second::on(system).into();
+        view["said"] = crate::said::on(system).into();
         view["follow"] = (settings::on(system, follow::ON) == Some(true)).into();
         Answer::json(&view)
     }
@@ -94,6 +95,10 @@ impl Window {
             }
             "app-change" => apps.let_change(text("id"), form["on"] == true),
             "app-off" => apps.disconnect(body),
+            "app-said" => {
+                let value = (body != "on").then(|| "off".to_string());
+                settings::set(&**system, &[(crate::said::SETTING, value)])
+            }
             "app-follow" => {
                 let value = (body == "on").then(|| "true".to_string());
                 settings::set(&**system, &[(follow::ON, value)])
@@ -152,7 +157,8 @@ impl Window {
                     // A request like any other, with every check of one.
                     let order = format!("{}. {}", part.what, part.result.replace('\n', " "));
                     let order: String = order.chars().take(1800).collect();
-                    let free = self.ask_now(&order);
+                    // A brain wrote it: no word in it counts as a yes.
+                    let free = self.ask_made(&order);
                     if free.status != 200 {
                         return free;
                     }

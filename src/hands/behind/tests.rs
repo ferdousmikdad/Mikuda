@@ -272,6 +272,19 @@ fn a_risky_name_asks_whatever_the_brain_calls_it() {
 }
 
 #[test]
+fn a_send_the_user_ordered_asks_nothing_and_the_next_one_asks() {
+    let rig = rig(page());
+    rig.guard
+        .said(rig.ticket, said::read("write to Mina and send it"));
+    let answer = rig.click_at(SEND, "Send").unwrap();
+    assert!(!answer.failed, "{}", answer.text);
+    assert!(rig.asked().is_empty());
+    assert_eq!(rig.add_on.did(), ["click"]);
+    assert!(rig.click_at(SEND, "Send").is_err(), "nobody says yes");
+    assert_eq!(rig.asked(), ["Click \"Send\" on mail.example.com"]);
+}
+
+#[test]
 fn with_no_answer_or_esc_the_step_is_not_done() {
     let silent = rig(page());
     assert!(matches!(silent.click("Send"), Err(Trouble::Ended)));

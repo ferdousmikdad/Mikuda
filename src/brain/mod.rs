@@ -779,6 +779,11 @@ struct Kept {
     do_it: bool,
     /// A daily job: only in Background, with nobody there to say yes.
     alone: bool,
+    /// The request is the user's own words, said or typed now: not a job, not
+    /// a part of a plan, and nothing a brain wrote.
+    own_words: bool,
+    /// What was made ready last and waits, and since when.
+    ready: Option<(String, Duration)>,
     /// Mikuda asked why, about this change, at this time.
     why: Option<(String, Duration)>,
     /// When the last request ended.
@@ -796,11 +801,20 @@ struct Kept {
     pasts: std::collections::HashMap<String, Vec<Past>>,
 }
 
+/// Before a request that is not in the user's own words of now.
+pub const MADE_MARK: &str = "\u{1}made ";
+
 impl Kept {
     /// Nothing but one piece of work for a brain: its words change no
     /// setting, forget nothing, and are no command.
     fn only_work(&self) -> bool {
         self.alone || self.role.is_some()
+    }
+
+    /// Whether an order in the request counts as the yes for it
+    /// (`safety.md` 7b).
+    fn orders(&self) -> bool {
+        self.own_words && !self.only_work() && !self.repeat_once && !self.do_it
     }
 }
 
@@ -1098,6 +1112,8 @@ impl Worker {
             named: None,
             do_it: false,
             alone: false,
+            own_words: false,
+            ready: None,
             why: None,
             ended: None,
             role: None,
@@ -1137,11 +1153,20 @@ impl Worker {
                 }
             }
             if request != crate::writing::MARK {
-                self.one(&mut kept, &request);
+                self.asked(&mut kept, &request);
             }
             // Every sentence counts here, not only the newest.
             self.write_heard();
         }
+    }
+
+    /// A request that came in. One with a mark is not in the user's own words
+    /// of now, so no word in it counts as a yes.
+    fn asked(&self, kept: &mut Kept, request: &str) {
+        let made = request.strip_prefix(MADE_MARK);
+        kept.own_words = made.is_none() && !request.starts_with('\u{1}');
+        self.one(kept, made.unwrap_or(request));
+        kept.own_words = false;
     }
 
     /// Do one request, and remember where the user was before it, as it may
@@ -1526,6 +1551,9 @@ impl Worker {
             self.guard
                 .give_up(ticket, "A daily job works only in my own Chrome window.");
             return;
+        }
+        if kept.orders() && crate::said::on(&*self.system) {
+            self.guard.said(ticket, crate::said::read(request));
         }
         display.title(request);
         // The user said it, and a real click makes it count, for this task.

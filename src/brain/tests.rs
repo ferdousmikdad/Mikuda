@@ -2724,7 +2724,7 @@ impl Office {
     pub(super) fn ask(&self, requests: &[&str]) {
         let mut kept = self.worker.fresh();
         for request in requests {
-            self.worker.one(&mut kept, request);
+            self.worker.asked(&mut kept, request);
         }
     }
 

@@ -19,6 +19,7 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 | `follow.rs` | Mails with no answer, and promises. By rules |
 | `outbox.rs` | What waits to be sent. Each goes out once |
 | `power.rs` | What may be sent with no click |
+| `src/said.rs` | What the user's own request orders: then the words are the yes (safety 7b) |
 | `brief.rs` | What the apps add to the morning and evening talk. By rules |
 | `src/life/people.rs` | The people book |
 | `src/brain/apps.rs` | The worker's part: who, what, which file, and when a brain writes |
@@ -28,7 +29,7 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 1. `asks` says what was asked. With no app connected for it, the request goes the old way.
 2. Our code finds the person and the file. No one, two of one name, or two files: it asks and sends nothing.
 3. A brain gets only what it needs, with no tools. For a work app it names a tool in words, and our code decides if it may be used.
-4. What others would see goes into the outbox. A click on Send in My day sends it, or a power, when the user's own words named that person and nothing that was read had a part in the text.
+4. What others would see goes into the outbox. It goes at once when the user's own request says to send it, after 4 seconds to stop it. Else "send it", a click on Send in My day, or a power sends it: a power when the user's own words named that person and nothing that was read had a part in the text.
 
 ## Google
 

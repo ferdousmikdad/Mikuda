@@ -522,7 +522,7 @@ Mail	মেইল
 Follow-ups	খোঁজ রাখা
 Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in My day.	দিনে একবার মিকুডা দেখে তোমার কোন মেইলের উত্তর আসেনি, আর তুমি কী কথা দিয়েছ। দিনে সর্বোচ্চ ৩টি, আমার দিন-এ।
 Powers	ক্ষমতা
-Without a power, everything to others waits for your click. With one, Mikuda sends by itself what you asked for, only to the people you pick here. Paying and deleting always ask.	ক্ষমতা না দিলে অন্যদের কাছে যা যায় সব তোমার ক্লিকের অপেক্ষায় থাকে। দিলে মিকুডা তুমি যা বলেছ তা নিজেই পাঠায়, শুধু এখানে বাছাই করা মানুষদের। টাকা দেওয়া আর মোছা সবসময় জিজ্ঞেস করে।
+A power sends with no word from you about sending, only to the people you pick here. Paying always waits for your own click.	ক্ষমতা দিলে তুমি পাঠাতে না বললেও পাঠায়, শুধু এখানে বাছাই করা মানুষদের। টাকা দেওয়া সবসময় তোমার নিজের ক্লিকের অপেক্ষায় থাকে।
 Send mail	মেইল পাঠানো
 Open WhatsApp with the words	কথাসহ হোয়াটসঅ্যাপ খোলা
 End it	বন্ধ করো
@@ -839,7 +839,7 @@ Find what you saved to read.	পড়ার জন্য যা রেখেছ
 Find what you saved there for later.	পরে লাগবে বলে সেখানে যা রেখেছ তা খোঁজে।
 Read your forms and their answers.	তোমার ফর্ম আর তার উত্তর পড়ে।
 Look at your work there.	সেখানে তোমার কাজ দেখে।
-Make pictures, videos or sound when you say yes.	তুমি হ্যাঁ বললে ছবি, ভিডিও বা শব্দ বানায়।
+Make pictures, videos or sound.	ছবি, ভিডিও বা শব্দ বানায়।
 Find designs for ideas.	ভাবনার জন্য ডিজাইন খোঁজে।
 Search the web and read pages.	ওয়েবে খোঁজে আর পাতা পড়ে।
 See how sites are found in search.	সার্চে সাইট কেমন পাওয়া যায় দেখে।
@@ -855,3 +855,7 @@ Research	খোঁজখবর
 Numbers and ads	সংখ্যা আর বিজ্ঞাপন
 Posts and automation	পোস্ট আর অটোমেশন
 Connected apps	যুক্ত অ্যাপ
+Sending	পাঠানো
+My words are the yes	আমার কথাই হ্যাঁ
+Say "send it" or "delete this", and Mikuda does it and does not ask again. What you did not say still waits. Paying always waits for your own click.	বলো "পাঠাও" বা "এটা ডিলিট করো", মিকুডা তা করে, আবার জিজ্ঞেস করে না। যা বলোনি তা অপেক্ষায় থাকে। টাকা দেওয়া সবসময় তোমার নিজের ক্লিকের অপেক্ষায় থাকে।
+Okay. It is not sent.	ঠিক আছে। পাঠানো হয়নি।

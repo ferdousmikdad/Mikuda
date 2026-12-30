@@ -210,6 +210,38 @@ pub fn only_seen(name: &str, about: &[&str]) -> bool {
         .any(|text| has(text, &others) || money(text))
 }
 
+/// Whether nothing else that is risky is said here: no money, no access and
+/// nothing lost for ever. With `deletes` deleting is what was ordered, else
+/// it is sending.
+pub fn nothing_more(text: &str, deletes: bool) -> bool {
+    let ordered = if deletes { LOST } else { SEEN };
+    let others: Vec<&str> = NAMES
+        .iter()
+        .filter(|word| !ordered.contains(word))
+        .chain(NOT_ONLY_SEEN)
+        .chain(NOT_UNDONE)
+        .copied()
+        .collect();
+    let money = ['$', '€', '£', '¥', '₹', '৳', '₿', '₽', '₩'];
+    !has(text, &others) && !text.contains(money)
+}
+
+/// Whether a button only deletes the one thing it is about.
+pub fn only_deletes(name: &str, about: &[&str]) -> bool {
+    has(name, LOST)
+        && !has(name, &["all", "everything", "selected"])
+        && name.chars().count() <= 30
+        && about
+            .iter()
+            .chain([&name])
+            .all(|text| nothing_more(text, true))
+}
+
+/// Whether a button that shows something to others shows it to many.
+pub fn posts(name: &str) -> bool {
+    has(name, &["post", "publish", "share"])
+}
+
 /// Whether a name starts with what it does, as "Send" or "Delete all" do, and
 /// is short enough to be read as part of a sentence.
 pub fn says_what_it_does(name: &str) -> bool {

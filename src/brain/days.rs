@@ -111,6 +111,7 @@ impl Worker {
                 };
                 // The user's own words, asked again: a request like any other.
                 life.talks.done(&one.request);
+                kept.own_words = false;
                 self.one_here(kept, &one.request);
                 return true;
             }
@@ -221,6 +222,7 @@ impl Worker {
             None => false,
             Some(Ok(tasks::Said::Do(what))) => {
                 // A task is the user's own words: a request like any other.
+                kept.own_words = false;
                 self.one_here(kept, &what);
                 true
             }

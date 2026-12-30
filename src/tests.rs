@@ -1019,3 +1019,43 @@ fn the_screen_gets_ready_once_when_the_user_starts_to_talk_or_type() {
     assert!(guard.start_typing());
     assert_eq!(desk.world().screen_readied, 2);
 }
+
+#[test]
+fn what_the_users_words_ordered_asks_nothing_once_and_the_rest_still_asks() {
+    let (desk, screen, guard, ticket) = working();
+    // A question would be refused here, so what is done asked nothing.
+    *screen.no_button.lock().unwrap() = true;
+    desk.world().front = Some(crate::pretend::front("1", "Mail"));
+    let whole = Rect {
+        x: 0,
+        y: 0,
+        width: 1280,
+        height: 720,
+    };
+    let mut at = 0.1;
+    let mut press = |real: &str, called: &str, reason: &str| {
+        at += 0.05;
+        desk.world().names = vec![(whole, real.into())];
+        let shot = look(&guard, ticket).unwrap().shot.id;
+        let request = Request {
+            action: click((at, 0.5), called),
+            shot,
+            reason: reason.into(),
+        };
+        run(&guard, ticket, &request).is_ok()
+    };
+    let order = |request: &str| guard.said(ticket, crate::said::read(request));
+    assert!(!press("Send", "Send", "send the mail"), "nothing was said");
+    order("write a mail to Rafi about the logo and send it");
+    assert!(!press("Pay now", "Send", "send the mail"), "money");
+    assert!(!press("Delete", "Delete", "delete the draft"), "not said");
+    assert!(press("Send", "Send", "send the mail"));
+    assert!(!press("Send", "Send", "send the mail"), "only once");
+    order("delete this mail");
+    assert!(!press("Delete account", "Delete", ""));
+    assert!(press("Delete", "Delete", "delete the mail"));
+    assert!(!press("Delete", "Delete", "delete the mail"));
+    order("pay the bill and buy the milk");
+    assert!(!press("Pay", "Pay", "pay the bill"));
+    assert!(!press("Buy", "Buy", "buy the milk"));
+}

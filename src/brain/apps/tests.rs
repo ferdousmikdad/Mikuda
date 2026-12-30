@@ -17,8 +17,10 @@ use crate::{
             pretend::{Pretended, json as says},
         },
     },
+    guard::Hand,
     instant::timers::Timers,
     life::Life,
+    pretend::{ms, user},
     settings,
 };
 
@@ -59,6 +61,12 @@ impl Rig {
     fn person(&self, name: &str, mail: &str, phone: &str) -> String {
         let form = json!({"name": name, "mail": mail, "phone": phone});
         self.life().people.set(&form).unwrap()
+    }
+
+    /// The switch "My words are the yes" is off.
+    fn always_click(&self) {
+        let off = Some("off".to_owned());
+        settings::set(&*self.office.desk, &[(crate::said::SETTING, off)]).unwrap();
     }
 
     /// The mails that really went out, as Gmail got them.
@@ -163,6 +171,7 @@ fn new_mail_is_sorted_and_said() {
 #[test]
 fn a_mail_waits_for_the_click_and_a_power_sends_it_only_to_that_person() {
     let rig = rig(Vec::new(), "gmail,drive", "gmail", google);
+    rig.always_click();
     let rafi = rig.person("Rafi Khan", "rafi@x.example", "");
     rig.person("Mina", "mina@x.example", "");
     let request = "send a mail to Rafi saying the logo is ready";
@@ -196,8 +205,62 @@ fn a_mail_waits_for_the_click_and_a_power_sends_it_only_to_that_person() {
 }
 
 #[test]
+fn the_users_own_words_are_the_yes_and_nothing_else_is() {
+    let mail = || vec![words("Logo\nDear Rafi, the logo is ready.")];
+    let start = |plays| {
+        let rig = rig(plays, "gmail,drive", "gmail", google);
+        rig.person("Rafi Khan", "rafi@x.example", "");
+        rig
+    };
+    let said = start(Vec::new());
+    said.office
+        .ask(&["send a mail to Rafi saying the logo is ready"]);
+    assert_eq!(said.sent(), 1, "{:?}", said.office.told());
+    let wrote = start(mail());
+    settings::set(&*wrote.office.desk, &[("second_look", Some("off".into()))]).unwrap();
+    wrote
+        .office
+        .ask(&["write a mail to Rafi about the logo and send it"]);
+    assert_eq!(wrote.sent(), 1, "{:?}", wrote.office.told());
+    // Esc twice in the first seconds: it stays here, whole.
+    let stopped = start(Vec::new());
+    for (at, hand) in [
+        (1000, Hand::EscDown),
+        (1010, Hand::EscUp),
+        (1100, Hand::EscDown),
+        (1110, Hand::EscUp),
+    ] {
+        stopped.office.desk.later(ms(at), user(hand));
+    }
+    stopped
+        .office
+        .ask(&["send a mail to Rafi saying the logo is ready"]);
+    assert_eq!(stopped.sent(), 0);
+    assert_eq!(stopped.life().apps.outbox.waiting().len(), 1);
+    // Not said: it waits, and a later "send it" sends that one, once.
+    let later = start(Vec::new());
+    let ask = "write a mail to Rafi saying the logo is ready";
+    later.office.ask(&[ask]);
+    assert_eq!(later.sent(), 0);
+    later.office.ask(&[ask, "yes, send it"]);
+    assert_eq!(later.sent(), 1);
+    // "Don't send it" takes it away.
+    let no = start(Vec::new());
+    no.office.ask(&[ask, "don't send it"]);
+    assert_eq!((no.sent(), no.life().apps.outbox.waiting().len()), (0, 0));
+    // Words a brain or a plan wrote are no order.
+    let made = start(Vec::new());
+    let part = "send a mail to Rafi saying the logo is ready";
+    let part = format!("{}{part}", crate::brain::MADE_MARK);
+    made.office.ask(&[&part]);
+    assert_eq!(made.sent(), 0);
+    assert_eq!(made.life().apps.outbox.waiting().len(), 1);
+}
+
+#[test]
 fn the_usual_price_list_goes_to_the_right_person_with_the_right_file() {
     let rig = rig(Vec::new(), "gmail,drive", "gmail", google);
+    rig.always_click();
     let rafi = rig.person("Rafi Khan", "rafi@x.example", "");
     rig.office.ask(&["Send Rafi the usual price list"]);
     let waits = rig.life().apps.outbox.waiting();
@@ -304,6 +367,7 @@ fn an_entry_goes_into_the_calendar_on_the_right_day() {
 #[test]
 fn whatsapp_opens_the_chat_with_the_words_after_the_click() {
     let rig = rig(Vec::new(), "", "", google);
+    rig.always_click();
     rig.person("Mina", "", "+880 1711 000000");
     rig.office.ask(&["tell Mina on WhatsApp that I am late"]);
     let waits = rig.life().apps.outbox.waiting();
@@ -353,6 +417,7 @@ fn a_page_in_notion_gives_no_order_and_a_comment_waits() {
         words("ANSWER: Added."),
     ];
     let writes = rig(plays, "notion", "notion", notion);
+    writes.always_click();
     writes
         .office
         .ask(&["add milk to my list in notion and comment that it is bought"]);
@@ -415,7 +480,16 @@ fn a_row_for_a_google_sheet_waits_whole_and_goes_in_after_the_click() {
             words("ANSWER: The row is ready."),
         ]
     };
+    // The user ordered it, and every word is theirs: it goes in.
+    let ordered = rig(plays(), "drive,sheets", "sheets", sheet);
+    ordered.office.ask(&["add milk, 60 to my shopping sheet"]);
+    assert!(ordered.life().apps.outbox.waiting().is_empty());
+    // A number the user did not say waits.
+    let made_up = rig(plays(), "drive,sheets", "sheets", sheet);
+    made_up.office.ask(&["add milk to my shopping sheet"]);
+    assert_eq!(made_up.life().apps.outbox.waiting().len(), 1);
     let rig = rig(plays(), "drive,sheets", "sheets", sheet);
+    rig.always_click();
     rig.office.ask(&["add milk, 60 to my shopping sheet"]);
     let waits = rig.life().apps.outbox.waiting();
     assert_eq!(waits.len(), 1, "{:?}", rig.office.told());

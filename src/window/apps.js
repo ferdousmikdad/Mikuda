@@ -260,7 +260,7 @@ const appsPage = (() => {
 
   function powers(box) {
     const card = el("div", "card");
-    card.append(el("p", null, "Without a power, everything to others waits for your click. With one, Mikuda sends by itself what you asked for, only to the people you pick here. Paying and deleting always ask."));
+    card.append(el("p", null, "A power sends with no word from you about sending, only to the people you pick here. Paying always waits for your own click."));
     const people = got.people.filter((one) => !one.waits);
     const name = (id) => (people.find((one) => one.id === id) || { name: "?" }).name;
     for (const [app, title] of [["gmail", "Send mail"], ["whatsapp", "Open WhatsApp with the words"]]) {
@@ -281,7 +281,9 @@ const appsPage = (() => {
       card.append(row);
       if (!now && open === app) { card.append(...give(app, people)); }
     }
-    box.append(el("h3", null, "Powers"), card);
+    const said = el("div", "card");
+    said.append(switchRow("My words are the yes", "Say \"send it\" or \"delete this\", and Mikuda does it and does not ask again. What you did not say still waits. Paying always waits for your own click.", got.said, false, (on) => act("app-said", on ? "on" : "off")));
+    box.append(el("h3", null, "Sending"), said, el("h3", null, "Powers"), card);
   }
   function give(app, people) {
     const can = people.filter((one) => app === "gmail" ? one.mail : one.phone);

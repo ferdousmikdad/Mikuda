@@ -1147,6 +1147,15 @@ impl Window {
 
     /// A request typed or clicked in the window goes the way of every request.
     fn ask_now(&self, text: &str) -> Answer {
+        self.ask_so("", text)
+    }
+
+    /// The same for words that are not the user's own of now.
+    fn ask_made(&self, text: &str) -> Answer {
+        self.ask_so(crate::brain::MADE_MARK, text)
+    }
+
+    fn ask_so(&self, mark: &str, text: &str) -> Answer {
         let text: String = text.chars().filter(|c| !c.is_control()).collect();
         let text = text.trim();
         if text.is_empty() || text.chars().count() > 2000 {
@@ -1155,7 +1164,7 @@ impl Window {
         if !matches!(self.parts.guard.state(), State::Ready | State::Stopped) {
             return Answer::text(409, "I am busy. Stop me first, or wait.");
         }
-        self.send_on(text);
+        self.send_on(&format!("{mark}{text}"));
         Answer::text(200, "")
     }
 
@@ -1688,7 +1697,7 @@ impl Window {
             ("team-drop", id) => answered(self.parts.life.team.drop_one(id)),
             // The user's own words, asked as if they typed them.
             ("duty-go", id) => match self.parts.life.duties.find(id) {
-                Some(duty) => self.ask_now(&duty.what),
+                Some(duty) => self.ask_made(&duty.what),
                 None => Answer::text(409, "That is gone."),
             },
             // The user's own words, asked again.
@@ -1703,7 +1712,7 @@ impl Window {
                 let Some(ask) = &*ask else {
                     return Answer::text(409, "Mikuda is closing.");
                 };
-                let _ = ask.send(one.request);
+                let _ = ask.send(format!("{}{}", crate::brain::MADE_MARK, one.request));
                 Answer::text(200, "")
             }
             ("language", word @ ("bangla" | "english")) => {

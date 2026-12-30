@@ -20,7 +20,7 @@ use crate::{
     act::{self, Action, Effect},
     guard::{Shot, Ticket, Trouble},
     input::{Button, Key, combination},
-    jpeg, live, private, risk,
+    jpeg, live, private, risk, said,
     screen::{Monitor, Picture, Rect, jpeg_difference, same_inside},
     system::{Front, Launch, Thing},
     web::{NO_PAGE, Reply, Web},
@@ -936,7 +936,11 @@ impl Hands {
                 {
                     return refused(why);
                 }
-                if let Some(what) = check_click(found, name, for_reason)? {
+                let plain = *button == Button::Left && *times == 1;
+                let ordered = plain.then(|| ordered(found, &[name, reason])).flatten();
+                if let Some(what) = check_click(found, name, for_reason)?
+                    && !self.guard.was_said(ticket, ordered)
+                {
                     self.confirm_behind(ticket, behind, &what)?;
                 }
                 let button = match button {
@@ -997,7 +1001,14 @@ impl Hands {
                 let question = named
                     .map(|what| format!("{what} with {keys}"))
                     .or_else(|| asks.then(|| format!("Press {keys}")));
-                if let Some(what) = question {
+                let ordered = if control {
+                    ordered(found, &[reason]).filter(|_| pressed.len() == 1 && key == "Enter")
+                } else {
+                    said::keys(&pressed, in_chat, reason)
+                };
+                if let Some(what) = question
+                    && !self.guard.was_said(ticket, ordered)
+                {
                     self.confirm_behind(ticket, behind, &what)?;
                 }
                 match &press {
@@ -1117,6 +1128,17 @@ fn names(found: &Value) -> Vec<String> {
         .filter(|name| !name.is_empty())
         .map(String::from)
         .collect()
+}
+
+/// What a press on it does, when every risky name the page gives says the
+/// same.
+fn ordered(found: &Value, about: &[&str]) -> Option<said::What> {
+    let mut all = names(found)
+        .into_iter()
+        .filter(|name| risk::risky_name(name))
+        .map(|name| said::click(&name, about));
+    let first = all.next()??;
+    all.all(|one| one == Some(first)).then_some(first)
 }
 
 /// Check what is really there against what the brain calls it. Gives the
