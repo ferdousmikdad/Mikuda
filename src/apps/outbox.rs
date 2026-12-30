@@ -133,7 +133,7 @@ impl Outbox {
         let mut all = self.lock();
         let waits = all.iter().filter(|one| one.state == State::Waits).count();
         if waits >= MOST {
-            return Err("Too much waits already. Look at My day first.".into());
+            return Err("Too much waits already. Look at the Planner first.".into());
         }
         let item = Item {
             id: new_id(),

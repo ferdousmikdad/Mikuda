@@ -239,29 +239,25 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .hello img { width: 84px; height: 84px; margin-bottom: 10px; }
 .hello h2 { font-size: 32px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; }
 .hello p { font-size: 17px; color: var(--quiet); }
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: 100%; }
-.tile { min-height: 144px; min-width: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 1px 4px rgba(0, 0, 0, .04); overflow: hidden; }
-.tile .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; background: var(--well); color: var(--quiet); font-size: 12px; }
-.tile .foot button { border: 0; background: transparent; color: var(--words); padding: 4px; margin-right: -4px; font-size: 12px; }
-.tile.hero { background: linear-gradient(135deg, light-dark(rgb(54, 54, 54), rgb(60, 60, 60)), light-dark(rgb(22, 22, 22), rgb(36, 36, 36)) 70%); color: #fff; padding: 13px 15px; gap: 9px; }
-.hero .top { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; }
-.hero .top img { width: 24px; height: 24px; }
-.hero .top .chip { margin-left: auto; min-width: 0; background: rgba(255, 255, 255, .18); color: #fff; border-radius: 7px; padding: 3px 8px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hero p { font-size: 12.5px; line-height: 1.55; }
-#hometasks { display: flex; flex-direction: column; padding: 8px 8px 6px; }
-#hometasks button { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 6px 8px; font-size: 12px; font-weight: 500; text-align: left; min-width: 0; }
-#hometasks button:hover { background: var(--hover); }
-#hometasks svg { width: 14px; height: 14px; color: var(--quiet); }
-#hometasks span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.promptrow { display: flex; align-items: flex-start; padding: 10px 8px 8px; }
-#prompt { flex: 1; min-width: 0; border: 0; background: transparent; padding: 5px 8px; font-size: 12.5px; line-height: 1.55; font-weight: 600; text-align: left; }
-#prompt:hover { background: var(--hover); }
-#nextprompt { border: 0; background: transparent; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; color: var(--quiet); }
-.quicklinks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; width: 100%; }
-.quicklinks button { background: var(--card); display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 10px; border-radius: 23px; color: var(--quiet); font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .04); }
-.quicklinks button:hover { color: var(--words); }
-.quicklinks .letter { width: 26px; height: 26px; }
-.quicklinks .letter svg { width: 14px; height: 14px; }
+#chatview.home { justify-content: center; }
+#chatview.home #home { flex: none; }
+#prompt { display: none; align-self: center; border: 0; background: transparent; color: var(--quiet); font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#prompt:hover { color: var(--words); }
+#chatview.home #prompt { display: block; }
+#chatview.home .fine { display: none; }
+
+/* Pages that need the whole window. */
+#app.wide { grid-template-columns: 72px minmax(0, 1fr); }
+#app.wide #list { display: none; }
+#flash { margin: 12px 14px 0; padding: 9px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.pagebar { display: flex; align-items: center; gap: 10px; }
+.pagebar .search { flex: 1; max-width: 420px; }
+.pagetop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 24px 0; }
+.pagetop .search { width: 280px; }
+.lookview .body > * { width: 100%; max-width: 1160px; margin-left: auto; margin-right: auto; }
+.seebox { width: 100%; max-width: 820px; }
+
+/*PLANNER-LOOK*/
 
 /* The chat. */
 #chat { flex: 1; overflow-y: auto; padding: 20px max(20px, calc((100% - 860px) / 2)); display: flex; flex-direction: column; gap: 8px; min-height: 0; scrollbar-width: thin; }
@@ -280,7 +276,13 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .took { display: block; font-size: 11px; color: var(--quiet); font-weight: 400; margin-top: 2px; }
 #compose { flex: none; width: 100%; max-width: 928px; margin: 0 auto; padding: 0 20px 14px; display: flex; flex-direction: column; gap: 12px; }
 .dock { background: var(--dock); border: 1px solid var(--edge); border-radius: 22px; min-width: 0; box-shadow: 0 6px 22px rgba(0, 0, 0, .05); }
-.ways { display: flex; gap: 6px; padding: 5px 14px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.dock { position: relative; }
+.ways { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+body:not(.quick) .ways { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 7; flex-direction: column; gap: 2px; min-width: 220px; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .3); }
+body:not(.quick) .dock.open .ways { display: flex; }
+body:not(.quick) .ways button { padding: 9px 10px; }
+#waypick span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+#waypick svg { width: 16px; height: 16px; }
 .ways button { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 9px; padding: 5px 10px; font-size: 14px; background: transparent; color: var(--quiet); white-space: nowrap; }
 .ways button svg { width: 15px; height: 15px; }
 .ways button:hover:not(:disabled) { color: var(--words); background: var(--hover); }
@@ -363,7 +365,7 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 @keyframes fade { from { opacity: 0; } }
 .sheet { background: var(--glass); backdrop-filter: blur(24px) saturate(1.4); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, .35); overflow: hidden; }
 #prefsheet:focus { outline: none; }
-#prefs .sheet { background: var(--panel); width: min(960px, 94vw); height: min(680px, 92vh); display: grid; grid-template-columns: 224px minmax(0, 1fr); animation: rise var(--move) ease-out; }
+.prefin { flex: 1; min-height: 0; display: grid; grid-template-columns: 224px minmax(0, 1fr); }
 @keyframes rise { from { transform: translateY(8px) scale(.985); opacity: 0; } }
 #prefs nav { border-right: 1px solid var(--line); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--deep); overflow-y: auto; scrollbar-width: none; }
 #prefs nav h3 { padding: 12px 10px 4px; text-transform: none; letter-spacing: 0; }
@@ -375,8 +377,10 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 #prefs nav button svg { width: 17px; height: 17px; color: var(--quiet); }
 #prefs nav button[aria-current="true"] { background: var(--soft); color: var(--words); font-weight: 600; }
 #prefs nav button[aria-current="true"] svg { color: var(--words); }
-#prefs .content { overflow-y: auto; padding: 20px 26px; position: relative; }
-#closeprefs { position: absolute; top: 12px; right: 12px; }
+#prefs .content { overflow-y: auto; padding: 24px 28px; position: relative; }
+.part { width: 100%; max-width: 820px; margin: 0 auto; }
+#part-apps, #part-skills { max-width: 1160px; }
+#closeprefs { margin-bottom: 12px; }
 .part { display: none; flex-direction: column; gap: 14px; }
 .part.shown { display: flex; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
@@ -542,17 +546,10 @@ body.quick .ways button svg { display: none; }
 #jobitem .jobicon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* Less room: first the smaller things go, then the list. */
 @container main (max-width: 760px) {
-  .cards { gap: 12px; }
-  .quicklinks { gap: 12px; }
-  .quicklinks button { padding: 0 6px; gap: 7px; }
   .box { padding: 10px 16px 12px 18px; }
   #everything { width: 190px; }
 }
 @container main (max-width: 620px) {
-  .cards { grid-template-columns: minmax(0, 1fr); }
-  .tile { min-height: 0; }
-  .quicklinks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ways button { padding: 5px 7px; font-size: 13px; gap: 5px; }
   #everything { width: auto; }
   #everything span { display: none; }
 }
@@ -566,7 +563,7 @@ body.quick .ways button svg { display: none; }
   #home { padding: 12px 20px; }
 }
 @media (max-height: 700px) { .hello img { display: none; } }
-@media (max-width: 1240px) { body:not(.quick) #app { grid-template-columns: 68px 236px minmax(0, 1fr); } #doing { display: none; } }
+@media (max-width: 1240px) { body:not(.quick) #app:not(.wide) { grid-template-columns: 68px 236px minmax(0, 1fr); } #doing { display: none; } }
 @media (max-width: 820px) { body:not(.quick) #app { grid-template-columns: 64px minmax(0, 1fr); } #list { display: none; } }
 .smallnotes { max-height: 340px; overflow-y: auto; margin: 6px 0; }
 .smallnotes .switch { align-items: flex-start; }
@@ -583,8 +580,11 @@ body.quick .ways button svg { display: none; }
     <button type="button" class="icon" data-place="chats" aria-current="page" title="Chat" aria-label="Chat">
       <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h-.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 10v.1M12 10v.1M15.5 10v.1"/></svg>
     </button>
-    <button type="button" class="icon" data-place="day" title="My day" aria-label="My day">
+    <button type="button" class="icon" data-place="day" title="Planner" aria-label="Planner">
       <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.8l2 2 4-4"/></svg>
+    </button>
+    <button type="button" class="icon" data-place="flows" title="Workflows" aria-label="Workflows">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="5" rx="1.6"/><rect x="13.5" y="9.5" width="7" height="5" rx="1.6"/><rect x="3.5" y="15" width="7" height="5" rx="1.6"/><path d="M10.5 6.5H15a2 2 0 0 1 2 2v1M10.5 17.5H15a2 2 0 0 0 2-2v-1"/></svg>
     </button>
     <button type="button" class="icon" data-place="calendar" title="Calendar" aria-label="Calendar" hidden>
       <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 13.5h.1M12 13.5h.1M16 13.5h.1M8 16.8h.1M12 16.8h.1"/></svg>
@@ -632,7 +632,6 @@ body.quick .ways button svg { display: none; }
 
   <section id="list" aria-label="List">
     <div class="listhead"><h2 id="listtitle">Chat</h2><button type="button" id="opensearch" class="icon plain" title="Search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></div>
-    <label class="search" id="filter" hidden><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="search" type="search" placeholder="Filter this list" aria-label="Filter this list"></label>
 
     <div class="pane" id="pane-agents">
       <div class="folder">
@@ -647,8 +646,8 @@ body.quick .ways button svg { display: none; }
       </div>
       <p class="blurb" id="moreagents"></p>
       <div id="teamlist"></div>
-      <div class="row"><button type="button" class="small" id="newhelper">New helper</button><button type="button" class="small" id="newbranch">New branch</button></div>
-      <p class="blurb">A helper has one job and a list of what it may touch. A branch is a closed room with a manager and two workers.</p>
+      <div class="row"><button type="button" class="small" id="newhelper" title="A helper has one job and a list of what it may touch.">New helper</button><button type="button" class="small" id="newbranch" title="A branch is a closed room with a manager and two workers.">New branch</button></div>
+     
     </div>
 
     <div class="pane shown" id="pane-chats">
@@ -668,51 +667,6 @@ body.quick .ways button svg { display: none; }
       <div id="savedtop"></div>
     </div>
 
-    <div class="pane" id="pane-day">
-      <form class="row" id="taskform"><input id="newtaskwords" class="grow" placeholder="New task, by Friday" aria-label="New task"><button type="submit" class="small">Add</button></form>
-      <div id="waitbox" hidden><h3 class="cap">Waiting for you</h3><div class="list" id="waitlist"></div><h3 class="cap">Tasks</h3></div>
-      <div class="list" id="daylist"></div>
-      <h3 class="cap">My jobs</h3>
-      <form class="row" id="dutyform"><input id="dutywords" class="grow" placeholder="Fill my sales sheet every day at 10 am" aria-label="New job of yours"><button type="submit" class="small">Add</button></form>
-      <div class="list" id="dutylist"></div>
-      <p class="blurb">Your own daily work, for Mikuda to learn. Teach it first: say "watch me" and the job. At its time Mikuda tells you, and you start it. Then say if it was right. The goal is ten times right in a row.</p>
-      <h3 class="cap">Daily jobs</h3>
-      <div class="list" id="joblist"></div>
-      <h3 class="cap">Talks</h3>
-      <div class="card" id="talkbox"></div>
-      <p class="blurb">Say "every day at 10, check my sales page and tell me". A job works in Mikuda's own Chrome window or on files, never with your mouse, and leaves risky steps for you.</p>
-    </div>
-
-    <div class="pane" id="pane-past">
-      <div class="panehead"><p class="blurb grow">The last 200 tasks, kept only on this PC.</p><button type="button" id="clear" class="danger plain small">Clear</button></div>
-      <div class="list" id="pastlist"></div>
-    </div>
-
-    <div class="pane" id="pane-saved">
-      <p class="blurb">Steps that worked in an app, done again next time with no brain. Typed text is never kept.</p>
-      <div class="list" id="savedlist"></div>
-    </div>
-
-    <div class="pane" id="pane-calendar">
-      <p class="blurb">Your days: what Mikuda does by itself, your own jobs, reminders and tasks.</p>
-      <p class="blurb">Say "remind me on Friday at 5 to call Rina", or "every Monday at 9, check my sales page and tell me".</p>
-    </div>
-
-    <div class="pane" id="pane-library">
-      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="libraryfind" type="search" placeholder="Find a file" aria-label="Find a file"></label>
-      <div class="chips" id="librarychips"></div>
-      <p class="blurb">Files Mikuda made or changed in the last 200 tasks and that are still there. A click shows a file in its folder.</p>
-    </div>
-
-    <div class="pane" id="pane-usage">
-      <p class="blurb">How much you asked, and how much AI it took. Counted on this computer and sent nowhere.</p>
-    </div>
-
-    <div class="pane" id="pane-screen">
-      <div class="card">
-        <div class="switch"><span>See the screen here<br><span class="quiet small">A picture every few seconds, only while this is on. Nothing is sent anywhere.</span></span><button id="see" type="button" role="switch" aria-checked="false" aria-label="See the screen here"></button></div>
-      </div>
-    </div>
   </section>
 
   <section id="main" aria-label="Mikuda">
@@ -728,6 +682,7 @@ body.quick .ways button svg { display: none; }
     </div>
     <div id="panel">
       <div id="banner" role="status"></div>
+      <div id="flash" role="status" hidden></div>
       <div id="jobbar" hidden aria-label="The job">
         <span class="grow"><b id="jobtitle"></b><span class="quiet" id="jobline" aria-live="polite"></span></span>
         <span id="jobtimer" class="quiet small"></span>
@@ -740,18 +695,7 @@ body.quick .ways button svg { display: none; }
       <div class="view shown home" id="chatview">
         <div id="home">
           <div class="homein">
-            <div class="hello"><img id="helloface" alt=""><h2 id="hello">Hi, there 👋</h2><p>Tell me what you need, and I'll handle the rest.</p></div>
-            <div class="cards">
-              <div class="tile hero"><div class="top"><img id="cardface" alt="">Mikuda<span class="chip" id="cardbrain"></span></div><p id="cardway"></p></div>
-              <div class="tile"><div id="hometasks"></div><div class="foot"><span id="hometitle">Tasks</span><button type="button" id="viewall">View All</button></div></div>
-              <div class="tile"><div class="promptrow"><button type="button" id="prompt" title="Put it in the message box"></button><button type="button" id="nextprompt" class="more" title="Another one" aria-label="Another suggestion"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div><div class="foot"><span>Suggested request</span></div></div>
-            </div>
-            <div class="quicklinks">
-              <button type="button" id="linkchrome"><span class="letter t4"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9h17"/></svg></span>Connect Chrome</button>
-              <button type="button" id="linkdemo" title="It only shows what it would do, and changes nothing"><span class="letter t0"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4.2 4.2 0 0 0 7 0M9 9.5v.1M15 9.5v.1"/></svg></span>Demo Task</button>
-              <button type="button" id="linkskills"><span class="letter t1"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span>Browse Skills</button>
-              <button type="button" id="linkmemory"><span class="letter t3"><svg viewBox="0 0 24 24"><path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5V20l-7-4-7 4V5.5A1.5 1.5 0 0 1 6.5 4z"/></svg></span>Memory</button>
-            </div>
+            <div class="hello"><img id="helloface" alt=""><h2 id="hello">Hi, there 👋</h2><p>What can I do for you?</p></div>
           </div>
         </div>
         <div id="chat" aria-label="What happened" aria-live="polite"></div>
@@ -770,6 +714,7 @@ body.quick .ways button svg { display: none; }
               <div class="boxrow">
                 <button type="button" id="newtask" class="pillbtn full" title="New task" aria-label="New task"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
                 <span class="pick full"><select id="brain" aria-label="Brain" title="The brain that answers"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                <button type="button" id="waypick" class="pillbtn full" aria-haspopup="true" aria-expanded="false" title="Way of working"><span></span></button>
                 <span class="grow"></span>
                 <button id="talk" class="pillbtn" type="button" aria-pressed="false" title="Click, or hold, to talk" aria-label="Voice: click or hold to talk">
                   <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Voice
@@ -780,6 +725,7 @@ body.quick .ways button svg { display: none; }
               </div>
             </div>
           </div>
+          <button type="button" id="prompt" class="full" title="Put it in the message box"></button>
           <p class="fine full">Mikuda can make mistakes, so please check its work. Esc twice stops it. <button type="button" id="privacylink">Your Privacy</button></p>
           <div class="row quickonly"><button type="button" id="openmain" class="plain small">Open Mikuda</button><span class="grow"></span><span class="quiet small">Esc hides this</span></div>
         </div>
@@ -793,22 +739,51 @@ body.quick .ways button svg { display: none; }
         <div class="body" id="teambody"></div>
       </div>
 
+      <div class="view" id="dayview" aria-label="Planner">
+        <div class="body">
+          <div id="planhead"></div>
+          <div id="waitbox" class="plancard" hidden><h3>Waiting for you</h3><div class="list" id="waitlist"></div></div>
+          <div id="planbody"></div>
+          <div id="everyday" hidden>
+            <div class="plancard">
+              <h3>My jobs</h3>
+              <p class="quiet small">Your own daily work, for Mikuda to learn. Teach it first: say "watch me" and the job. At its time Mikuda tells you, and you start it.</p>
+              <form class="row" id="dutyform"><input id="dutywords" class="grow" placeholder="Fill my sales sheet every day at 10 am" aria-label="New job of yours"><button type="submit" class="small">Add</button></form>
+              <div class="list" id="dutylist"></div>
+            </div>
+            <div class="plancard">
+              <h3>Daily jobs</h3>
+              <p class="quiet small">Say "every day at 10, check my sales page and tell me". It never uses your mouse, and leaves risky steps for you.</p>
+              <div class="list" id="joblist"></div>
+            </div>
+            <div class="plancard"><h3>Talks</h3><div id="talkbox"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="view" id="flowsview" aria-label="Workflows"><div class="body" id="flowsbody"></div></div>
+      <div class="view lookview" id="pastview" aria-label="History"><div class="body">
+        <div class="pagebar"><label class="search" id="filter"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="search" type="search" placeholder="Filter this list" aria-label="Filter this list"></label><button type="button" id="clear" class="danger plain small">Clear</button></div>
+        <p class="quiet small">The last 200 tasks, kept only on this PC.</p>
+        <div class="list" id="pastlist"></div>
+      </div></div>
+      <div class="view lookview" id="savedview" aria-label="Saved steps"><div class="body">
+        <p class="quiet small">Steps that worked in an app, done again next time with no brain. Typed text is never kept.</p>
+        <div class="list" id="savedlist"></div>
+      </div></div>
       <div class="view lookview" id="calendarview" aria-label="Calendar"><div class="body" id="calendarbody"></div></div>
-      <div class="view lookview" id="libraryview" aria-label="Files made"><div class="body" id="librarybody"></div></div>
+      <div class="view lookview" id="libraryview" aria-label="Files made"><div class="pagetop"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="libraryfind" type="search" placeholder="Find a file" aria-label="Find a file"></label>
+      <div class="chips" id="librarychips"></div></div><div class="body" id="librarybody"></div></div>
       <div class="view lookview" id="usageview" aria-label="Usage"><div class="body" id="usagebody"></div></div>
 
       <div class="view" id="screenview" aria-label="The screen">
+        <div class="card seebox"><div class="switch"><span>See the screen here<br><span class="quiet small">A picture every few seconds, only while this is on. Nothing is sent anywhere.</span></span><button id="see" type="button" role="switch" aria-checked="false" aria-label="See the screen here"></button></div></div>
         <img id="shot" alt="The screen now">
-        <span class="quiet small" id="screenwhy">The screen is not shown. Turn it on in the list.</span>
+        <span class="quiet small" id="screenwhy">The screen is not shown. Turn it on above.</span>
       </div>
-    </div>
-  </section>
-</div>
 
-<div id="prefs" class="veil" role="dialog" aria-label="Settings" aria-modal="true">
-  <div class="sheet" id="prefsheet" tabindex="-1">
+<div class="view" id="prefs" aria-label="Settings">
+  <div class="prefin" id="prefsheet" tabindex="-1">
     <nav aria-label="Settings sections">
-      <h2>Settings</h2>
       <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="prefsearch" type="search" placeholder="Search settings" aria-label="Search settings"></label>
       <h3>Mikuda</h3>
       <button type="button" data-part="general" aria-current="true"><svg viewBox="0 0 24 24"><path d="M10.08 4.85L10.50 2.52L13.50 2.52L13.92 4.85L15.70 5.59L17.64 4.23L19.77 6.36L18.41 8.30L19.15 10.08L21.48 10.50L21.48 13.50L19.15 13.92L18.41 15.70L19.77 17.64L17.64 19.77L15.70 18.41L13.92 19.15L13.50 21.48L10.50 21.48L10.08 19.15L8.30 18.41L6.36 19.77L4.23 17.64L5.59 15.70L4.85 13.92L2.52 13.50L2.52 10.50L4.85 10.08L5.59 8.30L4.23 6.36L6.36 4.23L8.30 5.59Z"/><circle cx="12" cy="12" r="3.2"/></svg>General</button>
@@ -829,7 +804,7 @@ body.quick .ways button svg { display: none; }
       <button type="button" data-part="about"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg>About</button>
     </nav>
     <div class="content">
-      <button type="button" id="closeprefs" class="icon plain" aria-label="Close settings" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <button type="button" id="closeprefs" class="small" hidden>Back to the setup</button>
       <p id="depnote" role="alert"></p>
 
       <section class="part shown" id="part-general">
@@ -1067,6 +1042,10 @@ body.quick .ways button svg { display: none; }
     </div>
   </div>
 </div>
+    </div>
+  </section>
+</div>
+
 
 <div id="setup" role="dialog" aria-label="First setup" aria-modal="true">
   <div id="guidescene">
@@ -1198,48 +1177,27 @@ function icon(path, name) {
   svg.append(line);
   return svg;
 }
-const FIRST = ["what time is it", "set a timer for 5 minutes", "open Notepad"];
 const PROMPTS = [
-  "Open Notepad and write a short shopping list.",
+  "Write a short shopping list for me.",
   "Find the biggest files in my Downloads folder.",
   "Explain what is on my screen in simple words.",
   "Remind me in 20 minutes to take a break.",
-  "Show me how to turn on dark mode in Windows.",
+  "Show me how to turn on dark mode.",
   "Search the web for a good pasta recipe.",
 ];
-let prompted = 0;
-function showPrompt() { $("prompt").textContent = PROMPTS[prompted % PROMPTS.length]; }
+const promptNow = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+$("prompt").textContent = promptNow;
 $("prompt").addEventListener("click", () => write($("prompt").textContent));
-$("nextprompt").addEventListener("click", () => { prompted += 1; showPrompt(); });
-showPrompt();
-$("viewall").addEventListener("click", () => go("past"));
-for (const [id, name] of [["linkchrome", "background"], ["openchrome", "background"], ["linkskills", "skills"], ["openskills", "skills"], ["openapps", "apps"], ["linkmemory", "privacy"], ["privacylink", "privacy"]]) {
+for (const [id, name] of [["openchrome", "background"], ["openskills", "skills"], ["openapps", "apps"], ["privacylink", "privacy"]]) {
   $(id).addEventListener("click", () => openSettings(name));
 }
-$("linkdemo").addEventListener("click", async () => { if (await post("first-try")) { home(false); } });
 
-/* The last tasks on the home page, and the saved steps beside the chat. */
+/* The saved steps beside the chat. */
 const folded = new Set();
 function dayOf(at) {
   const day = new Date(at * 1000).toDateString(), yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   return day === new Date().toDateString() ? "Today" : day === yesterday.toDateString() ? "Yesterday" : "Earlier";
-}
-function showFew() {
-  const few = $("hometasks");
-  few.replaceChildren();
-  $("hometitle").textContent = tasks.length ? "Tasks" : "Try these";
-  $("viewall").hidden = !tasks.length;
-  const rows = tasks.length ? tasks.slice(0, 3).map((task, index) => [task.request, () => openTask(index)])
-    : FIRST.map((words) => [words, () => write(words)]);
-  for (const [words, then] of rows) {
-    const button = el("button");
-    button.type = "button";
-    button.title = words;
-    button.append(icon(PAPER), el("span", null, words));
-    button.addEventListener("click", then);
-    few.append(button);
-  }
 }
 function showSavedTop() {
   const box = $("savedtop");
@@ -1281,8 +1239,17 @@ function stamp(chat) {
   lastAt = now;
 }
 
+let flashing = null;
 function note(text) {
   if (!text) { return; }
+  // On a page with no chat it is said there.
+  if (!talking()) {
+    $("flash").textContent = text;
+    $("flash").hidden = false;
+    clearTimeout(flashing);
+    flashing = setTimeout(() => { $("flash").hidden = true; }, 8000);
+    return;
+  }
   home(false);
   scrolled((chat) => {
     const line = document.createElement("div");
@@ -1510,24 +1477,38 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themed);
 function view(name) {
   for (const section of document.querySelectorAll(".view")) { section.classList.toggle("shown", section.id === name); }
 }
-const TITLES = { agents: "Agents", chats: "Chat", day: "My day", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen" };
+const TITLES = { agents: "Agents", chats: "Chat", day: "Planner", flows: "Workflows", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen", prefs: "Settings" };
 const LOOKBACK = ["calendar", "library", "usage"];
+/* Only these two have a list and a chat. Every other place is a whole page. */
+const talking = () => place === "agents" || place === "chats";
+const RAILED = { apps: "openapps", skills: "openskills", background: "openchrome", how: "help" };
+let partNow = "general";
 function go(name) {
   place = name;
-  $("listtitle").textContent = TITLES[name];
-  $("filter").hidden = name !== "past" && name !== "saved";
-  for (const button of document.querySelectorAll("#rail [data-place]")) {
-    if (button.dataset.place === name) { button.setAttribute("aria-current", "page"); } else { button.removeAttribute("aria-current"); }
+  const here = name === "prefs" ? RAILED[partNow] || "opensettings" : null;
+  for (const button of document.querySelectorAll("#rail .icon")) {
+    if (button.id && button.id === here || button.dataset.place === name) { button.setAttribute("aria-current", "page"); } else { button.removeAttribute("aria-current"); }
   }
   drawRail();
-  for (const pane of document.querySelectorAll(".pane")) { pane.classList.toggle("shown", pane.id === "pane-" + name); }
-  if (LOOKBACK.includes(name)) { view(name + "view"); lookPage.load(name); }
-  else if (name === "screen") { view("screenview"); }
+  $("app").classList.toggle("wide", !talking());
+  $("headface").hidden = !talking();
+  if (talking()) {
+    $("listtitle").textContent = TITLES[name];
+    for (const pane of document.querySelectorAll(".pane")) { pane.classList.toggle("shown", pane.id === "pane-" + name); }
+    headWords();
+  } else {
+    $("headname").textContent = TITLES[name];
+    $("headlist").hidden = true;
+  }
+  if (talking()) { view("chatview"); }
+  else if (name === "prefs") { view("prefs"); }
   else if (name === "past" && shownTask >= 0) { view("taskview"); }
-  else { view("chatview"); }
+  else { view(name + "view"); }
+  if (LOOKBACK.includes(name)) { lookPage.load(name); }
   if (name === "agents") { loadAgents(); }
   if (name === "past") { loadTasks(); }
-  if (name === "day") { loadDay(); }
+  if (name === "day") { plannerPage.open(); loadDay(); }
+  if (name === "flows") { flowsPage.open(); }
   if (name === "saved") { loadSaved(); }
 }
 for (const button of document.querySelectorAll("#rail [data-place]")) {
@@ -1625,13 +1606,18 @@ function headFace() {
   const design = chatShown === "design";
   $("headface").src = base + "face/" + (design ? "designer-" : "") + (design === !!agentNow ? mood : "idle");
 }
+/* Whose chat it is, at the top. */
+function headWords() {
+  const who = whoseChat(chatShown);
+  $("headname").textContent = who ? who.name : chatShown === "design" ? team.lead : "Mikuda";
+  $("headlist").hidden = !who || !!who.group;
+}
 function showChat(which) {
+  if (!talking()) { go("chats"); }
   chatShown = which;
   $("chat").dataset.show = which;
   for (const node of $("chat").children) { node.classList.toggle("other", node.dataset.chat !== which); }
-  const who = whoseChat(which);
-  $("headname").textContent = who ? who.name : which === "design" ? team.lead : "Mikuda";
-  $("headlist").hidden = !who || !!who.group;
+  headWords();
   headFace();
   teamRows();
   agentRows();
@@ -1756,7 +1742,6 @@ function empty(list, words) {
 }
 
 function showTasks() {
-  showFew();
   const list = $("pastlist");
   list.replaceChildren();
   const days = new Map();
@@ -1819,7 +1804,7 @@ async function loadSaved() {
   if (got) { saved = got.routines; showSaved(); }
 }
 
-/* My day: the user's tasks, and the jobs that come back. */
+/* the Planner: the user's tasks, and the jobs that come back. */
 function dayItem(title, subs, buttons) {
   const item = el("div", "item");
   const row = el("div", "itemrow");
@@ -1835,7 +1820,8 @@ function dayButton(label, what, id, danger) {
   button.addEventListener("click", async () => { if (await post(what, id)) { loadDay(); } });
   return button;
 }
-let dayLoads = 0;
+let dayLoads = 0, dayWaits = 0;
+const waitsShown = () => { $("waitbox").hidden = !dayWaits || !plannerPage.first(); };
 async function loadDay() {
   const mine = ++dayLoads;
   const got = await get("day");
@@ -1843,17 +1829,10 @@ async function loadDay() {
   const sends = got.waiting.some((one) => ["send", "not-sent", "part"].includes(one.kind)) ? await appsPage.waiting(loadDay) : [];
   // Asked again meanwhile: only the newest is drawn.
   if (mine !== dayLoads) { return; }
-  const list = $("daylist");
-  list.replaceChildren();
-  for (const task of got.tasks) {
-    const item = dayItem(task.what, [task.done ? "Done today" : (task.late ? "Late: " : "") + (task.when || "No day")],
-      task.done ? [dayButton("Not done", "task-back", task.id)] : [dayButton("Done", "task-done", task.id), dayButton("Delete", "task-forget", task.id, true)]);
-    list.append(item);
-  }
-  if (!got.tasks.length) { empty(list, "Nothing on your list."); }
   const waits = $("waitlist");
   waits.replaceChildren();
-  $("waitbox").hidden = !got.waiting.length;
+  dayWaits = got.waiting.length;
+  waitsShown();
   waits.append(...sends);
   for (const one of got.waiting) {
     if (["send", "not-sent", "part"].includes(one.kind)) { continue; }
@@ -1904,7 +1883,7 @@ async function loadDay() {
   jobs.replaceChildren();
   for (const job of got.jobs) {
     const last = job.last ? "Last, " + job.last.day + ": " + job.last.how + ". " + job.last.report : "Not done yet.";
-    const on = job.place === "only a reminder" ? "Turn on" : "Turn on" + (got.brain && /^(web|the sites)/.test(job.place) ? " with " + got.brain : "");
+    const on = job.place === "only a reminder" ? "Turn on" : "Turn on" + (got.brain && /^(web|the s)/.test(job.place) ? " with " + got.brain : "");
     jobs.append(dayItem(job.what, [job.when + " · " + job.place, job.on ? "Next: " + job.next : "Off", last,
       job.waits.length ? "Waits for your click: " + job.waits.join("; ") : ""],
       [job.on ? dayButton("Turn off", "daily-off", job.id) : dayButton(on, "daily-on", job.id), dayButton("Delete", "daily-forget", job.id, true)]));
@@ -1916,12 +1895,6 @@ $("dutyform").addEventListener("submit", async (event) => {
   const words = $("dutywords").value.trim();
   if (words && await post("duty-add", words)) { $("dutywords").value = ""; loadDay(); }
 });
-$("taskform").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const words = $("newtaskwords").value.trim();
-  if (words && await post("task-add", words)) { $("newtaskwords").value = ""; loadDay(); }
-});
-
 $("checkhistory").addEventListener("click", async () => {
   const got = await get("history-check");
   if (got) { $("checksaid").textContent = got.said; }
@@ -1973,8 +1946,8 @@ function openTask(index) {
   again.addEventListener("click", () => write(task.request));
   const back = document.createElement("button");
   back.type = "button";
-  back.textContent = "Back to the chat";
-  back.addEventListener("click", () => { closeTask(); go("chats"); });
+  back.textContent = "Back";
+  back.addEventListener("click", closeTask);
   const row = document.createElement("div");
   row.className = "row";
   row.append(again, back);
@@ -1998,7 +1971,7 @@ function openTask(index) {
   body.append(title, facts, answered, answer, stepsTitle, task.steps.length ? steps : none, undoing, row);
   view("taskview");
 }
-function closeTask() { shownTask = -1; showTasks(); view("chatview"); }
+function closeTask() { shownTask = -1; showTasks(); if (talking()) { view("chatview"); } else if (place === "past") { view("pastview"); } }
 
 /* What Mikuda is doing. */
 function show(now) {
@@ -2033,7 +2006,7 @@ function show(now) {
     mood = now.mood;
     agentNow = now.agent;
     const whose = agentNow ? "designer-" : "";
-    for (const id of ["face", "chatface", "cardface", "helloface"]) { $(id).src = base + "face/" + whose + mood; }
+    for (const id of ["face", "chatface", "helloface"]) { $(id).src = base + "face/" + whose + mood; }
     headFace();
     // In the Agents list only the heads, without the flower.
     $("agentface").src = base + "face/bare-" + (agentNow ? "idle" : mood);
@@ -2077,14 +2050,14 @@ function show(now) {
       }
     }
   }
-  $("cardbrain").textContent = now.brainTitle || "Instant commands";
-  $("cardbrain").title = now.brain || "";
-  $("agenttag").textContent = $("cardbrain").textContent;
-  const way = WAYS.find(([name]) => name === now.way);
-  $("cardway").textContent = way ? way[2] : "";
+  $("agenttag").textContent = now.brainTitle || "Instant commands";
   $("brainabout").textContent = now.brainTitle ? "Now: " + now.brainTitle + "." : "No brain is chosen yet.";
   for (const [id, way] of [["doit", "do"], ["showonly", "show"], ["guide", "guide"], ["background", "background"], ["answeronly", "answer"]]) {
     $(id).setAttribute("aria-pressed", now.way === way ? "true" : "false");
+    if (now.way === way && $("waypick").dataset.way !== way) {
+      $("waypick").dataset.way = way;
+      $("waypick").firstElementChild.replaceChildren(...[...$(id).childNodes].map((node) => node.cloneNode(true)));
+    }
   }
   addOn = now.addOn;
   $("background").disabled = !addOn.here;
@@ -2259,7 +2232,13 @@ $("jobhide").addEventListener("click", () => { jobHidden = jobSeen; $("jobbar").
 $("jobitem").addEventListener("click", () => { jobHidden = ""; closeTask(); go("chats"); home(false); });
 $("resume").addEventListener("click", () => post("resume"));
 $("brain").addEventListener("change", (event) => { if (event.target.value) { post("brain", event.target.value); } event.target.blur(); });
-$("doit").addEventListener("click", () => post("way", "do"));
+function waysOpen(open) {
+  document.querySelector(".dock").classList.toggle("open", open);
+  $("waypick").setAttribute("aria-expanded", open ? "true" : "false");
+}
+$("waypick").addEventListener("click", () => waysOpen($("waypick").getAttribute("aria-expanded") !== "true"));
+document.addEventListener("click", (event) => { if (!event.composedPath().some((one) => one.id === "waypick" || one.id === "doit")) { waysOpen(false); } });
+$("doit").addEventListener("click", () => { waysOpen(false); post("way", "do"); });
 $("showonly").addEventListener("click", () => post("way", "show"));
 $("guide").addEventListener("click", () => post("way", "guide"));
 $("background").addEventListener("click", goBehind);
@@ -2319,9 +2298,11 @@ async function goBehind() {
   if (await post("way", "background") && !there && !quick) { openSettings("background"); }
 }
 
-/* Settings: a sheet over the window. */
-let before = null;
+/* Settings: a page like the others. */
+let before = "chats";
 function part(name) {
+  partNow = name;
+  if (place === "prefs") { go("prefs"); }
   for (const button of document.querySelectorAll("#prefs nav [data-part]")) {
     button.setAttribute("aria-current", button.dataset.part === name ? "true" : "false");
   }
@@ -2333,8 +2314,8 @@ function part(name) {
   if (name === "cloud") { setTimeout(cloudPage.load, 0); }
 }
 /* The bar on the left keeps what the user pinned; the rest is in its menu. */
-const RAIL = ["agents", "chats", "day", "calendar", "past", "saved", "library", "usage", "screen", "openapps", "openskills", "openchrome"];
-let pinned = ["agents", "chats", "day", "past", "openapps", "openskills"];
+const RAIL = ["agents", "chats", "day", "flows", "calendar", "past", "saved", "library", "usage", "screen", "openapps", "openskills", "openchrome"];
+let pinned = ["agents", "chats", "day", "flows", "past", "openapps", "openskills"];
 const railButton = (which) => document.querySelector('#rail [data-place=' + which + ']') || $(which);
 function drawRail() {
   for (const which of RAIL) {
@@ -2375,14 +2356,14 @@ $("railmore").addEventListener("click", () => railMenu($("railmenu").hidden));
 document.addEventListener("click", (event) => { if (!$("railmenu").hidden && !event.composedPath().some((one) => one.id === "railmenu" || one.id === "railmore")) { railMenu(false); } });
 function openSettings(name) {
   if ($("prefsearch").value) { $("prefsearch").value = ""; $("prefsearch").dispatchEvent(new Event("input")); }
-  before = document.activeElement;
+  if (place !== "prefs") { before = place; }
+  place = "prefs";
   part(name || "general");
   fillSettings();
-  $("prefs").classList.add("shown");
-  $("prefsheet").focus();
+  document.querySelector("#prefs .content").scrollTop = 0;
 }
 // Mikuda's own pages, as they are asked for in words.
-const PAGES = { history: "past", day: "day", agents: "agents" };
+const PAGES = { history: "past", day: "day", agents: "agents", flows: "flows" };
 async function openPlace(name) {
   tellWindow("open");
   // From the notch at the right edge: a chat, new work or a new helper.
@@ -2399,6 +2380,7 @@ async function openPlace(name) {
   if (name === "picker" || name === "way") {
     if ($("prefs").classList.contains("shown")) { closeSettings(); }
     go("chats");
+    if (name === "way") { waysOpen(true); }
     const target = $(name === "picker" ? "brain" : "doit");
     target.focus();
     target.classList.add("pointed");
@@ -2411,10 +2393,7 @@ async function openPlace(name) {
     openSettings(name);
   }
 }
-function closeSettings() {
-  $("prefs").classList.remove("shown");
-  if (before && before.focus) { before.focus(); }
-}
+function closeSettings() { if (place === "prefs") { go(before); } }
 for (const button of document.querySelectorAll("#prefs nav [data-part]")) {
   button.addEventListener("click", () => part(button.dataset.part));
 }
@@ -2439,7 +2418,6 @@ $("prefsearch").addEventListener("keydown", (event) => {
 $("help").addEventListener("click", () => openSettings("how"));
 $("me").addEventListener("click", () => { go("chats"); $("text").focus(); });
 $("closeprefs").addEventListener("click", closeSettings);
-$("prefs").addEventListener("click", (event) => { if (event.target === $("prefs")) { closeSettings(); } });
 
 /* The first setup, and the settings it shares with the Settings sheet. */
 let setup = null, setupSeen = false;
@@ -3414,6 +3392,8 @@ async function loadYou() {
 /*APPS-PAGE*/
 /*LOOK-PAGE*/
 /*CLOUD-PAGE*/
+/*PLANNER-PAGE*/
+/*FLOWS-PAGE*/
 /* Skills: what Mikuda knows about each app, in files on this PC. */
 function flash(button) {
   const was = button.textContent;
@@ -3836,6 +3816,8 @@ loadWords();
 /* Ctrl+K: search tasks, saved steps and commands by name, or ask. */
 const COMMANDS = [
   ["New task", () => $("newtask").click()],
+  ["Go to Planner", () => go("day")],
+  ["Go to Workflows", () => go("flows")],
   ["Go to Agents", () => go("agents")],
   ["Go to Chat", () => go("chats")],
   ["Go to History", () => go("past")],
@@ -3853,6 +3835,7 @@ const COMMANDS = [
   ["Settings: Background in Chrome", () => openSettings("background")],
   ["Settings: Privacy and memory", () => openSettings("privacy")],
   ["How it works", () => openSettings("how")],
+  ["Demo Task", async () => { go("chats"); if (await post("first-try")) { home(false); } }],
   ["Stop", () => post("stop")],
   ["Do it: let Mikuda use the computer", () => post("way", "do")],
   ["Show only: point at what it would do, change nothing", () => post("way", "show")],
@@ -3937,12 +3920,12 @@ $("palette").addEventListener("click", (event) => { if (event.target === $("pale
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k" && !quick) {
     event.preventDefault();
-    if ($("palette").classList.contains("shown")) { closePalette(); } else { closeSettings(); openPalette(); }
+    if ($("palette").classList.contains("shown")) { closePalette(); } else { openPalette(); }
   }
   if ((event.ctrlKey || event.metaKey) && event.key === "," && !quick) { event.preventDefault(); openSettings("general"); }
   if (event.key === "Escape") {
     if ($("palette").classList.contains("shown")) { closePalette(); }
-    else if ($("prefs").classList.contains("shown")) { closeSettings(); }
+    else if (document.querySelector(".dock.open")) { waysOpen(false); }
     else if ($("setup").classList.contains("shown")) { setupGuide.close(); }
     else if (shownTask >= 0) { closeTask(); }
     else if (quick) { tellWindow("hide quick"); }

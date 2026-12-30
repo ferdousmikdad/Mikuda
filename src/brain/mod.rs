@@ -15,6 +15,7 @@ pub mod live;
 pub mod local_files;
 pub mod local_model;
 pub mod messages;
+pub mod plans;
 pub mod quick;
 pub mod research;
 pub mod second;
@@ -26,6 +27,8 @@ pub mod times;
 pub mod work;
 mod writing;
 
+#[cfg(test)]
+mod plan_tests;
 #[cfg(test)]
 mod tests;
 
@@ -792,6 +795,11 @@ struct Kept {
     role: Option<Arc<team::Role>>,
     /// What a helper hands on to others, by name.
     gives: Vec<(String, String)>,
+    /// What earlier steps of a workflow brought, for the brain.
+    given: Option<String>,
+    /// What an app brought for a step of a workflow: how it went, and all of
+    /// it.
+    brought: Option<(&'static str, String)>,
     /// AI answers and tokens of this conversation.
     spent: (u32, times::Used),
     /// A helper or branch that is being made, since when, and how often
@@ -1118,6 +1126,8 @@ impl Worker {
             ended: None,
             role: None,
             gives: Vec::new(),
+            given: None,
+            brought: None,
             spent: Default::default(),
             draft: None,
             pasts: Default::default(),
@@ -1264,6 +1274,9 @@ impl Worker {
         if !kept.repeat_once && self.share_asked(kept, request) {
             return true;
         }
+        if !kept.repeat_once && self.flow_asked(request) {
+            return true;
+        }
         if !kept.repeat_once
             && !(self.names_an_app(request) && crate::life::daily::understand(request).is_none())
             && (self.daily_asked(request)
@@ -1321,6 +1334,14 @@ impl Worker {
         }
         if let Some(id) = request.strip_prefix(daily::DAILY_MARK) {
             self.run_daily(id);
+            return;
+        }
+        if let Some(id) = request.strip_prefix(plans::TASK_MARK) {
+            self.run_task(kept, id);
+            return;
+        }
+        if let Some(id) = request.strip_prefix(crate::life::flows::FLOW_MARK) {
+            self.flow_now(id);
             return;
         }
         if let Some(id) = request.strip_prefix(crate::cloud::host::MARK) {
@@ -1640,6 +1661,15 @@ impl Worker {
             asked += "\n\n";
             asked += &role.words;
         }
+        if let Some(given) = &kept.given {
+            asked += "\n\n";
+            asked += given;
+        }
+        let plans = self.plan_words(kept, request);
+        if let Some(plan) = &plans {
+            asked += "\n\n";
+            asked += plan;
+        }
         if kept.role.is_none()
             && let Some(facts) = self.memory.in_words()
         {
@@ -1827,6 +1857,10 @@ impl Worker {
         if kept.role.is_some() {
             let known = |name: &str| self.life.team.named(name).is_some();
             (ending.answer, kept.gives) = crate::life::team::gives(&ending.answer, known);
+        }
+        if plans.is_some() && ending.finished {
+            let by = kept.role.as_ref().map_or("Mikuda", |role| &role.name);
+            ending.answer = self.planned(&ending.answer, by);
         }
         // The first round of a harder repeat: its steps are repeated next.
         if kept.repeat_once && ending.finished && acts {

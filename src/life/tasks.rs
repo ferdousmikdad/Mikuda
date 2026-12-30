@@ -17,8 +17,51 @@ pub const OPEN_AT_MOST: usize = 300;
 const LONG_AT_MOST: usize = 200;
 /// Done ones are kept this many days, for the evening.
 const DONE_KEPT: i64 = 14;
+/// Those of a project stay longer, so its progress is right.
+const DONE_IN_PROJECT: i64 = 120;
+const ALL_AT_MOST: usize = 1200;
+/// Longest note, and longest answer of a helper, in characters.
+pub const NOTE_AT_MOST: usize = 4000;
 
-#[derive(Clone, Debug, PartialEq)]
+/// How far an open task is, as the board shows it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stage {
+    #[default]
+    Todo,
+    Doing,
+    /// A helper did it. The user looks and says if it is done.
+    Check,
+}
+
+impl Stage {
+    const ALL: [(&'static str, Self); 3] = [
+        ("todo", Self::Todo),
+        ("doing", Self::Doing),
+        ("check", Self::Check),
+    ];
+
+    pub fn word(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|one| one.1 == self)
+            .map_or("todo", |one| one.0)
+    }
+
+    pub fn read(word: &str) -> Option<Self> {
+        Self::ALL.iter().find(|one| one.0 == word).map(|one| one.1)
+    }
+}
+
+/// "high" and "low"; what lies between has no word.
+pub fn a_level(word: &str) -> &'static str {
+    match word.trim().to_lowercase().as_str() {
+        "high" | "urgent" => "high",
+        "low" => "low",
+        _ => "",
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Task {
     pub id: String,
     pub what: String,
@@ -27,10 +70,27 @@ pub struct Task {
     pub at: Option<u32>,
     /// The day it was done.
     pub done: Option<i64>,
+    pub stage: Stage,
+    /// Who does it: nobody else than the user when empty, "mikuda", or the id
+    /// of a helper or a branch.
+    pub who: String,
+    /// The id of its project, or empty.
+    pub project: String,
+    /// "high", "low" or empty.
+    pub level: &'static str,
+    pub note: String,
+    /// What the helper brought, or why it did not work.
+    pub result: String,
+    pub failed: bool,
+    /// The name of the helper that wrote this task. Empty: the user did.
+    pub by: String,
+    /// The day it was written down.
+    pub made: Option<i64>,
 }
 
 impl Task {
     fn from_json(value: &Value) -> Option<Self> {
+        let text = |name: &str| value[name].as_str().unwrap_or_default().to_owned();
         Some(Self {
             id: value["id"].as_str()?.into(),
             what: value["what"].as_str().map(memory::clean)?,
@@ -40,11 +100,33 @@ impl Task {
                 .and_then(|at| u32::try_from(at).ok())
                 .filter(|at| *at < 1440),
             done: value["done"].as_i64(),
+            stage: Stage::read(&text("stage")).unwrap_or_default(),
+            who: text("who"),
+            project: text("project"),
+            level: a_level(&text("level")),
+            note: text("note"),
+            result: text("result"),
+            failed: value["failed"] == true,
+            by: text("by"),
+            made: value["made"].as_i64(),
         })
         .filter(|task| !task.what.is_empty())
     }
 
     pub fn to_json(&self) -> Value {
+        let mut whole = self.short();
+        let more = json!({"stage": self.stage.word(), "who": self.who, "project": self.project,
+            "level": self.level, "note": self.note, "result": self.result, "failed": self.failed,
+            "by": self.by, "made": self.made});
+        if let (Some(whole), Value::Object(more)) = (whole.as_object_mut(), more) {
+            whole.extend(more);
+        }
+        whole
+    }
+
+    /// What the user's phone gets: not the notes, and not what a helper
+    /// brought.
+    pub fn short(&self) -> Value {
         // The date in words is for a person who opens the file.
         let written = self.day.map(|day| {
             let (year, month, date) = when::date(day);
@@ -96,6 +178,11 @@ pub enum Ask {
     Done(String),
     Drop(String),
     Do(String),
+    /// "Assign the banner to Nova".
+    Give {
+        which: String,
+        who: String,
+    },
 }
 
 /// What was asked about tasks, as the whole request.
@@ -290,6 +377,16 @@ fn english(words: &Words, today: i64) -> Option<Ask> {
             "my",
             "tasks" | "list" | "plan",
         ] if !which.is_empty() => Some(Ask::Drop(which.join(" "))),
+        ["assign" | "give", rest @ ..]
+            if plain[0] == "assign" || matches!(rest, ["task", ..] | ["the", "task", ..]) =>
+        {
+            let cut = rest.iter().rposition(|word| *word == "to")?;
+            let who = rest[cut + 1..].join(" ");
+            (cut > 0 && !who.is_empty()).then(|| Ask::Give {
+                which: rest[..cut].join(" "),
+                who,
+            })
+        }
         ["do", "the", "task", which @ ..] | ["do", "task", which @ ..] if !which.is_empty() => {
             Some(Ask::Do(which.join(" ")))
         }
@@ -371,7 +468,7 @@ pub struct Tasks {
 pub enum Said {
     Words(String),
     /// Do this task: a normal request, with every rule.
-    Do(String),
+    Do(Box<Task>),
 }
 
 impl Tasks {
@@ -430,7 +527,11 @@ impl Tasks {
         let mut list = self.lock();
         let full = list.all.len() >= OPEN_AT_MOST * 2;
         match list.all.iter_mut().find(|one| one.id == id) {
-            Some(one) => *one = task,
+            // The phone knows only these.
+            Some(one) => {
+                one.what = task.what;
+                (one.day, one.at, one.done) = (task.day, task.at, task.done);
+            }
             None if full => return Err(BROKEN.into()),
             None => list.all.push(task),
         }
@@ -458,8 +559,19 @@ impl Tasks {
             return Err("That is too long for one task.".into());
         }
         let mut list = self.lock();
-        list.all
-            .retain(|task| task.done.is_none_or(|day| now.day - day <= DONE_KEPT));
+        list.all.retain(|task| {
+            let kept = if task.project.is_empty() {
+                DONE_KEPT
+            } else {
+                DONE_IN_PROJECT
+            };
+            task.done.is_none_or(|day| now.day - day <= kept)
+        });
+        if list.all.len() >= ALL_AT_MOST
+            && let Some(old) = list.all.iter().position(|task| task.done.is_some())
+        {
+            list.all.remove(old);
+        }
         if list.all.iter().filter(|task| task.done.is_none()).count() >= OPEN_AT_MOST {
             return Err("Your list is full. Finish or delete some tasks first.".into());
         }
@@ -470,7 +582,8 @@ impl Tasks {
             what,
             day,
             at,
-            done: None,
+            made: Some(now.day),
+            ..Task::default()
         };
         list.last = Some(task.id.clone());
         list.all.push(task.clone());
@@ -487,9 +600,13 @@ impl Tasks {
         }
     }
 
+    pub fn find(&self, id: &str) -> Option<Task> {
+        self.lock().all.iter().find(|task| task.id == id).cloned()
+    }
+
     /// The open task these words mean. `None` when no task has them, and an
     /// error when more than one does.
-    fn meant(&self, which: &str) -> Option<Result<Task, String>> {
+    pub fn meant(&self, which: &str) -> Option<Result<Task, String>> {
         let list = self.lock();
         let open: Vec<&Task> = list.all.iter().filter(|t| t.done.is_none()).collect();
         let small = ["the", "a", "an", "my", "task", "that", "this", "it"];
@@ -581,7 +698,9 @@ impl Tasks {
                     own(&task.what)
                 )))
             })),
-            Ask::Do(which) => Some(self.meant(&which)?.map(|task| Said::Do(task.what))),
+            Ask::Do(which) => Some(self.meant(&which)?.map(|task| Said::Do(Box::new(task)))),
+            // Who that is, the worker knows.
+            Ask::Give { .. } => None,
         }
     }
 
@@ -666,7 +785,7 @@ mod tests {
     fn ask(tasks: &Tasks, request: &str) -> Option<String> {
         match tasks.handle(understand(request, NOW.day)?, NOW, &Others::default())? {
             Ok(Said::Words(said)) => Some(crate::tongue::finish(&said, false)),
-            Ok(Said::Do(what)) => Some(format!("do: {what}")),
+            Ok(Said::Do(task)) => Some(format!("do: {}", task.what)),
             Err(why) => Some(crate::tongue::finish(&why, false)),
         }
     }

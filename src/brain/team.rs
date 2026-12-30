@@ -28,8 +28,8 @@ const TOGETHER: usize = 3;
 const WAITS: Duration = Duration::from_secs(300);
 /// How much of a chat with a helper goes along with a new request.
 const PAST: usize = 6;
-const WAY: &str = "Helpers only work while you let me act. Choose \"Do it\" first.";
-const STOPPED: &str = "It was stopped.";
+pub(super) const WAY: &str = "Helpers only work while you let me act. Choose \"Do it\" first.";
+pub(super) const STOPPED: &str = "It was stopped.";
 /// For a manager, before the work.
 const GIVE_ASK: &str = "If this needs no work of a worker, answer it in short, plain words. If it \
     does, answer only with one line for each piece of work, at most 3, such as \"@Name: what to \
@@ -56,31 +56,42 @@ pub struct Role {
 
 /// One piece of work for one helper.
 #[derive(Clone)]
-struct Errand {
-    who: Helper,
-    task: String,
+pub(super) struct Errand {
+    pub(super) who: Helper,
+    pub(super) task: String,
+    /// What earlier steps of a workflow brought.
+    pub(super) given: Option<String>,
 }
 
 /// What came of it.
-struct Came {
+pub(super) struct Came {
     who: Helper,
     /// "finished", "stopped" or "error".
-    how: &'static str,
-    said: String,
-    waits: Vec<String>,
-    replies: u32,
-    used: Used,
+    pub(super) how: &'static str,
+    pub(super) said: String,
+    pub(super) waits: Vec<String>,
+    pub(super) replies: u32,
+    pub(super) used: Used,
 }
 
 /// The bar, for one of several side by side: only its steps show there, with
 /// its name. It asks nothing and says nothing aloud.
-struct Beside {
+pub(super) struct Beside {
     to: Arc<dyn Display>,
     name: String,
     /// Its place in the bar at the right edge.
     life: Arc<crate::life::Life>,
     number: std::sync::atomic::AtomicU64,
     problems: Mutex<Vec<String>>,
+}
+
+impl Beside {
+    /// The last thing that went wrong.
+    pub(super) fn problem_said(&self) -> String {
+        let problems = self.problems.lock().unwrap_or_else(|e| e.into_inner());
+        let last = problems.last().cloned();
+        last.unwrap_or_else(|| "It ended with a problem.".into())
+    }
 }
 
 impl Display for Beside {
@@ -152,6 +163,7 @@ impl Worker {
                 Named::Helper(helper) => errands.push(Errand {
                     who: helper.clone(),
                     task: task.clone(),
+                    given: None,
                 }),
                 Named::Group(group) => {
                     errands.extend(
@@ -161,6 +173,7 @@ impl Worker {
                             .map(|who| Errand {
                                 who,
                                 task: task.clone(),
+                                given: None,
                             }),
                     );
                 }
@@ -186,6 +199,13 @@ impl Worker {
                 .remember(who, &fact)
                 .map(|()| "Okay, I keep that.".to_string());
             self.answer_in(&chat_of(who).0, "team", request, said);
+            return true;
+        }
+        // "Nova, add a task to call Rina": only written down.
+        if let [(who, task)] = to.as_slice()
+            && let Some(said) = self.told_to_plan(task)
+        {
+            self.answer_in(&chat_of(who).0, "tasks", request, said);
             return true;
         }
         for (who, task) in &to {
@@ -335,7 +355,7 @@ impl Worker {
     }
 
     /// Why no helper may work now, if so.
-    fn not_now(&self, web: bool) -> Option<String> {
+    pub(super) fn not_now(&self, web: bool) -> Option<String> {
         let way = self.showing.way(&self.answer_only);
         if !matches!(way, "do" | "background") {
             return Some(WAY.into());
@@ -427,7 +447,11 @@ impl Worker {
                 }
                 given += 1;
                 self.handed(who, &to, &task);
-                queue.push_back(Errand { who: to, task });
+                queue.push_back(Errand {
+                    who: to,
+                    task,
+                    given: None,
+                });
             }
         }
     }
@@ -479,14 +503,14 @@ impl Worker {
     }
 
     /// Why the branch of this helper may not ask the AI again this week.
-    fn over_limit(&self, who: &Helper) -> Option<String> {
+    pub(super) fn over_limit(&self, who: &Helper) -> Option<String> {
         (!who.branch.is_empty() && !self.life.team.may_ask(&who.branch, self.today())).then(|| {
             let branch = self.life.team.branch(&who.branch);
             limit_said(branch.as_ref())
         })
     }
 
-    fn count(&self, who: &Helper, (replies, used): (u32, Used)) {
+    pub(super) fn count(&self, who: &Helper, (replies, used): (u32, Used)) {
         if !who.branch.is_empty() && replies > 0 {
             let tokens = used.read.saturating_add(used.written);
             self.life
@@ -542,7 +566,7 @@ impl Worker {
 
     /// One piece of work that all of them are a part of. It never uses the
     /// mouse, and asks nobody.
-    fn whole(&self, title: &str) -> Result<Ticket, String> {
+    pub(super) fn whole(&self, title: &str) -> Result<Ticket, String> {
         let ticket = self.guard.begin_talking()?;
         let over = |_| STOPPED.to_string();
         self.guard.only_behind(ticket).map_err(over)?;
@@ -551,7 +575,12 @@ impl Worker {
         Ok(ticket)
     }
 
-    fn together(&self, ticket: Ticket, errands: &[Errand], llama: &mut Option<Llama>) -> Vec<Came> {
+    pub(super) fn together(
+        &self,
+        ticket: Ticket,
+        errands: &[Errand],
+        llama: &mut Option<Llama>,
+    ) -> Vec<Came> {
         // One local model does one thing at a time.
         let local = matches!(Choice::saved(&*self.system), Some(Choice::Local(_)));
         let web = errands
@@ -587,12 +616,17 @@ impl Worker {
         all
     }
 
-    /// One of them, with a guard, a window and a brain of its own.
-    fn part(&self, ticket: Ticket, lane: u8, errand: &Errand, llama: &mut Option<Llama>) -> Came {
-        let who = errand.who.clone();
+    /// A worker for one of several, with a guard and a window of its own. Its
+    /// words go nowhere by themselves.
+    pub(super) fn beside(
+        &self,
+        ticket: Ticket,
+        lane: u8,
+        name: &str,
+    ) -> (Arc<Beside>, Arc<Guard>, Self) {
         let display = Arc::new(Beside {
             to: self.service.display().clone(),
-            name: who.name.clone(),
+            name: name.into(),
             life: self.life.clone(),
             number: Default::default(),
             problems: Mutex::default(),
@@ -603,13 +637,6 @@ impl Worker {
             lane,
             display.clone(),
         ));
-        // Stopped from the bar at the right edge, only this one ends.
-        let stop = guard.clone();
-        let works = self
-            .life
-            .crew
-            .begins(&who.id, &who.name, move || stop.stop());
-        display.number.store(works.number(), Ordering::Relaxed);
         let worker = Worker {
             guard: guard.clone(),
             service: self.service.beside(guard.clone(), display.clone(), lane),
@@ -630,6 +657,20 @@ impl Worker {
             watching: Default::default(),
             small: Default::default(),
         };
+        (display, guard, worker)
+    }
+
+    /// One of them, with a guard, a window and a brain of its own.
+    fn part(&self, ticket: Ticket, lane: u8, errand: &Errand, llama: &mut Option<Llama>) -> Came {
+        let who = errand.who.clone();
+        let (display, guard, worker) = self.beside(ticket, lane, &who.name);
+        // Stopped from the bar at the right edge, only this one ends.
+        let stop = guard.clone();
+        let works = self
+            .life
+            .crew
+            .begins(&who.id, &who.name, move || stop.stop());
+        display.number.store(works.number(), Ordering::Relaxed);
         let mut own = worker.fresh();
         let role = self.role(&who);
         let files = !role.web && !role.reach.folders().is_empty();
@@ -645,20 +686,14 @@ impl Worker {
         }
         own.alone = role.web;
         own.role = Some(role);
+        own.given = errand.given.clone();
         own.llama = llama.take();
         worker.one_here(&mut own, &errand.task);
         *llama = own.llama.take();
-        let problem = display
-            .problems
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .last()
-            .cloned();
         let (how, said) = if self.guard.is_over(ticket) || guard.stops() > 0 {
             ("stopped", STOPPED.to_string())
         } else if own.unfinished.is_some() || own.ended.is_none() {
-            let why = problem.unwrap_or_else(|| "It ended with a problem.".into());
-            ("error", why)
+            ("error", display.problem_said())
         } else {
             let last = own.past.last().map(|past| past.answer.clone());
             ("finished", last.unwrap_or_default())
@@ -744,6 +779,7 @@ impl Worker {
         team.left(&Named::Branch(branch.clone()), &waits);
         match result {
             Ok(said) => {
+                let said = self.planned(&said, &branch.name);
                 self.service.display().say(&said);
                 self.guard.finish(ticket);
                 past.push(Past {
@@ -761,7 +797,7 @@ impl Worker {
         }
     }
 
-    fn managed(
+    pub(super) fn managed(
         &self,
         own: &mut Kept,
         ticket: Ticket,
@@ -776,7 +812,17 @@ impl Worker {
             workers.iter().any(|one| one.name.to_lowercase() == name)
         };
         let about = team.manager(branch);
-        let asked = super::quoted_long(task);
+        let mut asked = super::quoted_long(task);
+        // Its own tasks, when the person speaks of the plan.
+        if crate::life::planner::speaks_of_plan(task)
+            && let Some(now) = Moment::now(&*self.system)
+        {
+            let life = &self.life;
+            asked += "\n\n";
+            asked += &life
+                .planner
+                .in_words((&life.tasks, &life.team), Some(&branch.id), now);
+        }
         self.service
             .display()
             .step(&format!("{} is thinking", branch.name));
@@ -804,6 +850,7 @@ impl Worker {
                     Some(Errand {
                         who: who.clone(),
                         task,
+                        given: None,
                     })
                 })
                 .collect();
@@ -878,13 +925,17 @@ impl Worker {
 
     /// The clock starts a job of a helper or a branch. How it went, the
     /// report, and what waits.
-    pub(super) fn team_alone(&self, id: &str, task: &str) -> (&'static str, String, Vec<String>) {
+    pub(super) fn team_alone(
+        &self,
+        id: &str,
+        task: &str,
+        from: &str,
+    ) -> (&'static str, String, Vec<String>) {
         let team = &self.life.team;
         if let Some(branch) = team.branch(id) {
             let before = branch.waits.len();
             self.story.turn(Some(&branch.chat()));
-            self.story
-                .add(Who::Note, &format!("Job by the clock: {task}"), None);
+            self.story.add(Who::Note, &format!("{from}: {task}"), None);
             let (how, said, _) = self.branch_work(&branch, task, Vec::new(), &mut None);
             self.story
                 .say_in(&branch.chat(), Some(&branch.name), Who::Mikuda, &said);
@@ -908,6 +959,7 @@ impl Worker {
         let errand = Errand {
             who: who.clone(),
             task: task.into(),
+            given: None,
         };
         let came = self.together(ticket, &[errand], &mut None);
         self.guard.leave(ticket);
@@ -936,7 +988,7 @@ impl Came {
     }
 }
 
-fn limit_said(branch: Option<&Branch>) -> String {
+pub(super) fn limit_said(branch: Option<&Branch>) -> String {
     branch.map_or_else(
         || "Its branch is gone.".to_string(),
         |one| {

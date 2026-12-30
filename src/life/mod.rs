@@ -5,8 +5,10 @@
 pub mod crew;
 pub mod daily;
 pub mod duties;
+pub mod flows;
 pub mod manner;
 pub mod people;
+pub mod planner;
 pub mod projects;
 pub mod talk;
 pub mod tasks;
@@ -50,6 +52,9 @@ pub struct Life {
     pub people: people::People,
     /// Bigger jobs that were shared out.
     pub projects: projects::Projects,
+    /// The projects of the user's own plan.
+    pub planner: planner::Planner,
+    pub flows: flows::Flows,
 }
 
 impl Life {
@@ -70,6 +75,8 @@ impl Life {
             cloud,
             people: people::People::new(system),
             projects: projects::Projects::new(system),
+            planner: planner::Planner::new(system),
+            flows: flows::Flows::new(system),
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
             duties: duties::Duties::new(system),
@@ -87,9 +94,11 @@ impl Life {
         let job = self.daily.find(id).ok_or("That job is gone.")?;
         let brain = match &job.place {
             daily::Place::Remind => String::new(),
-            daily::Place::Web | daily::Place::Team(_) => crate::brain::Choice::saved(system)
-                .ok_or("Choose an AI first.")?
-                .written(),
+            daily::Place::Web | daily::Place::Team(_) | daily::Place::Flow(_) => {
+                crate::brain::Choice::saved(system)
+                    .ok_or("Choose an AI first.")?
+                    .written()
+            }
             daily::Place::Folder(_) => crate::job::doer(system)?.written().into(),
         };
         self.daily.change(id, |job| job.brain = brain)?;
@@ -255,8 +264,8 @@ impl Life {
         let waiting = self.waiting(now, jobs).len();
         let waits = match waiting {
             0 => String::new(),
-            1 => " One thing waits for you, see My day.".into(),
-            n => format!(" {n} things wait for you, see My day."),
+            1 => " One thing waits for you, see the Planner.".into(),
+            n => format!(" {n} things wait for you, see the Planner."),
         };
         match talk {
             talk::Talk::Morning => {

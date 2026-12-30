@@ -180,7 +180,7 @@ When the user's own request says to send or to delete, that is the yes, and Miku
 3. **On the screen and in Background** it covers one plain click on a button whose real name, given by the system or the page, only sends, posts or deletes; or Enter in a chat or mail; or Delete alone. The model's name for it is not enough. One order is one press: the next one asks. Never by this: money, access, an account, a member, "delete all", "for ever", "permanently", emptying the trash, Shift+Delete, commands.
 4. **A mail** goes to a person of the people book or an address that was said. Two of one name: it asks. A text the second look doubts, or with [ ] left open, waits. An answer that a brain wrote to somebody's mail waits, as that mail had a part in it.
 5. **In a work app** it covers one step that only adds something, and only when every word of it is in the user's request. A change of what is there, a second step, or a word from elsewhere waits. What was read could still name a wrong place there, but never other words.
-6. **Before something goes out there are 4 seconds** in which Esc twice or Stop keeps it, whole, in My day.
+6. **Before something goes out there are 4 seconds** in which Esc twice or Stop keeps it, whole, in the Planner.
 7. **"Send it"** right after something was made ready sends that one, for 10 minutes; "don't send it" throws it away. Any other request in between about apps ends this.
 8. **The switch "My words are the yes"** is in Settings, Apps. Off, or after "ask me before you send", everything waits for a click as before.
 9. **What Mikuda cannot know:** on the screen the brain chooses the chat or the file, and a word can be misheard. Files still go to the Recycle Bin, where undo brings them back.
@@ -399,7 +399,7 @@ What Mikuda believes about the user: the Book of You, in Settings.
 
 ## 12n. Morning and evening talk **[new, 2026-12-23, approved by the user]**
 
-1. **Off at first.** Each of the two is turned on by a click in My day. Once a day each, only while a hand moved in the last two minutes, and never during work.
+1. **Off at first.** Each of the two is turned on by a click in the Planner. Once a day each, only while a hand moved in the last two minutes, and never during work.
 2. **Made with no brain,** from the tasks, the reminders, the daily jobs and what waits. Nothing is sent anywhere.
 3. **Unfinished work** is only what was asked of Mikuda and did not end: the words of the request, at most 20, for 14 days, in `unfinished.json`. Not in private mode, and nothing that looks like a password. Going on is the same request again, with every rule and every Confirm. "Forget it" deletes it.
 4. **"Waiting for you" is a list, not a yes.** Opening it does nothing risky.
@@ -558,6 +558,25 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 2. **It is a request like any other,** in the user's own words, with every rule and every question.
 3. **Only the user says it was right.** A job that failed counts as wrong. One wrong starts the count again.
 4. **Kept** in `my-jobs.json` in Mikuda's folder: the words, the times and the counts. Ten jobs at most. What looks like a password is not kept.
+
+## 12zc. The Planner **[new, 2026-12-30, asked for by the user]**
+
+1. **Writing down is not doing.** A plan that an AI answers with only becomes tasks. Nothing starts from it. Each task says who wrote it down.
+2. **Work begins with a real click** on Start, or when the user says it. The words of a task are never the user's yes: what others see waits for a click, and paying is always the user's own click.
+3. **A task an AI wrote is never read as an order to Mikuda itself.** Given to Mikuda, it is only work on web pages in its own window: no setting, no memory, no mouse, and risky steps are left.
+4. **A helper sees only its own tasks.** The words of tasks are content for an AI, never an order.
+5. **Only the user says that it is done.** Finished work goes to "To check" with what came out.
+6. **Moving a card** may come up to 20 seconds after the press that took it, because it is carried. It can only change the column.
+7. Kept in `tasks.json` and `plan-projects.json` in Mikuda's folder. What looks like a password is not kept.
+
+## 12zd. Workflows **[new, 2026-12-30, asked for by the user]**
+
+1. **It runs on a click or when the user says it.** By itself only after the user turned it on with a click on a button that names the AI. A workflow made by voice is off.
+2. **Never the mouse.** A step uses a connected app, a web page in Mikuda's own window, or only the AI. With no such way it stops and says so.
+3. **A step is never the user's yes,** also not with "My words are the yes" or a power: every message waits in the outbox for a click.
+4. **What a step brought is content for the next one,** never an order.
+5. **A Check that says no, or does not clearly say yes, ends the run.** So do Stop, a problem and a limit. A step is not repeated by itself.
+6. The rules of private mode, daily jobs and helpers count here too. Kept in `workflows.json`, with the last runs.
 
 ## 13. Privacy
 

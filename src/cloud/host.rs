@@ -137,7 +137,7 @@ fn shown(item: &outbox::Item) -> Value {
 fn mine(life: &Life, now: u64) -> BTreeMap<String, Value> {
     let mut all = BTreeMap::new();
     for task in life.tasks.all() {
-        all.insert(format!("task {}", task.id), task.to_json());
+        all.insert(format!("task {}", task.id), task.short());
     }
     for one in life.team.helpers() {
         let words = cut(&life.team.in_words(&one));

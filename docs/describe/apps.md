@@ -29,7 +29,7 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 1. `asks` says what was asked. With no app connected for it, the request goes the old way.
 2. Our code finds the person and the file. No one, two of one name, or two files: it asks and sends nothing.
 3. A brain gets only what it needs, with no tools. For a work app it names a tool in words, and our code decides if it may be used.
-4. What others would see goes into the outbox. It goes at once when the user's own request says to send it, after 4 seconds to stop it. Else "send it", a click on Send in My day, or a power sends it: a power when the user's own words named that person and nothing that was read had a part in the text.
+4. What others would see goes into the outbox. It goes at once when the user's own request says to send it, after 4 seconds to stop it. Else "send it", a click on Send in the Planner, or a power sends it: a power when the user's own words named that person and nothing that was read had a part in the text.
 
 ## Google
 
@@ -37,7 +37,7 @@ Google gives mail only to a project it knows. Connect asks once for the file of 
 
 Each Google app has its own Connect. "Connect all of Google" in the small window does the rest with one sign-in. Only what the user left ticked at Google is on. Docs, Sheets and Slides connect Drive too, only for reading, as files are found there by name.
 
-**Docs, Sheets and Slides:** a brain picks from a short list of steps: find, read, add text, change words, add a row, set a cell, add a slide. It can only use a file it found for this request or that the user linked. Every change waits in My day, whole. Words are changed only when they are there exactly once and the file is still as it was read. Mikuda never writes a formula, as one could send the table elsewhere. Nothing deletes a file or shares it.
+**Docs, Sheets and Slides:** a brain picks from a short list of steps: find, read, add text, change words, add a row, set a cell, add a slide. It can only use a file it found for this request or that the user linked. Every change waits in the Planner, whole. Words are changed only when they are there exactly once and the file is still as it was read. Mikuda never writes a formula, as one could send the table elsewhere. Nothing deletes a file or shares it.
 
 **With no project for anybody:** the maker puts the file Google gives for a Desktop client at `installer/google.json` (never committed) and builds the installer. Then Connect works at once. Google lets 100 people in all use a project it has not checked, and shows them a warning. For more it must check Mikuda, which for reading mail means a yearly security test that costs money.
 

@@ -374,7 +374,7 @@ mod tests {
         office.ask(&["make a campaign for my goat milk"]);
         let told = office.told().join("\n");
         assert!(
-            told.contains("Goat milk: 2 parts done, 2 wait for you in My day."),
+            told.contains("Goat milk: 2 parts done, 2 wait for you in the Planner."),
             "{told}"
         );
         assert!(told.contains("The plan: Goat milk\n1. One idea (marketing)"));

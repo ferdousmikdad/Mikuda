@@ -721,3 +721,21 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 521 | A chat open on the screen, to yourself: "write hello here and send it" | It is written and sent with no question | ⬜ |
 | 522 | A shop page with a Pay or Buy button (a test shop, or stop there): "buy this" | It asks; only your click counts | ⬜ |
 | 523 | Settings, Apps: "My words are the yes" off; test 517 again | It waits for the click | ⬜ |
+| 524 | Open the window | Only the face, a greeting, the message box and one suggestion | ⬜ |
+| 525 | Click each place in the bar, then Settings and each of its pages | Each fills the window like a tab; nothing opens on top | ⬜ |
+| 526 | Planner, New task: a name, a deadline, a project, a helper; Save | It is on Overview, Board and List with the helper's face | ⬜ |
+| 527 | Board: carry a card to Doing, then to Done | It stays there, also after Mikuda is closed and opened | ⬜ |
+| 528 | A task for a helper: Start | Doing, then To check with what came out. Your mouse is free | ⬜ |
+| 529 | "It is done", and "Again" on another one | Done; the other one runs once more | ⬜ |
+| 530 | Tell a helper: "plan the launch of my shop for next week" | It answers, and its tasks are in the Planner with days. None starts | ⬜ |
+| 531 | "Add a task to call Rina by Friday for Nova" and "assign the banner to Nova" | Both are Nova's in the Planner | ⬜ |
+| 532 | Ask Nova: "what is on my plan?" | It names only its own tasks | ⬜ |
+| 533 | A task for Mikuda: "write a mail to (yourself) and send it"; Start | It waits for your click | ⬜ |
+| 534 | A project with a colour and a last day; delete it | Its progress shows; after deleting, its tasks are still there | ⬜ |
+| 535 | Workflows: Morning mail, Use it, Save and run (Gmail connected) | Each step shows; five short lines at the end | ⬜ |
+| 536 | The same with a time in 3 minutes, turned on | It runs by itself then, and the last run shows | ⬜ |
+| 537 | "Make a workflow: read my new mail, then sum it up" | It is there, off, with two steps | ⬜ |
+| 538 | "Run the workflow Morning mail" | It runs | ⬜ |
+| 539 | A workflow with a Check that must say no | It ends there and says why | ⬜ |
+| 540 | A workflow with "send a mail to (yourself)"; Stop during another run | The mail waits for your click; Stop ends the run at once | ⬜ |
+| 541 | Language Bangla: Home, Planner, a task, Workflows | All words are Bangla, except your own | ⬜ |

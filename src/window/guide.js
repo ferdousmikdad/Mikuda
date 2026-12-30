@@ -834,7 +834,7 @@ const setupGuide = (() => {
       if (keeps.length) {
         const card = el("div", "gcard"), facts = el("dl", "facts2");
         for (const [title, words] of keeps) { facts.append(el("dt", null, title), el("dd", "mine", words)); }
-        card.append(el("b", null, "I will remember this"), facts, el("span", "quiet small", "You can change it at any time in Settings and in My day."));
+        card.append(el("b", null, "I will remember this"), facts, el("span", "quiet small", "You can change it at any time in Settings and in the Planner."));
         box.append(card);
       }
       box.append(tasks);
@@ -910,9 +910,11 @@ const setupGuide = (() => {
     $("setup").classList.remove("shown");
     shown = false;
     openSettings(which);
+    $("closeprefs").hidden = false;
     const watch = setInterval(async () => {
       if ($("prefs").classList.contains("shown")) { return; }
       clearInterval(watch);
+      $("closeprefs").hidden = true;
       setup = await get("setup") || setup;
       shown = true;
       $("setup").classList.add("shown");

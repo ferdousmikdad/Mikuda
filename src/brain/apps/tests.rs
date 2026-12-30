@@ -551,3 +551,29 @@ fn the_calendar_answers_a_free_question() {
     assert!(told.contains("You are free."), "{told}");
     assert_eq!(rig.wire.urls().len(), 1);
 }
+
+/// "My words are the yes" is on, there is a power, and the step says "send":
+/// in a workflow it still only waits.
+#[test]
+fn a_mail_in_a_workflow_waits_even_with_a_power() {
+    use crate::life::flows::{Kind, Step};
+    let rig = rig(vec![words("The logo is ready.")], "gmail", "gmail", google);
+    let rafi = rig.person("Rafi Khan", "rafi@x.example", "");
+    rig.life().apps.powers.give("gmail", vec![rafi], 5).unwrap();
+    let step = |kind, what: &str| Step {
+        kind,
+        who: String::new(),
+        what: what.into(),
+    };
+    let steps = vec![
+        step(Kind::Think, "say that the logo is ready"),
+        step(Kind::Do, "send a mail to Rafi saying the logo is ready"),
+    ];
+    let life = rig.life();
+    let id = life.flows.set("", "Logo", steps, &life.team).unwrap();
+    rig.office.worker.flow_now(&id);
+    let run = rig.life().flows.find(&id).unwrap().runs[0].clone();
+    assert_eq!(rig.sent(), 0);
+    assert_eq!(rig.life().apps.outbox.waiting().len(), 1, "{run:?}");
+    assert_eq!(run.waits.len(), 1, "{run:?}");
+}

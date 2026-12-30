@@ -1,0 +1,118 @@
+/* The Planner and the workflows. Grey, with the colour of a project only as a
+   dot beside its name; green, amber and red only for how things stand. */
+:root {
+  --p0: light-dark(#257de0, #338ced); --p1: light-dark(#f47230, #e76624); --p2: light-dark(#00b894, #00a888); --p3: light-dark(#f2a600, #d28e05);
+  --p4: light-dark(#ee7fac, #e24d8b); --p5: light-dark(#008a17, #0aac23); --p6: light-dark(#6a4ce2, #9887ef); --p7: light-dark(#ec4647, #eb6263);
+}
+#dayview > .body, #flowsview > .body { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
+#dayview > .body > *, #flowsbody > * { width: 100%; max-width: 1320px; margin-left: auto; margin-right: auto; flex: none; }
+#planhead, #planbody, #everyday { display: flex; flex-direction: column; gap: 18px; }
+.plantop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.plantop h2 { font-size: 24px; letter-spacing: -.01em; }
+.plantop .main { display: flex; align-items: center; gap: 7px; }
+.plantop svg { width: 16px; height: 16px; }
+.planbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.planbar .seg button { padding: 6px 14px; font-size: 13px; }
+.quickadd { flex: 1; min-width: 200px; display: flex; gap: 8px; }
+.quickadd input { flex: 1; min-width: 0; }
+.plancard { background: var(--card); border: 1px solid var(--edge); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.plancard > h3, .cardtop h3 { font-size: 15px; font-weight: 650; color: var(--words); text-transform: none; letter-spacing: 0; }
+.cardtop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plantiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.plantile { background: var(--card); border: 1px solid var(--edge); border-radius: 16px; padding: 16px 18px; display: flex; align-items: center; gap: 12px; }
+.plantile b { display: block; font-size: 28px; line-height: 1.15; font-weight: 700; }
+.plantile b.good { color: var(--green); }
+.plantile b.bad { color: var(--red); }
+.ring { width: 44px; height: 44px; transform: rotate(-90deg); stroke-width: 4; }
+.ring circle { stroke: var(--mine); }
+.ring .part-of { stroke: var(--quiet); }
+.ring.good .part-of { stroke: var(--green); }
+.ring.bad .part-of { stroke: var(--red); }
+.plancols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.plancols > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ptask { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 10px; min-width: 0; }
+.ptask:hover { background: var(--hover); }
+.ptask .open { flex: 1; min-width: 0; border: 0; background: transparent; padding: 2px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptask.over .open { text-decoration: line-through; color: var(--quiet); }
+.tick { width: 20px; height: 20px; padding: 0; flex: none; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1.5px solid var(--quiet); color: transparent; }
+.tick svg { width: 12px; height: 12px; stroke-width: 3; }
+.tick:hover { color: var(--quiet); }
+.tick[aria-checked="true"] { background: var(--green); border-color: var(--green); color: var(--back); }
+.pdot { width: 9px; height: 9px; border-radius: 3px; flex: none; background: var(--quiet); display: inline-block; }
+.pdot.p0 { background: var(--p0); } .pdot.p1 { background: var(--p1); } .pdot.p2 { background: var(--p2); } .pdot.p3 { background: var(--p3); }
+.pdot.p4 { background: var(--p4); } .pdot.p5 { background: var(--p5); } .pdot.p6 { background: var(--p6); } .pdot.p7 { background: var(--p7); }
+.pface { width: 24px; height: 24px; flex: none; object-fit: contain; }
+.pdue { font-size: 12px; color: var(--quiet); white-space: nowrap; flex: none; }
+.pdue.late { color: var(--red); font-weight: 600; }
+.pchip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--mine); color: var(--quiet); white-space: nowrap; flex: none; }
+.pchip.high { color: var(--words); box-shadow: inset 0 0 0 1px var(--quiet); }
+.pchip.bad { color: var(--red); }
+.pchip.now { color: var(--blue); }
+.pgroup { font-size: 12px; font-weight: 600; color: var(--quiet); padding: 6px 6px 0; }
+.projrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) 88px 84px auto; gap: 14px; align-items: center; width: 100%; border: 0; background: transparent; padding: 10px 6px; text-align: left; border-radius: 10px; }
+.projrow:hover:not(:disabled) { background: var(--hover); }
+.projrow + .projrow { border-top: 1px solid var(--line); border-radius: 0; }
+.projrow .name { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+.projrow .name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbar { height: 6px; border-radius: 3px; background: var(--mine); overflow: hidden; display: block; }
+.pbar i { display: block; height: 100%; border-radius: 3px; background: var(--quiet); }
+.pbar.all i { background: var(--green); }
+.faces { display: flex; justify-content: flex-end; }
+.faces img + img { margin-left: -6px; }
+.board > .columns { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(210px, 1fr)); gap: 14px; min-height: 0; }
+.column { background: var(--deep); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.column.target { border-color: var(--ink); }
+.column > .cardtop { padding: 2px 4px 4px; min-height: 34px; }
+.column > .cardtop .icon { width: 28px; height: 28px; margin-left: auto; }
+.column > .cardtop .icon svg { width: 16px; height: 16px; }
+.pcard { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 11px 12px; display: flex; flex-direction: column; gap: 9px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pcard:hover { border-color: var(--quiet); }
+.pcard .title { border: 0; background: transparent; padding: 0; text-align: left; font-weight: 550; overflow-wrap: anywhere; cursor: inherit; user-select: none; -webkit-user-select: none; }
+.pcard .brought { font-size: 12px; color: var(--quiet); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pcard .foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--quiet); }
+.pcard .foot .grow { flex: 1; }
+.pcard .proj { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pcard.held { opacity: .35; }
+.pcard.flies { position: fixed; z-index: 12; pointer-events: none; cursor: grabbing; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); margin: 0; left: 0; top: 0; }
+.planform { display: flex; flex-direction: column; gap: 16px; max-width: 820px !important; margin-left: 0 !important; margin-right: auto !important; align-self: flex-start; width: 100%; }
+.planform .daypick + input { width: 150px; }
+.planform .field > .small { font-weight: 400; }
+.planform label, .planform .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--quiet); }
+.planform input, .planform textarea, .planform select { font-size: 14px; font-weight: 400; color: var(--words); padding: 9px 12px; width: 100%; }
+.planform textarea { resize: vertical; min-height: 76px; }
+.planform .title { font-size: 18px; font-weight: 600; padding: 12px 14px; }
+.formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.whopick { display: flex; flex-wrap: wrap; gap: 8px; }
+.whopick button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; font-weight: 500; font-size: 13px; color: var(--words); }
+.whopick button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.whopick .you { width: 24px; height: 24px; border-radius: 50%; background: var(--mine); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.brought.whole { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 320px; overflow-y: auto; }
+.daypick { display: flex; flex-wrap: wrap; gap: 6px; }
+.daypick button { min-width: 44px; padding: 6px 8px; font-size: 12px; }
+.daypick button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--onink); }
+.block { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 14px; position: relative; }
+.block + .block { margin-top: 18px; }
+.block + .block::before { content: ""; position: absolute; left: 28px; top: -19px; width: 2px; height: 18px; background: var(--line); }
+.block .number { width: 28px; height: 28px; border-radius: 50%; background: var(--mine); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.block .line { display: flex; flex-wrap: wrap; gap: 8px; }
+.block .line select { width: auto; font-size: 13px; padding: 6px 10px; }
+.block .inside { display: flex; flex-direction: column; gap: 8px; }
+.block .inside textarea { min-height: 44px; }
+.block .icon { width: 30px; height: 30px; border-color: transparent; background: transparent; color: var(--quiet); }
+.block .icon svg { width: 15px; height: 15px; }
+.flowlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--quiet); }
+.chain svg { width: 12px; height: 12px; }
+.flowlist .plancard { justify-content: space-between; }
+.runs details { border-top: 1px solid var(--line); padding: 10px 0; }
+.runs summary { cursor: pointer; }
+.runs ol { margin: 8px 0 0; padding-left: 20px; }
+.runs li { padding: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.kindlook { display: grid; gap: 3px; border: 1px dashed var(--line); background: transparent; }
+@media (max-width: 1080px) { .plantiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .plancols { grid-template-columns: minmax(0, 1fr); } }
+#planbody.board { flex: 1 0 auto; min-height: 380px; }
+.planform > button, .plantop button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.planform > button svg { width: 16px; height: 16px; }
+#waitlist { margin: 0; }
+#waitlist .item { padding: 6px; align-items: center; }
+#waitlist .itemrow { grid-column: 2; margin: 0; }

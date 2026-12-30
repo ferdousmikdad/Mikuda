@@ -721,7 +721,8 @@ fn open_settings(words: &str) -> Option<Place> {
     // Mikuda's own pages. "The history" of a browser is not meant.
     match rest {
         "my history" | "your history" | "mikuda history" => return Some("history"),
-        "my day" | "my day page" => return Some("day"),
+        "my day" | "my day page" | "my planner" | "the planner" | "planner" => return Some("day"),
+        "my workflows" | "the workflows" | "workflows" => return Some("flows"),
         "my agents" | "your agents" | "agents" | "my helpers" | "helpers" => {
             return Some("agents");
         }
@@ -1417,7 +1418,8 @@ pub fn apply(change: Change, here: &Here) -> Done {
             here.story.open(place);
             said(match place {
                 "history" => "I opened the history.",
-                "day" => "I opened My day.",
+                "day" => "I opened the Planner.",
+                "flows" => "I opened the workflows.",
                 "agents" => "I opened Agents.",
                 _ => "I opened my settings.",
             })

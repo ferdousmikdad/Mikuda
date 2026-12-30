@@ -818,7 +818,7 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
         let state = window.answer(&get(&at("state"))).body;
         serde_json::from_slice::<Value>(&state).unwrap()["rail"].clone()
     };
-    assert_eq!(rail().as_array().unwrap().len(), 6);
+    assert_eq!(rail().as_array().unwrap().len(), 7);
     assert_eq!(status("rail", "chats,screen"), 200);
     assert_eq!(rail(), json!(["chats", "screen"]));
     assert_eq!(status("rail", "chats,elsewhere"), 404);
@@ -864,11 +864,16 @@ fn every_place_and_settings_section_has_its_own_part() {
     assert_eq!(
         places,
         [
-            "agents", "chats", "day", "calendar", "past", "saved", "library", "usage", "screen"
+            "agents", "chats", "day", "flows", "calendar", "past", "saved", "library", "usage",
+            "screen"
         ]
     );
     for place in places {
-        assert!(PAGE.contains(&format!("id=\"pane-{place}\"")), "{place}");
+        let list = PAGE.contains(&format!("id=\"pane-{place}\""));
+        assert!(
+            list || PAGE.contains(&format!("id=\"{place}view\"")),
+            "{place}"
+        );
     }
     let parts = named("data-part=\"");
     assert_eq!(parts.len(), 13);
@@ -1656,6 +1661,10 @@ fn a_page_to_look_at() {
                 _ => break,
             }
         }
+        // Each click of the browser is a real press here.
+        if asked.starts_with(b"POST") {
+            desk.now_happens(user(Hand::Key));
+        }
         let answer = window.answer(&asked[..count]);
         let head = format!(
             "HTTP/1.1 {} OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -1844,4 +1853,44 @@ fn no_name_of_the_page_is_made_twice() {
         assert!(seen.insert(name.clone()), "{name} is made twice");
     }
     assert!(seen.len() > 100, "{}", seen.len());
+}
+
+#[test]
+fn the_planner_and_workflows_change_only_with_a_real_press() {
+    let (desk, _, mut parts, _asked) = parts();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    parts.life = Arc::new(crate::life::Life::new(desk.clone(), timers));
+    let window = Window::new(parts, PORT);
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let send = |what: &str, body: &str| window.answer(&post(&at(what), body)).status;
+    let task = r#"{"what":"Draw the banner"}"#;
+    let flow = r#"{"name":"Morning","steps":[{"kind":"think","who":"","what":"say hi"}]}"#;
+    for (what, body) in [
+        ("plan-save", task),
+        ("plan-step", "1\ndone"),
+        ("plan-start", "1"),
+        ("plan-project", r#"{"name":"Shop"}"#),
+        ("plan-project-forget", "1"),
+        ("flow-save", flow),
+        ("flow-run", "1"),
+        ("flow-forget", "1"),
+    ] {
+        assert_eq!(send(what, body), 403, "{what}");
+    }
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(send("plan-save", task), 200);
+    assert_eq!(send("flow-save", flow), 200);
+    let life = &window.parts.life;
+    let id = life.tasks.all()[0].id.clone();
+    assert_eq!(life.flows.all().len(), 1);
+    // A card that is carried for ten seconds may still be put down, and
+    // nothing else may use that old press.
+    desk.sleep(Duration::from_secs(10));
+    assert_eq!(send("plan-step", &format!("{id}\ndoing")), 200);
+    assert_eq!(send("plan-start", &id), 403);
+    assert_eq!(send("plan-save", task), 403);
+    desk.sleep(Duration::from_secs(20));
+    assert_eq!(send("plan-step", &format!("{id}\ndone")), 403);
 }

@@ -29,7 +29,7 @@ I cannot check whose voice that is. Tap the talk key, or type.	কার গল�
 Another program is using the talk key.	অন্য একটি প্রোগ্রাম কথা বলার বোতামটি ব্যবহার করছে।
 Agents	সহকারীরা
 Chat	কথা
-My day	আমার দিন
+Planner	প্ল্যানার
 History	ইতিহাস
 Saved steps	জমা ধাপ
 Screen	স্ক্রিন
@@ -520,7 +520,7 @@ Find and read issues, pull requests and code.	ইস্যু, পুল রি�
 Prepare issues and comments. Each waits for your yes.	ইস্যু আর মন্তব্য তৈরি করে। প্রতিটি তোমার হ্যাঁ-এর অপেক্ষায় থাকে।
 Mail	মেইল
 Follow-ups	খোঁজ রাখা
-Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in My day.	দিনে একবার মিকুডা দেখে তোমার কোন মেইলের উত্তর আসেনি, আর তুমি কী কথা দিয়েছ। দিনে সর্বোচ্চ ৩টি, আমার দিন-এ।
+Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in the Planner.	দিনে একবার মিকুডা দেখে তোমার কোন মেইলের উত্তর আসেনি, আর তুমি কী কথা দিয়েছ। দিনে সর্বোচ্চ ৩টি, প্ল্যানার-এ।
 Powers	ক্ষমতা
 A power sends with no word from you about sending, only to the people you pick here. Paying always waits for your own click.	ক্ষমতা দিলে তুমি পাঠাতে না বললেও পাঠায়, শুধু এখানে বাছাই করা মানুষদের। টাকা দেওয়া সবসময় তোমার নিজের ক্লিকের অপেক্ষায় থাকে।
 Send mail	মেইল পাঠানো
@@ -683,7 +683,7 @@ plan my day every day at 8 am	প্রতিদিন সকাল ৮টায
 I will remember this	আমি এটা মনে রাখব
 I help with	আমি সাহায্য করি
 Your job	তোমার কাজ
-You can change it at any time in Settings and in My day.	সেটিংস আর আমার দিন থেকে যেকোনো সময় বদলাতে পারো।
+You can change it at any time in Settings and in the Planner.	সেটিংস আর প্ল্যানার থেকে যেকোনো সময় বদলাতে পারো।
 Write to me from anywhere, and see what I do. It goes through your own free cloud, and only you have the key.	যেকোনো জায়গা থেকে আমাকে লেখো, আর আমি কী করছি দেখো। এটা তোমার নিজের ফ্রি ক্লাউড দিয়ে যায়, চাবি শুধু তোমার কাছে।
 You need a free Cloudflare account and an Android phone. It takes a few minutes.	একটা ফ্রি Cloudflare অ্যাকাউন্ট আর একটা Android ফোন লাগবে। কয়েক মিনিট লাগে।
 Set it up now	এখনই সেট করো
@@ -859,3 +859,131 @@ Sending	পাঠানো
 My words are the yes	আমার কথাই হ্যাঁ
 Say "send it" or "delete this", and Mikuda does it and does not ask again. What you did not say still waits. Paying always waits for your own click.	বলো "পাঠাও" বা "এটা ডিলিট করো", মিকুডা তা করে, আবার জিজ্ঞেস করে না। যা বলোনি তা অপেক্ষায় থাকে। টাকা দেওয়া সবসময় তোমার নিজের ক্লিকের অপেক্ষায় থাকে।
 Okay. It is not sent.	ঠিক আছে। পাঠানো হয়নি।
+A branch is a closed room with a manager and two workers.	শাখা একটি বন্ধ ঘর, একজন ম্যানেজার আর দুজন কর্মী নিয়ে।
+A helper has one job and a list of what it may touch.	একজন সহকারীর একটিই কাজ, আর সে কী ছুঁতে পারে তার একটি তালিকা।
+A helper works in its own Chrome window and never uses your mouse. What others would see waits for your click.	সহকারী নিজের Chrome জানালায় কাজ করে, তোমার মাউস কখনো ধরে না। অন্যরা যা দেখবে তা তোমার ক্লিকের অপেক্ষায় থাকে।
+A job of a few steps that is kept. Run it with a click, or let it come back by itself.	কয়েক ধাপের কাজ, যা রাখা থাকে। এক ক্লিকে চালাও, বা নিজে থেকে ফিরে আসতে দাও।
+Active projects	চলমান প্রজেক্ট
+Add a step	ধাপ যোগ করো
+Again	আবার
+All projects	সব প্রজেক্ট
+Back to the setup	সেটআপে ফেরো
+Begin with one of these	এর একটি দিয়ে শুরু করো
+Board	বোর্ড
+By click	ক্লিকে চলে
+Check	যাচাই
+Check my mail	আমার মেইল দেখো
+Choose no day, and it only runs when you press Run.	কোনো দিন না বাছলে শুধু চালাও চাপলে চলবে।
+Deadline	শেষ তারিখ
+Did not work	হয়নি
+Do	করো
+Doing	চলছে
+Done in 7 days	৭ দিনে শেষ
+Earlier	আগে
+Every day	প্রতিদিন
+Find three new articles about …	… নিয়ে তিনটি নতুন লেখা খোঁজো
+From an idea to a text that waits for me.	ভাবনা থেকে লেখা, যা আমার অপেক্ষায় থাকে।
+Get and Do use your connected apps first, then web pages in Mikuda's own Chrome window. Never your mouse. What others would see waits for your click. A Check that says no ends the run.	আনো আর করো আগে তোমার যুক্ত অ্যাপ ব্যবহার করে, তারপর মিকুডার নিজের Chrome জানালার পাতা। তোমার মাউস কখনো না। অন্যরা যা দেখবে তা তোমার ক্লিকের অপেক্ষায় থাকে। যাচাই না বললে কাজ সেখানেই থামে।
+Give a task to Mikuda or a helper, and it shows here.	মিকুডা বা কোনো সহকারীকে কাজ দাও, এখানে দেখাবে।
+Go to Planner	প্ল্যানারে যাও
+Go to Workflows	ওয়ার্কফ্লোতে যাও
+Good afternoon	শুভ অপরাহ্ন
+Good evening	শুভ সন্ধ্যা
+Good morning	শুভ সকাল
+High	জরুরি
+I opened the Planner.	প্ল্যানার খুলেছি।
+I opened the workflows.	ওয়ার্কফ্লো খুলেছি।
+Ideas	ভাবনা
+Is anything here urgent?	এখানে জরুরি কিছু আছে?
+Is every fact in it from the articles?	এর সব তথ্য কি লেখাগুলো থেকে নেওয়া?
+Is the price lower than 100?	দাম কি ১০০-র কম?
+It is done	হয়ে গেছে
+Kind of step	ধাপের ধরন
+Last run	শেষবার চলেছে
+Last runs	আগের চালানো
+Links, details, what it should look like	লিংক, বিস্তারিত, দেখতে কেমন হবে
+List	তালিকা
+Look at my planner and make a short plan for this week, the most important first	আমার প্ল্যানার দেখে এই সপ্তাহের ছোট পরিকল্পনা করো, সবচেয়ে জরুরিটা আগে
+Look at my planner and tell me in four short lines what is left and what comes tomorrow	আমার প্ল্যানার দেখে চার লাইনে বলো কী বাকি আর কাল কী আছে
+Low	কম
+Me	আমি
+Morning mail	সকালের মেইল
+My open tasks, put in a good order.	আমার বাকি কাজ, ভালো ক্রমে সাজানো।
+Name of the project	প্রজেক্টের নাম
+Name of the workflow	ওয়ার্কফ্লোর নাম
+New project	নতুন প্রজেক্ট
+New workflow	নতুন ওয়ার্কফ্লো
+Next:	পরের বার:
+No day	দিন নেই
+No deadline in the next 7 days.	আগামী ৭ দিনে কোনো শেষ তারিখ নেই।
+No project	প্রজেক্ট ছাড়া
+Normal	সাধারণ
+Notes	নোট
+Nothing is overdue.	কিছুই দেরি হয়নি।
+Nothing is planned. Add a task, or ask any helper to plan something.	কিছু পরিকল্পনা করা নেই। একটি কাজ যোগ করো, বা যেকোনো সহকারীকে পরিকল্পনা করতে বলো।
+Nothing was done in the last 7 days.	গত ৭ দিনে কিছু শেষ হয়নি।
+Off	বন্ধ
+On	চালু
+Tells me when it is low enough.	দাম যথেষ্ট কমলে বলে।
+Only when you press Run	শুধু চালাও চাপলে
+Open its board	এর বোর্ড খোলো
+Open tasks	বাকি কাজ
+Open the page https://… and read the price	https://… পাতাটি খুলে দাম পড়ো
+Overdue	দেরি হয়েছে
+Overview	এক নজরে
+Plan my week	আমার সপ্তাহ সাজাও
+Priority	গুরুত্ব
+Project	প্রজেক্ট
+Project progress	প্রজেক্টের অগ্রগতি
+Put it in Notion as a new page	Notion-এ নতুন পাতা করে রাখো
+Read my new mail	আমার নতুন মেইল পড়ো
+Run	চালাও
+Save and run	রেখে চালাও
+Save and start	রেখে শুরু করো
+Save and turn off	রেখে বন্ধ করো
+Save and turn on	রেখে চালু করো
+Save, it stays on	রাখো, চালুই থাকবে
+Say "every day at 10, check my sales page and tell me". It never uses your mouse, and leaves risky steps for you.	বলো "প্রতিদিন ১০টায় আমার বিক্রির পাতা দেখে জানাও"। এটি তোমার মাউস ধরে না, আর ঝুঁকির ধাপ তোমার জন্য রেখে দেয়।
+Say in one sentence what it costs now	এক লাইনে বলো এখন দাম কত
+Show me how to turn on dark mode.	ডার্ক মোড কীভাবে চালু করে দেখাও।
+Sum it up in five short lines	পাঁচটি ছোট লাইনে সারাংশ করো
+Sum it up in five short lines, the most important first	পাঁচটি ছোট লাইনে সারাংশ করো, সবচেয়ে জরুরিটা আগে
+Take this step out	এই ধাপ বাদ দাও
+The screen is not shown. Turn it on above.	স্ক্রিন দেখানো হচ্ছে না। উপরে চালু করো।
+Think	ভাবো
+This week	এই সপ্তাহ
+To check	দেখে নাও
+To do	করতে হবে
+Tomorrow	আগামীকাল
+Upcoming	সামনে
+Upcoming deadlines	সামনের শেষ তারিখ
+Use it	ব্যবহার করো
+Waits for your click:	তোমার ক্লিকের অপেক্ষায়:
+Watch a price	দামের খোঁজ রাখো
+Way of working	কাজের ধরন
+What came out	যা পাওয়া গেছে
+What is to be done?	কী করতে হবে?
+What matters in my mail, once a day.	আমার মেইলে যা দরকারি, দিনে একবার।
+What this step does	এই ধাপ কী করে
+What was done today, and what is next.	আজ কী হলো, আর এরপর কী।
+When a project is deleted, its tasks stay.	প্রজেক্ট মুছলেও তার কাজগুলো থাকে।
+Who does it	কে করবে
+Who does what	কে কী করছে
+Why it did not work	কেন হয়নি
+Workflow	ওয়ার্কফ্লো
+Workflows	ওয়ার্কফ্লো
+Write a post	একটি পোস্ট লেখো
+Write a short post about them in my own way of speaking	আমার নিজের ভঙ্গিতে এগুলো নিয়ে ছোট একটি পোস্ট লেখো
+Write a short shopping list for me.	আমার জন্য ছোট একটি বাজারের তালিকা লেখো।
+Written down by	লিখেছে
+Yesterday	গতকাল
+Your own daily work, for Mikuda to learn. Teach it first: say "watch me" and the job. At its time Mikuda tells you, and you start it.	তোমার নিজের রোজকার কাজ, মিকুডা যা শিখবে। আগে শেখাও: বলো "watch me" আর কাজটা। সময় হলে মিকুডা জানাবে, আর তুমি শুরু করবে।
+Choose first who does it.	আগে বাছো কে করবে।
+Choose the days and the time first.	আগে দিন আর সময় বাছো।
+Give the workflow a name.	ওয়ার্কফ্লোর একটি নাম দাও।
+Give the project a name.	প্রজেক্টের একটি নাম দাও।
+Write at least one step.	অন্তত একটি ধাপ লেখো।
+I know no workflow with that name.	এই নামে কোনো ওয়ার্কফ্লো আমার জানা নেই।
+There are no workflows yet.	এখনো কোনো ওয়ার্কফ্লো নেই।
+It was not finished.	কাজটি শেষ হয়নি।
+I have no way to do this step. Connect the app in Apps, or add the Chrome add-on in Settings, Background.	এই ধাপ করার উপায় আমার নেই। অ্যাপ-এ অ্যাপটি যুক্ত করো, বা সেটিংসের ব্যাকগ্রাউন্ডে Chrome অ্যাড-অন যোগ করো।

@@ -41,7 +41,7 @@ The AI there is DeepSeek, ChatGPT, Gemini, Claude or OpenRouter, with the key an
 
 ## What waits for a yes
 
-Mails and comments that wait in My day go to the phone, whole, with a mark of every word. The yes comes back with that mark. The computer sends only if what waits there is still exactly the same, the yes is less than a day old, and it was not sent before. Something with a file, and WhatsApp, are shown on the phone but need the computer.
+Mails and comments that wait in the Planner go to the phone, whole, with a mark of every word. The yes comes back with that mark. The computer sends only if what waits there is still exactly the same, the yes is less than a day old, and it was not sent before. Something with a file, and WhatsApp, are shown on the phone but need the computer.
 
 ## The phone app
 

@@ -13,6 +13,7 @@ mod cloud;
 pub mod guide;
 mod look;
 pub mod plan;
+mod planner;
 pub mod story;
 
 use std::{
@@ -101,10 +102,11 @@ const THEMES: [&str; 3] = ["system", "light", "dark"];
 pub const THEME: &str = "dark";
 /// The places of the bar on the left, as the page names them, and those that
 /// are on it until the user pins others.
-const RAIL: [&str; 12] = [
+const RAIL: [&str; 13] = [
     "agents",
     "chats",
     "day",
+    "flows",
     "calendar",
     "past",
     "saved",
@@ -115,7 +117,9 @@ const RAIL: [&str; 12] = [
     "openskills",
     "openchrome",
 ];
-const RAIL_AT_FIRST: &str = "agents,chats,day,past,openapps,openskills";
+const RAIL_AT_FIRST: &str = "agents,chats,day,flows,past,openapps,openskills";
+/// The longest a card of the Planner is carried.
+const CARRIED: Duration = Duration::from_secs(20);
 /// How Mikuda sits on the screen.
 const STYLES: [&str; 2] = ["floating", "notch"];
 const NOTCH_SCREENS: [&str; 2] = ["main", "mouse"];
@@ -630,6 +634,8 @@ impl Window {
             ("GET", "about") => Answer::json(&json!({"stars": about::stars()})),
             ("GET", "memory") => self.memory(),
             ("GET", "day") => self.day(),
+            ("GET", "planner") => self.planner(),
+            ("GET", "flows") => self.flows(),
             ("GET", "usage") => self.usage(),
             ("GET", "calendar") => self.calendar(),
             ("GET", "library") => self.library(),
@@ -717,6 +723,9 @@ impl Window {
             .replace("/*APPS-PAGE*/", APPS)
             .replace("/*LOOK-PAGE*/", include_str!("look.js"))
             .replace("/*CLOUD-PAGE*/", include_str!("cloud.js"))
+            .replace("/*PLANNER-LOOK*/", include_str!("planner.css"))
+            .replace("/*PLANNER-PAGE*/", include_str!("planner.js"))
+            .replace("/*FLOWS-PAGE*/", include_str!("flows.js"))
             .replace("/*GUIDE-WORDS*/{}", &guide::words())
             .replace("{{NONCE}}", &nonce)
             .replace("{{SECRET}}", &self.secret)
@@ -1174,7 +1183,7 @@ impl Window {
         }
     }
 
-    /// A click in My day.
+    /// A click in the Planner.
     fn change_day(&self, what: &str, body: &str) -> Answer {
         let system = &*self.parts.system;
         let Some(now) = Moment::now(system) else {
@@ -1511,7 +1520,11 @@ impl Window {
             }
             _ => {}
         }
-        if !guard.pressed_lately() && !self.before_access(what, body) {
+        // A card of the board is carried for a while before it is put down.
+        // It only changes a column.
+        let carried =
+            what == "plan-step" && guard.pressed_since(system.now().saturating_sub(CARRIED));
+        if !guard.pressed_lately() && !carried && !self.before_access(what, body) {
             return Answer::text(
                 403,
                 if guard.heard_any() {
@@ -1688,6 +1701,7 @@ impl Window {
                 body,
             ) => self.change_you(what, body),
             (what, body) if apps::ours(what) => self.change_apps(what, body),
+            (what, body) if planner::ours(what) => self.change_planner(what, body),
             (what, body) if cloud::ours(what) => self.change_cloud(what, body),
             ("team-save", form) => match serde_json::from_str::<Value>(form) {
                 Ok(form) => answered(self.parts.life.team.set(&**system, &form)),

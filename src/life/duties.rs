@@ -227,7 +227,7 @@ impl Duties {
     }
 
     /// What to say now, as the time of a job has come. One that is much too
-    /// late only waits in My day.
+    /// late only waits in the Planner.
     pub fn look(&self, now: Moment) -> Vec<String> {
         let mut list = self.lock();
         let mut say = Vec::new();
@@ -247,7 +247,7 @@ impl Duties {
             changed = true;
             if now.minute() - at <= daily::LATE {
                 say.push(format!(
-                    "It is time for: {}. Say it, or click Start in My day.",
+                    "It is time for: {}. Say it, or click Start in the Planner.",
                     own(&duty.what)
                 ));
             }

@@ -204,8 +204,8 @@ impl Project {
         );
         match self.count(State::Waits) {
             0 => {}
-            1 => said += ", one waits for you in My day",
-            n => said += &format!(", {n} wait for you in My day"),
+            1 => said += ", one waits for you in the Planner",
+            n => said += &format!(", {n} wait for you in the Planner"),
         }
         match self.count(State::Failed) {
             0 => {}
@@ -595,7 +595,7 @@ mod tests {
         assert_eq!(end.next(), None);
         assert_eq!(
             crate::tongue::finish(&end.said(), false),
-            "Goat milk: 1 parts done, 2 wait for you in My day, 1 did not work."
+            "Goat milk: 1 parts done, 2 wait for you in the Planner, 1 did not work."
         );
         assert_eq!(projects.waiting().len(), 2);
         assert!(projects.unfinished("campaign").is_none());

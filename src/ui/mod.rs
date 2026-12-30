@@ -1894,7 +1894,7 @@ impl Ui {
             .map(|timers| timers.waiting())
             .unwrap_or_default()
             .into_iter()
-            // A reminder for a later day is in My day, not counted down here.
+            // A reminder for a later day is in the Planner, not counted down here.
             .filter(|(due, _)| due.saturating_sub(now) <= COUNTS_DOWN)
             .collect::<Vec<_>>();
         let places = layout::live_lines(notch, waiting.len(), self.free, s);

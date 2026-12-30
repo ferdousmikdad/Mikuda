@@ -247,8 +247,24 @@ The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 
 Three places of the bar on the left, at first only in its menu "All places"; who uses one pins it.
 
-- **Calendar:** a month, from two months ago to about three ahead. On each day what Mikuda does by itself, the user's own jobs, reminders and tasks; a click on a day lists it whole below. It only shows: changes are in My day, or said.
+- **Calendar:** a month, from two months ago to about three ahead. On each day what Mikuda does by itself, the user's own jobs, reminders and tasks; a click on a day lists it whole below. It only shows: changes are in the Planner, or said.
 - **Files made:** the files of the last 200 tasks that Mikuda made or changed and that are still there, with kinds and a search. The page gets the name of a file and of its folder, never the whole path. "Show in folder" needs a real press, and never opens the file, so nothing can start from here.
 - **Usage:** requests, how many needed no AI, AI answers and tokens, for 7 days, 30 days or all; a bar for each day and a table by what answered. All added up from task-times.csv and its older files, by the user's own day. The words of the requests do not go to the page.
 - **Colours:** grey bars. Blue stays for work that runs now.
 - Code: `src/window/look.rs` and `look.js`.
+
+## 12. Clean home, tabs, Planner and Workflows (phase 54, asked for by the user on 2026-12-30)
+
+This replaces the home and the settings sheet of section 6.
+
+- **Home:** the face, a greeting, the message box and one suggestion. Nothing else. The five ways of working are in a small menu in the message box.
+- **Every place is a tab** that fills the window: Settings and its pages, the Planner, Workflows, History, Calendar, Files made, Usage. No sheet over the window. The chat is only in Chat and Agents.
+- **Planner:** a greeting, New project and New task. Four views:
+  - *Overview:* what waits for the user, four numbers with a ring, tasks, deadlines, progress of the projects, and who does what.
+  - *Board:* To do, Doing, To check, Done. A card is carried with the mouse, or changed in its form.
+  - *List:* all tasks by day.
+  - *Every day:* daily jobs and My jobs.
+- **A task** has a person (the user, Mikuda, a helper or a branch), a deadline, a project, a priority, notes, and what came out.
+- **Workflows:** a card for each, and ideas to begin with. A step is Get, Think, Check or Do, each with who does it.
+- **Colours:** a project has one of eight colours, only as a dot beside its name. Red is late or not done, green is done.
+- Code: `src/window/planner.rs`, `planner.js`, `planner.css`, `flows.js`; `src/life/planner.rs`, `flows.rs`; `src/brain/plans.rs`.

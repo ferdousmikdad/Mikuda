@@ -43,6 +43,8 @@ pub enum Place {
     /// A helper or a branch, by its id. It works as it always does: on web
     /// pages from its list.
     Team(String),
+    /// The steps of a workflow, by its id.
+    Flow(String),
     /// Only a reminder: nothing is done.
     Remind,
 }
@@ -86,6 +88,7 @@ impl Job {
             "web" => Place::Web,
             "remind" => Place::Remind,
             "team" => Place::Team(value["folder"].as_str()?.into()),
+            "flow" => Place::Flow(value["folder"].as_str()?.into()),
             "folder" => Place::Folder(value["folder"].as_str()?.into()),
             _ => return None,
         };
@@ -127,6 +130,7 @@ impl Job {
             Place::Web => ("web", None),
             Place::Remind => ("remind", None),
             Place::Team(id) => ("team", Some(id.as_str())),
+            Place::Flow(id) => ("flow", Some(id.as_str())),
             Place::Folder(folder) => ("folder", folder.to_str()),
         };
         json!({
@@ -149,6 +153,7 @@ impl Job {
             Place::Web => "web pages in my own Chrome window".into(),
             Place::Remind => "only a reminder".into(),
             Place::Team(_) => "the sites on its list".into(),
+            Place::Flow(_) => "the steps of a workflow".into(),
             Place::Folder(folder) => format!("files in {}", folder.display()),
         }
     }
@@ -443,6 +448,14 @@ impl Daily {
 
     pub fn find(&self, id: &str) -> Option<Job> {
         self.lock().all.iter().find(|job| job.id == id).cloned()
+    }
+
+    /// The clock's part of this workflow.
+    pub fn of_flow(&self, id: &str) -> Option<Job> {
+        let all = self.lock();
+        let mut all = all.all.iter();
+        all.find(|job| matches!(&job.place, Place::Flow(flow) if flow == id))
+            .cloned()
     }
 
     /// Keep a job the user said yes to with a real click.

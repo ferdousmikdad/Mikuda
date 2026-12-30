@@ -1,8 +1,6 @@
 //! The worker's part of the user's days: tasks by voice, and jobs that come
 //! back. See `safety.md` 12l.
 
-use std::sync::atomic::Ordering;
-
 use super::{Choice, Kept, NO_AI, Worker, times};
 use crate::{
     act,
@@ -20,7 +18,7 @@ use crate::{
 };
 
 const NO_CLOCK: &str = "I cannot read the clock of this computer yet.";
-const OTHER_AI: &str = "you chose another AI since. Turn the job on again in My day to agree to \
+const OTHER_AI: &str = "you chose another AI since. Turn the job on again in the Planner to agree to \
                         it.";
 const NO_TIME: &str = "At what time? Say it like: every day at 10, check my sales page.";
 
@@ -210,6 +208,20 @@ impl Worker {
         let Some(ask) = tasks::understand(request, now.day) else {
             return false;
         };
+        match &ask {
+            tasks::Ask::Add { what, day, at } => {
+                self.answer("tasks", request, self.add_task(what, *day, *at));
+                return true;
+            }
+            tasks::Ask::Give { which, who } => {
+                let Some(said) = self.give_task(which, who) else {
+                    return false;
+                };
+                self.answer("tasks", request, said);
+                return true;
+            }
+            _ => {}
+        }
         let day = match ask {
             tasks::Ask::Plan(day) => day,
             _ => now.day,
@@ -220,10 +232,9 @@ impl Worker {
             .handle(ask, now, &self.life.others(&*self.system, day, now))
         {
             None => false,
-            Some(Ok(tasks::Said::Do(what))) => {
-                // A task is the user's own words: a request like any other.
-                kept.own_words = false;
-                self.one_here(kept, &what);
+            Some(Ok(tasks::Said::Do(task))) => {
+                // The words of a task are not an order of now.
+                self.run_task(kept, &task.id);
                 true
             }
             Some(Ok(tasks::Said::Words(said))) => {
@@ -267,7 +278,7 @@ impl Worker {
                     .daily
                     .turn(&one.id, false, now)
                     .map(|()| format!("I turned off: {}.", one.what)),
-                _ => Err("More than one fits. Turn it off in My day.".into()),
+                _ => Err("More than one fits. Turn it off in the Planner.".into()),
             },
             daily::Ask::New {
                 what,
@@ -338,7 +349,8 @@ impl Worker {
                 self.story.open("background");
                 Err(super::BACKGROUND_SETUP.into())
             }
-            Place::Web | Place::Team(_) => choice
+            // Only the window makes those.
+            Place::Web | Place::Team(_) | Place::Flow(_) => choice
                 .ok_or_else(|| super::NO_BRAIN.to_string())
                 .map(|choice| (choice.written(), choice.title())),
         };
@@ -443,10 +455,9 @@ impl Worker {
                 if choice.as_ref().map(Choice::written).as_deref() != Some(job.brain.as_str()) {
                     return let_go(OTHER_AI);
                 }
-                let task = team::addressed(&job.what, |name| self.life.team.named(name).is_some())
-                    .and_then(|all| all.into_iter().next())
-                    .map_or_else(|| job.what.clone(), |(_, task)| task);
-                let (how, report, waits) = self.team_alone(id, &task);
+                let known = |name: &str| self.life.team.named(name).is_some();
+                let task = super::plans::without_name(&job.what, known).unwrap_or(job.what.clone());
+                let (how, report, waits) = self.team_alone(id, &task, "Job by the clock");
                 if how == "let go" {
                     return let_go(&report);
                 }
@@ -456,6 +467,22 @@ impl Worker {
                     report += &format!("\nWaiting for your click: {}.", waits.join("; "));
                 }
                 went(how, &report, Vec::new());
+            }
+            Place::Flow(flow) => {
+                let choice = Choice::saved(&*self.system);
+                if choice.as_ref().map(Choice::written).as_deref() != Some(job.brain.as_str()) {
+                    return let_go(OTHER_AI);
+                }
+                let Some(flow) = self.life.flows.find(flow) else {
+                    return let_go("the workflow is gone.");
+                };
+                self.story
+                    .add(Who::Note, &format!("Workflow: {}", flow.name), None);
+                let (how, report, waits) = self.run_flow(&flow);
+                if how == "let go" {
+                    return let_go(&report);
+                }
+                went(how, &report, waits);
             }
             Place::Web => {
                 let choice = Choice::saved(&*self.system);
@@ -467,26 +494,11 @@ impl Worker {
                 }
                 self.story
                     .add(Who::Note, &format!("Daily job: {}", job.what), None);
-                // Its own conversation: it knows nothing of the user's chat.
-                let mut own = self.fresh();
-                own.alone = true;
-                self.one_here(&mut own, &job.what);
-                self.showing.behind.store(false, Ordering::Relaxed);
-                let waits = self.guard.take_left();
-                let answer = own.past.last().map(|past| past.answer.clone());
-                match (answer, own.unfinished) {
-                    (Some(answer), None) => {
-                        let mut report = answer;
-                        if !waits.is_empty() {
-                            report += &format!("\nWaiting for your click: {}.", waits.join("; "));
-                        }
-                        went("finished", &report, waits);
-                    }
-                    (_, Some(cut)) if cut.how.starts_with("the user") => {
-                        went("stopped", "You stopped it.", waits);
-                    }
-                    _ => went("error", "It ended with a problem.", waits),
+                let (how, mut report, waits) = self.alone_on_pages(&job.what);
+                if how == "finished" && !waits.is_empty() {
+                    report += &format!("\nWaiting for your click: {}.", waits.join("; "));
                 }
+                went(how, &report, waits);
             }
         }
     }

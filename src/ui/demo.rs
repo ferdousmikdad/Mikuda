@@ -418,7 +418,7 @@ fn side_sheet(writer: &mut Writer) -> Option<Pixmap> {
                 false,
                 false,
                 "Three new orders. Two are paid. One waits for its address, so I wrote a short \
-                 mail to ask for it.\nIt is in My day for your yes.",
+                 mail to ask for it.\nIt is in the Planner for your yes.",
             ),
             said(true, false, "Good. Look again at five."),
         ],

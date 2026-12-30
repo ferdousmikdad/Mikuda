@@ -329,7 +329,7 @@ const appsPage = (() => {
     apps(list);
     if (!only && !find.value.trim()) {
       const more = el("div", "card");
-      more.append(switchRow("Follow-ups", "Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in My day.", got.follow, !got.apps.some((app) => app.id === "gmail" && app.on), (on) => act("app-follow", on ? "on" : "off")));
+      more.append(switchRow("Follow-ups", "Once a day Mikuda looks for mails of yours with no answer, and for what you promised. At most 3 a day, in the Planner.", got.follow, !got.apps.some((app) => app.id === "gmail" && app.on), (on) => act("app-follow", on ? "on" : "off")));
       list.append(el("h3", null, "Mail"), more);
       powers(list);
       list.append(quiet("Mikuda can read your apps when you ask, and change things only where you allow it. Each key stays on this computer. Mail, calendar and files are never given to DeepSeek."));
@@ -388,7 +388,7 @@ const appsPage = (() => {
     if (got.apps.some((app) => app.signing)) { poll = setTimeout(load, 1500); }
   }
 
-  /* One that waits in My day: every word of it, and the click. */
+  /* One that waits in the Planner: every word of it, and the click. */
   function sending(one, again) {
     const item = el("div", "item");
     item.append(el("span", "what", one.to));
