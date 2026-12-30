@@ -64,7 +64,7 @@ const fill = (text) => {
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'download'), { recursive: true });
-for (const page of ['index', 'docs', 'skydive-alternative', '404']) {
+for (const page of ['index', 'docs', 'privacy', 'skydive-alternative', '404']) {
   const text = fs.readFileSync(path.join(__dirname, page + '.html'), 'utf8');
   fs.writeFileSync(path.join(out, page + '.html'), fill(text));
 }
