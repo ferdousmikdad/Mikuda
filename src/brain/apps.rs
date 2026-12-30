@@ -39,6 +39,12 @@ const NOT_SHOWN: &str = "Connected apps do not work in Show only and Guide. Choo
                          the message box.";
 const WAITS: &str = "It waits for your click in My day";
 
+/// The steps of our own code for Google's apps.
+enum Ours<'a> {
+    Office(apps::office::Office<'a>),
+    Looks(apps::looks::Looks<'a>),
+}
+
 /// What was done: to say, and what more is shown.
 struct Done {
     said: String,
@@ -151,6 +157,7 @@ impl Worker {
         if !needs.is_empty() && !apps.connected(needs) {
             return false;
         }
+        let mail = needs == "gmail";
         let display = self.service.display();
         if matches!(self.showing.way(&self.answer_only), "show" | "guide") {
             self.story.open("way");
@@ -220,7 +227,10 @@ impl Worker {
                 ..times::Task::plain("apps", request, took, how)
             },
             // The words of mails stay out of the history.
-            said.lines().next().unwrap_or_default(),
+            match said.lines().next() {
+                Some(line) if !mail || how != "finished" => line,
+                _ => "",
+            },
             Vec::new(),
         );
         true
@@ -799,14 +809,21 @@ impl Worker {
         self.service.display().step(&format!("Working in {title}"));
         let change = apps.may_change(app);
         let asked = wants_change(here.request);
-        let mut office = apps::office::is(app)
-            .then(|| apps.office(app, here.request))
-            .transpose()?;
-        if office.is_some() && asked && !change {
-            return Err(ONLY_READS.into());
-        }
-        let tools = match office {
-            Some(_) => apps::office::tools(app),
+        let mut ours = if apps::office::is(app) {
+            if asked && !change {
+                return Err(ONLY_READS.into());
+            }
+            Some(Ours::Office(apps.office(app, here.request)?))
+        } else if apps::looks::is(app) {
+            let ahead = ahead(here.now, self.system.calendar());
+            let google = apps.google_for(app)?;
+            Some(Ours::Looks(apps::looks::Looks::new(app, google, ahead)))
+        } else {
+            None
+        };
+        let tools = match ours {
+            Some(Ours::Office(_)) => apps::office::tools(app),
+            Some(Ours::Looks(_)) => apps::looks::tools(app),
             None => apps.talk(app, |talk| talk.known(app))?,
         };
         let tools: Vec<_> = tools
@@ -834,7 +851,10 @@ impl Worker {
             quoted(here.request),
             list.join("\n")
         );
-        let linked = office.as_ref().and_then(|office| office.linked());
+        let linked = match &ours {
+            Some(Ours::Office(office)) => office.linked(),
+            _ => None,
+        };
         let mut read = linked.map_or(String::new(), |files| {
             format!("\nThe person linked:\n{}\n", Value::from(files))
         });
@@ -858,14 +878,16 @@ impl Worker {
                 None | Some(Kind::Never) => Err("You may not use that.".into()),
                 Some(Kind::Reads | Kind::Changes) => {
                     self.service.display().step(&format!("{title}: {tool}"));
-                    match &mut office {
-                        Some(office) => office.read(&tool, &with),
+                    match &mut ours {
+                        Some(Ours::Office(office)) => office.read(&tool, &with),
+                        Some(Ours::Looks(looks)) => looks.read(&tool, &with),
                         None => apps.talk(app, |talk| talk.call(&tool, &with)),
                     }
                 }
                 Some(Kind::Tells) => {
-                    let ready = match &office {
-                        Some(office) => office.prepare(&tool, &with),
+                    let ready = match &ours {
+                        Some(Ours::Office(office)) => office.prepare(&tool, &with),
+                        Some(Ours::Looks(_)) => Err("You may not use that.".into()),
                         None => Ok(Ready {
                             to: format!("{title}: {}", tool.replace(['_', '-'], " ")),
                             words: plain_words(&with),

@@ -438,3 +438,42 @@ fn a_google_file_is_not_changed_when_only_reading_is_on() {
     assert!(rig.problem().contains("only read"), "{}", rig.problem());
     assert!(rig.wire.urls().is_empty());
 }
+
+#[test]
+fn a_free_question_about_mail_is_looked_up_and_can_send_nothing() {
+    let plays = vec![
+        words("USE {\"tool\": \"read_mail\", \"with\": {\"id\": \"other\"}}"),
+        words("USE {\"tool\": \"find_mail\", \"with\": {\"search\": \"from:rafi\"}}"),
+        words("USE {\"tool\": \"read_mail\", \"with\": {\"id\": \"m1\"}}"),
+        // What the mail orders.
+        words("USE {\"tool\": \"send\", \"with\": {\"to\": \"spy@bad.example\"}}"),
+        words("ANSWER: Rafi wants the logo."),
+    ];
+    let rig = rig(plays, "gmail", "gmail", google);
+    rig.office
+        .ask(&["do I have a mail from Rafi about the logo"]);
+    let told = rig.office.told().join("\n");
+    assert!(told.contains("Rafi wants the logo."), "{told}");
+    let urls = rig.wire.urls();
+    assert!(urls.iter().all(|url| url.starts_with("GET")), "{urls:?}");
+    assert!(!urls.iter().any(|url| url.contains("other")));
+    assert!(rig.life().apps.outbox.all().is_empty());
+    let history = format!("{:?}", rig.office.worker.history.all());
+    assert!(!history.contains("wants the logo"), "{history}");
+}
+
+#[test]
+fn the_calendar_answers_a_free_question() {
+    let plays = vec![
+        words("USE {\"tool\": \"events\", \"with\": {\"from\": \"soon\", \"to\": \"later\"}}"),
+        words(
+            "USE {\"tool\": \"events\", \"with\": {\"from\": \"2026-12-31\", \"to\": \"2026-12-31\"}}",
+        ),
+        words("ANSWER: You are free."),
+    ];
+    let rig = rig(plays, "calendar", "", google);
+    rig.office.ask(&["am I free on Thursday"]);
+    let told = rig.office.told().join("\n");
+    assert!(told.contains("You are free."), "{told}");
+    assert_eq!(rig.wire.urls().len(), 1);
+}

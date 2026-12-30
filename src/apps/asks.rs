@@ -267,7 +267,212 @@ fn english(words: &Words, today: i64) -> Option<Ask> {
     if let Some(ask) = work(&plain) {
         return Some(ask);
     }
-    send(words, &plain)
+    send(words, &plain).or_else(|| question(&plain))
+}
+
+/// Anything else that asks about the user's mail, calendar or files, in
+/// their own words. What changes or sends something, and what is about the
+/// page in the browser, is not for here.
+fn question(plain: &[&str]) -> Option<Ask> {
+    let any = |list: &[&str]| plain.iter().any(|word| list.contains(word));
+    let pair = |list: &[[&str; 2]]| {
+        plain
+            .windows(2)
+            .any(|two| list.iter().any(|one| two == one))
+    };
+    if any(&[
+        "tab",
+        "tabs",
+        "browser",
+        "chrome",
+        "safari",
+        "window",
+        "screen",
+        "page",
+        "website",
+        "remind",
+        "every",
+        "password",
+        "address",
+        "settings",
+        "delete",
+        "remove",
+        "archive",
+        "unsubscribe",
+        "cancel",
+        "add",
+        "put",
+        "connect",
+        "disconnect",
+    ]) {
+        return None;
+    }
+    let mut start = plain;
+    while let Some((first, rest)) = start.split_first() {
+        if !matches!(
+            *first,
+            "can"
+                | "could"
+                | "would"
+                | "will"
+                | "you"
+                | "i"
+                | "want"
+                | "need"
+                | "to"
+                | "please"
+                | "now"
+                | "just"
+                | "so"
+                | "mikuda"
+        ) {
+            break;
+        }
+        start = rest;
+    }
+    let does = |word: &str| {
+        matches!(
+            word,
+            "send"
+                | "write"
+                | "reply"
+                | "answer"
+                | "draft"
+                | "compose"
+                | "forward"
+                | "open"
+                | "go"
+                | "close"
+                | "email"
+                | "mail"
+                | "switch"
+                | "click"
+                | "type"
+                | "start"
+                | "make"
+                | "create"
+                | "move"
+                | "book"
+                | "join"
+                | "use"
+                | "stop"
+        )
+    };
+    let then = plain
+        .windows(2)
+        .any(|two| matches!(two[0], "and" | "then") && does(two[1]));
+    if start.first().is_none_or(|word| does(word)) || then {
+        return None;
+    }
+    // "How do I write an email" is about writing, not about the mails.
+    if matches!(
+        start,
+        ["how", "to", ..] | ["how", "do" | "can" | "should", "i", ..]
+    ) {
+        return None;
+    }
+    if plain
+        .windows(3)
+        .any(|part| matches!(part, ["am", "i", "free" | "busy"]))
+    {
+        return Some(Ask::Work { app: "calendar" });
+    }
+    let looks = any(&[
+        "look",
+        "check",
+        "read",
+        "see",
+        "show",
+        "sort",
+        "any",
+        "new",
+        "which",
+        "what",
+        "whats",
+        "what's",
+        "who",
+        "did",
+        "do",
+        "does",
+        "is",
+        "are",
+        "has",
+        "have",
+        "find",
+        "search",
+        "summarize",
+        "summarise",
+        "tell",
+        "unread",
+        "important",
+        "skip",
+        "how",
+        "when",
+        "get",
+        "give",
+        "go",
+    ]);
+    let mine = any(&["my", "mine", "i", "me", "our"]);
+    if !looks {
+        return None;
+    }
+    // Speech writes Gmail in many ways.
+    let gmail = any(&[
+        "gmail", "gmails", "gemail", "g-mail", "jmail", "gmail's", "inbox",
+    ]) || pair(&[["g", "mail"], ["g", "mails"], ["gee", "mail"]]);
+    let mail = any(&["mail", "mails", "email", "emails", "e-mail", "e-mails"]);
+    // "Find the email about the invoice", but not "find the email of a shop".
+    let the_mail = matches!(
+        start.first(),
+        Some(&("find" | "search" | "read" | "check" | "show"))
+    ) && pair(&[
+        ["the", "mail"],
+        ["the", "mails"],
+        ["the", "email"],
+        ["the", "emails"],
+    ]) && !any(&["of", "for"]);
+    if gmail || mail && (mine || the_mail || any(&["new", "unread", "from"])) {
+        // About one mail or person, or a time: that is looked for. Else the
+        // new ones are sorted.
+        let one = any(&[
+            "from",
+            "about",
+            "find",
+            "search",
+            "did",
+            "say",
+            "says",
+            "said",
+            "with",
+            "yesterday",
+            "week",
+            "month",
+            "last",
+            "attachment",
+            "invoice",
+            "how",
+            "when",
+            "who",
+        ]);
+        return Some(if one {
+            Ask::Work { app: "gmail" }
+        } else {
+            Ask::Check
+        });
+    }
+    if any(&["calendar"]) || mine && any(&["meeting", "meetings", "appointment", "appointments"]) {
+        return Some(Ask::Work { app: "calendar" });
+    }
+    let disk = pair(&[
+        ["hard", "drive"],
+        ["usb", "drive"],
+        ["pen", "drive"],
+        ["c", "drive"],
+    ]);
+    if !disk && pair(&[["my", "drive"], ["google", "drive"]]) {
+        return Some(Ask::Work { app: "drive" });
+    }
+    None
 }
 
 fn calendar(words: &Words, plain: &[&str], bare: &[String], today: i64) -> Option<Ask> {
@@ -751,7 +956,19 @@ fn bengali(words: &Words, today: i64) -> Option<Ask> {
     let all = plain.len();
     let one_of = |any: &[&str]| plain.iter().any(|word| is(word, any));
     let place = |any: &[&str]| plain.iter().position(|word| is(word, any));
-    let mail: &[&str] = &["মেইল", "ইমেইল", "মেইলে", "ইমেইলে", "মেইলগুলো", "জিমেইল"];
+    let mail: &[&str] = &[
+        "মেইল",
+        "ইমেইল",
+        "মেইলে",
+        "ইমেইলে",
+        "মেইলগুলো",
+        "জিমেইল",
+        "জিমেইলে",
+        "জিমেইলের",
+        "মেইলের",
+        "ইনবক্স",
+        "ইনবক্সে",
+    ];
     let look: &[&str] = &["দেখো", "দেখ", "দেখাও", "চেক", "পড়ো", "পড়", "সাজাও", "এসেছে"];
     if one_of(&["দেয়নি", "দেয়নি", "দিল"]) && one_of(&["কে", "কারা"]) && one_of(&["উত্তর", "জবাব"])
     {
@@ -873,7 +1090,26 @@ fn bengali(words: &Words, today: i64) -> Option<Ask> {
             draft: false,
         });
     }
-    (all <= 6 && one_of(mail) && one_of(look)).then_some(Ask::Check)
+    if one_of(mail) && !one_of(&["পাঠাও", "পাঠান", "লেখো", "লিখে", "মুছে", "মোছো", "খোলো", "ঠিকানা"])
+    {
+        let asks: &[&str] = &[
+            "কোন",
+            "কোনটা",
+            "কোনগুলো",
+            "কী",
+            "কি",
+            "নতুন",
+            "জরুরি",
+            "দরকারি",
+            "বলো",
+        ];
+        if one_of(&["খুঁজো", "খোঁজো", "খুঁজে", "থেকে", "নিয়ে", "কে", "কবে"])
+        {
+            return Some(Ask::Work { app: "gmail" });
+        }
+        return (one_of(look) || one_of(asks)).then_some(Ask::Check);
+    }
+    None
 }
 
 #[cfg(test)]
@@ -1151,5 +1387,51 @@ mod tests {
             assert_eq!(of(request), app, "{request}");
         }
         assert_eq!(in_an_app("summarize my pitch deck", &[]), None);
+    }
+
+    #[test]
+    fn a_free_question_goes_to_the_app_and_not_to_the_browser() {
+        let of = |request: &str| match ask(request) {
+            Some(Ask::Check) => "sort",
+            Some(Ask::Work { app }) => app,
+            None => "",
+            Some(_) => "other",
+        };
+        for (request, app) in [
+            // The user's own words on 2026-12-30.
+            (
+                "Mikuda can you look at my gemail. which One should I read or which one can I skip",
+                "sort",
+            ),
+            ("look at my gmail", "sort"),
+            ("can you check my g mail please", "sort"),
+            ("is there anything important in my inbox", "sort"),
+            ("what should I read in my email today", "sort"),
+            ("which emails do I need to reply to", "sort"),
+            ("do I have a mail from the bank", "gmail"),
+            ("find the email about the invoice", "gmail"),
+            ("what did Rafi say in his last email to me", "gmail"),
+            ("how many mails did I get yesterday", "gmail"),
+            ("am I free on Friday", "calendar"),
+            ("when is my next meeting", "calendar"),
+            ("what files are in my google drive", "drive"),
+            ("আমার জিমেইলে কোনটা পড়ব আর কোনটা বাদ দেব", "sort"),
+            ("ব্যাংক থেকে কোনো মেইল এসেছে", "gmail"),
+            ("open my gmail", ""),
+            ("go to gmail", ""),
+            ("open gmail and check my mail", ""),
+            ("switch to the gmail tab", ""),
+            ("delete the last mail in my inbox", ""),
+            ("how do I write an email", ""),
+            ("what is an email server", ""),
+            ("find the email of the Adobe support", ""),
+            ("write an email and send it to me", ""),
+            ("remind me to check my mail", ""),
+            ("how much space is on my hard drive", ""),
+            ("what is my email address", ""),
+            ("what time is it", ""),
+        ] {
+            assert_eq!(of(request), app, "{request}");
+        }
     }
 }

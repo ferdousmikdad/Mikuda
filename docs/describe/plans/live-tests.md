@@ -703,3 +703,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 503 | A test document, with changes: "change (old words) to (new words) in my (name) doc"; edit the document before you press Do it | It is refused, and nothing is changed | ⬜ |
 | 504 | Google Slides on, with changes: "add a slide about prices to my (name) deck"; Do it | A new last slide | ⬜ |
 | 505 | "Connect all of Google" in the small window | The rest is on after one sign-in | ⬜ |
+| 506 | Gmail connected: "can you look at my Gmail, which one should I read and which can I skip" | No tab opens; your new mails in three groups | ⬜ |
+| 507 | "Do I have a mail from (name)?" and "what did (name) say in the last email to me?" | An answer from your mail; no tab opens | ⬜ |
+| 508 | Calendar connected: "am I free on Friday?" | An answer from your calendar | ⬜ |
+| 509 | "Open my Gmail" | The page opens, as before | ⬜ |

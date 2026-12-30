@@ -12,6 +12,7 @@ What Mikuda does with the user's own mail, calendar, files and work apps. The ru
 | `wire.rs` | The one way to the internet. https only, no redirects. Tests put a pretend one here |
 | `google.rs` | Gmail, Calendar and Drive by Google's own doors. Nothing deletes |
 | `office.rs` | Google Docs, Sheets and Slides: the few steps there are, each checked against the file as it is |
+| `looks.rs` | Free questions about mail, calendar and files: find and read, nothing else |
 | `mcp.rs` | An app's official server, and the kind of each tool, by its name |
 | `asks.rs` | What a request asks, in English and Bangla |
 | `mail.rs` | Three groups: answer today, good to know, can wait |
@@ -38,6 +39,8 @@ Each Google app has its own Connect. "Connect all of Google" in the small window
 **Docs, Sheets and Slides:** a brain picks from a short list of steps: find, read, add text, change words, add a row, set a cell, add a slide. It can only use a file it found for this request or that the user linked. Every change waits in My day, whole. Words are changed only when they are there exactly once and the file is still as it was read. Mikuda never writes a formula, as one could send the table elsewhere. Nothing deletes a file or shares it.
 
 **With no project for anybody:** the maker puts the file Google gives for a Desktop client at `installer/google.json` (never committed) and builds the installer. Then Connect works at once. Google lets 100 people in all use a project it has not checked, and shows them a warning. For more it must check Mikuda, which for reading mail means a yearly security test that costs money.
+
+**Questions in the user's own words:** "look at my Gmail, which should I read" sorts the new mail; "do I have a mail from the bank", "am I free on Friday" and "what is in my Google Drive" are looked up with `looks.rs`. It can only find and read, and a mail or a file only when it was found for this request. "Open Gmail", and words about a tab or the browser, still go to the screen.
 
 ## The Apps page
 

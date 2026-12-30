@@ -570,7 +570,7 @@ fn stamp(day: i64, minute: u32, ahead: i64) -> String {
     )
 }
 
-fn read_day(text: &str) -> Option<i64> {
+pub(super) fn read_day(text: &str) -> Option<i64> {
     let mut parts = text.splitn(3, '-').map(str::parse::<i64>);
     let (year, month, date) = (
         parts.next()?.ok()?,
