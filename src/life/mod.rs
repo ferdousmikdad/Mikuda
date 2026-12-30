@@ -4,6 +4,7 @@
 
 pub mod crew;
 pub mod daily;
+pub mod dash;
 pub mod duties;
 pub mod flows;
 pub mod manner;
@@ -55,6 +56,9 @@ pub struct Life {
     /// The projects of the user's own plan.
     pub planner: planner::Planner,
     pub flows: flows::Flows,
+    pub dash: dash::Dash,
+    /// What the AIs said about their limits.
+    pub left: crate::brain::left::Left,
 }
 
 impl Life {
@@ -77,6 +81,8 @@ impl Life {
             projects: projects::Projects::new(system),
             planner: planner::Planner::new(system),
             flows: flows::Flows::new(system),
+            dash: dash::Dash::new(system),
+            left: crate::brain::left::Left::new(system),
             tasks: tasks::Tasks::new(system),
             daily: daily::Daily::new(system),
             duties: duties::Duties::new(system),
@@ -94,11 +100,12 @@ impl Life {
         let job = self.daily.find(id).ok_or("That job is gone.")?;
         let brain = match &job.place {
             daily::Place::Remind => String::new(),
-            daily::Place::Web | daily::Place::Team(_) | daily::Place::Flow(_) => {
-                crate::brain::Choice::saved(system)
-                    .ok_or("Choose an AI first.")?
-                    .written()
-            }
+            daily::Place::Web
+            | daily::Place::Team(_)
+            | daily::Place::Flow(_)
+            | daily::Place::Card(_) => crate::brain::Choice::saved(system)
+                .ok_or("Choose an AI first.")?
+                .written(),
             daily::Place::Folder(_) => crate::job::doer(system)?.written().into(),
         };
         self.daily.change(id, |job| job.brain = brain)?;
@@ -205,7 +212,7 @@ impl Life {
             if one.next().is_some() {
                 let done = one.parts.len() - one.count(projects::State::Open);
                 let what = format!(
-                    "{}: {done} of {} parts are done",
+                    "{}: {done} / {} parts are done",
                     own(&one.name),
                     one.parts.len()
                 );

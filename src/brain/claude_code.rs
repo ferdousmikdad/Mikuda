@@ -70,7 +70,10 @@ enum Line {
     Session(String),
     /// A new message starts: the words before were said between actions.
     /// Gives how many tokens the session carries now.
-    NewMessage(u64),
+    /// What it read, and how much of that was kept from before.
+    NewMessage(u64, u64),
+    /// What it says about the limits of the plan.
+    Limit(super::left::Limit),
     /// How many tokens that message wrote.
     Wrote(u64),
     Words(String),
@@ -115,9 +118,13 @@ fn read(line: &str) -> Line {
             })
         }
         "stream_event" => match line["event"]["type"].as_str().unwrap_or_default() {
-            "message_start" => Line::NewMessage(super::messages::tokens_read(
-                &line["event"]["message"]["usage"],
-            )),
+            "message_start" => {
+                let usage = &line["event"]["message"]["usage"];
+                Line::NewMessage(
+                    super::messages::tokens_read(usage),
+                    super::messages::tokens_kept(usage),
+                )
+            }
             "message_delta" => Line::Wrote(
                 line["event"]["usage"]["output_tokens"]
                     .as_u64()
@@ -132,6 +139,9 @@ fn read(line: &str) -> Line {
             "content_block_start" => Line::Asking(None),
             _ => Line::Other,
         },
+        "rate_limit_event" => {
+            super::left::of_claude(&line["rate_limit_info"]).map_or(Line::Other, Line::Limit)
+        }
         "control_response" => Line::Model(line["response"]["subtype"] == "success"),
         "result" => {
             let said = text(&line["result"]);
@@ -510,7 +520,8 @@ fn listen(
         };
         match line {
             Ok(Line::Session(id)) if !id.is_empty() => *session = Some(id),
-            Ok(Line::NewMessage(tokens)) => {
+            Ok(Line::Limit(limit)) => ending.left.push(limit),
+            Ok(Line::NewMessage(tokens, kept)) => {
                 if tries > 0 {
                     // It got through after all.
                     tries = 0;
@@ -518,7 +529,11 @@ fn listen(
                 }
                 *size = tokens;
                 ending.replies += 1;
-                ending.used.add(tokens, 0);
+                ending.used.more(super::times::Used {
+                    read: tokens,
+                    written: 0,
+                    kept,
+                });
                 said.clear();
             }
             Ok(Line::Wrote(tokens)) => ending.used.add(0, tokens),
@@ -732,7 +747,7 @@ mod tests {
             Line::Retry("The limit of your Claude plan is reached. Try again later.".into())
         );
         let start = r#"{"type":"stream_event","event":{"type":"message_start","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":40000,"cache_creation_input_tokens":2000}}}}"#;
-        assert_eq!(read(start), Line::NewMessage(42_005));
+        assert_eq!(read(start), Line::NewMessage(42_005, 40_000));
         let wrote = r#"{"type":"stream_event","event":{"type":"message_delta","usage":{"output_tokens":77}}}"#;
         assert_eq!(read(wrote), Line::Wrote(77));
         let model = r#"{"type":"control_response","response":{"subtype":"success","request_id":"model-haiku","response":{"model":"claude-haiku-5-5"}}}"#;

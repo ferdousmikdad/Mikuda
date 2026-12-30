@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::{
     Store,
-    daily::{self, Daily, Job, Place},
+    daily::{self, Daily, Place},
     new_id,
     team::Team,
     when::{Moment, Words, is},
@@ -411,38 +411,15 @@ impl Flows {
     ) -> Result<String, String> {
         let text = |name: &str| form[name].as_str().unwrap_or_default();
         let steps = read_steps(&form["steps"]).ok_or("Broken request.")?;
-        let mut days = [false; 7];
-        for day in form["days"].as_array().into_iter().flatten() {
-            if let Some(day) = day.as_u64().filter(|day| *day < 7) {
-                days[day as usize] = true;
-            }
-        }
-        let at = form["at"]
-            .as_u64()
-            .and_then(|at| u32::try_from(at).ok())
-            .filter(|at| *at < 1440);
-        let on = form["on"] == true;
-        if on && (at.is_none() || !days.contains(&true)) {
-            return Err("Choose the days and the time first.".into());
-        }
-        if on && brain.is_none() {
-            return Err("Choose an AI first.".into());
-        }
+        let (when, brain) = daily::from_form(form, brain)?;
         let id = self.set(text("id"), text("name"), steps, team)?;
         let name = self.find(&id).map_or(String::new(), |one| one.name);
-        clock(
-            daily,
-            &id,
-            &name,
-            at.map(|at| (days, at)),
-            on.then_some(brain).flatten(),
-            now,
-        )?;
+        daily::clock(daily, Place::Flow(id.clone()), &name, when, brain, now)?;
         Ok(id)
     }
 
     pub fn drop_one(&self, id: &str, daily: &Daily) -> Result<(), String> {
-        if let Some(job) = daily.of_flow(id) {
+        if let Some(job) = daily.of(&Place::Flow(id.into())) {
             daily.drop_one(&job.id)?;
         }
         let mut all = self.lock();
@@ -464,47 +441,6 @@ impl Flows {
         }
         let _ = self.save(&all);
     }
-}
-
-/// The clock's part of a workflow: its daily job. Off with no `brain`.
-pub fn clock(
-    daily: &Daily,
-    id: &str,
-    name: &str,
-    when: Option<([bool; 7], u32)>,
-    brain: Option<String>,
-    now: Moment,
-) -> Result<(), String> {
-    let Some((days, at)) = when.filter(|(days, _)| days.contains(&true)) else {
-        return daily
-            .of_flow(id)
-            .map_or(Ok(()), |job| daily.drop_one(&job.id));
-    };
-    let on = brain.is_some();
-    let job = match daily.of_flow(id) {
-        Some(job) => job.id,
-        None => {
-            let job = Job {
-                id: String::new(),
-                what: name.into(),
-                days,
-                at,
-                place: Place::Flow(id.into()),
-                brain: String::new(),
-                on,
-                seen: 0,
-                fails: 0,
-                last: None,
-                waits: Vec::new(),
-            };
-            daily.keep(job, now)?.id
-        }
-    };
-    daily.change(&job, |job| {
-        (job.what, job.days, job.at) = (name.into(), days, at);
-        job.brain = brain.unwrap_or_default();
-    })?;
-    daily.turn(&job, on, now)
 }
 
 /// Whether the answer to a check lets the run go on. The first word counts,
@@ -581,7 +517,7 @@ mod tests {
         assert!(set(&form, None).is_err(), "no AI was agreed to");
         let id = set(&form, Some("claude")).unwrap();
         assert_eq!(flows.find(&id).unwrap().steps.len(), 1);
-        let job = daily.of_flow(&id).unwrap();
+        let job = daily.of(&Place::Flow(id.clone())).unwrap();
         assert!(job.on && job.brain == "claude" && job.at == 480);
         assert_eq!(job.when(), "every Monday and Tuesday at 8:00 AM");
         // Off, and with another time: still one job of the clock.

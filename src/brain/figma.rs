@@ -204,6 +204,7 @@ impl Worker {
             &times::Task {
                 replies: used.0,
                 used: used.1,
+                model: self.model_now(),
                 ..times::Task::plain("figma", request, took, how)
             },
             &said,
@@ -238,7 +239,7 @@ impl Worker {
                 self.guard.eyes.sent_words(&*self.system);
                 let ending: Ending = self.ask(&mut own, choice, ticket, None, words, false)?;
                 used.0 += ending.replies;
-                used.1.add(ending.used.read, ending.used.written);
+                used.1.more(ending.used);
                 match (ending.finished, self.guard.is_over(ticket)) {
                     (true, _) => Ok(ending.answer),
                     (_, true) => Err(String::new()),

@@ -109,6 +109,7 @@ impl Worker {
         let task = times::Task {
             replies: used.0,
             used: used.1,
+            model: self.model_now(),
             ..times::Task::plain("phone", &job.what, took, name)
         };
         self.record(&task, &said, Vec::new());

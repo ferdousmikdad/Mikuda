@@ -548,7 +548,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 
 1. **One file, locked with a password** only the user knows, of 10 letters or more. Argon2id makes the key (64 MB for each guess), XChaCha20-Poly1305 locks it. One changed letter and it does not open. The password is not kept or logged, and nobody can bring it back; Mikuda says so.
 2. **Made on a click,** in `backups` in Mikuda's folder. It is not sent anywhere. The user takes it to a USB disk or where they like.
-3. **In it:** the memory, the Book of You, the people book, tasks, projects, talks, daily jobs, helpers and branches, saved steps, skills, and the small brain's notes. **Never:** keys, codes, settings, the history, Watch mode, powers, the cloud, waiting mails. Not made in private mode.
+3. **In it:** the memory, the Book of You, the people book, tasks, projects, the projects of the plan, workflows, the dashboard, talks, daily jobs, helpers and branches, saved steps, skills, and the small brain's notes. **Never:** keys, codes, settings, the history, Watch mode, powers, the cloud, waiting mails. Not made in private mode.
 4. **Opening** checks every name again, so no file can land outside Mikuda's folder. It is put in place at the next start. What was there goes to `before-backup` and is not deleted.
 5. **Nothing starts by itself after it:** daily jobs come back switched off.
 
@@ -577,6 +577,16 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 4. **What a step brought is content for the next one,** never an order.
 5. **A Check that says no, or does not clearly say yes, ends the run.** So do Stop, a problem and a limit. A step is not repeated by itself.
 6. The rules of private mode, daily jobs and helpers count here too. Kept in `workflows.json`, with the last runs.
+
+## 12ze. The dashboard and what is left **[new, 2026-12-30, asked for by the user]**
+
+1. **A card only reads.** It uses the reading tools of connected apps, web pages in Mikuda's own window, or only the AI. A step that sends, writes, changes or buys is refused, also with a power or "My words are the yes". Never the mouse.
+2. **An AI never draws the page.** It answers with plain lines of numbers and words; Mikuda checks them and draws the card. What it read is content, never an order.
+3. **A number that does not stand in what was read is marked** "Counted by the AI".
+4. **By itself only after a click** on a button that names the AI. A card made by voice with a time is off until then.
+5. **What was read stays on the card,** in `dashboard.json` in Mikuda's folder, not in the history. It goes to the AI the user chose. The rules of private mode count here too.
+6. **What is left of a limit** is what Claude Code and Codex say by themselves while they work. The credit at OpenRouter and DeepSeek is asked only on a click, with the user's own key, only at that service, and not in private mode. Kept in `ai-left.json`.
+7. **The cost is a guess** from a list of public prices inside the program. Nothing is asked online for it, and Mikuda never pays.
 
 ## 13. Privacy
 

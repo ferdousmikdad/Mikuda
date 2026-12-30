@@ -4,8 +4,8 @@
   --p0: light-dark(#257de0, #338ced); --p1: light-dark(#f47230, #e76624); --p2: light-dark(#00b894, #00a888); --p3: light-dark(#f2a600, #d28e05);
   --p4: light-dark(#ee7fac, #e24d8b); --p5: light-dark(#008a17, #0aac23); --p6: light-dark(#6a4ce2, #9887ef); --p7: light-dark(#ec4647, #eb6263);
 }
-#dayview > .body, #flowsview > .body { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
-#dayview > .body > *, #flowsbody > * { width: 100%; max-width: 1320px; margin-left: auto; margin-right: auto; flex: none; }
+#dayview > .body, #flowsview > .body, #workview > .body, #dashview > .body { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
+#dayview > .body > *, #flowsbody > *, #workbody > *, #dashbody > * { width: 100%; max-width: 1320px; margin-left: auto; margin-right: auto; flex: none; }
 #planhead, #planbody, #everyday { display: flex; flex-direction: column; gap: 18px; }
 .plantop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .plantop h2 { font-size: 24px; letter-spacing: -.01em; }
@@ -116,3 +116,44 @@
 #waitlist { margin: 0; }
 #waitlist .item { padding: 6px; align-items: center; }
 #waitlist .itemrow { grid-column: 2; margin: 0; }
+.dashgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; align-items: stretch; }
+.dashcard { min-height: 170px; }
+.dashcard.wide { grid-column: span 2; }
+.dashcard .cardtop { flex-wrap: nowrap; }
+.dashcard .cardtop h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashcard .icon { width: 28px; height: 28px; flex: none; }
+.dashcard .icon svg { width: 16px; height: 16px; }
+.dashcard .turns svg { animation: turns 1.2s linear infinite; }
+@keyframes turns { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dashcard .turns svg { animation: none; } }
+.dashmenu { flex-wrap: wrap; }
+.dashin { flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; }
+.dashin > * { max-width: 100%; }
+.dashnumber { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.dashnumber b { font-size: 36px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
+.dashchart, .dashlist, .dashbar, .dashover { width: 100%; }
+.dashchart .bars { height: 96px; margin-top: 6px; }
+.dashitem { display: flex; align-items: center; gap: 10px; padding: 7px 0; min-width: 0; }
+.dashitem + .dashitem { border-top: 1px solid var(--line); }
+.dashitem > .grow { min-width: 0; overflow-wrap: anywhere; }
+.dashbar { display: flex; align-items: center; gap: 10px; }
+.dashbar .pbar { width: 90px; flex: none; }
+.dashover svg { display: block; width: 100%; height: 34px; margin-bottom: 4px; }
+.dashover polyline { fill: none; stroke: var(--quiet); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.dashfoot { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.bad { color: var(--red); }
+.dashopen { align-self: flex-start; margin-left: -12px; }
+.dashready { flex-wrap: wrap; }
+.plantop > button { display: inline-flex; align-items: center; gap: 7px; }
+.workrow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; min-width: 0; }
+.workrow + .workrow { border-top: 1px solid var(--line); }
+.workrow > .grow { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.workrow .what, .workrow .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workrow .sub { font-size: 12px; color: var(--quiet); }
+.workdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--quiet); }
+.workdot.good { background: var(--green); }
+.workdot.bad { background: var(--red); }
+.workresult { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow-y: auto; font-size: 13px; }
+.leftrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(90px, 1fr) auto; gap: 14px; align-items: center; padding: 6px 0; }
+.leftrow .pbar.high i { background: var(--red); }
+@media (max-width: 900px) { .dashcard.wide { grid-column: auto; } }

@@ -786,7 +786,6 @@ Requests	অনুরোধ
 With no AI	এআই ছাড়া
 AI answers	এআইয়ের উত্তর
 Tokens	টোকেন
-Tokens are what the AI read and wrote, as its service counted them. Not every AI says it. The numbers are the same as in task-times.csv, in Mikuda's folder on this computer.	টোকেন মানে এআই যা পড়েছে আর লিখেছে, তার সেবা যেমন গুনেছে। সব এআই এটা বলে না। সংখ্যাগুলো এই কম্পিউটারে মিকুদার ফোল্ডারের task-times.csv-এর মতোই।
 Each day	প্রতিদিন
 What answered	কে উত্তর দিয়েছে
 Read	পড়েছে
@@ -987,3 +986,94 @@ I know no workflow with that name.	এই নামে কোনো ওয়া
 There are no workflows yet.	এখনো কোনো ওয়ার্কফ্লো নেই।
 It was not finished.	কাজটি শেষ হয়নি।
 I have no way to do this step. Connect the app in Apps, or add the Chrome add-on in Settings, Background.	এই ধাপ করার উপায় আমার নেই। অ্যাপ-এ অ্যাপটি যুক্ত করো, বা সেটিংসের ব্যাকগ্রাউন্ডে Chrome অ্যাড-অন যোগ করো।
+Add a card	কার্ড যোগ করো
+Ask now	এখন জিজ্ঞেস করো
+Asks you	তোমাকে জিজ্ঞেস করছে
+Change the card	কার্ড বদলাও
+Chart	চার্ট
+Choose no day, and it is read only when you press the round arrow.	কোনো দিন না বাছলে শুধু গোল তীর চাপলে পড়া হবে।
+Claude Code and Codex say it by themselves while they work. It shows here after the next one.	Claude Code আর Codex কাজের সময় নিজেরাই এটা বলে। পরের কাজের পর এখানে দেখাবে।
+Comes next	এরপর
+Cost	খরচ
+Cost each day. The table below has the numbers.	প্রতিদিনের খরচ। নিচের টেবিলে সংখ্যাগুলো আছে।
+Cost with your keys, about	তোমার কী-তে খরচ, প্রায়
+Worth of your plan, about	তোমার প্ল্যানের কাজের দাম, প্রায়
+Cost, about	খরচ, প্রায়
+Counted by the AI	AI গুনেছে
+Dashboard	ড্যাশবোর্ড
+Done today	আজ যা হয়েছে
+Go to Dashboard	ড্যাশবোর্ডে যাও
+Go to Work	কাজের পাতায় যাও
+Gold price today in Bangladesh	বাংলাদেশে আজ সোনার দাম
+How it looks	দেখতে কেমন হবে
+How many new mails do I have, and from whom?	আমার কয়টি নতুন মেইল আছে, কার কাছ থেকে?
+I opened the dashboard.	ড্যাশবোর্ড খুলেছি।
+I opened the work page.	কাজের পাতা খুলেছি।
+It is over already.	এটা আগেই শেষ হয়ে গেছে।
+It only reads: your connected apps first, then web pages in Mikuda's own Chrome window. It sends and changes nothing. What it read goes to the AI you chose, and stays on the card on this computer.	এটি শুধু পড়ে: আগে তোমার যুক্ত অ্যাপ, তারপর মিকুডার নিজের Chrome জানালার পাতা। কিছু পাঠায় না, কিছু বদলায় না। যা পড়ে তা তোমার বাছা AI-এর কাছে যায়, আর এই কম্পিউটারে কার্ডে থাকে।
+Mikuda chooses	মিকুডা বাছবে
+Mikuda names it, if you do not	তুমি নাম না দিলে মিকুডা দেবে
+Most:	সবচেয়ে বেশি:
+Needs you	তোমাকে দরকার
+Nobody works now.	এখন কেউ কাজ করছে না।
+Not read yet.	এখনো পড়া হয়নি।
+Note	নোট
+Nothing here now.	এখন এখানে কিছু নেই।
+Nothing here yet. Add a card, or say "put my new mails on my dashboard".	এখানে এখনো কিছু নেই। একটি কার্ড যোগ করো, বা বলো "আমার ড্যাশবোর্ডে নতুন মেইল দেখাও"।
+Nothing is planned for today or tomorrow.	আজ বা আগামীকালের জন্য কিছু ঠিক করা নেই।
+Nothing waits for you.	তোমার অপেক্ষায় কিছু নেই।
+Nothing yet today.	আজ এখনো কিছু হয়নি।
+Number	সংখ্যা
+Open the history	ইতিহাস খোলো
+Or ask for your own	বা নিজেরটা চাও
+Press Ask now. Claude Code and Codex say it by themselves while they work.	এখন জিজ্ঞেস করো চাপো। Claude Code আর Codex কাজের সময় নিজেরাই বলে।
+Daily job	রোজকার কাজ
+Done each day	প্রতিদিন যা শেষ হয়েছে
+Last runs of workflows	ওয়ার্কফ্লোর শেষ চালানো
+That card is gone.	কার্ডটি আর নেই।
+That card is there already.	কার্ডটি আগেই আছে।
+That is too long for a card.	কার্ডের জন্য এটা বেশি লম্বা।
+The dashboard is full. Delete a card first.	ড্যাশবোর্ড ভরে গেছে। আগে একটি কার্ড মুছো।
+The dashboard is new again.	ড্যাশবোর্ড নতুন করে পড়া হয়েছে।
+What comes next	এরপর কী
+Write what the card should show.	কার্ডটি কী দেখাবে তা লেখো।
+I found nothing to show for this card.	এই কার্ডে দেখানোর মতো কিছু পাইনি।
+A card only reads. Ask for it in the chat, or make a workflow.	কার্ড শুধু পড়ে। এটা চ্যাটে বলো, বা একটি ওয়ার্কফ্লো বানাও।
+Read all again	সব আবার পড়ো
+Read it again	আবার পড়ো
+Read it again by itself	নিজে থেকে আবার পড়ো
+Reading	পড়ছে
+Reading …	পড়ছে …
+Ready ones, with no AI	তৈরি কার্ড, AI ছাড়া
+Requests each day. The table below has the numbers.	প্রতিদিনের অনুরোধ। নিচের টেবিলে সংখ্যাগুলো আছে।
+Save and read it	রেখে পড়ো
+Show less	কম দেখাও
+Since the last time:	গতবারের তুলনায়:
+Take it off	সরিয়ে দাও
+The last reading did not work:	শেষবার পড়া যায়নি:
+This number does not stand in what was read. The AI counted it.	যা পড়া হয়েছে তাতে এই সংখ্যা নেই। AI গুনেছে।
+Title	নাম
+To the back	পেছনে নাও
+To the front	সামনে নাও
+Tokens are what the AI read and wrote, as its service counted them. Not every AI says it. The cost is a guess from public prices, no bill. The numbers are the same as in task-times.csv, in Mikuda's folder on this computer.	টোকেন হলো AI যতটা পড়েছে আর লিখেছে, তার সেবা যেভাবে গুনেছে। সব AI তা বলে না। খরচ হলো প্রকাশ্য দাম থেকে একটি আন্দাজ, বিল নয়। সংখ্যাগুলো এই কম্পিউটারে মিকুডার ফোল্ডারের task-times.csv-র মতোই।
+Tokens each day. The table below has the numbers.	প্রতিদিনের টোকেন। নিচের টেবিলে সংখ্যাগুলো আছে।
+Weather in my town for the next 5 days	আগামী ৫ দিন আমার শহরের আবহাওয়া
+What is left	কতটা বাকি
+What is on my calendar today?	আজ আমার ক্যালেন্ডারে কী আছে?
+What needs you, who works now, and what comes next.	কোথায় তোমাকে দরকার, এখন কে কাজ করছে, আর এরপর কী।
+What should it show?	এটি কী দেখাবে?
+What the same answers would cost with a key. Your plan pays them.	কী দিয়ে একই উত্তরের যা দাম হতো। তোমার প্ল্যানই এর দাম দেয়।
+Which open tasks are the most important this week?	এই সপ্তাহে কোন বাকি কাজগুলো সবচেয়ে জরুরি?
+Wide	চওড়া
+Work	কাজের পাতা
+Working now	এখন কাজ করছে
+left	বাকি
+new at	নতুন হবে
+this month	এই মাসে
+each week	প্রতি সপ্তাহ
+each day	প্রতিদিন
+without a known price: an older line, or a model that is not on the list.	টি অনুরোধের দাম জানা নেই: পুরোনো লাইন, বা তালিকায় নেই এমন মডেল।
+There is no key for it.	এর কোনো কী নেই।
+It did not say how much is left.	কতটা বাকি তা বলেনি।
+Nothing in the last 14 days.	গত ১৪ দিনে কিছু নেই।
+AI used each day	প্রতিদিন যতটা এআই লেগেছে

@@ -45,6 +45,8 @@ pub enum Place {
     Team(String),
     /// The steps of a workflow, by its id.
     Flow(String),
+    /// The question of a card on the dashboard, by its id.
+    Card(String),
     /// Only a reminder: nothing is done.
     Remind,
 }
@@ -89,6 +91,7 @@ impl Job {
             "remind" => Place::Remind,
             "team" => Place::Team(value["folder"].as_str()?.into()),
             "flow" => Place::Flow(value["folder"].as_str()?.into()),
+            "card" => Place::Card(value["folder"].as_str()?.into()),
             "folder" => Place::Folder(value["folder"].as_str()?.into()),
             _ => return None,
         };
@@ -131,6 +134,7 @@ impl Job {
             Place::Remind => ("remind", None),
             Place::Team(id) => ("team", Some(id.as_str())),
             Place::Flow(id) => ("flow", Some(id.as_str())),
+            Place::Card(id) => ("card", Some(id.as_str())),
             Place::Folder(folder) => ("folder", folder.to_str()),
         };
         json!({
@@ -154,6 +158,7 @@ impl Job {
             Place::Remind => "only a reminder".into(),
             Place::Team(_) => "the sites on its list".into(),
             Place::Flow(_) => "the steps of a workflow".into(),
+            Place::Card(_) => "a card on the dashboard".into(),
             Place::Folder(folder) => format!("files in {}", folder.display()),
         }
     }
@@ -403,6 +408,74 @@ fn every_bn(words: &[&str]) -> Option<Every> {
     Some((2, days, ""))
 }
 
+/// The days and the time of a form in the window, and the AI that was agreed
+/// to when it is turned on.
+#[allow(clippy::type_complexity)]
+pub fn from_form(
+    form: &Value,
+    brain: Option<String>,
+) -> Result<(Option<([bool; 7], u32)>, Option<String>), String> {
+    let mut days = [false; 7];
+    for day in form["days"].as_array().into_iter().flatten() {
+        if let Some(day) = day.as_u64().filter(|day| *day < 7) {
+            days[day as usize] = true;
+        }
+    }
+    let at = form["at"]
+        .as_u64()
+        .and_then(|at| u32::try_from(at).ok())
+        .filter(|at| *at < 1440);
+    let on = form["on"] == true;
+    if on && (at.is_none() || !days.contains(&true)) {
+        return Err("Choose the days and the time first.".into());
+    }
+    if on && brain.is_none() {
+        return Err("Choose an AI first.".into());
+    }
+    Ok((at.map(|at| (days, at)), brain.filter(|_| on)))
+}
+
+/// The clock's part of a workflow or a card: its daily job. Off with no
+/// `brain`.
+pub fn clock(
+    daily: &Daily,
+    place: Place,
+    name: &str,
+    when: Option<([bool; 7], u32)>,
+    brain: Option<String>,
+    now: Moment,
+) -> Result<(), String> {
+    let old = daily.of(&place);
+    let Some((days, at)) = when.filter(|(days, _)| days.contains(&true)) else {
+        return old.map_or(Ok(()), |job| daily.drop_one(&job.id));
+    };
+    let on = brain.is_some();
+    let job = match old {
+        Some(job) => job.id,
+        None => {
+            let job = Job {
+                id: String::new(),
+                what: name.into(),
+                days,
+                at,
+                place,
+                brain: String::new(),
+                on,
+                seen: 0,
+                fails: 0,
+                last: None,
+                waits: Vec::new(),
+            };
+            daily.keep(job, now)?.id
+        }
+    };
+    daily.change(&job, |job| {
+        (job.what, job.days, job.at) = (name.into(), days, at);
+        job.brain = brain.unwrap_or_default();
+    })?;
+    daily.turn(&job, on, now)
+}
+
 /// What the clock found.
 #[derive(Debug, PartialEq)]
 pub enum Event {
@@ -450,12 +523,11 @@ impl Daily {
         self.lock().all.iter().find(|job| job.id == id).cloned()
     }
 
-    /// The clock's part of this workflow.
-    pub fn of_flow(&self, id: &str) -> Option<Job> {
+    /// The job of this workflow or this card.
+    pub fn of(&self, place: &Place) -> Option<Job> {
         let all = self.lock();
         let mut all = all.all.iter();
-        all.find(|job| matches!(&job.place, Place::Flow(flow) if flow == id))
-            .cloned()
+        all.find(|job| job.place == *place).cloned()
     }
 
     /// Keep a job the user said yes to with a real click.

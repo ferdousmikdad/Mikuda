@@ -389,6 +389,7 @@ impl Worker {
             &times::Task {
                 replies: used.0,
                 used: used.1,
+                model: self.model_now(),
                 ..times::Task::plain("research", request, took, how)
             },
             &said,
@@ -432,7 +433,7 @@ impl Worker {
             let mut think = |words: &str| -> Result<String, String> {
                 let ending: Ending = self.ask(&mut own, choice, ticket, None, words, false)?;
                 used.0 += ending.replies;
-                used.1.add(ending.used.read, ending.used.written);
+                used.1.more(ending.used);
                 if ending.finished {
                     Ok(ending.answer)
                 } else if self.guard.is_over(ticket) {

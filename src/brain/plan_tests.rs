@@ -1,4 +1,4 @@
-//! Tasks that are given away and workflows, against pretend apps and a
+//! Tasks that are given away, workflows and the dashboard, against pretend apps and a
 //! pretend brain. Nothing leaves this computer.
 
 use serde_json::json;
@@ -146,4 +146,45 @@ fn a_step_with_no_way_to_do_it_ends_the_run_and_never_takes_the_mouse() {
     assert!(run.steps[0].said.starts_with("I have no way"), "{run:?}");
     assert!(office.desk.world().sent.is_empty());
     assert_eq!(json!(run.steps.len()), 1);
+}
+
+#[test]
+fn a_card_reads_the_plan_and_keeps_its_number() {
+    let office = office(&[
+        "You have 2 open tasks.",
+        "NUMBER: 2 | open tasks\nPLAN: buy a cow",
+        "Nothing useful.",
+        "Sorry, no.",
+    ]);
+    task(&office.worker, "draw the cow", "", "");
+    let dash = &office.worker.life.dash;
+    let id = dash
+        .set("", "Open", "how many open tasks are in my planner?", "auto")
+        .unwrap();
+    office.ask(&[&format!("{}{id}", crate::life::dash::CARD_MARK)]);
+    let card = dash.find(&id).unwrap();
+    let shown = card.shown.clone().unwrap();
+    assert_eq!(shown.number, Some(("2".into(), "open tasks".into(), true)));
+    assert_eq!(card.values.len(), 1);
+    // A card only reads: nothing is written into the plan.
+    assert_eq!(office.worker.life.tasks.all().len(), 1);
+    // The next reading brings nothing: what was there stays, with the reason.
+    office.ask(&[&format!("{}{id}", crate::life::dash::CARD_MARK)]);
+    let card = dash.find(&id).unwrap();
+    assert_eq!(card.shown, Some(shown));
+    assert!(!card.why.is_empty());
+    assert_eq!(dash.reading(), "");
+}
+
+#[test]
+fn a_card_that_wants_to_change_something_does_not() {
+    let office = office(&["This never runs."]);
+    office.ask(&["put a mail to Rafi saying hello on my dashboard"]);
+    let cards = office.worker.life.dash.all();
+    let card = cards.last().unwrap();
+    assert_eq!(card.ask, "mail to Rafi saying hello");
+    assert!(card.shown.is_none());
+    assert!(!card.why.is_empty());
+    assert!(office.worker.life.apps.outbox.all().is_empty());
+    assert!(office.desk.world().sent.is_empty());
 }

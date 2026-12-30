@@ -15,7 +15,10 @@ const lookPage = (() => {
   }
   const FREE = ["instant", "direct", "saved steps", "settings", "fun", "memory"];
   const NAMES = { "claude-code": "Claude Code", "claude-code quick": "Claude Code, quick", codex: "Codex", claude: "Claude API", team: "Helpers", instant: "With no AI", direct: "With no AI", "saved steps": "With no AI", settings: "With no AI", fun: "With no AI", memory: "With no AI" };
-  const add = (rows) => rows.reduce((sum, row) => { for (const one of ["tasks", "replies", "read", "written", "seconds"]) { sum[one] += row[one]; } return sum; }, { tasks: 0, replies: 0, read: 0, written: 0, seconds: 0 });
+  const add = (rows) => rows.reduce((sum, row) => { for (const one of ["tasks", "replies", "read", "written", "seconds", "cost", "unknown"]) { sum[one] += row[one]; } return sum; }, { tasks: 0, replies: 0, read: 0, written: 0, seconds: 0, cost: 0, unknown: 0 });
+  /* A plan is paid by the month; only a key costs for each answer. */
+  const planned = (row) => row.brain.startsWith("claude-code") || row.brain.startsWith("codex") || ["haiku", "sonnet"].includes(row.model);
+  const money = (much) => new Intl.NumberFormat(bangla() ? "bn-BD" : "en-GB", { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: much && much < 0.1 ? 4 : 2 }).format(much);
   const tokens = (sum) => sum.read + sum.written;
   function seg(label, all, now, then) {
     const box = el("div", "seg");
@@ -42,35 +45,65 @@ const lookPage = (() => {
     body.replaceChildren(head("Usage", seg("Days", [[7, "7 days"], [30, "30 days"], [0, "All"]], span, (value) => { span = value; drawUsed(); })));
     if (!rows.length) { empty(body, "Nothing yet. Each request to Mikuda is counted here."); return; }
     const sum = add(rows), free = add(rows.filter((row) => FREE.includes(row.brain)));
+    const mine = add(rows.filter((row) => !planned(row))), plan = add(rows.filter(planned));
     const tiles = el("div", "tiles");
-    for (const [name, value, small] of [["Requests", whole(sum.tasks), ""], ["With no AI", whole(free.tasks), ""], ["AI answers", whole(sum.replies), ""], ["Tokens", number(tokens(sum)), whole(tokens(sum))]]) {
+    for (const [name, value, small] of [["Requests", whole(sum.tasks), ""], ["With no AI", whole(free.tasks), ""], ["AI answers", whole(sum.replies), ""], ["Tokens", number(tokens(sum)), whole(tokens(sum))], ["Cost with your keys, about", money(mine.cost), ""], ["Worth of your plan, about", money(plan.cost), inOwn("What the same answers would cost with a key. Your plan pays them.")]]) {
       const one = el("div", "stat");
       one.append(el("span", "quiet small", name), el("b", "", value));
       if (small) { one.title = small; }
       tiles.append(one);
     }
-    body.append(tiles, chart(rows), table(rows));
-    body.append(el("p", "quiet small", "Tokens are what the AI read and wrote, as its service counted them. Not every AI says it. The numbers are the same as in task-times.csv, in Mikuda's folder on this computer."));
+    body.append(tiles, leftBox(), chart(rows), table(rows));
+    body.append(el("p", "quiet small", "Tokens are what the AI read and wrote, as its service counted them. Not every AI says it. The cost is a guess from public prices, no bill. The numbers are the same as in task-times.csv, in Mikuda's folder on this computer."));
   }
+  /* What the AIs say about how much is left. */
+  function leftBox() {
+    const box = el("div", "plancard"), top = el("div", "cardtop"), unknown = add(rowsNow()).unknown;
+    top.append(el("h3", "grow", "What is left"));
+    if (used.asks.length) { top.append(smallButton("Ask now", async () => { await post("usage-left"); await load("usage"); }, "small")); }
+    box.append(top);
+    const when = (at) => new Intl.DateTimeFormat(bangla() ? "bn-BD" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at * 1000);
+    for (const one of used.left) {
+      const row = el("div", "leftrow"), name = el("span"), bar = el("span", "pbar"), said = el("span", "quiet small");
+      name.append(el("b", "", one.who));
+      if (one.minutes) { name.append(" ", el("span", "quiet small", one.minutes >= 10080 ? "each week" : one.minutes >= 1440 ? "each day" : long(one.minutes * 60))); }
+      if (one.used != null) {
+        const part = el("i"), left = Math.max(0, Math.round(100 - one.used));
+        part.style.width = left + "%";
+        bar.classList.toggle("high", one.used >= 80);
+        bar.append(part);
+        said.append(whole(left) + "% ", el("span", "", "left"));
+      } else if (one.money != null) { said.append(new Intl.NumberFormat("en-GB", { style: "currency", currency: one.unit }).format(one.money) + " ", el("span", "", "left")); }
+      if (one.spent != null) { said.append(said.childNodes.length ? " · " : "", new Intl.NumberFormat("en-GB", { style: "currency", currency: one.unit }).format(one.spent) + " ", el("span", "", "this month")); }
+      if (one.resets) { said.append(said.childNodes.length ? " · " : "", el("span", "", "new at"), " " + when(one.resets)); }
+      row.append(name, one.used != null ? bar : el("span"), said);
+      box.append(row);
+    }
+    if (!used.left.length) { box.append(el("p", "quiet small", used.asks.length ? "Press Ask now. Claude Code and Codex say it by themselves while they work." : "Claude Code and Codex say it by themselves while they work. It shows here after the next one.")); }
+    if (unknown) { const some = el("p", "quiet small"); some.append(whole(unknown) + " ", el("span", "", "without a known price: an older line, or a model that is not on the list."));
+      box.append(some); }
+    return box;
+  }
+  const rowsNow = () => used.rows.filter((row) => !span || row.day > used.today - span);
   function chart(rows) {
     const first = span ? used.today - span + 1 : Math.max(Math.min(...rows.map((row) => row.day)), used.today - 89);
     const by = new Map();
     for (const row of rows) { by.set(row.day, [...(by.get(row.day) || []), row]); }
-    const value = (day) => { const sum = add(by.get(day) || []); return what === "tokens" ? tokens(sum) : sum.tasks; };
+    const value = (day) => { const sum = add(by.get(day) || []); return what === "tokens" ? tokens(sum) : what === "cost" ? sum.cost : sum.tasks; };
     const all = [];
     for (let day = first; day <= used.today; day++) { all.push(day); }
-    const most = Math.max(1, ...all.map(value));
+    const show = (many) => what === "cost" ? money(many) : number(many), most = Math.max(what === "cost" ? 0.0001 : 1, ...all.map(value));
     const card = el("div", "chartcard"), top = el("div", "lookhead"), tip = el("span", "quiet small tip"), bars = el("div", "bars");
-    const rest = () => { tip.replaceChildren(el("span", "", "Most on one day:"), document.createTextNode(" " + number(most))); };
-    top.append(el("h3", "", "Each day"), tip, el("span", "grow"), seg("Show", [["tokens", "Tokens"], ["tasks", "Requests"]], what, (next) => { what = next; drawUsed(); }));
+    const rest = () => { tip.replaceChildren(el("span", "", "Most on one day:"), document.createTextNode(" " + show(most))); };
+    top.append(el("h3", "", "Each day"), tip, el("span", "grow"), seg("Show", [["tokens", "Tokens"], ["cost", "Cost"], ["tasks", "Requests"]], what, (next) => { what = next; drawUsed(); }));
     rest();
     bars.setAttribute("role", "img");
-    bars.setAttribute("aria-label", what === "tokens" ? "Tokens each day. The table below has the numbers." : "Requests each day. The table below has the numbers.");
+    bars.setAttribute("aria-label", what === "tokens" ? "Tokens each day. The table below has the numbers." : what === "cost" ? "Cost each day. The table below has the numbers." : "Requests each day. The table below has the numbers.");
     for (const day of all) {
       const slot = el("span", "slot"), bar = el("i"), many = value(day);
       bar.style.height = many ? Math.max(2, 100 * many / most) + "%" : "0";
       slot.append(bar);
-      slot.addEventListener("mouseenter", () => { tip.textContent = date(day, { weekday: "short", day: "numeric", month: "short" }) + ": " + whole(many); });
+      slot.addEventListener("mouseenter", () => { tip.textContent = date(day, { weekday: "short", day: "numeric", month: "short" }) + ": " + show(many); });
       slot.addEventListener("mouseleave", rest);
       bars.append(slot);
     }
@@ -81,14 +114,14 @@ const lookPage = (() => {
   }
   function table(rows) {
     const by = new Map();
-    for (const row of rows) { const name = NAMES[row.brain] || row.brain; by.set(name, [...(by.get(name) || []), row]); }
+    for (const row of rows) { const name = (NAMES[row.brain] || row.brain) + (row.model ? " · " + row.model : ""); by.set(name, [...(by.get(name) || []), row]); }
     const made = el("table", "looktable"), line = el("tr");
-    for (const name of ["What answered", "Requests", "AI answers", "Read", "Written", "Time"]) { const cell = el("th", "", name); cell.scope = "col"; line.append(cell); }
+    for (const name of ["What answered", "Requests", "AI answers", "Read", "Written", "Cost, about", "Time"]) { const cell = el("th", "", name); cell.scope = "col"; line.append(cell); }
     made.append(line);
     for (const [name, some] of [...by].sort((a, b) => add(b[1]).tasks - add(a[1]).tasks)) {
       const sum = add(some), row = el("tr"), first = el("th", "", name);
       first.scope = "row";
-      row.append(first, ...[whole(sum.tasks), whole(sum.replies), sum.read ? whole(sum.read) : "–", sum.written ? whole(sum.written) : "–", long(sum.seconds)].map((text) => el("td", "", text)));
+      row.append(first, ...[whole(sum.tasks), whole(sum.replies), sum.read ? whole(sum.read) : "–", sum.written ? whole(sum.written) : "–", sum.cost ? money(sum.cost) : "–", long(sum.seconds)].map((text) => el("td", "", text)));
       made.append(row);
     }
     const box = el("div", "tablebox");

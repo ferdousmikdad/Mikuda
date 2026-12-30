@@ -739,3 +739,20 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 539 | A workflow with a Check that must say no | It ends there and says why | ⬜ |
 | 540 | A workflow with "send a mail to (yourself)"; Stop during another run | The mail waits for your click; Stop ends the run at once | ⬜ |
 | 541 | Language Bangla: Home, Planner, a task, Workflows | All words are Bangla, except your own | ⬜ |
+| 542 | Open the window; look at the bar on the left | Work and Dashboard are there, History is in the menu "All places" | ⬜ |
+| 543 | Work, while a mail waits for you | It stands under Needs you, and Send works there | ⬜ |
+| 544 | Start two helpers, then open Work | Both are under Working now; Stop ends only that one | ⬜ |
+| 545 | Work, after a few requests today | They are under Done today; one that failed is marked | ⬜ |
+| 546 | Dashboard: take a card off, make one wide, move one | It stays so after you close and open the window | ⬜ |
+| 547 | Say "put my new mails on my dashboard" (Gmail connected) | A card comes with a number or a list. Compare it with Gmail | ⬜ |
+| 548 | Add a card: Gold price today in Bangladesh, Number | A number with its unit, or it says why not. Compare it with the page | ⬜ |
+| 549 | Add a card: Weather in my town for the next 5 days, Chart | Bars that you can read with the mouse | ⬜ |
+| 550 | A card with a time in 3 minutes, Save and turn on | It is read by itself then | ⬜ |
+| 551 | Say "put my new orders on my dashboard every day at 8" | The card is there, but its time is off until you turn it on | ⬜ |
+| 552 | Add a card: "send a mail to (yourself)" | Nothing is sent and nothing waits; the card says it only reads | ⬜ |
+| 553 | Turn on private mode, read a card with a cloud AI | It is not read | ⬜ |
+| 554 | Close the internet, press the round arrow | The old answer stays, with why in red | ⬜ |
+| 555 | Usage after a day with Claude Code | Worth of your plan, and What is left of the 5 hours. Compare it with Claude Code's own /usage | ⬜ |
+| 556 | Usage with an OpenRouter or DeepSeek key: Ask now | The credit is the same as on their page | ⬜ |
+| 557 | Usage: Cost, and the table | About the same as the bill of your key; a model with no price shows – | ⬜ |
+| 558 | Language Bangla: Work, Dashboard, Add a card, Usage | All words are Bangla, except your own | ⬜ |

@@ -86,7 +86,7 @@ pub enum Got {
         input: Result<Value, String>,
     },
     /// How many tokens this reply read and wrote, where the service says so.
-    Used(u64, u64),
+    Used(super::times::Used),
     /// The reply is over. Everything in it, to send back unchanged.
     End(Result<Vec<Value>, String>),
 }
@@ -281,11 +281,16 @@ pub(super) fn tokens_read(usage: &Value) -> u64 {
     .sum()
 }
 
+/// The part of it that came from the service's own store.
+pub(super) fn tokens_kept(usage: &Value) -> u64 {
+    usage["cache_read_input_tokens"].as_u64().unwrap_or(0)
+}
+
 fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, String> {
     let mut done: Vec<Value> = Vec::new();
     let mut open: Option<Block> = None;
     let mut stop = String::new();
-    let (mut asked, mut wrote) = (0, 0);
+    let (mut asked, mut wrote, mut again) = (0, 0, 0);
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -304,7 +309,10 @@ fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, String
             return Err(CUT_OFF.into());
         };
         match event["type"].as_str().unwrap_or_default() {
-            "message_start" => asked = tokens_read(&event["message"]["usage"]),
+            "message_start" => {
+                asked = tokens_read(&event["message"]["usage"]);
+                again = tokens_kept(&event["message"]["usage"]);
+            }
             "content_block_start" => {
                 let Value::Object(value) = event["content_block"].clone() else {
                     return Err(CUT_OFF.into());
@@ -349,7 +357,11 @@ fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, String
                 wrote = event["usage"]["output_tokens"].as_u64().unwrap_or(wrote);
             }
             "message_stop" => {
-                let _ = give.send(Got::Used(asked, wrote));
+                let _ = give.send(Got::Used(super::times::Used {
+                    read: asked,
+                    written: wrote,
+                    kept: again,
+                }));
                 return match stop.as_str() {
                     "max_tokens" => Err("The answer was too long and was cut off.".into()),
                     "model_context_window_exceeded" => {

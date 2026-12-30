@@ -7,7 +7,7 @@ use super::{Answer, Window, answered};
 use crate::{
     brain::{Choice, plans::TASK_MARK},
     guard::State,
-    life::{flows::FLOW_MARK, planner::MIKUDA, when::Moment},
+    life::{daily::Place, flows::FLOW_MARK, planner::MIKUDA, when::Moment},
 };
 
 const NO_CLOCK: &str = "I cannot read the clock of this computer yet.";
@@ -33,7 +33,7 @@ impl Window {
         all
     }
 
-    fn chosen_title(&self) -> Option<String> {
+    pub(super) fn chosen_title(&self) -> Option<String> {
         Choice::saved(&*self.parts.system).map(|choice| choice.title())
     }
 
@@ -61,7 +61,7 @@ impl Window {
             .iter()
             .map(|one| {
                 let mut view = one.written();
-                if let Some(job) = life.daily.of_flow(&one.id) {
+                if let Some(job) = life.daily.of(&Place::Flow(one.id.clone())) {
                     let days: Vec<usize> = (0..7).filter(|day| job.days[*day]).collect();
                     view["when"] = json!({"days": days, "at": job.at, "on": job.on,
                                           "said": job.when(), "next": job.next_said(now)});
@@ -120,7 +120,7 @@ impl Window {
     }
 
     /// Start one by its id, when nothing else runs.
-    fn start_made(&self, mark: &str, id: &str) -> Result<(), String> {
+    pub(super) fn start_made(&self, mark: &str, id: &str) -> Result<(), String> {
         if !matches!(self.parts.guard.state(), State::Ready | State::Stopped) {
             return Err("I am busy. Stop me first, or wait.".into());
         }

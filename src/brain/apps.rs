@@ -38,6 +38,7 @@ const ROUNDS: usize = 8;
 const ALL_LETTERS: usize = 40_000;
 const ONLY_READS: &str = "I may only read there. Turn on \"May also make changes\" in Settings, \
                           Apps.";
+const CARD_READS: &str = "A card only reads. Ask for it in the chat, or make a workflow.";
 const NOT_SHOWN: &str = "Connected apps do not work in Show only and Guide. Choose Do it beside \
                          the message box.";
 const WAITS: &str = "Say \"send it\", or click in the Planner";
@@ -203,6 +204,15 @@ impl Worker {
             },
             other => other,
         };
+        if kept.reads
+            && matches!(
+                ask,
+                Ask::Reply { .. } | Ask::Send { .. } | Ask::Event { .. } | Ask::Write { .. }
+            )
+        {
+            kept.brought = Some(("error", CARD_READS.into()));
+            return true;
+        }
         let needs = match &ask {
             Ask::Check | Ask::From(_) | Ask::Reply { .. } | Ask::NoAnswer => "gmail",
             Ask::Days { .. } | Ask::Event { .. } => "calendar",
@@ -297,6 +307,7 @@ impl Worker {
             &times::Task {
                 replies: used.0,
                 used: used.1,
+                model: self.model_now(),
                 ..times::Task::plain("apps", request, took, how)
             },
             // The words of mails stay out of the history.
@@ -519,7 +530,7 @@ impl Worker {
         here.kept.llama = alone.llama.take();
         let ending: Ending = ending?;
         here.used.0 += ending.replies;
-        here.used.1.add(ending.used.read, ending.used.written);
+        here.used.1.more(ending.used);
         self.still_on(here)?;
         if ending.finished && !ending.answer.trim().is_empty() {
             Ok(ending.answer.trim().to_owned())
@@ -934,7 +945,7 @@ impl Worker {
         let title = &apps.title(app);
         self.service.display().step(&format!("Working in {title}"));
         let change = apps.may_change(app);
-        let asked = wants_change(here.request);
+        let asked = wants_change(here.request) && !here.kept.reads;
         let mut ours = if apps::office::is(app) {
             if asked && !change {
                 return Err(ONLY_READS.into());

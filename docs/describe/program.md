@@ -54,7 +54,8 @@ Everything is in `%LOCALAPPDATA%\Mikuda` (`~/Library/Application Support/Mikuda`
 | `settings.toml` **[new]** | Brain, models folder, wake word, talk key, voice, place of the character, theme; from phase 9 also private mode, the way of working, whether the user agreed to what is sent, and whether the first setup is done; from phase 10 the picture size measured for the Claude API and the local model (`picture_claude`, `picture_local`); from phase 11d whether only the user's voice is answered (`only_my_voice`); from phase 11e whether the Chrome add-on was asked for (`add_on`). **Never keys:** those go to Windows Credential Manager, as `Mikuda/claude-api-key` and `Mikuda/gemini-api-key` |
 | `Mikuda for Chrome`, `chrome-helper.json`, `add-on-door.txt` | Phase 11e, only once Background was chosen: the add-on's files, what Chrome starts as its helper, and the helper's own way in |
 | `timers.txt` | Timers and reminders |
-| `task-times.csv` | Times of each request. It holds the text of every request, so say that in settings. From phase 10 also the picture size and how long the list of things took; a file from before these columns is kept beside as `task-times-before-….csv` |
+| `task-times.csv` | Times of each request. It holds the text of every request, so say that in settings. From phase 10 also the picture size and how long the list of things took; from phase 57 the model and the tokens the service had kept; a file from before these columns is kept beside as `task-times-before-….csv` |
+| `dashboard.json`, `ai-left.json` | Phases 55 and 57: the cards with what was read last, and what is left of a limit |
 | `hand-times.csv` | The user's own times by hand for the test tasks, for `mikuda times`. Made empty by that command the first time |
 | `whisper`, `voice`, `llama.cpp`, `models` | Speech and model programs, and local models, downloaded: [dependencies.md](dependencies.md) |
 

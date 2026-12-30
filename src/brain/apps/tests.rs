@@ -577,3 +577,19 @@ fn a_mail_in_a_workflow_waits_even_with_a_power() {
     assert_eq!(rig.life().apps.outbox.waiting().len(), 1, "{run:?}");
     assert_eq!(run.waits.len(), 1, "{run:?}");
 }
+
+/// With every switch and a power on, a card on the dashboard still only
+/// reads.
+#[test]
+fn a_card_never_makes_a_mail_ready() {
+    let rig = rig(Vec::new(), "gmail", "gmail", google);
+    let rafi = rig.person("Rafi Khan", "rafi@x.example", "");
+    rig.life().apps.powers.give("gmail", vec![rafi], 5).unwrap();
+    let mut kept = rig.office.worker.fresh();
+    (kept.alone, kept.reads) = (true, true);
+    let asked = "send a mail to Rafi saying the logo is ready";
+    assert!(rig.office.worker.apps_asked(&mut kept, asked));
+    assert_eq!(kept.brought.unwrap().0, "error");
+    assert_eq!(rig.sent(), 0);
+    assert!(rig.life().apps.outbox.all().is_empty());
+}

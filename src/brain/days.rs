@@ -350,7 +350,7 @@ impl Worker {
                 Err(super::BACKGROUND_SETUP.into())
             }
             // Only the window makes those.
-            Place::Web | Place::Team(_) | Place::Flow(_) => choice
+            Place::Web | Place::Team(_) | Place::Flow(_) | Place::Card(_) => choice
                 .ok_or_else(|| super::NO_BRAIN.to_string())
                 .map(|choice| (choice.written(), choice.title())),
         };
@@ -483,6 +483,20 @@ impl Worker {
                     return let_go(&report);
                 }
                 went(how, &report, waits);
+            }
+            Place::Card(card) => {
+                let choice = Choice::saved(&*self.system);
+                if choice.as_ref().map(Choice::written).as_deref() != Some(job.brain.as_str()) {
+                    return let_go(OTHER_AI);
+                }
+                let Some(card) = self.life.dash.find(card) else {
+                    return let_go("the card is gone.");
+                };
+                let (how, report) = self.read_card(&card);
+                if how == "let go" {
+                    return let_go(&report);
+                }
+                went(how, &report, Vec::new());
             }
             Place::Web => {
                 let choice = Choice::saved(&*self.system);

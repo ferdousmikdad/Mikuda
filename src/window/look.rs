@@ -8,6 +8,10 @@ use serde_json::{Value, json};
 
 use super::{Answer, Window};
 use crate::{
+    brain::{
+        Choice, left,
+        link::{self, Service},
+    },
     life::{
         daily::Place,
         when::{Moment, day_of, weekday},
@@ -16,6 +20,8 @@ use crate::{
     ui::timer_label,
 };
 
+/// The services that say how much credit is left.
+const ASKED: [Service; 2] = [Service::OpenRouter, Service::DeepSeek];
 const DAY: i64 = 86_400;
 /// The calendar shows this many days before and after today.
 const BEFORE: i64 = 62;
@@ -23,7 +29,7 @@ const AFTER: i64 = 100;
 const FILES_AT_MOST: usize = 300;
 
 /// The local day of a time as task-times.csv writes it, in UTC.
-fn local_day(written: &str, ahead: i64) -> Option<i64> {
+pub(super) fn local_day(written: &str, ahead: i64) -> Option<i64> {
     let number = |from: usize, to: usize| written.get(from..to)?.parse::<u32>().ok();
     let day = day_of(i64::from(number(0, 4)?), number(5, 7)?, number(8, 10)?)?;
     let seconds = number(11, 13)? * 3600 + number(14, 16)? * 60 + number(17, 19)?;
@@ -32,7 +38,7 @@ fn local_day(written: &str, ahead: i64) -> Option<i64> {
 
 impl Window {
     /// How far the clock here is ahead of UTC, in seconds, and what it says.
-    fn here(&self) -> Option<(Moment, i64)> {
+    pub(super) fn here(&self) -> Option<(Moment, i64)> {
         let system = &*self.parts.system;
         let now = Moment::now(system)?;
         let utc = system.calendar().cast_signed();
@@ -48,18 +54,25 @@ impl Window {
         };
         let folder = self.parts.system.data_folder();
         let rows = folder.map_or_else(Vec::new, |folder| speed::all_rows(&folder));
-        let mut sums: BTreeMap<(i64, String), [f64; 5]> = BTreeMap::new();
+        let mut sums: BTreeMap<(i64, String, String), [f64; 7]> = BTreeMap::new();
         for row in &rows {
             let Some(day) = local_day(&row.time, ahead) else {
                 continue;
             };
-            let sum = sums.entry((day, row.brain.clone())).or_default();
+            let sum = sums
+                .entry((day, row.brain.clone(), row.model.clone()))
+                .or_default();
+            let cost = left::cost(&row.model, row.read, row.written, row.kept);
+            let asked = row.replies.unwrap_or(0.0) > 0.0;
             let more = [
                 1.0,
                 f64::from(row.replies.unwrap_or(0.0)),
                 row.read as f64,
                 row.written as f64,
                 f64::from(row.all.unwrap_or(0.0)),
+                cost.unwrap_or(0.0),
+                // The AI answered, and what it costs is not known.
+                f64::from(u8::from(asked && cost.is_none())),
             ];
             for (sum, more) in sum.iter_mut().zip(more) {
                 *sum += more;
@@ -68,12 +81,64 @@ impl Window {
         let all: Vec<Value> = sums
             .iter()
             .rev()
-            .map(|((day, brain), [tasks, replies, read, written, seconds])| {
-                json!({"day": day, "brain": brain, "tasks": tasks, "replies": replies,
-                       "read": read, "written": written, "seconds": seconds.round()})
-            })
+            .map(
+                |((day, brain, model), [tasks, replies, read, written, seconds, cost, unknown])| {
+                    json!({"day": day, "brain": brain, "tasks": tasks, "replies": replies,
+                       "read": read, "written": written, "seconds": seconds.round(),
+                       "model": model, "cost": cost, "unknown": unknown})
+                },
+            )
             .collect();
-        Answer::json(&json!({"today": now.day, "rows": all}))
+        // A limit whose time is over says nothing any more.
+        let clock = self.parts.system.calendar();
+        let left: Vec<Value> = self
+            .parts
+            .life
+            .left
+            .all()
+            .into_iter()
+            .filter(|one| one["resets"].as_u64().is_none_or(|at| at > clock))
+            .collect();
+        let system = &*self.parts.system;
+        let asks: Vec<&str> = ASKED
+            .iter()
+            .filter(|one| {
+                one.key()
+                    .is_some_and(|key| crate::keys::get(system, key).is_some())
+            })
+            .map(|one| one.name())
+            .collect();
+        let plan = Choice::saved(system)
+            .filter(|one| matches!(one, Choice::ClaudeCode | Choice::Codex))
+            .map(|one| one.title());
+        Answer::json(
+            &json!({"today": now.day, "clock": clock, "rows": all, "left": left,
+                             "asks": asks, "plan": plan, "prices": left::PRICES_OF}),
+        )
+    }
+
+    /// The user wants to know what is left at the services with a key.
+    pub(super) fn ask_left(&self) -> Answer {
+        let system = &*self.parts.system;
+        let mut wrong = None;
+        for service in ASKED {
+            if service
+                .key()
+                .is_none_or(|key| crate::keys::get(system, key).is_none())
+            {
+                continue;
+            }
+            match link::credit(system, service) {
+                Ok(credit) => {
+                    self.parts
+                        .life
+                        .left
+                        .credit(service.name(), &credit, system.calendar());
+                }
+                Err(why) => wrong = Some(format!("{}: {why}", service.name())),
+            }
+        }
+        super::answered(wrong.map_or(Ok(()), Err))
     }
 
     /// What is on each day: the jobs that come back, the user's own jobs,

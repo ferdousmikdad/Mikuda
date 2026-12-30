@@ -127,6 +127,7 @@ impl Worker {
             &times::Task {
                 replies: used.0,
                 used: used.1,
+                model: self.model_now(),
                 ..times::Task::plain("share", request, took, how)
             },
             &said,
@@ -334,7 +335,7 @@ impl Worker {
         }
         let ending: Ending = ending?;
         used.0 += ending.replies;
-        used.1.add(ending.used.read, ending.used.written);
+        used.1.more(ending.used);
         if ending.finished && !ending.answer.trim().is_empty() {
             Ok(ending.answer.trim().to_owned())
         } else {

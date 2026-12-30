@@ -190,7 +190,7 @@ pub fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, St
     let mut done: Vec<Value> = Vec::new();
     let mut open: Option<Call> = None;
     let mut why = String::new();
-    let mut used = (0, 0);
+    let mut used = super::times::Used::default();
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -218,10 +218,15 @@ pub fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, St
         // Counted up to now, so the last one counts.
         let usage = &event["usage"];
         let count = |name: &str, before: u64| usage[name].as_u64().unwrap_or(before);
-        used = (
-            count("prompt_tokens", used.0),
-            count("completion_tokens", used.1),
-        );
+        // Two ways to say what was kept from before.
+        let again = usage["prompt_tokens_details"]["cached_tokens"]
+            .as_u64()
+            .or_else(|| usage["prompt_cache_hit_tokens"].as_u64());
+        used = super::times::Used {
+            read: count("prompt_tokens", used.read),
+            written: count("completion_tokens", used.written),
+            kept: again.unwrap_or(used.kept),
+        };
         let choice = &event["choices"][0];
         let delta = &choice["delta"];
         think(&mut thoughts, delta);
@@ -259,7 +264,7 @@ pub fn read(mut from: impl BufRead, give: &Sender<Got>) -> Result<Vec<Value>, St
             why = reason.into();
         }
     }
-    let _ = give.send(Got::Used(used.0, used.1));
+    let _ = give.send(Got::Used(used));
     match why.as_str() {
         "" | "error" => return Err(CUT_OFF.into()),
         "length" => return Err("The answer was too long and was cut off.".into()),

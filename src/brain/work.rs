@@ -132,7 +132,7 @@ impl Talk<'_> {
             let Ok(reply) = self.one_reply(ticket, &messages, model) else {
                 return ending;
             };
-            ending.used.add(reply.used.read, reply.used.written);
+            ending.used.more(reply.used);
             if !reply.said.is_empty() {
                 ending.answer = reply.said;
             }
@@ -205,7 +205,7 @@ impl Talk<'_> {
                     };
                     results.push((id, answer));
                 }
-                Ok(Got::Used(read, written)) => used.add(read, written),
+                Ok(Got::Used(more)) => used.more(more),
                 Ok(Got::End(Ok(parts))) => {
                     return Ok(Reply {
                         said: said.trim().into(),

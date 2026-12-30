@@ -243,7 +243,7 @@ The wake word sleeps while the setup is open, as the guide says "Mikuda" itself.
 - Without animations in the system all of it comes at once.
 - Code: `src/ui/side.rs`, drawn in `src/ui/draw.rs`; who works is in `src/life/crew.rs`. `mikuda pictures <folder>` draws `mikuda-side.png`.
 
-## 11. Calendar, Files made and Usage (phase 51)
+## 11. Calendar, Files made and Usage (phase 51; Usage grew in phase 57, section 13)
 
 Three places of the bar on the left, at first only in its menu "All places"; who uses one pins it.
 
@@ -268,3 +268,14 @@ This replaces the home and the settings sheet of section 6.
 - **Workflows:** a card for each, and ideas to begin with. A step is Get, Think, Check or Do, each with who does it.
 - **Colours:** a project has one of eight colours, only as a dot beside its name. Red is late or not done, green is done.
 - Code: `src/window/planner.rs`, `planner.js`, `planner.css`, `flows.js`; `src/life/planner.rs`, `flows.rs`; `src/brain/plans.rs`.
+
+## 13. Dashboard, Work and a fuller Usage (phases 55 to 57, asked for by the user on 2026-12-30)
+
+- **The bar on the left** at first: Agents, Chat, Work, Dashboard, Planner, Workflows, Apps, Skills. History moved to "All places".
+- **Work:** what needs the user, with the buttons right there; who works now, each with Stop; what comes next today and tomorrow; what was done today.
+- **Dashboard:** small cards. *Ready ones* need no AI: Waiting for you, Upcoming deadlines, Done each day, What comes next, Open tasks, Project progress, AI used each day, Last runs of workflows. *Own ones* are a question, by voice or in the form, shown as a number, a chart, a list or a note, and read again by a click or at a time.
+- **A card** has at most two buttons: read again, and "…" for change, wide, order and take off. An old reading stays when a new one fails, with why.
+- **Usage:** also about what it cost, apart for the user's own keys and for a plan that is paid already; by day and by model; and what is left of a limit where the AI says it. A model with no known price shows "–", never 0.
+- **Colours:** grey bars and lines. Red only for what did not work.
+- The name of a place stands once, in the bar above, not again on the page.
+- Code: `src/window/dash.rs`, `dash.js`, `work.rs`, `work.js`, `look.rs`, `look.js`; `src/life/dash.rs`; `src/brain/cards.rs`, `left.rs`, `prices.tsv`.

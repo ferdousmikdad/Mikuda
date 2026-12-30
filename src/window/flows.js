@@ -32,7 +32,7 @@ const flowsPage = (() => {
   function draw() {
     if (!got || form) { return; }
     const body = $("flowsbody"), top = el("div", "plantop"), title = el("div", "grow"), add = smallButton("New workflow", () => edit({ name: "", steps: [{ kind: "get", who: "", what: "" }] }), "main");
-    title.append(el("h2", "", "Workflows"), el("span", "quiet", "A job of a few steps that is kept. Run it with a click, or let it come back by itself."));
+    title.append(el("span", "quiet", "A job of a few steps that is kept. Run it with a click, or let it come back by itself."));
     add.prepend(icon(PLUS));
     top.append(title, add);
     body.replaceChildren(top);

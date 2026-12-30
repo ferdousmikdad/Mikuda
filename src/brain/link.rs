@@ -533,6 +533,41 @@ pub fn models(
     Ok(json!({"address": link.at, "models": list}))
 }
 
+/// What is left at a service, where it can be asked: a few numbers, with the
+/// key that is saved, and nothing of the user's work.
+pub fn credit(system: &dyn System, service: Service) -> Result<super::left::Credit, String> {
+    const SAID_NOTHING: &str = "It did not say how much is left.";
+    let link = link_for(service, "")?;
+    allowed(system, &link)?;
+    let (path, read): (&str, fn(&Value) -> Option<super::left::Credit>) = match service {
+        Service::OpenRouter => ("/key", super::left::of_openrouter),
+        Service::DeepSeek => ("/user/balance", super::left::of_deepseek),
+        _ => return Err(SAID_NOTHING.into()),
+    };
+    let mut server = link.server(system, "")?;
+    server.limit = LIST_TIME;
+    server.url = format!("{}{path}", link.base());
+    let key = server.key.clone().ok_or("There is no key for it.")?;
+    let answer = agent(&server)
+        .get(&server.url)
+        .header("authorization", format!("Bearer {}", key.reveal()))
+        .call()
+        .map_err(|error| no_connection(&server, &error))?;
+    let status = answer.status().as_u16();
+    let mut text = Vec::new();
+    answer
+        .into_body()
+        .into_reader()
+        .take(64 * 1024)
+        .read_to_end(&mut text)
+        .map_err(|_| SAID_NOTHING)?;
+    if status != 200 {
+        return Err(bad_status(&server, status, &String::from_utf8_lossy(&text)));
+    }
+    let answer: Value = serde_json::from_slice(&text).unwrap_or_default();
+    read(&answer).ok_or(SAID_NOTHING.into())
+}
+
 /// Red on the left, blue on the right. Made here, never the user's screen.
 fn test_picture() -> Option<Vec<u8>> {
     const SIDE: i32 = 64;

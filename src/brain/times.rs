@@ -13,7 +13,7 @@ pub const FILE: &str = "task-times.csv";
 /// The picture is the longest side sent; the list is how long Windows took,
 /// on average, to name the things in the front window.
 pub const HEAD: &str = "time (UTC),brain,request,first action (s),all (s),replies,ended,\
-                        picture,list (ms),tokens read,tokens written,correct\n";
+                        picture,list (ms),tokens read,tokens written,model,tokens kept,correct\n";
 
 /// How many tokens an AI read and wrote, as its service counted them. What it
 /// read again from its own store counts too. 0 means it did not say.
@@ -21,12 +21,20 @@ pub const HEAD: &str = "time (UTC),brain,request,first action (s),all (s),replie
 pub struct Used {
     pub read: u64,
     pub written: u64,
+    /// The part of `read` that came again from the service's own store, which
+    /// costs less.
+    pub kept: u64,
 }
 
 impl Used {
     pub fn add(&mut self, read: u64, written: u64) {
         self.read = self.read.saturating_add(read);
         self.written = self.written.saturating_add(written);
+    }
+
+    pub fn more(&mut self, other: Self) {
+        self.add(other.read, other.written);
+        self.kept = self.kept.saturating_add(other.kept);
     }
 
     /// For the user: "AI: 3 replies · 84k tokens", or "no AI".
@@ -59,6 +67,8 @@ pub struct Task<'a> {
     /// How long one list of things took, if there was one.
     pub listing: Option<Duration>,
     pub used: Used,
+    /// Which model answered. Empty where it is not known.
+    pub model: String,
 }
 
 impl<'a> Task<'a> {
@@ -90,6 +100,7 @@ impl<'a> Task<'a> {
             picture: None,
             listing: None,
             used: Used::default(),
+            model: String::new(),
         }
     }
 }
@@ -102,11 +113,16 @@ fn line(now: Duration, task: &Task) -> String {
     let seconds = |time: Duration| format!("{:.1}", time.as_secs_f32());
     // A spreadsheet must not take a request for a formula.
     let formula = task.request.starts_with(['=', '+', '-', '@']);
+    let model: String = task
+        .model
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, ',' | '"'))
+        .collect();
     let request = format!("{}{}", if formula { "'" } else { "" }, task.request)
         .replace(['\r', '\n'], " ")
         .replace('"', "\"\"");
     format!(
-        "{},{},\"{request}\",{},{},{},{},{},{},{},{},\n",
+        "{},{},\"{request}\",{},{},{},{},{},{},{},{},{model},{},\n",
         date(now.as_secs()),
         task.brain,
         task.first.map(seconds).unwrap_or_default(),
@@ -121,6 +137,7 @@ fn line(now: Duration, task: &Task) -> String {
             .unwrap_or_default(),
         count(task.used.read),
         count(task.used.written),
+        count(task.used.kept),
     )
 }
 
@@ -198,11 +215,13 @@ mod tests {
             used: Used {
                 read: 42_005,
                 written: 310,
+                kept: 40_000,
             },
+            model: "claude-sonnet-5-5".into(),
         };
         assert_eq!(
             line(Duration::ZERO, &task),
-            "1970-01-01 00:00:00,claude,\"'=say \"\"hi\"\" now\",,2.3,2,finished,1024,183,42005,310,\n"
+            "1970-01-01 00:00:00,claude,\"'=say \"\"hi\"\" now\",,2.3,2,finished,1024,183,42005,310,claude-sonnet-5-5,40000,\n"
         );
         let plain = Task::plain(
             "instant",
@@ -212,13 +231,17 @@ mod tests {
         );
         assert_eq!(
             line(Duration::ZERO, &plain),
-            "1970-01-01 00:00:00,instant,\"scroll down\",,0.4,0,finished,,,,,\n"
+            "1970-01-01 00:00:00,instant,\"scroll down\",,0.4,0,finished,,,,,,,\n"
         );
     }
 
     #[test]
     fn the_use_of_ai_is_said_in_a_few_words() {
-        let used = |read, written| Used { read, written };
+        let used = |read, written| Used {
+            read,
+            written,
+            kept: 0,
+        };
         assert_eq!(used(0, 0).in_words(0), "no AI");
         assert_eq!(used(0, 0).in_words(1), "AI: 1 reply");
         assert_eq!(used(500, 40).in_words(2), "AI: 2 replies · 540 tokens");

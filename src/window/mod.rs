@@ -10,11 +10,13 @@
 mod about;
 pub mod apps;
 mod cloud;
+mod dash;
 pub mod guide;
 mod look;
 pub mod plan;
 mod planner;
 pub mod story;
+mod work;
 
 use std::{
     io::{Read, Write},
@@ -102,9 +104,11 @@ const THEMES: [&str; 3] = ["system", "light", "dark"];
 pub const THEME: &str = "dark";
 /// The places of the bar on the left, as the page names them, and those that
 /// are on it until the user pins others.
-const RAIL: [&str; 13] = [
+const RAIL: [&str; 15] = [
     "agents",
     "chats",
+    "work",
+    "dash",
     "day",
     "flows",
     "calendar",
@@ -117,7 +121,7 @@ const RAIL: [&str; 13] = [
     "openskills",
     "openchrome",
 ];
-const RAIL_AT_FIRST: &str = "agents,chats,day,flows,past,openapps,openskills";
+const RAIL_AT_FIRST: &str = "agents,chats,work,dash,day,flows,openapps,openskills";
 /// The longest a card of the Planner is carried.
 const CARRIED: Duration = Duration::from_secs(20);
 /// How Mikuda sits on the screen.
@@ -636,6 +640,8 @@ impl Window {
             ("GET", "day") => self.day(),
             ("GET", "planner") => self.planner(),
             ("GET", "flows") => self.flows(),
+            ("GET", "dash") => self.dash(),
+            ("GET", "work") => self.work(),
             ("GET", "usage") => self.usage(),
             ("GET", "calendar") => self.calendar(),
             ("GET", "library") => self.library(),
@@ -726,6 +732,8 @@ impl Window {
             .replace("/*PLANNER-LOOK*/", include_str!("planner.css"))
             .replace("/*PLANNER-PAGE*/", include_str!("planner.js"))
             .replace("/*FLOWS-PAGE*/", include_str!("flows.js"))
+            .replace("/*DASH-PAGE*/", include_str!("dash.js"))
+            .replace("/*WORK-PAGE*/", include_str!("work.js"))
             .replace("/*GUIDE-WORDS*/{}", &guide::words())
             .replace("{{NONCE}}", &nonce)
             .replace("{{SECRET}}", &self.secret)
@@ -1701,6 +1709,12 @@ impl Window {
                 body,
             ) => self.change_you(what, body),
             (what, body) if apps::ours(what) => self.change_apps(what, body),
+            ("usage-left", _) => self.ask_left(),
+            ("crew-stop", number) => match number.parse() {
+                Ok(number) if self.parts.life.crew.stop(number) => Answer::text(200, ""),
+                _ => Answer::text(409, "It is over already."),
+            },
+            (what, body) if dash::ours(what) => self.change_dash(what, body),
             (what, body) if planner::ours(what) => self.change_planner(what, body),
             (what, body) if cloud::ours(what) => self.change_cloud(what, body),
             ("team-save", form) => match serde_json::from_str::<Value>(form) {

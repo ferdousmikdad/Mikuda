@@ -2,6 +2,7 @@
 //! `docs/describe/brains.md`.
 
 mod apps;
+mod cards;
 pub mod chat;
 pub mod claude_code;
 pub mod cloud;
@@ -10,6 +11,7 @@ mod days;
 mod figma;
 pub mod get;
 mod learning;
+pub mod left;
 pub mod link;
 pub mod live;
 pub mod local_files;
@@ -226,6 +228,27 @@ impl Choice {
                 format!("Local model, {}", name.to_string_lossy())
             }
             Self::Linked(link) => link.title(),
+        }
+    }
+
+    /// The model that answers, as its service calls it.
+    pub fn model(&self, quick: bool) -> String {
+        match self {
+            Self::ClaudeCode if quick => quick::QUICK_CODE.into(),
+            Self::ClaudeCode => quick::CLEVER_CODE.into(),
+            Self::Claude if quick => quick::QUICK_API.into(),
+            Self::Claude => CLAUDE_MODEL.into(),
+            Self::GeminiLive => live::MODEL.into(),
+            Self::Codex => String::new(),
+            // Costs nothing, whatever its name is.
+            Self::Local(path) => {
+                let name = path.file_stem().unwrap_or_default();
+                format!("free {}", name.to_string_lossy())
+            }
+            Self::Linked(link) if link.service == link::Service::Own => {
+                format!("free {}", link.model)
+            }
+            Self::Linked(link) => link.model.clone(),
         }
     }
 
@@ -501,6 +524,8 @@ pub struct Ending {
     /// It was not stopped and nothing broke.
     pub finished: bool,
     pub used: times::Used,
+    /// What the AI said about the limits of the user's plan.
+    pub left: Vec<left::Limit>,
 }
 
 /// `main` is the key for copy and paste here: "ctrl" or "cmd".
@@ -797,6 +822,8 @@ struct Kept {
     gives: Vec<(String, String)>,
     /// What earlier steps of a workflow brought, for the brain.
     given: Option<String>,
+    /// For the dashboard: it may only read, whatever the words say.
+    reads: bool,
     /// What an app brought for a step of a workflow: how it went, and all of
     /// it.
     brought: Option<(&'static str, String)>,
@@ -903,6 +930,11 @@ impl Worker {
     }
 
     /// Note a task in the task times and in the history.
+    /// The model of the brain that is chosen now.
+    fn model_now(&self) -> String {
+        Choice::saved(&*self.system).map_or(String::new(), |choice| choice.model(false))
+    }
+
     fn record(&self, task: &times::Task, answer: &str, steps: Vec<String>) {
         self.record_undo(task, answer, steps, None);
     }
@@ -1127,6 +1159,7 @@ impl Worker {
             role: None,
             gives: Vec::new(),
             given: None,
+            reads: false,
             brought: None,
             spent: Default::default(),
             draft: None,
@@ -1274,7 +1307,7 @@ impl Worker {
         if !kept.repeat_once && self.share_asked(kept, request) {
             return true;
         }
-        if !kept.repeat_once && self.flow_asked(request) {
+        if !kept.repeat_once && (self.flow_asked(request) || self.card_asked(request)) {
             return true;
         }
         if !kept.repeat_once
@@ -1342,6 +1375,10 @@ impl Worker {
         }
         if let Some(id) = request.strip_prefix(crate::life::flows::FLOW_MARK) {
             self.flow_now(id);
+            return;
+        }
+        if let Some(which) = request.strip_prefix(crate::life::dash::CARD_MARK) {
+            self.cards_now(which);
             return;
         }
         if let Some(id) = request.strip_prefix(crate::cloud::host::MARK) {
@@ -1853,12 +1890,12 @@ impl Worker {
             });
         hands.let_go();
         kept.spent.0 += ending.replies;
-        kept.spent.1.add(ending.used.read, ending.used.written);
+        kept.spent.1.more(ending.used);
         if kept.role.is_some() {
             let known = |name: &str| self.life.team.named(name).is_some();
             (ending.answer, kept.gives) = crate::life::team::gives(&ending.answer, known);
         }
-        if plans.is_some() && ending.finished {
+        if plans.is_some() && ending.finished && !kept.reads {
             let by = kept.role.as_ref().map_or("Mikuda", |role| &role.name);
             ending.answer = self.planned(&ending.answer, by);
         }
@@ -2011,6 +2048,7 @@ impl Worker {
         if kept.past.len() > PAST_AT_MOST {
             kept.past.remove(0);
         }
+        let model = choice.model(quick && !hands.stepped_up());
         self.record(
             &times::Task {
                 brain: &format!(
@@ -2040,6 +2078,7 @@ impl Worker {
                 picture: screen.then(|| hands.picture_size()),
                 listing: hands.listing(),
                 used: ending.used,
+                model,
             },
             &answer,
             hands.done(),
@@ -2408,6 +2447,7 @@ impl Worker {
                 picture: None,
                 listing: hands.listing(),
                 used: times::Used::default(),
+                model: String::new(),
             },
             said.unwrap_or("(The saved steps did not finish it.)"),
             hands.done(),
@@ -2894,6 +2934,7 @@ impl Worker {
                 picture: None,
                 listing: hands.listing(),
                 used: times::Used::default(),
+                model: String::new(),
             },
             &said,
             hands.done(),
@@ -3028,25 +3069,33 @@ impl Worker {
         let (server, model) = match choice {
             Choice::ClaudeCode => {
                 let about = self.introduce(hands.is_some());
-                return Ok(kept.code.run(
+                let ending = kept.code.run(
                     &self.guard,
                     ticket,
                     hands.cloned(),
                     &about,
                     request,
                     &kept.past,
-                ));
+                );
+                self.life
+                    .left
+                    .heard(&choice.title(), &ending.left, self.system.calendar());
+                return Ok(ending);
             }
             Choice::Codex => {
                 let about = self.introduce(hands.is_some());
-                return Ok(kept.codex.run(
+                let ending = kept.codex.run(
                     &self.guard,
                     ticket,
                     hands.cloned(),
                     &about,
                     request,
                     &kept.past,
-                ));
+                );
+                self.life
+                    .left
+                    .heard(&choice.title(), &ending.left, self.system.calendar());
+                return Ok(ending);
             }
             Choice::Claude => {
                 let key = key(&*self.system)

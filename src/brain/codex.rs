@@ -599,7 +599,14 @@ fn turn(
                 "thread/tokenUsage/updated" => {
                     let last = &params["tokenUsage"]["last"];
                     let count = |name: &str| last[name].as_u64().unwrap_or(0);
-                    ending.used.add(count("inputTokens"), count("outputTokens"));
+                    ending.used.more(super::times::Used {
+                        read: count("inputTokens"),
+                        written: count("outputTokens"),
+                        kept: count("cachedInputTokens"),
+                    });
+                }
+                "account/rateLimits/updated" => {
+                    ending.left = super::left::of_codex(&params["rateLimits"]);
                 }
                 "item/agentMessage/delta" => {
                     said += params["delta"].as_str().unwrap_or_default();

@@ -722,6 +722,8 @@ fn open_settings(words: &str) -> Option<Place> {
     match rest {
         "my history" | "your history" | "mikuda history" => return Some("history"),
         "my day" | "my day page" | "my planner" | "the planner" | "planner" => return Some("day"),
+        "my dashboard" | "the dashboard" | "dashboard" => return Some("dash"),
+        "my work" | "the work page" | "work page" | "my work page" => return Some("work"),
         "my workflows" | "the workflows" | "workflows" => return Some("flows"),
         "my agents" | "your agents" | "agents" | "my helpers" | "helpers" => {
             return Some("agents");
@@ -1420,6 +1422,8 @@ pub fn apply(change: Change, here: &Here) -> Done {
                 "history" => "I opened the history.",
                 "day" => "I opened the Planner.",
                 "flows" => "I opened the workflows.",
+                "dash" => "I opened the dashboard.",
+                "work" => "I opened the work page.",
                 "agents" => "I opened Agents.",
                 _ => "I opened my settings.",
             })

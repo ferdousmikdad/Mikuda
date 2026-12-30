@@ -51,6 +51,8 @@ pub struct Row {
     /// Tokens, as the AI's service counted them. 0 where it said nothing.
     pub read: u64,
     pub written: u64,
+    pub kept: u64,
+    pub model: String,
     /// What the user wrote: yes or no.
     pub correct: Option<bool>,
 }
@@ -97,6 +99,7 @@ pub fn rows(text: &str) -> Vec<Row> {
     let (first, all, replies) = (at("first action (s)"), at("all (s)"), at("replies"));
     let (ended, listing, correct) = (at("ended"), at("list (ms)"), at("correct"));
     let (read, written) = (at("tokens read"), at("tokens written"));
+    let (model, kept) = (at("model"), at("tokens kept"));
     let (Some(time), Some(brain), Some(request)) = (time, brain, request) else {
         return Vec::new();
     };
@@ -126,6 +129,8 @@ pub fn rows(text: &str) -> Vec<Row> {
                 listing: number(listing),
                 read: text(read).parse().unwrap_or(0),
                 written: text(written).parse().unwrap_or(0),
+                kept: text(kept).parse().unwrap_or(0),
+                model: text(model),
                 correct: yes_or_no(&text(correct)),
             }
         })

@@ -580,6 +580,12 @@ body.quick .ways button svg { display: none; }
     <button type="button" class="icon" data-place="chats" aria-current="page" title="Chat" aria-label="Chat">
       <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h-.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 10v.1M12 10v.1M15.5 10v.1"/></svg>
     </button>
+    <button type="button" class="icon" data-place="work" title="Work" aria-label="Work">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M9 7.5V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.5M3.5 12.5h17M12 11.5v2"/></svg>
+    </button>
+    <button type="button" class="icon" data-place="dash" title="Dashboard" aria-label="Dashboard">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13.5" y="4" width="6.5" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="6.5" height="8.5" rx="2"/><rect x="4" y="15.5" width="7" height="4.5" rx="1.8"/></svg>
+    </button>
     <button type="button" class="icon" data-place="day" title="Planner" aria-label="Planner">
       <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.8l2 2 4-4"/></svg>
     </button>
@@ -760,6 +766,8 @@ body.quick .ways button svg { display: none; }
           </div>
         </div>
       </div>
+      <div class="view" id="workview" aria-label="Work"><div class="body" id="workbody"></div></div>
+      <div class="view" id="dashview" aria-label="Dashboard"><div class="body" id="dashbody"></div></div>
       <div class="view" id="flowsview" aria-label="Workflows"><div class="body" id="flowsbody"></div></div>
       <div class="view lookview" id="pastview" aria-label="History"><div class="body">
         <div class="pagebar"><label class="search" id="filter"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="search" type="search" placeholder="Filter this list" aria-label="Filter this list"></label><button type="button" id="clear" class="danger plain small">Clear</button></div>
@@ -1477,7 +1485,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themed);
 function view(name) {
   for (const section of document.querySelectorAll(".view")) { section.classList.toggle("shown", section.id === name); }
 }
-const TITLES = { agents: "Agents", chats: "Chat", day: "Planner", flows: "Workflows", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen", prefs: "Settings" };
+const TITLES = { agents: "Agents", chats: "Chat", work: "Work", dash: "Dashboard", day: "Planner", flows: "Workflows", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen", prefs: "Settings" };
 const LOOKBACK = ["calendar", "library", "usage"];
 /* Only these two have a list and a chat. Every other place is a whole page. */
 const talking = () => place === "agents" || place === "chats";
@@ -1509,6 +1517,8 @@ function go(name) {
   if (name === "past") { loadTasks(); }
   if (name === "day") { plannerPage.open(); loadDay(); }
   if (name === "flows") { flowsPage.open(); }
+  if (name === "work") { workPage.open(); }
+  if (name === "dash") { dashPage.open(); }
   if (name === "saved") { loadSaved(); }
 }
 for (const button of document.querySelectorAll("#rail [data-place]")) {
@@ -1814,26 +1824,18 @@ function dayItem(title, subs, buttons) {
   item.append(row);
   return item;
 }
-function dayButton(label, what, id, danger) {
+const dayButton = (label, what, id, danger) => dayButtonFor(loadDay, label, what, id, danger);
+function dayButtonFor(again, label, what, id, danger) {
   const button = el("button", danger ? "danger plain small" : "small", label);
   button.type = "button";
-  button.addEventListener("click", async () => { if (await post(what, id)) { loadDay(); } });
+  button.addEventListener("click", async () => { if (await post(what, id)) { again(); } });
   return button;
 }
-let dayLoads = 0, dayWaits = 0;
-const waitsShown = () => { $("waitbox").hidden = !dayWaits || !plannerPage.first(); };
-async function loadDay() {
-  const mine = ++dayLoads;
-  const got = await get("day");
-  if (!got) { return; }
-  const sends = got.waiting.some((one) => ["send", "not-sent", "part"].includes(one.kind)) ? await appsPage.waiting(loadDay) : [];
-  // Asked again meanwhile: only the newest is drawn.
-  if (mine !== dayLoads) { return; }
-  const waits = $("waitlist");
-  waits.replaceChildren();
-  dayWaits = got.waiting.length;
-  waitsShown();
-  waits.append(...sends);
+/* What waits for the user, each with its buttons. The Planner and the work
+   page show the same. */
+async function waitItems(got, again) {
+  const all = got.waiting.some((one) => ["send", "not-sent", "part"].includes(one.kind)) ? await appsPage.waiting(again) : [];
+  const dayButton = (label, what, id, danger) => dayButtonFor(again, label, what, id, danger);
   for (const one of got.waiting) {
     if (["send", "not-sent", "part"].includes(one.kind)) { continue; }
     const buttons = [];
@@ -1859,8 +1861,24 @@ async function loadDay() {
     }
     const item = dayItem(one.what, [], buttons);
     item.title = one.what;
-    waits.append(item);
+    all.push(item);
   }
+  return all;
+}
+let dayLoads = 0, dayWaits = 0;
+const waitsShown = () => { $("waitbox").hidden = !dayWaits || !plannerPage.first(); };
+async function loadDay() {
+  const mine = ++dayLoads;
+  const got = await get("day");
+  if (!got) { return; }
+  const items = await waitItems(got, loadDay);
+  // Asked again meanwhile: only the newest is drawn.
+  if (mine !== dayLoads) { return; }
+  const waits = $("waitlist");
+  waits.replaceChildren();
+  dayWaits = got.waiting.length;
+  waitsShown();
+  waits.append(...items);
   const talks = $("talkbox");
   talks.replaceChildren();
   const rows = [
@@ -2314,8 +2332,8 @@ function part(name) {
   if (name === "cloud") { setTimeout(cloudPage.load, 0); }
 }
 /* The bar on the left keeps what the user pinned; the rest is in its menu. */
-const RAIL = ["agents", "chats", "day", "flows", "calendar", "past", "saved", "library", "usage", "screen", "openapps", "openskills", "openchrome"];
-let pinned = ["agents", "chats", "day", "flows", "past", "openapps", "openskills"];
+const RAIL = ["agents", "chats", "work", "dash", "day", "flows", "calendar", "past", "saved", "library", "usage", "screen", "openapps", "openskills", "openchrome"];
+let pinned = ["agents", "chats", "work", "dash", "day", "flows", "openapps", "openskills"];
 const railButton = (which) => document.querySelector('#rail [data-place=' + which + ']') || $(which);
 function drawRail() {
   for (const which of RAIL) {
@@ -2363,7 +2381,7 @@ function openSettings(name) {
   document.querySelector("#prefs .content").scrollTop = 0;
 }
 // Mikuda's own pages, as they are asked for in words.
-const PAGES = { history: "past", day: "day", agents: "agents", flows: "flows" };
+const PAGES = { history: "past", day: "day", agents: "agents", flows: "flows", dash: "dash", work: "work" };
 async function openPlace(name) {
   tellWindow("open");
   // From the notch at the right edge: a chat, new work or a new helper.
@@ -3394,6 +3412,8 @@ async function loadYou() {
 /*CLOUD-PAGE*/
 /*PLANNER-PAGE*/
 /*FLOWS-PAGE*/
+/*DASH-PAGE*/
+/*WORK-PAGE*/
 /* Skills: what Mikuda knows about each app, in files on this PC. */
 function flash(button) {
   const was = button.textContent;
@@ -3816,6 +3836,8 @@ loadWords();
 /* Ctrl+K: search tasks, saved steps and commands by name, or ask. */
 const COMMANDS = [
   ["New task", () => $("newtask").click()],
+  ["Go to Work", () => go("work")],
+  ["Go to Dashboard", () => go("dash")],
   ["Go to Planner", () => go("day")],
   ["Go to Workflows", () => go("flows")],
   ["Go to Agents", () => go("agents")],

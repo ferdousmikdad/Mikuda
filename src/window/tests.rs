@@ -818,7 +818,7 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
         let state = window.answer(&get(&at("state"))).body;
         serde_json::from_slice::<Value>(&state).unwrap()["rail"].clone()
     };
-    assert_eq!(rail().as_array().unwrap().len(), 7);
+    assert_eq!(rail().as_array().unwrap().len(), 8);
     assert_eq!(status("rail", "chats,screen"), 200);
     assert_eq!(rail(), json!(["chats", "screen"]));
     assert_eq!(status("rail", "chats,elsewhere"), 404);
@@ -864,8 +864,8 @@ fn every_place_and_settings_section_has_its_own_part() {
     assert_eq!(
         places,
         [
-            "agents", "chats", "day", "flows", "calendar", "past", "saved", "library", "usage",
-            "screen"
+            "agents", "chats", "work", "dash", "day", "flows", "calendar", "past", "saved",
+            "library", "usage", "screen"
         ]
     );
     for place in places {
@@ -1627,6 +1627,50 @@ fn a_page_to_look_at() {
             part.doubts = vec!["The size was not given".into()];
         })
         .unwrap();
+    let card = life
+        .dash
+        .set("", "New orders", "how many new orders today?", "auto")
+        .unwrap();
+    for many in [4, 7, 6, 9, 12] {
+        let text = format!("NUMBER: {many} | new orders\nITEM: Rina | 2 bags\nITEM: Tom | 1 bag");
+        life.dash
+            .ran(&card, Ok(crate::life::dash::read(&text, "12 9 6 7 4")), now);
+    }
+    let price = life
+        .dash
+        .set("", "Feed price", "price of goat feed each day", "chart")
+        .unwrap();
+    let text = "POINT: Mon | 38\nPOINT: Tue | 41\nPOINT: Wed | 40\nPOINT: Thu | 44";
+    life.dash
+        .ran(&price, Ok(crate::life::dash::read(text, "38 41 40")), now);
+    life.dash
+        .ran(&price, Err("The page asked to sign in.".into()), now);
+    for name in ["open", "projects", "ai"] {
+        life.dash.add_live(name).unwrap();
+    }
+    let clock = desk.world().calendar;
+    life.left.heard(
+        "Claude Code",
+        &[crate::brain::left::Limit {
+            minutes: Some(300),
+            used: Some(62.0),
+            resets: Some(clock.cast_signed() + 5000),
+        }],
+        clock,
+    );
+    let mut use_of_ai = crate::brain::times::HEAD.to_owned();
+    for (day, brain, model) in [
+        (12, "claude-code", "sonnet"),
+        (13, "claude-code quick", "haiku"),
+        (14, "openrouter", "openai/gpt-6-luna"),
+        (14, "openrouter", "somebody/new"),
+        (15, "claude-code", "sonnet"),
+    ] {
+        use_of_ai += &format!(
+            "2027-01-{day} 06:00:00,{brain},\"x\",1.0,5.0,3,finished,,,52000,900,{model},40000,\n"
+        );
+    }
+    std::fs::write(dir.path().join(crate::brain::times::FILE), use_of_ai).unwrap();
     window.parts.life = life;
     let story = window.story.clone();
     story.add(Who::You, "Orla, are there new orders?", None);
@@ -1876,6 +1920,12 @@ fn the_planner_and_workflows_change_only_with_a_real_press() {
         ("flow-save", flow),
         ("flow-run", "1"),
         ("flow-forget", "1"),
+        ("dash-save", r#"{"ask":"new orders"}"#),
+        ("dash-live", "ai"),
+        ("dash-run", "all"),
+        ("dash-forget", "1"),
+        ("crew-stop", "1"),
+        ("usage-left", ""),
     ] {
         assert_eq!(send(what, body), 403, "{what}");
     }
@@ -1893,4 +1943,59 @@ fn the_planner_and_workflows_change_only_with_a_real_press() {
     assert_eq!(send("plan-save", task), 403);
     desk.sleep(Duration::from_secs(20));
     assert_eq!(send("plan-step", &format!("{id}\ndone")), 403);
+}
+
+#[test]
+fn the_dashboard_and_the_work_page_show_what_is_there() {
+    let (desk, _, mut parts, _asked) = parts();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    parts.life = Arc::new(crate::life::Life::new(desk.clone(), timers));
+    let window = Window::new(parts, PORT);
+    let life = &window.parts.life;
+    let now = Moment::now(&*desk).unwrap();
+    life.tasks
+        .add("call the printer", Some(now.day), None, now)
+        .unwrap();
+    let done = life.tasks.add("draw a cow", None, None, now).unwrap();
+    life.planner
+        .step(&life.tasks, &done.id, "done", now)
+        .unwrap();
+    desk.now_happens(user(Hand::Key));
+    let at = |what: &str| format!("/{}/{what}", window.secret);
+    let send = |what: &str, body: &str| window.answer(&post(&at(what), body)).status;
+    for name in ["open", "projects", "ai", "flows"] {
+        assert_eq!(send("dash-live", name), 200, "{name}");
+    }
+    assert_eq!(send("dash-live", "ai"), 409, "only once");
+    assert_eq!(send("dash-live", "secrets"), 409);
+    // Turned on needs a time and an AI.
+    let on = r#"{"ask":"new orders","days":[0],"on":true}"#;
+    assert_eq!(send("dash-save", on), 409);
+    assert_eq!(
+        send("dash-save", r#"{"ask":"new orders","look":"<b>"}"#),
+        200
+    );
+    let dash = read_from(&window, "dash");
+    let card = |name: &str| {
+        let all = dash["cards"].as_array().unwrap();
+        all.iter().find(|one| one["live"] == name).unwrap()["shown"].clone()
+    };
+    assert_eq!(card("deadlines")["items"][0]["what"], "call the printer");
+    assert_eq!(card("open")["number"]["value"], "1");
+    assert_eq!(card("done")["points"][13]["value"], 1);
+    assert_eq!(card("ai")["points"].as_array().unwrap().len(), 14);
+    assert_eq!(
+        dash["cards"].as_array().unwrap().last().unwrap()["look"],
+        "auto"
+    );
+    let crew = life.crew.begins("x", "Nova", || {});
+    life.crew.step(crew.number(), "Reading a page");
+    let work = read_from(&window, "work");
+    assert_eq!(work["crew"][0]["step"], "Reading a page");
+    assert_eq!(work["ticked"], 1);
+    assert!(work["main"].is_null());
+    assert_eq!(send("crew-stop", &crew.number().to_string()), 200);
+    assert_eq!(send("crew-stop", "99"), 409);
 }

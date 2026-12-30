@@ -230,7 +230,8 @@ impl Worker {
         let life = &self.life;
         let many = steps.len();
         let id = life.flows.set("", name, steps, &life.team)?;
-        flows::clock(&life.daily, &id, name, when, None, now)?;
+        let place = crate::life::daily::Place::Flow(id);
+        crate::life::daily::clock(&life.daily, place, name, when, None, now)?;
         self.story.open("flows");
         let many = if many == 1 {
             "one step".to_owned()
@@ -400,21 +401,24 @@ impl Worker {
         if !step.who.is_empty() {
             return ("error", "That helper is gone.".into(), Vec::new());
         }
-        self.own_step(ticket, step, given)
+        self.own_step(ticket, step.kind, &step.what, given, false)
     }
 
     /// A step of Mikuda itself: an app, a web page, or only the AI.
-    fn own_step(
+    /// With `reads` nothing may be changed anywhere.
+    pub(super) fn own_step(
         &self,
         ticket: Ticket,
-        step: &Step,
+        kind: Kind,
+        what: &str,
         given: Option<String>,
+        reads: bool,
     ) -> (&'static str, String, Vec<String>) {
         let (display, guard, worker) = self.beside(ticket, 1, "Mikuda");
         let mut own = worker.fresh();
-        own.given = given;
-        if matches!(step.kind, Kind::Think | Kind::Check) {
-            let words = if step.kind == Kind::Check {
+        (own.given, own.reads) = (given, reads);
+        if matches!(kind, Kind::Think | Kind::Check) {
+            let words = if kind == Kind::Check {
                 CHECK_ASK
             } else {
                 STEP_ASK
@@ -427,7 +431,7 @@ impl Worker {
             }));
         } else {
             own.alone = true;
-            if worker.apps_asked(&mut own, &step.what) {
+            if worker.apps_asked(&mut own, what) {
                 return match own.brought.take() {
                     Some((how, said)) => (how, said, Vec::new()),
                     None => ("error", display.problem_said(), Vec::new()),
@@ -437,7 +441,7 @@ impl Worker {
                 return ("error", NO_WAY_THERE.into(), Vec::new());
             }
         }
-        worker.one_here(&mut own, &step.what);
+        worker.one_here(&mut own, what);
         let waits = guard.take_left();
         if own.unfinished.is_some() || own.ended.is_none() {
             return ("error", display.problem_said(), waits);
