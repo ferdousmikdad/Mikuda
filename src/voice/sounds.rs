@@ -308,7 +308,7 @@ fn voiced(
     let one = if after.get(1) == Some(&b'h') { 2 } else { 1 };
     let closed = !ends && !is_vowel(0) && !is_vowel(one);
     let r = after.first() == Some(&b'r') && !is_vowel(1);
-    let nasal = matches!(after, [b'n' | b'l' | b'm']);
+    let nasal = matches!(after, [b'l'..=b'n']);
     match word[at] {
         b'a' if silent_e => &["A"],
         b'a' if r => &["ɑ"],

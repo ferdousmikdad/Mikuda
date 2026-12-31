@@ -26,7 +26,7 @@ const values = {
 const dmgFile = at('target', 'installer', 'Mikuda.dmg');
 const dmg = fs.existsSync(dmgFile) ? fs.readFileSync(dmgFile) : null;
 values.mac = dmg
-  ? `<li><svg><use href="#i-laptop"/></svg><h3>Mac <em class="early">Early</em></h3><p>macOS 14 or newer, Apple chip or Intel. It hears you, speaks, and can click and type for you, but is not tested enough yet. The voice is one more download inside Mikuda, 519 MB.</p><a class="pill blue" href="/download/Mikuda.dmg?v=${sha(dmg).slice(0, 8)}" download>Download, ${(dmg.length / 1e6).toFixed(1)} MB</a></li>`
+  ? `<li><svg><use href="#i-laptop"/></svg><h3>Mac <em class="early">Early</em></h3><p>macOS 14 or newer, Apple chip or Intel. It hears you, speaks, and can click and type for you, but is not tested enough yet. The voice is one more download inside Mikuda, 446 MB.</p><a class="pill blue" href="/download/Mikuda.dmg?v=${sha(dmg).slice(0, 8)}" download>Download, ${(dmg.length / 1e6).toFixed(1)} MB</a></li>`
   : '<li><svg><use href="#i-laptop"/></svg><h3>Mac</h3><p>Not ready yet. There will be a file here when it works on a real Mac.</p><span class="pill off">Coming soon</span></li>';
 // The Windows zip, made by installer/build.ps1 next to the installer. Without it, the page leaves the zip out.
 const zipFile = at('target', 'installer', 'Mikuda-Portable.zip');

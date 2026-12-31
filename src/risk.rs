@@ -288,6 +288,8 @@ pub fn secret_field(hints: &str) -> bool {
 
 /// Whether typed lines run as commands here: a terminal, or one inside an
 /// editor by what its box is called.
+// Linux does not read the names of things yet, so nothing asks there.
+#[allow(dead_code)]
 pub fn terminal(app: &str, box_name: &str) -> bool {
     const TERMINALS: &[&str] = &[
         "terminal",

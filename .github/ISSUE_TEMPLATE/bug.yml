@@ -37,7 +37,7 @@ body:
     attributes:
       label: Mikuda version
       description: In Settings, or `mikuda --version`.
-      placeholder: "0.5.1"
+      placeholder: "0.6.0"
     validations:
       required: true
   - type: input
