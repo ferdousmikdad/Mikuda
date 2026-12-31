@@ -570,7 +570,7 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 425 | "Make a campaign for my new product" | A plan with parts, one report, and what waits in My day. Nothing is posted | ⬜ |
 | 426 | Stop it in the middle, then "go on with the campaign" | The parts that were done are not done again | ⬜ |
 | 427 | "Make it on this computer" at a design part | The design work begins, with every usual check | ⬜ |
-| 428 | Settings, Phone and cloud: follow the guide with a free Cloudflare account and the DeepSeek key | "Your cloud: On" after one or two minutes | ⬜ |
+| 428 | Settings, Phone and cloud: follow the guide with a free Cloudflare account and the DeepSeek key | "Your cloud: On" after one or two minutes | ✅ |
 | 429 | Link a phone with the code, then try the same code again | The first works; the second says the code is over | ⬜ |
 | 430 | Add a task on the phone, tick one off on the computer | Both see both within some seconds | ⬜ |
 | 431 | Ask for research on the phone, then close Mikuda in the middle | The cloud goes on; one answer with sources, once | ⬜ |
@@ -579,11 +579,11 @@ Do 149, 151 and 155 first: Mikuda must open, have its permissions, and pass the 
 | 434 | Set the limit to 2, ask three times with the computer off | The third says the limit is reached | ⬜ |
 | 435 | Private mode on, talk with Mikuda, then private mode off | The phone never shows what was said in between | ⬜ |
 | 436 | Unlink the phone, then "Remove my cloud" | The phone is out at once; "mikuda-home" is gone from the account | ⬜ |
-| 437 | Install the app file on a real Android phone and open it | It opens and says "Not linked" | ⬜ |
+| 437 | Install the app file on a real Android phone and open it | It opens and says "Not linked" | ✅ |
 | 438 | With the phone offline: "remind me in 2 minutes to drink water", then close the app | It rings after 2 minutes | ⬜ |
 | 439 | The same in Bangla by voice: "১০ মিনিট পরে…" or "কাল সকাল ৯টায় মনে করিয়ে দিও …" | The right day and time | ⬜ |
 | 440 | A reminder for in 10 minutes, then restart the phone | It still rings | ⬜ |
-| 441 | Link with the code on the computer's screen | "This phone is linked", and "Computer on" | ⬜ |
+| 441 | Link with the code on the computer's screen | "This phone is linked", and "Computer on" | ✅ |
 | 442 | Ask by voice with the computer on, then with it off | An answer both times, spoken | ⬜ |
 | 443 | Say yes to a waiting mail | It asks for face, finger or code first | ⬜ |
 
