@@ -253,6 +253,11 @@ impl Panel {
         self.lock().fun_shown
     }
 
+    /// Whether the user's phone sees this screen now.
+    fn phone_sees(&self) -> bool {
+        self.life.get().is_some_and(|life| life.cloud.seen())
+    }
+
     /// False when the window thread has not run for a while.
     pub fn alive(&self) -> bool {
         let beat = self.lock().beat;
@@ -1402,6 +1407,7 @@ impl Ui {
                 State::Ready | State::Listening | State::Paused | State::Stopped
             )
         });
+        let phone = self.panel.phone_sees();
         let shown = if let Some((note, _)) = note {
             words.kind = Kind::Message;
             words.main = note.into();
@@ -1450,6 +1456,11 @@ impl Ui {
                     } else {
                         wording::JOB.into()
                     };
+                    true
+                }
+                // Said all the time, with Stop beside it.
+                Mood::Idle if phone => {
+                    words.main = wording::PHONE_SEES.into();
                     true
                 }
                 Mood::Idle => match song {
@@ -1549,6 +1560,10 @@ impl Ui {
         words.main = crate::tongue::shown(&words.main);
         if self.notch && at_work {
             words.crew = self.side.at_work();
+        }
+        // Also at work and in a question the user sees that the phone looks.
+        if phone {
+            words.main = format!("{}{}", wording::PHONE, words.main);
         }
         // In Background the bar always says where Mikuda is, and no cursor of
         // ours is on the user's screen.

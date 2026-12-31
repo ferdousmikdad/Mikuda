@@ -142,6 +142,72 @@ const tests = {
     assert.equal((await call("decide", { id: "w1", yes: true, mark: "m1" }, phone.key)).status, 409);
     await flare.dispose();
   },
+  async "the live screen passes through, for a linked phone and only while the computer shows it"() {
+    const { flare, call } = await start(() => says("x"));
+    const session = "5".repeat(32), name = "6".repeat(16);
+    const open = async (key, session, more = "&key=" + name) => {
+      const answer = await flare.dispatchFetch(`https://home.example/screen?session=${session}${more}`, { headers: { authorization: "Bearer " + key, upgrade: "websocket" } });
+      const line = answer.webSocket;
+      if (!line) { return { status: answer.status }; }
+      const got = [];
+      const one = { status: answer.status, line, got, over: "" };
+      line.addEventListener("message", (event) => { if (typeof event.data === "string") { one.over = event.data; } else { got.push(new Uint8Array(event.data)); } });
+      line.addEventListener("close", (event) => { one.over ||= event.reason || "closed"; });
+      line.accept();
+      return one;
+    };
+    const until = async (test) => { for (let i = 0; i < 60 && !test(); i++) { await wait(25); } assert.ok(test(), String(test)); };
+    const link = async () => call("link/use", { code: (await call("link/new", {})).code }, "");
+    const phone = await link(), other = await link();
+    const view = async (key) => (await call("sync?since=0", null, key)).view;
+    // Not while the computer is off, or does not show it.
+    assert.equal((await open(phone.key, session)).status, 409);
+    await call("beat", { can: [] });
+    assert.equal((await open(phone.key, session)).status, 409);
+    assert.equal((await call("now")).screen, false);
+    await call("beat", { can: [], screen: true });
+    assert.equal((await call("now", null, phone.key)).screen, true);
+    assert.equal((await open("b".repeat(64), session)).status, 401);
+    assert.equal((await open(phone.key, "nonsense")).status, 400);
+    assert.equal((await open(OWNER, session, "")).status, 409, "nobody asked");
+    const looks = await open(phone.key, session);
+    assert.equal(looks.status, 101);
+    assert.deepEqual([(await view()).device, (await view()).key, (await view()).session], [phone.id, name, session]);
+    assert.equal(await view(phone.key), undefined, "only the computer is told");
+    const pc = await open(OWNER, session, "");
+    assert.equal(pc.status, 101);
+    assert.equal(await view(), null, "it is there already");
+    assert.equal((await open(OWNER, session, "")).status, 409);
+    pc.line.send(new Uint8Array(300_000).fill(7));
+    looks.line.send(new Uint8Array([1, 2]));
+    await until(() => looks.got.length === 1 && pc.got.length === 1);
+    assert.equal(looks.got[0].length, 300_000);
+    assert.deepEqual([...pc.got[0]], [1, 2]);
+    // Another phone takes its place, and the first ends on both sides.
+    await call("beat", { can: [], screen: true });
+    const second = await open(other.key, "8".repeat(32));
+    await until(() => looks.over && pc.over);
+    assert.match(looks.over, /Another phone/);
+    await wait(100);
+    assert.equal(second.over, "", "the new one goes on");
+    // Unlinked in the middle: it ends at once.
+    await call("devices/drop", { id: other.id });
+    await until(() => second.over);
+    assert.match(second.over, /unlinked/);
+    // Too much, or words, end it.
+    await call("beat", { can: [], screen: true });
+    const third = await open(phone.key, session);
+    third.line.send("hello");
+    await until(() => third.over);
+    // One side goes: so does the other, and nothing of it is kept.
+    await call("beat", { can: [], screen: true });
+    const fourth = await open(phone.key, "9".repeat(32)), last = await open(OWNER, "9".repeat(32), "");
+    fourth.line.close(1000, "");
+    await until(() => last.over);
+    assert.equal(await view(), null);
+    assert.deepEqual((await call("sync?since=0")).items, []);
+    await flare.dispose();
+  },
   async "small parts"() {
     assert.deepEqual(picks(["https://a.example/x", "https://www.a.example/y", "http://b.example", "https://localhost/", "https://shop.example/buy", "https://router.lan/", "https://[::1]/", "https://c.example:8080/"]), ["https://a.example/x"]);
     assert.equal(robotsAllow("User-agent: *\nDisallow: /private\nAllow: /private/open", "/private/open/1"), true);

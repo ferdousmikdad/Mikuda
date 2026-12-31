@@ -8,6 +8,8 @@ use crate::apps::wire::{Ask, Reply, Wire};
 const API: &str = "https://api.cloudflare.com/client/v4";
 /// Its name in the account.
 pub const NAME: &str = "mikuda-home";
+/// Which program this is. An older one there does not know the live screen.
+pub const VERSION: u64 = 2;
 const PROGRAM: &str = include_str!("../../cloud/worker.js");
 /// Cloudflare's rules of that day. Never moved without the tests of `cloud/`.
 const RULES_OF: &str = "2026-06-01";
@@ -245,6 +247,11 @@ mod tests {
                 .contains("not accept")
         );
         assert!(Account::new(&no, "short").is_err());
+    }
+
+    #[test]
+    fn the_number_here_is_the_programs_own() {
+        assert!(PROGRAM.contains(&format!("\nconst VERSION = {VERSION};\n")));
     }
 
     #[test]

@@ -1,12 +1,14 @@
 name: mikuda_phone
 description: "Mikuda on the phone: the user's own cloud and computer"
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.13.5
 
 dependencies:
+  # Opens the locked pictures of the live screen. Apache 2.0.
+  cryptography: ^2.9.0
   flutter:
     sdk: flutter
   flutter_local_notifications: ^22.3.3

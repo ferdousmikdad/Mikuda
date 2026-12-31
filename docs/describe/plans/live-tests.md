@@ -811,3 +811,24 @@ It needs Input Monitoring, Screen Recording and Accessibility.
 | 594 | Private mode on, and speak | It still hears you | ⬜ |
 | 595 | Fan or TV on, or people talking | It does not answer to noise | ⬜ |
 | 596 | On Windows: 588 to 591 | The same | ⬜ |
+
+## The phone for real, and the live screen (63, 64)
+
+Before these: 428, 429, 437 and 441 (the cloud, the code, the app file, linking), then 430, 431, 432, 438 and 440. The phone must be linked with this version or a newer one.
+
+| # | Do | Look for | Result |
+|---|---|---|---|
+| 597 | Wi-Fi off on the phone, only mobile data. Ask "what is on my list today?" | An answer within some seconds, and "Computer on" at the top | ⬜ |
+| 598 | Ask for a long text from the phone, and press Stop in the chat | The computer stops within about 5 seconds, and both say so | ⬜ |
+| 599 | Press the computer sign at the top of the app before the switch is on | It says where to switch it on. Nothing is shown | ⬜ |
+| 600 | Switch on "My phone may see this screen", wait a minute, press the sign. Once cancel the lock, once pass it | Cancelled: nothing. Passed: the screen comes within about 10 seconds | ⬜ |
+| 601 | Zoom with two fingers, move windows on the computer, hold the phone sideways | Small text can be read; changes come within about a second; sideways the picture is big | ⬜ |
+| 602 | Look at the bar on the computer during this, also while Mikuda works | "📱 Your phone sees this screen" all the time, and 📱 before the words at work | ⬜ |
+| 603 | Let Mikuda do something long on the computer, press the red Stop on the phone | It stops at once; the phone says so and still shows the screen | ⬜ |
+| 604 | Open a bank page beside another window, then bring it to the front | Beside: grey. In front: no picture, and the phone says why | ⬜ |
+| 605 | During a look: Esc twice on the computer. Again: private mode on. Again: the phone to its home screen | Each time it ends, the bar's sign goes, and the chat says why | ⬜ |
+| 606 | Unlink the phone during a look | It ends at once | ⬜ |
+| 607 | On the live page ask "open youtube", then press "Do it now" on the computer | The phone says it was sent; after the click you see it happen | ⬜ |
+| 608 | With two monitors: the monitor sign at the top | It goes to the other screen | ⬜ |
+| 609 | Only with a cloud made by 0.6.0: Settings, Phone and cloud, "Update my cloud" | The button goes, and tasks and phones are still there | ⬜ |
+| 610 | Five minutes of looking on mobile data | Note how many MB Android counted for Mikuda | ⬜ |

@@ -338,6 +338,25 @@ fn stopped_on_the_phone_or_closed_here_ends_it_here() {
 }
 
 #[test]
+fn stopped_on_the_phone_ends_the_work_here_at_the_next_look() {
+    let rig = pretend(&[]);
+    rig.there().job("j1", "ask", "One", json!({}));
+    rig.look(&CAN);
+    rig.life().cloud.begins("j1").unwrap();
+    let guard = &rig.office.worker.guard;
+    let ticket = guard.begin_talking().unwrap();
+    // Another job that is stopped is not this one.
+    rig.there().job("j2", "write", "Two", json!({}));
+    for (id, ends) in [("j2", false), ("j1", true)] {
+        let mut job = rig.there().one("job", id).unwrap();
+        job["state"] = "stopped".into();
+        rig.there().put("job", id, job);
+        rig.look(&CAN);
+        assert_eq!(guard.is_over(ticket), ends, "{id}");
+    }
+}
+
+#[test]
 fn a_yes_on_the_phone_sends_exactly_that_and_once() {
     let rig = pretend(&[]);
     let outbox = &rig.life().apps.outbox;
@@ -463,33 +482,35 @@ fn with_the_users_switch_a_phone_job_begins_when_nobody_is_there() {
     assert!(rig.look(&[]).is_empty());
 }
 
+/// The way to the real program on this computer.
+struct Near;
+impl Wire for Near {
+    fn send(&self, ask: &Ask) -> Result<Reply, String> {
+        let near = std::env::var("MIKUDA_NEAR").unwrap();
+        let url = ask.url.replace("https://home.example", &near);
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .new_agent();
+        let mut request = ureq::http::Request::builder().method(ask.method).uri(url);
+        for (name, value) in &ask.headers {
+            request = request.header(*name, value);
+        }
+        let mut got = agent
+            .run(request.body(&ask.body[..]).unwrap())
+            .map_err(|e| e.to_string())?;
+        Ok(Reply {
+            status: got.status().as_u16(),
+            headers: Vec::new(),
+            body: got.body_mut().read_to_vec().unwrap(),
+        })
+    }
+}
+
 /// The real program in Cloudflare's runner, and this side of it.
 #[test]
 #[ignore = "started by cloud/together.mjs"]
 fn with_the_real_program() {
-    struct Near;
-    impl Wire for Near {
-        fn send(&self, ask: &Ask) -> Result<Reply, String> {
-            let near = std::env::var("MIKUDA_NEAR").unwrap();
-            let url = ask.url.replace("https://home.example", &near);
-            let agent = ureq::Agent::config_builder()
-                .http_status_as_error(false)
-                .build()
-                .new_agent();
-            let mut request = ureq::http::Request::builder().method(ask.method).uri(url);
-            for (name, value) in &ask.headers {
-                request = request.header(*name, value);
-            }
-            let mut got = agent
-                .run(request.body(&ask.body[..]).unwrap())
-                .map_err(|e| e.to_string())?;
-            Ok(Reply {
-                status: got.status().as_u16(),
-                headers: Vec::new(),
-                body: got.body_mut().read_to_vec().unwrap(),
-            })
-        }
-    }
     let rig = rig(&["Fine, thank you."], |_| {
         (Arc::new(Near), "https://home.example".into())
     });
@@ -563,4 +584,42 @@ fn with_the_real_program() {
             .unwrap()
             .starts_with("mikuda://link?u=https%3A")
     );
+}
+
+/// The real phone code looks at this screen through the real program.
+#[test]
+#[ignore = "started by cloud/look.mjs"]
+fn a_phone_looks_through_the_real_program() {
+    use std::{fs, sync::atomic::AtomicBool, time::Duration};
+    let rig = rig(&[], |_| (Arc::new(Near), "https://home.example".into()));
+    let desk = &rig.office.desk;
+    let cloud = &rig.life().cloud;
+    let on = || Some("true".to_owned());
+    settings::set(&**desk, &[("cloud_screen", on())]).unwrap();
+    rig.look(&[]);
+    let link = cloud.link().unwrap()["link"].as_str().unwrap().to_owned();
+    let file = std::env::var("MIKUDA_LINK").unwrap();
+    fs::write(format!("{file}.new"), link).unwrap();
+    fs::rename(format!("{file}.new"), &file).unwrap();
+    let (story, guard) = (&rig.office.story, &rig.office.worker.guard);
+    let over = Arc::new(AtomicBool::new(false));
+    let mut looks = 0;
+    let mut before = false;
+    for turn in 0..450 {
+        if fs::exists(format!("{file}.done")).unwrap() {
+            break;
+        }
+        rig.look(&[]);
+        cloud.show_if_asked(story, guard, &over);
+        looks += usize::from(cloud.seen() && !before);
+        before = cloud.seen();
+        std::thread::sleep(Duration::from_millis(100));
+        let mut world = desk.world();
+        world.clock += Duration::from_millis(100);
+        world.shade = (turn / 10 * 20 % 200) as u8;
+    }
+    let told = rig.office.told();
+    let count = |words: &str| told.iter().filter(|line| line.contains(words)).count();
+    assert!(looks >= 2, "{looks} {told:?}");
+    assert!(count("sees this screen now") >= 2, "{told:?}");
 }

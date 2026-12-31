@@ -3,9 +3,13 @@
 
 pub mod deploy;
 pub mod host;
+pub mod screen;
 
 use std::{
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -28,6 +32,8 @@ pub const CHATS: &str = "cloud_chats";
 /// "true" when jobs from the phone that need this computer begin by
 /// themselves while nobody uses it.
 pub const PHONE_JOBS: &str = "cloud_phone_jobs";
+/// "true" when the linked phone may see this screen.
+pub const SCREEN: &str = "cloud_screen";
 /// The AIs there, with commas.
 const THERE: &str = "cloud_ais";
 /// AI answers a day until the user says otherwise.
@@ -141,6 +147,8 @@ pub struct Cloud {
     system: Arc<dyn System>,
     wire: Arc<dyn Wire>,
     state: Mutex<State>,
+    /// A phone sees this screen now.
+    seen: AtomicBool,
 }
 
 impl Cloud {
@@ -157,6 +165,7 @@ impl Cloud {
                 host,
                 ..State::default()
             }),
+            seen: AtomicBool::new(false),
         }
     }
 
@@ -309,6 +318,16 @@ impl Cloud {
         settings::set(&*self.system, &[(THERE, Some(all.join(",")))])
     }
 
+    /// The newest program in place of the one that is there. What it keeps,
+    /// its keys and the phones stay.
+    pub fn renew(&self) -> Result<(), String> {
+        let (owner, token) = self.keys().ok_or("There is no cloud yet.")?;
+        let account = Account::new(&*self.wire, &token)?;
+        account.put(false, &mark(&owner), &self.listed(&self.ais()), None)?;
+        self.look();
+        Ok(())
+    }
+
     /// The AIs as the cloud needs them, the first choice first.
     fn listed(&self, ids: &[&str]) -> Value {
         let known = |id: &&str| AIS.iter().find(|one| one.id == *id);
@@ -341,9 +360,15 @@ impl Cloud {
         self.lock().host = host::Host::default();
         settings::set(
             &*self.system,
-            &[(ON, None), (THERE, None), (PHONE_JOBS, None)],
+            &[
+                (ON, None),
+                (THERE, None),
+                (PHONE_JOBS, None),
+                (SCREEN, None),
+            ],
         )?;
         self.system.keep_secret(SECRET, None)?;
+        screen::forget(&*self.system, None)?;
         if left {
             return Err(
                 "All that was kept there is deleted. The empty program is still in your \
@@ -354,6 +379,16 @@ impl Cloud {
         Ok(())
     }
 
+    /// Whether a phone sees this screen now.
+    pub fn seen(&self) -> bool {
+        self.seen.load(Ordering::Relaxed)
+    }
+
+    #[cfg(test)]
+    pub fn pretend_seen(&self, on: bool) {
+        self.seen.store(on, Ordering::Relaxed);
+    }
+
     // ---- Devices ----
 
     /// A code for one phone, once and for 10 minutes, as a picture too.
@@ -362,13 +397,20 @@ impl Cloud {
         let code = made["code"].as_str().filter(|code| code.len() == 32);
         let code = code.ok_or("Your cloud gave no code.")?;
         let address = self.address().unwrap_or_default();
-        let link = format!("mikuda://link?u={}&c={code}", wire::escaped(&address));
+        // The key of the live screen goes only through this picture, from
+        // screen to camera. The cloud never gets it.
+        let key = screen::new_key(&*self.system)?;
+        let link = format!(
+            "mikuda://link?u={}&c={code}&k={key}",
+            wire::escaped(&address)
+        );
         let (wide, path) = deploy::qr(&link)?;
         Ok(json!({"wide": wide, "path": path, "link": link, "minutes": made["minutes"]}))
     }
 
     pub fn unlink(&self, id: &str) -> Result<(), String> {
         self.call("devices/drop", Some(json!({"id": id})))?;
+        screen::forget(&*self.system, Some(id))?;
         self.look();
         Ok(())
     }
@@ -413,6 +455,9 @@ impl Cloud {
             "devices": state.devices, "private": settings::private(system),
             "chats": settings::on(system, CHATS) != Some(false),
             "phone_jobs": settings::on(system, PHONE_JOBS) == Some(true),
+            "screen": settings::on(system, SCREEN) == Some(true),
+            "seen": self.seen(),
+            "old": state.now["version"].as_u64().is_some_and(|there| there < deploy::VERSION),
         })
     }
 }

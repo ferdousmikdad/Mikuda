@@ -59,6 +59,7 @@ The voice is a separate download of 491 MB (446 MB on a Mac): in the first setup
 
 - With a cloud AI (Claude, Codex, Gemini), your request, and text and pictures of your screen, go to that company. With a local model, or with no AI, they stay on your computer.
 - Your voice is turned into text on your computer. Only if you choose Sarvam for Bangla does your voice go to Sarvam.
+- If you link a phone and switch on the live screen, pictures of your screen go to that phone, locked, so your own cloud between them cannot read them.
 - Private mode blocks every cloud service.
 
 ## Questions

@@ -4,6 +4,7 @@ Working	কাজ করছি
 Changing course after this step…	এই ধাপের পর দিক বদলাচ্ছি…
 Done	হয়ে গেছে
 My Chrome window	আমার ক্রোম উইন্ডো
+Your phone sees this screen	তোমার ফোন এই স্ক্রিন দেখছে
 1 job running	১টি কাজ চলছে
 Watching you. Say "done" at the end	তোমাকে দেখছি। শেষে "done" বলো
 Over to you	এবার তোমার পালা
@@ -571,7 +572,7 @@ What was made is kept. Say "go on with" and a word of it.	যা বানান
 Phone and cloud	ফোন ও ক্লাউড
 With your own cloud, Mikuda answers on your phone also when this computer is off. It lives in your own free Cloudflare account, and only you have the key.	নিজের ক্লাউড থাকলে এই কম্পিউটার বন্ধ থাকলেও মিকুডা তোমার ফোনে উত্তর দেয়। এটা তোমার নিজের ফ্রি Cloudflare অ্যাকাউন্টে থাকে, আর চাবি শুধু তোমার কাছে।
 What goes there: your chats, tasks, helpers, results, and what waits for your yes.	ওখানে যায়: তোমার চ্যাট, কাজ, সহকারী, ফলাফল, আর যা তোমার হ্যাঁ-এর অপেক্ষায় আছে।
-Never: passwords, pictures of the screen, your files, the people book, or anything from private mode.	কখনো যায় না: পাসওয়ার্ড, স্ক্রিনের ছবি, তোমার ফাইল, মানুষের বই, বা প্রাইভেট মোডের কিছু।
+Never: passwords, your files, the people book, or anything from private mode.	কখনো যায় না: পাসওয়ার্ড, তোমার ফাইল, মানুষের বই, বা প্রাইভেট মোডের কিছু।
 The cloud must be able to read what its helpers work on.	ক্লাউডের সহকারীরা যা নিয়ে কাজ করে, ক্লাউডকে তা পড়তে পারতে হয়।
 The free plan is enough for one person. The AI costs what its maker asks.	একজনের জন্য ফ্রি প্ল্যানই যথেষ্ট। এআই-এর খরচ তার নির্মাতা যা নেয় তাই।
 Setting up your cloud. This takes one or two minutes.	তোমার ক্লাউড তৈরি হচ্ছে। এক-দুই মিনিট লাগবে।
@@ -602,6 +603,11 @@ Share my chats	আমার চ্যাট শেয়ার করো
 What we say here can be read on your phone too. Not in private mode.	এখানে যা বলি তা তোমার ফোনেও পড়া যায়। প্রাইভেট মোডে নয়।
 Jobs from my phone may begin by themselves	ফোনের কাজ নিজে থেকে শুরু হতে পারে
 Only when nobody uses this computer, and only on web pages in the background. What is risky waits for your click.	শুধু যখন কেউ এই কম্পিউটার ব্যবহার করছে না, আর শুধু পেছনে ওয়েব পাতায়। ঝুঁকির কিছু তোমার ক্লিকের অপেক্ষায় থাকে।
+My phone may see this screen	আমার ফোন এই স্ক্রিন দেখতে পারে
+Only the phone you linked, after your face, finger or code there. Banks, password managers and your private list stay grey. The bar here says it all the time, and Stop ends it.	শুধু তোমার যুক্ত করা ফোন, আর সেখানে মুখ, আঙুল বা কোড দেওয়ার পর। ব্যাংক, পাসওয়ার্ড ম্যানেজার আর তোমার প্রাইভেট তালিকা ধূসর থাকে। এখানকার বার সারাক্ষণ তা জানায়, আর থামাও চাপলে শেষ হয়।
+Your cloud has an older program. The live screen needs the new one. What it keeps stays.	তোমার ক্লাউডে পুরোনো প্রোগ্রাম আছে। লাইভ স্ক্রিনের জন্য নতুনটা লাগে। যা রাখা আছে তা থাকবে।
+Update my cloud	আমার ক্লাউড আপডেট করো
+Your screen only if you switch that on later, and locked: the cloud cannot read it.	তোমার স্ক্রিন শুধু তুমি পরে চালু করলে, আর তালা দেওয়া: ক্লাউড তা পড়তে পারে না।
 Stop all work in the cloud	ক্লাউডের সব কাজ থামাও
 In your cloud	তোমার ক্লাউডে আছে
 Put its key there	এর চাবি ওখানে রাখো

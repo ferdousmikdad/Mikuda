@@ -1,6 +1,6 @@
 # The user's own cloud, and the phone
 
-Built 2026-12-27, off until the user sets it up. The rules are in [safety.md](safety.md) 12z.
+Built 2026-12-27, off until the user sets it up. The rules are in [safety.md](safety.md) 12z, and 12zg for the live screen.
 
 ## What it is for
 
@@ -18,10 +18,11 @@ The computer is the host while it is on. When it is off, the user's own small cl
 |---|---|
 | The program in the cloud: one file, no library | `cloud/worker.js` |
 | Its tests, in Cloudflare's own runner on this computer | `cloud/test.mjs`, `cloud/together.mjs` |
-| Putting it there and taking it out | `src/cloud/deploy.rs` |
+| Putting it there, renewing it and taking it out | `src/cloud/deploy.rs` |
 | Sharing, and one host at a time | `src/cloud/host.rs` |
 | A job from the phone, done on the computer | `src/brain/cloud.rs` |
 | Settings > Phone and cloud | `src/window/cloud.js`, `src/window/cloud.rs` |
+| The live screen: the computer's side, the phone's side | `src/cloud/screen.rs`, `phone/lib/look.dart` |
 | The phone app | `phone/` |
 
 ## Setting it up
@@ -42,6 +43,21 @@ The AI there is DeepSeek, ChatGPT, Gemini, Claude or OpenRouter, with the key an
 ## What waits for a yes
 
 Mails and comments that wait in the Planner go to the phone, whole, with a mark of every word. The yes comes back with that mark. The computer sends only if what waits there is still exactly the same, the yes is less than a day old, and it was not sent before. Something with a file, and WhatsApp, are shown on the phone but need the computer.
+
+## The live screen
+
+Off until the user switches on "My phone may see this screen". Then the computer sign at the top of the phone app opens it.
+
+1. The phone asks for the user's face, finger or code, and opens a line to the cloud.
+2. The computer looks at the cloud every 5 seconds. It sees that a phone asks, and opens a line of its own. So the first picture comes after some seconds.
+3. The phone shows that it has the key. Only then pictures go: at most two a second, only when something changed, and the next one only when the last one arrived. A slow line gives fewer pictures, never a queue.
+4. A picture is at most 1440 dots wide. Pictures of our own window were 70 to 85 KB; a full, busy screen can be several times that. So a screen that changes all the time uses roughly 10 to 30 MB of mobile data a minute (a guess, live test 610); a quiet one uses almost nothing.
+
+The phone can zoom, change between several screens, press Stop, and ask for something. What needs the computer begins there after a click, or by itself when the user allowed that; then it works on web pages in the background, which the live screen shows only if that window is in front.
+
+A computer that sleeps or is off shows nothing. A locked one shows only its lock screen, and Mikuda cannot unlock it.
+
+A cloud from before 2027-01-01 needs the new program: Settings shows "Update my cloud". A phone linked before has no key for the screen: unlink it and link it again.
 
 ## The phone app
 
@@ -68,6 +84,7 @@ Flutter, first for Android (7 and newer). The iPhone needs the full Xcode.
 | flutter_tts | MIT | Speaking |
 | qr_code_dart_scan (with camera and zxing_lib) | MIT, BSD, Apache | The code |
 | path_provider | BSD | Its own folder |
+| cryptography | Apache 2.0 | Opening the locked pictures of the live screen |
 
 ## Running the tests
 
@@ -77,6 +94,7 @@ Flutter, first for Android (7 and newer). The iPhone needs the full Xcode.
 MINIFLARE=/that/folder node cloud/test.mjs
 MINIFLARE=/that/folder node cloud/together.mjs
 MINIFLARE=/that/folder FLUTTER=/path/to/flutter node cloud/phone.mjs
+MINIFLARE=/that/folder FLUTTER=/path/to/flutter node cloud/look.mjs
 ```
 
 Nothing leaves the computer: the internet and the AI are pretend.

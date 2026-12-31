@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{Answer, Window, answered};
 use crate::{
-    cloud::{CHATS, PHONE_JOBS, deploy},
+    cloud::{CHATS, PHONE_JOBS, SCREEN, deploy},
     guard::State,
     settings,
     system::Launch,
@@ -25,7 +25,10 @@ impl Window {
             settings::set(system, &[(name, value.map(str::to_owned))])
         };
         // To end something always works.
-        if settings::private(system) && !matches!(what, "cloud-remove" | "cloud-stop") {
+        if settings::private(system)
+            && !(matches!(what, "cloud-remove" | "cloud-stop")
+                || (what == "cloud-screen" && body == "off"))
+        {
             return Answer::text(409, settings::PRIVATE);
         }
         answered(match what {
@@ -44,6 +47,8 @@ impl Window {
             },
             "cloud-chats" => switch(CHATS, (body == "off").then_some("false")),
             "cloud-phone-jobs" => switch(PHONE_JOBS, (body == "on").then_some("true")),
+            "cloud-screen" => switch(SCREEN, (body == "on").then_some("true")),
+            "cloud-renew" => cloud.renew(),
             "cloud-ai" => cloud.add_ai(body),
             "cloud-stop" => cloud.stop_all(),
             "cloud-remove" => cloud.remove(),

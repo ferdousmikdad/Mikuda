@@ -58,6 +58,8 @@
 | 58 to 60 | Point and ask, and a small cursor behind the user's own (approved 2026-12-30) | look 4, 14, safety 12zf | 🟦 |
 | 61 | "Small and fast": the first speech to text, English and Bangla (approved 2027-01-01) | voice 4, 4a, safety | 🟦 |
 | 62 | "Small and fast" in more languages (planned 2027-01-01, for later) | voice 4a | ⬜ after 61 |
+| 63 | The phone, ready to be tried for real (asked for 2027-01-01) | [cloud](../cloud.md), safety 12z | 🟦 |
+| 64 | The live screen on the phone (asked for 2027-01-01) | [cloud](../cloud.md), safety 12zg | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -346,6 +348,23 @@ The engine is tinyasr (Apache 2.0), as in Bolo. Every other model stays, "Bangla
 - [ ] The name, "hey", "stop", "wait" and "bye" in each language that is offered
 
 **Done when:** a third language works by voice, with the name and "stop".
+
+### 63: The phone, tried for real
+- [x] The phone app and the cloud checked again with every test, and a new app file (live tests 428 to 441)
+- [x] Stop on the phone ends the work on the computer at the next look, within about 5 seconds, not 30 (live test 598)
+- [x] "Update my cloud" for one that has an older program (live test 609)
+
+**Done when:** the user has linked a real phone from outside, got an answer, stopped a job and said yes to one that waits.
+
+### 64: The live screen on the phone
+- [x] A switch on the computer, off at first; the lock of the phone before each look (live tests 599, 600)
+- [x] Pictures locked for the phone, passed on by the cloud, kept nowhere; private windows grey (live tests 601, 604)
+- [x] The sign on the bar all the time, Stop on both sides, and all the ways it ends (live tests 602, 603, 605, 606)
+- [x] Zoom, sideways, several screens, and asking for something from that page (live tests 601, 607, 608)
+
+Not planned: clicking and typing on the computer from the phone. It needs its own safety text and the user's yes first.
+
+**Done when:** the user, away from home on mobile data, sees the screen, asks for something and stops it.
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -653,3 +672,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2027-01-01 | 61, 62 | **Planned, nothing built.** The user wants Bolo's engine as the first speech to text, named "Small and fast", with English and Bangla first and the other languages later. **Tried** outside the project, on an M1 with Mac voices only: 0.02 to 0.18 s a sentence, 100 to 135 MB of memory for one language; with the name expected, it was right in every sentence that had it. **Next:** 61, after the user's go |
 | 2027-01-01 | 61 | **Approved and built:** "Small and fast" as in `voice.md` 4a, first in the list and the first choice. "Get the voice" brings it in place of the English model, so that download is 73 MB smaller. Also: "stopped" alone counts as stop, and a "!" at the end of a command goes, as this model writes both. **Size:** the program for an Apple chip grew from 11.8 to 12.5 MB; flate2 is now named by us, `image` brought it already. **Checked:** all tests; the real download from Hugging Face; the real process with 57 recordings, nearly all Mac voices: the language right each time, the name right each time it was said; clippy for Windows too. **Mistakes seen:** "ক্রোম খোলো" became "ক্রম হল", "আবহাওয়া" was wrong, one "volume up" became "volume map". **Not tested:** the user's own voice, a real microphone, a noisy room, anything on Windows itself; Linux cannot be compiled on this Mac |
 | 2027-01-01 | Release 0.6.0 | **Asked for by the user:** release this Mac version on the landing page and merge into main, before the live tests of phases 44 to 61. **Built:** version 0.6.0; the right size of the Mac voice on the site (446 MB); two style complaints of the checker on Windows and Linux put right. The push also makes the Windows files from the same code. No library. **Not in these files:** our own Google project and Slack name, which are never committed. **Not tested:** the new parts on a Windows PC, and live tests 499 to 596 |
+| 2027-01-01 | 63, 64 | **Asked for by the user:** the phone test, then the live screen on the phone. **Built:** as in `cloud.md`, "The live screen", and `safety.md` 12zg, in English and Bangla: a switch on the computer (off at first), the phone's lock before each look, pictures locked with a key that goes only through the link's code, 📱 on the bar all the time, Stop on both sides. Stop in the phone's chat now ends the work here at the next look, about 5 seconds, not 30. "Update my cloud" for a cloud with the older program. **Changed in the safety rules:** 12z 2 said that pictures of the screen never go through the cloud; now they may pass, locked, and are not kept there. **Not built, on purpose:** clicking and typing from the phone. **Libraries:** none for the computer; `cryptography` (Apache 2.0) in the phone app. **Checked:** all tests on both sides; clippy for Mac and Windows; the real phone code, the real cloud program and the real computer code together on this Mac with a pretend screen (`cloud/look.mjs`); the phone's page and the settings page looked at as pictures. **Not tested:** a real phone, a real Cloudflare account, the real screen, mobile data, and all of 428 to 441 and 597 to 610. Linux cannot be compiled on this Mac |

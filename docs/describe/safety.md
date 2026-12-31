@@ -535,7 +535,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 ## 12z. The user's own cloud and phone **[new, 2026-12-27, approved by the user; off until the user sets it up]**
 
 1. **Whose it is.** The cloud part runs in the user's own Cloudflare account. The maker of Mikuda has no way in, gets nothing and pays nothing.
-2. **What goes there:** the chats, tasks, results and helpers the user shares, and one AI key, as a secret there. **Never:** passwords, other keys, pictures of the screen, the history of the computer, Watch mode, the people book unless the user shares it, and nothing from private mode.
+2. **What goes there:** the chats, tasks, results and helpers the user shares, and one AI key, as a secret there. **Never:** passwords, other keys, the history of the computer, Watch mode, the people book unless the user shares it, and nothing from private mode. Pictures of the screen are never kept there, and pass through only as in 12zg: locked, so the cloud cannot read them.
 3. **It must be able to read what its helpers work on.** Mikuda says so before it is set up.
 4. **Devices are linked with a code** that works once and for 10 minutes. Each device has its own key. Unlinking one ends it at once.
 5. **One host at a time.** The PC while it is on, else the cloud. A step is written down before it is done. A step told to others that broke off is never repeated by itself.
@@ -598,6 +598,18 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 6. **The microphone** is open only while the key is held, and for a moment after. Esc drops the mark, what was said and the answer.
 7. **"Click this" is a usual request** with all its checks. The name of a button is the screen's word, not the user's: a marked "Send" or "Delete" still asks.
 8. **Kept only when asked:** "copy", "make a task", "remember this" and "put it on my dashboard" each do one thing on this computer. The picture is in memory only and goes with the mark. The history keeps the question; the answer of copy, task, remember and card is not kept there.
+
+## 12zg. The live screen on the phone **[new, 2027-01-01, asked for by the user; off until the user switches it on]**
+
+1. **Off at first.** Only a real click on the computer switches it on, in Settings, Phone and cloud. No voice, no phone and no brain can.
+2. **Only the linked phone, after its lock.** Each look begins with the user's face, finger or code on the phone. A phone with no lock cannot look.
+3. **Locked from end to end.** The computer locks each picture (XChaCha20-Poly1305) with a key that only this computer and that phone have. The key goes from screen to camera, inside the code that links the phone, and never to the cloud. A message counts once, in its own look and its own direction. The cloud passes it on, cannot read it and keeps nothing of it; it writes down only which phone looks, and since when.
+4. **What is never in it:** the windows of 12k: password managers, banks, private browsing and the user's own list are grey. With one of them in front, no picture goes at all. When Mikuda cannot tell which windows are there, no picture goes either.
+5. **The computer says it all the time:** "📱 Your phone sees this screen" on the bar with Stop, and the 📱 before other words while Mikuda works or asks. The chat notes when a look begins and why it ended.
+6. **The phone looks, says stop, and asks for work as before.** It cannot click, type or press Confirm, and what is risky still waits at the computer.
+7. **It ends** with Stop or Esc twice on the computer, when the switch goes off, in private mode, when Mikuda closes, when the phone's app goes to the back, after 20 seconds with no word from the phone, when the phone is unlinked, and after 15 minutes. Then it begins with the lock again.
+8. **Stop on the phone** stops Mikuda's work on the computer at once. The look goes on, so the user sees that it stopped.
+9. **Nothing is kept on the phone.** The picture is in memory only, and gone when the look ends.
 
 ## 13. Privacy
 

@@ -4,6 +4,7 @@ import 'package:qr_code_dart_scan/qr_code_dart_scan.dart';
 
 import 'app.dart';
 import 'mind.dart';
+import 'look_page.dart';
 import 'phone.dart';
 import 'store.dart';
 import 'when.dart';
@@ -71,6 +72,9 @@ class _HomeState extends State<Home> {
             Flexible(child: Text(t(said), overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall)),
           ]),
         ]),
+        actions: [
+          if (app.linked) IconButton(tooltip: t('See my computer'), icon: const Icon(Icons.desktop_windows_outlined), onPressed: () => openLook(context, app)),
+        ],
       ),
       body: SafeArea(child: [ChatPage(app), DayPage(app), HelpersPage(app), SettingsPage(app)][at]),
       bottomNavigationBar: NavigationBar(
@@ -91,9 +95,12 @@ const kinds = {'ask': 'Ask', 'research': 'Research', 'write': 'Write', 'plan': '
 
 /// The line to type or speak in, with the kind of job under it.
 class AskLine extends StatefulWidget {
-  const AskLine(this.app, {this.helper = '', super.key});
+  const AskLine(this.app, {this.helper = '', this.first, super.key});
   final App app;
   final String helper;
+
+  /// The kind of job here, until the user chooses another.
+  final String? first;
   @override
   State<AskLine> createState() => _AskLineState();
 }
@@ -112,7 +119,7 @@ class _AskLineState extends State<AskLine> {
   }
 
   void go(String said, {bool aloud = false}) {
-    widget.app.ask(said, kind: widget.helper.isEmpty ? chosen : chosen ?? 'ask', helper: widget.helper, ai: ai, aloud: aloud);
+    widget.app.ask(said, kind: widget.helper.isEmpty ? chosen ?? widget.first : chosen ?? 'ask', helper: widget.helper, ai: ai, aloud: aloud);
     text.clear();
     setState(() => chosen = null);
   }
@@ -121,7 +128,7 @@ class _AskLineState extends State<AskLine> {
   Widget build(BuildContext context) {
     final app = widget.app;
     final said = app.hearing ? app.heard : text.text;
-    final kind = chosen ?? (widget.helper.isEmpty ? kindOf(said) : 'ask');
+    final kind = chosen ?? widget.first ?? (widget.helper.isEmpty ? kindOf(said) : 'ask');
     return Material(
       elevation: 3,
       child: Padding(

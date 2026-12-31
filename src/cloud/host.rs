@@ -9,7 +9,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{CHATS, Cloud, PHONE_JOBS, mark, random};
+use super::{CHATS, Cloud, PHONE_JOBS, mark, random, screen};
 use crate::{
     apps::outbox,
     guard::{Guard, State as Now},
@@ -74,7 +74,9 @@ pub struct Host {
     kept: Duration,
     /// Done here, so they are not told again.
     ours: HashSet<String>,
-    beat: Option<(Duration, Vec<&'static str>)>,
+    beat: Option<(Duration, Vec<&'static str>, bool)>,
+    /// A phone asks to see this screen.
+    pub(super) view: Option<screen::Asked>,
     /// The cloud heard that this computer is off.
     off: bool,
     /// The last line of the chat that was looked at, and this start's name.
@@ -214,18 +216,21 @@ impl Cloud {
     ) -> Result<(), String> {
         let system = &*self.system;
         let now = system.now();
+        let shows = screen::allowed(system);
         let due = self
             .lock()
             .host
             .beat
             .as_ref()
-            .is_none_or(|(at, before)| now.saturating_sub(*at) >= BEAT || before != can);
+            .is_none_or(|(at, before, shown)| {
+                now.saturating_sub(*at) >= BEAT || before != can || *shown != shows
+            });
         if due {
-            self.call("beat", Some(json!({ "can": can })))?;
-            self.lock().host.beat = Some((now, can.to_vec()));
+            self.call("beat", Some(json!({ "can": can, "screen": shows })))?;
+            self.lock().host.beat = Some((now, can.to_vec(), shows));
         }
         self.keep_job(guard, now);
-        self.pull(life, story)?;
+        self.pull(life, story, guard)?;
         self.push(life, last)?;
         if guard.state() != Now::Ready || self.lock().host.job.is_some() {
             return Ok(());
@@ -267,7 +272,7 @@ impl Cloud {
         }
     }
 
-    fn pull(&self, life: &Life, story: &Story) -> Result<(), String> {
+    fn pull(&self, life: &Life, story: &Story, guard: &Guard) -> Result<(), String> {
         loop {
             let since = self.lock().host.rev;
             let got = self.call(&format!("sync?since={since}"), None)?;
@@ -283,13 +288,14 @@ impl Cloud {
             let items = got["items"].as_array().cloned().unwrap_or_default();
             let mut state = self.lock();
             state.host.rev = number("rev").max(since);
+            state.host.view = screen::Asked::read(&got["view"]);
             // Written before anything is done with it.
             if !items.is_empty() {
                 state.host.save(&*self.system);
             }
             drop(state);
             for item in &items {
-                self.came(life, story, item, since == 0);
+                self.came(life, story, guard, item, since == 0);
             }
             if !items.is_empty() {
                 self.lock().host.save(&*self.system);
@@ -301,7 +307,7 @@ impl Cloud {
     }
 
     /// One thing that is new there.
-    fn came(&self, life: &Life, story: &Story, item: &Value, first: bool) {
+    fn came(&self, life: &Life, story: &Story, guard: &Guard, item: &Value, first: bool) {
         let (kind, id) = (item["kind"].as_str(), item["id"].as_str());
         let (Some(kind), Some(id)) = (kind, id) else {
             return;
@@ -336,7 +342,13 @@ impl Cloud {
                         .push(json!({"id": id, "what": data["what"]}));
                 }
                 let ours = state.host.ours.contains(id);
+                // Stopped on the phone: it ends here at once.
+                let stopped = !gone && data["state"] == "stopped";
+                let here = state.host.job.take_if(|job| stopped && job.id == id);
                 drop(state);
+                if here.is_some_and(|job| job.begun) {
+                    guard.stop();
+                }
                 if !gone && !first && !ours && data["state"] == "done" {
                     let text = |name: &str| data[name].as_str().unwrap_or_default().to_owned();
                     let said = format!("Done in your cloud: {}\n{}", text("what"), text("result"));
@@ -568,11 +580,11 @@ impl Cloud {
 pub fn follow(
     cloud: &Arc<Cloud>,
     life: &Life,
-    story: &Story,
-    guard: &Guard,
+    story: &Arc<Story>,
+    guard: &Arc<Guard>,
     can: &dyn Fn() -> Vec<&'static str>,
     ask: &dyn Fn(String),
-    over: &std::sync::atomic::AtomicBool,
+    over: &Arc<std::sync::atomic::AtomicBool>,
 ) {
     use std::sync::atomic::Ordering;
     let mut looked = None::<Duration>;
@@ -581,6 +593,7 @@ pub fn follow(
         if looked.is_none_or(|at| now.saturating_sub(at) >= LOOKS) {
             looked = Some(now);
             cloud.tick(life, story, guard, &can(), ask);
+            cloud.show_if_asked(story, guard, over);
         }
         cloud.system.sleep(Duration::from_millis(250));
     }

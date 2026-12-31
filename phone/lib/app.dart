@@ -5,15 +5,17 @@ import 'package:flutter/widgets.dart';
 
 import 'cloud.dart';
 import 'mind.dart';
+import 'look.dart';
 import 'phone.dart';
 import 'store.dart';
 import 'when.dart';
 import 'words.dart';
 
 class App extends ChangeNotifier with WidgetsBindingObserver {
-  App(this.phone, {this.send = internet, DateTime Function()? clock}) : clock = clock ?? DateTime.now;
+  App(this.phone, {this.send = internet, this.door = openLine, DateTime Function()? clock}) : clock = clock ?? DateTime.now;
   final Phone phone;
   final Send send;
+  final Door door;
   final DateTime Function() clock;
   Store store = Store(null);
   Cloud? cloud;
@@ -30,6 +32,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> _aloud = {};
 
   bool get linked => cloud != null;
+  /// The look at the computer's screen, while its page is open.
+  Look? looking;
+
   bool get pcOn => cloud?.now['pc'] == true;
   List<String> get ais => ((cloud?.now['ais'] as List?) ?? const []).cast<String>();
   bool get speaks => store.settings['speak'] != false;
@@ -57,6 +62,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(look());
     } else {
       _timer?.cancel();
+      if (state != AppLifecycleState.inactive) {
+        looking?.end('');
+      }
       unawaited(phone.quiet());
     }
   }
@@ -64,6 +72,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _timer?.cancel();
+    looking?.end('');
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -179,6 +188,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     if (aloud) {
       _aloud.add(job['id'] as String);
     }
+    if (looking != null && job['kind'] == 'pc') {
+      say(t('Sent. It begins there after your click, or by itself if you allowed that on your computer.'));
+    }
     await _changed();
   }
 
@@ -245,6 +257,41 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     await look();
   }
 
+  /// A look at the computer's screen, after the user's face, finger or code.
+  /// Null when it cannot be, and then it is said why.
+  Future<Look?> see() async {
+    final cloud = this.cloud;
+    final key = await phone.secret('screen');
+    if (cloud == null) {
+      return null;
+    }
+    if (key == null) {
+      say(t('Unlink this phone and link it again, with the newest Mikuda on your computer.'));
+      return null;
+    }
+    // How it is now, not some seconds ago.
+    await look();
+    if (offline || !pcOn) {
+      say(t(offline ? 'No internet' : 'Your computer is off, or Mikuda is closed there.'));
+      return null;
+    }
+    if (cloud.now['screen'] != true) {
+      say(t('Switch it on at your computer first: Settings, Phone and cloud, "My phone may see this screen".'));
+      return null;
+    }
+    final sure = await phone.unlock(t('See the screen of your computer'));
+    if (sure != true) {
+      if (sure == null) {
+        say(t('Set a screen lock on this phone first. Seeing your screen needs your face, finger or code.'));
+      }
+      return null;
+    }
+    looking?.end('');
+    final fresh = looking = Look(cloud.address, cloud.key, key, door: door);
+    unawaited(fresh.begin());
+    return fresh;
+  }
+
   Future<void> stop([String? id]) => _try(() => cloud!.stop(id));
 
   Future<void> _try(Future<void> Function() what) async {
@@ -270,6 +317,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     await _try(() async {
       final key = await Cloud.link(link.url, link.code, deviceName(), send: send);
       await phone.keep('key', key);
+      await phone.keep('screen', link.screen);
       store.settings['cloud'] = link.url;
       await store.save();
       cloud = Cloud(store, link.url, key, send: send);
@@ -293,9 +341,11 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _gone() async {
     _timer?.cancel();
+    looking?.end('');
     cloud = null;
     _aloud.clear();
     await phone.keep('key', null);
+    await phone.keep('screen', null);
     store.settings.remove('cloud');
     await store.forget();
     await _alarms();

@@ -22,7 +22,8 @@ const cloudPage = (() => {
     about.append(el("p", null, "With your own cloud, Mikuda answers on your phone also when this computer is off. It lives in your own free Cloudflare account, and only you have the key."));
     const list = el("ul", "learned");
     for (const line of ["What goes there: your chats, tasks, helpers, results, and what waits for your yes.",
-      "Never: passwords, pictures of the screen, your files, the people book, or anything from private mode.",
+      "Never: passwords, your files, the people book, or anything from private mode.",
+      "Your screen only if you switch that on later, and locked: the cloud cannot read it.",
       "The cloud must be able to read what its helpers work on.",
       "The free plan is enough for one person. The AI costs what its maker asks."]) { list.append(el("li", null, line)); }
     about.append(list);
@@ -106,6 +107,7 @@ const cloudPage = (() => {
     card.append(head);
     if (got.problem) { card.append(el("p", "state no", got.problem)); }
     if (got.private) { card.append(el("p", "state no", "Private mode is on: nothing goes to your cloud.")); }
+    if (got.old) { card.append(quiet("Your cloud has an older program. The live screen needs the new one. What it keeps stays."), smallButton("Update my cloud", () => act("cloud-renew"), "main")); }
     if (now.limit != null) {
       const row = el("div", "keyrow");
       const most = input("AI answers a day", "number");
@@ -117,6 +119,7 @@ const cloudPage = (() => {
     }
     card.append(switchRow("Share my chats", "What we say here can be read on your phone too. Not in private mode.", got.chats, false, (on) => act("cloud-chats", on ? "on" : "off")),
       switchRow("Jobs from my phone may begin by themselves", "Only when nobody uses this computer, and only on web pages in the background. What is risky waits for your click.", got.phone_jobs, false, (on) => act("cloud-phone-jobs", on ? "on" : "off")),
+      switchRow("My phone may see this screen", "Only the phone you linked, after your face, finger or code there. Banks, password managers and your private list stay grey. The bar here says it all the time, and Stop ends it.", got.screen, false, (on) => act("cloud-screen", on ? "on" : "off")),
       smallButton("Stop all work in the cloud", () => act("cloud-stop"), "danger plain small"));
     box.append(card);
     devices(box);

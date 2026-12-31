@@ -12,6 +12,10 @@ pub const BEHIND: &str = "My Chrome window";
 pub const JOB: &str = "1 job running";
 /// "Watch me" runs.
 pub const WATCHING: &str = "Watching you. Say \"done\" at the end";
+/// The live screen is on (`safety.md` 12zg).
+pub const PHONE_SEES: &str = "Your phone sees this screen";
+/// Before other words while it is on.
+pub const PHONE: &str = "📱 ";
 pub const PAUSED: &str = "Over to you";
 pub const STOPPED: &str = "Stopped";
 pub const ASKING: &str = "Shall I do this?";

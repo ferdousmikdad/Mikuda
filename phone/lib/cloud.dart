@@ -48,8 +48,10 @@ Future<Said> internet(String method, Uri url, String key, Object? body) async {
   }
 }
 
-/// The two parts of "mikuda://link?u=…&c=…". Null when it is something else.
-({String url, String code})? readLink(String text) {
+/// The parts of "mikuda://link?u=…&c=…&k=…". Null when it is something else.
+/// `screen` is the key of the live screen: it goes to nobody. A link of an
+/// older Mikuda has none.
+({String url, String code, String? screen})? readLink(String text) {
   final link = Uri.tryParse(text.trim());
   if (link == null || link.scheme != 'mikuda' || link.host != 'link') {
     return null;
@@ -59,7 +61,8 @@ Future<Said> internet(String method, Uri url, String key, Object? body) async {
   if (url == null || url.scheme != 'https' || !url.host.contains('.') || url.userInfo.isNotEmpty || !RegExp(r'^[0-9a-f]{32}$').hasMatch(code)) {
     return null;
   }
-  return (url: url.origin, code: code);
+  final screen = link.queryParameters['k'] ?? '';
+  return (url: url.origin, code: code, screen: RegExp(r'^[0-9a-f]{64}$').hasMatch(screen) ? screen : null);
 }
 
 class Cloud {

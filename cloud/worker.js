@@ -5,8 +5,10 @@
 // It keeps what the user's devices share, and works on jobs that need only
 // words and public pages while the computer is off. It has no screen and no
 // files, and it can send, post, pay and delete nothing outside of itself.
+// The live screen only passes through, locked by the computer for the phone:
+// it cannot be read here, and is not kept.
 
-const VERSION = 1;
+const VERSION = 2;
 
 const DAY = 86_400_000;
 const CODE_LIVES = 10 * 60_000;
@@ -22,6 +24,7 @@ const DEVICES_MOST = 10;
 const JOBS_MOST = 50;
 const PAGES = 4;
 const LETTERS = 6000;
+const SHOT_MOST = 900_000; // One locked picture of the live screen.
 const AGENT = "MikudaResearch/1.0";
 
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -119,7 +122,8 @@ export class Home {
     const owner = ["link/new", "wipe", "limit", "beat", "jobs/claim", "jobs/save"];
     if (owner.includes(what) && !who.owner) { return no("Only the computer may do that.", 403); }
     switch ((post ? "POST " : "GET ") + what) {
-      case "GET sync": return this.changes(url);
+      case "GET sync": return this.changes(url, who);
+      case "GET screen": return this.look(url, request, who);
       case "POST sync": return this.share(body, who);
       case "GET now": return this.now();
       case "POST beat": return this.beat(body);
@@ -133,6 +137,7 @@ export class Home {
       case "POST decide": return this.decide(body, who);
       case "POST limit": return this.limit(body);
       case "POST wipe":
+        this.endLook("Your cloud was removed.");
         await this.state.storage.deleteAlarm();
         await this.state.storage.deleteAll();
         this.tables();
@@ -143,7 +148,7 @@ export class Home {
 
   // ---- What the devices share ----
 
-  changes(url) {
+  changes(url, who) {
     const since = Number(url.searchParams.get("since")) || 0;
     const rows = this.sql.exec("SELECT * FROM items WHERE rev > ? ORDER BY rev LIMIT 200", since).toArray();
     const items = [];
@@ -153,7 +158,7 @@ export class Home {
       if (items.length && size > 900_000) { break; }
       items.push({ kind: row.kind, id: row.id, rev: row.rev, at: row.at, gone: !!row.gone, data: JSON.parse(row.data) });
     }
-    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0 });
+    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.owner ? { view: this.asksToLook() } : {}) });
   }
 
   share(body, who) {
@@ -207,8 +212,63 @@ export class Home {
     // A phone may only unlink itself.
     const id = who.owner ? body.id : who.id;
     this.sql.exec("DELETE FROM devices WHERE id = ?", String(id || ""));
+    if (this.fact("view")?.device === id) { this.endLook("This phone was unlinked."); }
     return reply({ gone: true });
   }
+
+  // ---- The live screen ----
+
+  // Two open lines, the phone's and the computer's, and what comes in on one
+  // goes out on the other. The computer locks each picture with a key this
+  // cloud never gets; only who looks, and since when, is written down.
+  look(url, request, who) {
+    const session = url.searchParams.get("session") || "", key = url.searchParams.get("key") || "";
+    if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket" || !/^[0-9a-f]{32}$/.test(session)) { return no("Broken request."); }
+    const side = who.owner ? "pc" : "phone";
+    if (who.owner) {
+      if (this.asksToLook()?.session !== session) { return no("Nobody looks any more.", 409); }
+    } else {
+      if (!/^[0-9a-f]{16}$/.test(key)) { return no("Broken request."); }
+      if (!this.shows()) { return no("The computer does not show its screen now.", 409); }
+      this.endLook("Another phone looks now.");
+      this.fact("view", { device: who.id, key, session, at: Date.now() });
+    }
+    const [theirs, ours] = Object.values(new WebSocketPair());
+    ours.serializeAttachment({ side, session });
+    this.state.acceptWebSocket(ours, [side]);
+    return new Response(null, { status: 101, webSocket: theirs });
+  }
+
+  line(side, session) { return this.state.getWebSockets(side).find((one) => one.readyState === 1 && one.deserializeAttachment().session === session); }
+
+  // A phone that looks and has no computer on the other side yet.
+  asksToLook() {
+    const view = this.fact("view");
+    return view && this.line("phone", view.session) && !this.line("pc", view.session) ? view : null;
+  }
+
+  shows() { return this.pcOn() && this.fact("beat").screen === true; }
+
+  endLook(why) {
+    if (!this.fact("view")) { return; }
+    this.fact("view", null);
+    // Said first, in words: a line can need a while until it is closed.
+    for (const one of this.state.getWebSockets()) { try { one.send(why); one.close(1000, why); } catch { /* It is closed. */ } }
+  }
+
+  webSocketMessage(from, message) {
+    const { side, session } = from.deserializeAttachment();
+    if (typeof message === "string" || message.byteLength > (side === "pc" ? SHOT_MOST : 2000)) { return this.endLook("Broken request."); }
+    this.line(side === "pc" ? "phone" : "pc", session)?.send(message);
+  }
+
+  webSocketClose(from, code, why) {
+    // One that was replaced ends nothing of the new one.
+    if (this.fact("view")?.session === from.deserializeAttachment().session) { this.endLook(why || "The line broke."); }
+    try { from.close(1000, "Over."); } catch { /* It is closed. */ }
+  }
+
+  webSocketError(from) { this.webSocketClose(from, 1006, ""); }
 
   // ---- One host at a time ----
 
@@ -220,12 +280,12 @@ export class Home {
 
   now() {
     const used = this.used();
-    return reply({ pc: this.pcOn(), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
+    return reply({ pc: this.pcOn(), screen: this.shows(), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
   }
 
   async beat(body) {
     const can = Array.isArray(body.can) ? body.can.filter((kind) => CLOUD_CAN.includes(kind)) : [];
-    this.fact("beat", { at: body.off ? 0 : Date.now(), can });
+    this.fact("beat", { at: body.off ? 0 : Date.now(), can, screen: body.screen === true });
     // Closed or busy just now: go on at once with what is left.
     if (this.mine()) { await this.state.storage.deleteAlarm(); }
     await this.wake();

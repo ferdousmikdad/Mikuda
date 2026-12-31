@@ -1452,3 +1452,32 @@ fn pictures_of_a_mark() {
     );
     println!("{}", folder.display());
 }
+
+#[test]
+fn the_bar_says_all_the_time_that_the_phone_sees_this_screen() {
+    let mut rig = rig();
+    let life = Life::for_test();
+    rig.panel.side_with(life.clone());
+    rig.pass(ms(10));
+    assert!(rig.ui.drawn_bar.is_none());
+    life.cloud.pretend_seen(true);
+    rig.pass(ms(10));
+    let said = |rig: &Rig| rig.ui.drawn_bar.as_ref().expect("a bar").0.main.clone();
+    assert!(said(&rig).contains(wording::PHONE_SEES));
+    // A sleepy word may come meanwhile. The sign stands before it too.
+    rig.pass(Duration::from_secs(600));
+    assert!(said(&rig).starts_with(wording::PHONE), "{}", said(&rig));
+    rig.pass(Duration::from_secs(10));
+    assert!(said(&rig).contains(wording::PHONE_SEES), "{}", said(&rig));
+    // At work it stands before the other words.
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.pass(ms(10));
+    assert!(said(&rig).starts_with(wording::PHONE), "{}", said(&rig));
+    rig.guard.finish(ticket);
+    rig.pass(Duration::from_secs(60));
+    // Stop is beside it, and is heard.
+    let stops = rig.guard.stops();
+    let stop = rig.button(Button::Stop);
+    rig.click_at(stop, Whose::User);
+    assert_eq!(rig.guard.stops(), stops + 1);
+}
