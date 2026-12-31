@@ -251,12 +251,27 @@ pub fn filter(monitor: &Monitor) -> Result<(Retained<SCContentFilter>, bool), St
 }
 
 pub fn capture(monitor: &Monitor) -> Result<Picture, String> {
+    capture_as(monitor, (monitor.area.width, monitor.area.height))
+}
+
+/// macOS makes it small itself, before it gives it away.
+pub fn capture_small(monitor: &Monitor, longest: u32) -> Result<Picture, String> {
+    let side = |side: i32| side.max(1) as usize;
+    let (width, height) = crate::jpeg::smaller(
+        side(monitor.area.width),
+        side(monitor.area.height),
+        longest as usize,
+    );
+    capture_as(monitor, (width as i32, height as i32))
+}
+
+fn capture_as(monitor: &Monitor, size: (i32, i32)) -> Result<Picture, String> {
     autoreleasepool(|_| {
         let (filter_now, kept) = filter(monitor)?;
-        match picture(monitor, &filter_now) {
+        match picture(size, &filter_now) {
             Err(_) if kept => {
                 ready().clear();
-                picture(monitor, &filter(monitor)?.0)
+                picture(size, &filter(monitor)?.0)
             }
             done => done,
         }
@@ -280,7 +295,7 @@ pub fn capture_only(monitor: &Monitor, windows: &[String]) -> Result<Picture, St
         let mut kept = CONTENT.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(content) = kept.as_ref().filter(|kept| kept.at.elapsed() < KEPT)
             && let Some(filter) = only(&content.all, monitor, windows)
-            && let Ok(picture) = picture(monitor, &filter)
+            && let Ok(picture) = picture((monitor.area.width, monitor.area.height), &filter)
         {
             return Ok(picture);
         }
@@ -292,7 +307,7 @@ pub fn capture_only(monitor: &Monitor, windows: &[String]) -> Result<Picture, St
         });
         drop(kept);
         let filter = filter.ok_or("The window went away. Look again.")?;
-        picture(monitor, &filter)
+        picture((monitor.area.width, monitor.area.height), &filter)
     })
 }
 
@@ -326,8 +341,7 @@ fn only(
     })
 }
 
-fn picture(monitor: &Monitor, filter: &SCContentFilter) -> Result<Picture, String> {
-    let (width, height) = (monitor.area.width, monitor.area.height);
+fn picture((width, height): (i32, i32), filter: &SCContentFilter) -> Result<Picture, String> {
     // SAFETY: a new object, set up before it is used.
     let config = unsafe {
         let config = SCStreamConfiguration::new();

@@ -129,6 +129,7 @@ fn main() -> ExitCode {
         }
         ["try", "screen-text"] => trial::screen_text(),
         ["try", "sight"] => trial::sight(None),
+        ["try", "phone-pictures"] => cloud::screen::try_speed(&*system::shared()),
         ["try", "sight", folder] => trial::sight(Some(folder.as_ref())),
         ["try", "speed"] => speed::try_it(system::shared()).map(|text| println!("{text}")),
         ["try", "sizes"] => brain::sizes::run(system::current()),

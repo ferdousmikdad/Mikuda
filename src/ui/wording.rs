@@ -14,6 +14,8 @@ pub const JOB: &str = "1 job running";
 pub const WATCHING: &str = "Watching you. Say \"done\" at the end";
 /// The live screen is on (`safety.md` 12zg).
 pub const PHONE_SEES: &str = "Your phone sees this screen";
+/// The same while the phone is the user's mouse and keyboard.
+pub const PHONE_CONTROLS: &str = "Your phone controls this computer";
 /// Before other words while it is on.
 pub const PHONE: &str = "📱 ";
 pub const PAUSED: &str = "Over to you";

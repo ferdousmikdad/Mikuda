@@ -43,6 +43,15 @@ const TYPED_LATELY: Duration = Duration::from_secs(1);
 /// Quiet hands needed before work starts, and the longest wait for them.
 const QUIET: Duration = Duration::from_millis(300);
 const QUIET_AT_MOST: Duration = Duration::from_millis(2500);
+/// The hands at the computer must be still for so long before the phone may
+/// have the mouse and keyboard.
+const PHONE_WAITS: Duration = Duration::from_secs(3);
+const PHONE_HAND: &str = "Somebody uses your computer, so your phone lets go.";
+const PHONE_STOPPED: &str = "Stopped on your computer.";
+const PHONE_ENDED: &str = "Your phone does not control this computer.";
+const PHONE_BLIND: &str =
+    "I cannot see the mouse and keyboard there, so your phone may not use them.";
+const PHONE_REFUSED: &str = "Your computer did not take it.";
 /// How many screenshots stay usable.
 const SHOTS: usize = 16;
 /// The 4th same action in a row is refused.
@@ -351,6 +360,10 @@ enum Care {
 /// The number of one piece of work. Old numbers are refused.
 pub type Ticket = u64;
 
+/// One time the phone was given the mouse and keyboard. Old numbers are
+/// refused.
+pub type Grip = u64;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Held {
     Key(Key),
@@ -481,6 +494,15 @@ struct Inner {
     seen: VecDeque<(Duration, Hand)>,
     /// How many times everything was stopped. A job beside the work hears it.
     stops: u64,
+    /// The user's phone has the mouse and keyboard: which time that is, and
+    /// how often it was given.
+    phone: Option<Grip>,
+    grips: Grip,
+    /// What the phone holds down.
+    phone_held: Vec<Held>,
+    last_phone: Option<Duration>,
+    /// Why the phone lost it last.
+    phone_lost: &'static str,
 }
 
 /// Things to tell the display, after the lock is let go.
@@ -557,6 +579,11 @@ impl Guard {
                 design_runs: false,
                 seen: VecDeque::new(),
                 stops: 0,
+                phone: None,
+                grips: 0,
+                phone_held: Vec::new(),
+                last_phone: None,
+                phone_lost: PHONE_ENDED,
             }),
             beside: AtomicBool::new(false),
             learning: AtomicBool::new(false),
@@ -679,6 +706,10 @@ impl Guard {
         // Time limits first.
         if inner.state == State::Asking && inner.question.as_ref().is_some_and(|q| now >= q.until) {
             self.end(inner, tell, State::Paused);
+        }
+        // Who cannot see a real hand cannot give way to it.
+        if inner.phone.is_some() && !self.system.watching() {
+            self.phone_off(inner, PHONE_BLIND);
         }
         let working = matches!(inner.state, State::Running | State::Asking);
         if working && !self.system.watching() {
@@ -806,6 +837,11 @@ impl Guard {
 
     /// A real hand did something.
     fn hand(&self, inner: &mut Inner, tell: &mut Tell, what: Hand, at: Duration) {
+        // Whoever sits at the computer comes before the phone, also with a
+        // press on Mikuda. A mouse that only shakes is not a hand.
+        if !matches!(what, Hand::EscUp | Hand::Move { .. }) {
+            self.phone_off(inner, PHONE_HAND);
+        }
         if matches!(
             what,
             Hand::EscDown | Hand::Key | Hand::Tab | Hand::Press { .. }
@@ -867,6 +903,7 @@ impl Guard {
                 if !moved {
                     return;
                 }
+                self.phone_off(inner, PHONE_HAND);
                 // While asking, the hand must be free to reach Confirm.
                 let resting = inner.state == State::Running && inner.care != Care::Full;
                 if inner.state == State::Asking || resting {
@@ -920,6 +957,7 @@ impl Guard {
         inner.state = next;
         if next == State::Stopped {
             inner.stops += 1;
+            self.phone_off(inner, PHONE_STOPPED);
         }
         self.release(inner);
         if inner.stuck {
@@ -943,6 +981,135 @@ impl Guard {
         failed.reverse();
         inner.held = failed;
         inner.stuck = !inner.held.is_empty();
+    }
+
+    // ---- The phone's hand (safety.md 12zh) ----
+
+    /// The phone loses the mouse and keyboard, and nothing stays held.
+    fn phone_off(&self, inner: &mut Inner, why: &'static str) {
+        if inner.phone.take().is_some() {
+            inner.phone_lost = why;
+        }
+        self.phone_release(inner);
+    }
+
+    fn phone_release(&self, inner: &mut Inner) {
+        while let Some(held) = inner.phone_held.pop() {
+            if self.system.send(held.up()).is_err() {
+                // Tried again until it works, as everything that is held.
+                inner.held.push(held);
+                inner.stuck = true;
+            }
+        }
+    }
+
+    /// Give the mouse and keyboard to the user's phone. Never while a real
+    /// hand uses them.
+    pub fn phone_takes(&self) -> Result<Grip, String> {
+        if !self.may_act() || self.whole.is_some() {
+            return Err("This computer cannot be controlled yet.".into());
+        }
+        let now = self.system.now();
+        let down = self.system.hands_down();
+        self.with(|inner, _| {
+            if !self.system.watching() {
+                return Err(PHONE_BLIND.into());
+            }
+            let last = inner.last_hand.max(inner.last_press);
+            if down || last.is_some_and(|at| now.saturating_sub(at) < PHONE_WAITS) {
+                return Err("Somebody uses your computer now. Try again in a moment.".into());
+            }
+            if inner.stuck {
+                return Err("A key or button is still stuck.".into());
+            }
+            inner.grips += 1;
+            inner.phone = Some(inner.grips);
+            Ok(inner.grips)
+        })
+    }
+
+    fn phone_check(inner: &Inner, grip: Grip) -> Result<(), &'static str> {
+        match inner.phone {
+            Some(now) if now == grip => Ok(()),
+            _ => Err(inner.phone_lost),
+        }
+    }
+
+    /// Whether the phone still has it, or why not.
+    pub fn phone_has(&self, grip: Grip) -> Result<(), &'static str> {
+        self.with(|inner, _| Self::phone_check(inner, grip))
+    }
+
+    /// Whether any phone controls this computer now.
+    pub fn phone_controls(&self) -> bool {
+        self.with(|inner, _| inner.phone.is_some())
+    }
+
+    /// The only way for the phone to send anything to the computer. It is the
+    /// user's own hand, so Mikuda's work gives way to it, but it never counts
+    /// as a press on Confirm or on a switch.
+    pub fn phone_sends(&self, grip: Grip, input: Input) -> Result<(), &'static str> {
+        self.with(|inner, tell| {
+            Self::phone_check(inner, grip)?;
+            let answers = inner.state == State::Running && inner.care == Care::Talking;
+            if matches!(inner.state, State::Running | State::Asking)
+                && !(inner.behind || inner.pointing || inner.settling || answers)
+            {
+                self.end(inner, tell, State::Paused);
+            }
+            if self.system.send(input).is_err() {
+                self.phone_off(inner, PHONE_REFUSED);
+                return Err(PHONE_REFUSED);
+            }
+            inner.last_phone = Some(self.system.now());
+            match input {
+                Input::ButtonDown(button) => inner.phone_held.push(Held::Button(button)),
+                Input::KeyDown(key) => inner.phone_held.push(Held::Key(key)),
+                Input::KeyUp(key) => inner.phone_held.retain(|held| *held != Held::Key(key)),
+                Input::ButtonUp(button) => {
+                    inner
+                        .phone_held
+                        .retain(|held| *held != Held::Button(button));
+                }
+                _ => {}
+            }
+            Ok(())
+        })
+    }
+
+    /// The phone is about to press here. Mikuda's bar lets it through.
+    pub fn phone_aims(&self, place: (i32, i32)) {
+        if self.display.aim(&[place], None) {
+            self.system.sleep(Duration::from_millis(60));
+        }
+    }
+
+    /// What the phone holds down is let go. It keeps control.
+    pub fn phone_drops(&self, grip: Grip) {
+        self.with(|inner, _| {
+            if inner.phone == Some(grip) {
+                self.phone_release(inner);
+            }
+        });
+    }
+
+    /// The phone gives the mouse and keyboard back.
+    pub fn phone_lets_go(&self, grip: Grip) {
+        self.with(|inner, _| {
+            if inner.phone == Some(grip) {
+                self.phone_off(inner, PHONE_ENDED);
+            }
+        });
+    }
+
+    /// Stop was pressed on the phone: Mikuda's work ends, and the phone keeps
+    /// the control it has.
+    pub fn stop_from_phone(&self) {
+        self.with(|inner, tell| {
+            let phone = inner.phone;
+            self.end(inner, tell, State::Stopped);
+            inner.phone = phone;
+        });
     }
 
     /// Start a piece of work. A newer request from the user ends the old one.
@@ -996,6 +1163,8 @@ impl Guard {
                 State::Running | State::Asking => self.end(inner, tell, State::Ready),
                 _ => {}
             }
+            // Two hands on one button would be none of them.
+            self.phone_release(inner);
             inner.acted = None;
             inner.clicked = None;
             inner.done = None;
@@ -1088,9 +1257,8 @@ impl Guard {
             let quiet = self.with(|inner, tell| {
                 Self::alive(inner, ticket)?;
                 self.wound_down(inner, tell)?;
-                Ok(inner
-                    .last_hand
-                    .is_none_or(|last| now.saturating_sub(last) >= QUIET))
+                let last = inner.last_hand.max(inner.last_phone);
+                Ok(last.is_none_or(|last| now.saturating_sub(last) >= QUIET))
             })?;
             let free = quiet && !self.system.hands_down();
             if free || now.saturating_sub(start) >= QUIET_AT_MOST {
@@ -1572,7 +1740,8 @@ impl Guard {
             let now = self.system.now();
             let quiet = self.with(|inner, _| {
                 Self::alive(inner, ticket)?;
-                let since = inner.last_hand.map_or(start, |last| last.max(start));
+                let last = inner.last_hand.max(inner.last_phone);
+                let since = last.map_or(start, |last| last.max(start));
                 Ok(now.saturating_sub(since) >= QUIET)
             })?;
             let free = quiet && !self.system.hands_down();

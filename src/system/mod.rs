@@ -391,6 +391,17 @@ pub trait System: Send + Sync {
     ) -> Option<Result<Picture, String>> {
         None
     }
+    /// The same as `capture`, already made to fit in `longest`: much quicker,
+    /// for many pictures a second. `None` where the system cannot do that.
+    fn capture_small(&self, _monitor: &Monitor, _longest: u32) -> Option<Result<Picture, String>> {
+        None
+    }
+    /// The address of this computer in the user's own network, where the
+    /// phone may come straight to it. `None` where that would open a question
+    /// of the system, or is not built.
+    fn near_address(&self) -> Option<std::net::IpAddr> {
+        None
+    }
     /// All that shows on the screen now, front to back, without Mikuda's own.
     /// `None` if the system does not say.
     fn layers(&self) -> Option<Vec<Layer>>;

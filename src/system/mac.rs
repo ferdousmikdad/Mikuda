@@ -65,6 +65,15 @@ fn known() -> MutexGuard<'static, Option<(Instant, Abilities)>> {
 
 pub struct Mac;
 
+/// The address in the home network. Nothing is sent to find it.
+fn own_address() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    // Only asks which way it would go.
+    socket.connect("192.0.2.1:9").ok()?;
+    let own = socket.local_addr().ok()?.ip();
+    matches!(own, std::net::IpAddr::V4(own) if own.is_private()).then_some(own)
+}
+
 impl System for Mac {
     fn guarded_folders(&self) -> Vec<PathBuf> {
         let mut all: Vec<PathBuf> = [
@@ -141,6 +150,14 @@ impl System for Mac {
         windows: &[String],
     ) -> Option<Result<Picture, String>> {
         Some(screen::capture_only(monitor, windows))
+    }
+
+    fn capture_small(&self, monitor: &Monitor, longest: u32) -> Option<Result<Picture, String>> {
+        Some(screen::capture_small(monitor, longest))
+    }
+
+    fn near_address(&self) -> Option<std::net::IpAddr> {
+        own_address()
     }
 
     fn layers(&self) -> Option<Vec<crate::sight::Layer>> {

@@ -10,7 +10,7 @@ Lines marked **[new]** are better than the old version. They close holes found w
 - **Esc twice** stops everything, at any moment.
 - Risky actions wait for a **real click** on Confirm. Nothing else can say yes: no voice, model, tool or app window. For some actions a real press of Tab will also do (section 7a).
 - Whatever way work ends, no key or mouse button stays held down.
-- If Mikuda cannot watch for the user, it does not act.
+- If Mikuda cannot watch for the user, it does not act, and neither may the user's phone.
 - In Background (12e) the user's hands are free, and using them does not pause it. Stop, Esc twice and a spoken "stop" always end it.
 
 ## 2. The states
@@ -45,7 +45,7 @@ Counted only while Mikuda is running or asking. Background has its own rules, in
 - Letting go of a key or button is not a takeover. Only pressing is.
 - The 6 pixels ignore a resting mouse that shakes. **[new]** Add up small moves over about 300 ms. The old version judged each tiny move alone, so a slow, steady hand was never noticed.
 - **Mikuda's own clicks and keys never count.** Windows marks input made by programs. Also put our own private mark on everything we send, and check both.
-- Input from another program, such as a remote control tool, is not the user's hand. It neither pauses nor confirms.
+- Input from another program, such as a remote control tool, is not the user's hand. It neither pauses nor confirms. Only the user's own linked phone has rules of its own: 12zh.
 - Input that arrives while something else is being cleaned up, such as speech being cut off, still counts afterwards.
 
 **After a pause:**
@@ -540,7 +540,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 4. **Devices are linked with a code** that works once and for 10 minutes. Each device has its own key. Unlinking one ends it at once.
 5. **One host at a time.** The PC while it is on, else the cloud. A step is written down before it is done. A step told to others that broke off is never repeated by itself.
 6. **The cloud has no computer:** no screen, no files, no commands. Its helpers read public pages and write words. They cannot send, post, pay or delete.
-7. **A tap on the linked phone counts as the click** for what waits, for that one thing, shown whole, on a phone that was unlocked for it by face, finger or code. A tap cannot give a power, connect an app or change a safety setting.
+7. **A tap on the linked phone counts as the click** for what waits, for that one thing, shown whole, on a phone that was unlocked for it by face, finger or code. A tap cannot give a power, connect an app or change a safety setting. Also not as mouse and keyboard (12zh).
 8. **Limits:** AI answers for each day, counted before each one. At the limit it stops and says so. Stop ends the work in every place.
 9. **"Remove my cloud"** deletes all of it there, after a real click.
 
@@ -606,10 +606,24 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 3. **Locked from end to end.** The computer locks each picture (XChaCha20-Poly1305) with a key that only this computer and that phone have. The key goes from screen to camera, inside the code that links the phone, and never to the cloud. A message counts once, in its own look and its own direction. The cloud passes it on, cannot read it and keeps nothing of it; it writes down only which phone looks, and since when.
 4. **What is never in it:** the windows of 12k: password managers, banks, private browsing and the user's own list are grey. With one of them in front, no picture goes at all. When Mikuda cannot tell which windows are there, no picture goes either.
 5. **The computer says it all the time:** "📱 Your phone sees this screen" on the bar with Stop, and the 📱 before other words while Mikuda works or asks. The chat notes when a look begins and why it ended.
-6. **The phone looks, says stop, and asks for work as before.** It cannot click, type or press Confirm, and what is risky still waits at the computer.
+6. **The phone looks, says stop, and asks for work as before.** It cannot click or type, unless the user allows that too with a switch of its own: 12zh. It never presses Confirm, and what is risky in Mikuda's work still waits at the computer.
 7. **It ends** with Stop or Esc twice on the computer, when the switch goes off, in private mode, when Mikuda closes, when the phone's app goes to the back, after 20 seconds with no word from the phone, when the phone is unlinked, and after 15 minutes. Then it begins with the lock again.
 8. **Stop on the phone** stops Mikuda's work on the computer at once. The look goes on, so the user sees that it stopped.
 9. **Nothing is kept on the phone.** The picture is in memory only, and gone when the look ends.
+
+## 12zh. The phone as mouse and keyboard **[new, 2027-01-01, approved by the user; off until the user switches it on]**
+
+1. **Off at first.** Only a real click on the computer switches it on, in Settings, Phone and cloud, and only while the live screen (12zg) is on. When that goes off, this goes off with it. All of 12zg holds here too.
+2. **Each time begins with the user's face, finger or code** on the phone. The first time in a look, the lock of that look counts if it is less than a minute old. It ends after 15 minutes without a touch.
+3. **A touch is the user's own hand.** So nothing is asked again when the user presses Send or Delete there. Mikuda's own work on the screen gives way to it and pauses. But it is **not** a click at the computer: it never presses Confirm, never uses Mikuda's own windows or switches, and never answers a question.
+4. **Private windows stay grey and cannot be used** (12k): no tap, no scroll, no letter, no drag over them. With one in front nothing is shown; the phone can only put that window away. **No password can be typed from the phone:** while a password is typed macOS hides the keyboard from Mikuda, so a real hand on it would not be noticed.
+5. **The computer says it all the time:** "📱 Your phone controls this computer", before all other words on the bar, with Stop.
+6. **A real hand comes first.** Any key, click, scroll, or a mouse move of more than 6 pixels at the computer takes it from the phone at once, and lets go of what it held. The phone may ask again after 3 quiet seconds, with the lock. Stop and Esc twice end the look too. If Mikuda cannot see the mouse and keyboard there, the phone may not use them. Stop on the phone ends Mikuda's work; the user's own control stays.
+7. **Only what the user saw.** Each touch says which picture it is about. Just before it, the computer looks again: the same window at the same place, looking the same around the finger. If not, nothing is done, the phone says so, and shows the new picture. Letters go only to the window that was in front in that picture, and stop when another one comes. Two things count as the same: another colour under the same letters (the pointer is over it), and a place that has moved in every picture for 2 seconds (a video).
+8. **A button held by a drag is let go** when the phone is silent for 2 seconds, when the line breaks, and at every end.
+9. **Straight in the same network.** During a look the computer opens a door in the home network, and tells the phone where through the locked line. Who knocks must show the key within 5 seconds, or is sent away. All that goes there is locked as before, with its own directions. The door closes with the look.
+10. **What the finger did and what was typed is kept nowhere,** not in the chat, the history or a file. The chat notes only when control began and why it ended.
+11. Keys that lock the computer or log the user out are refused, as nobody could come in again from afar.
 
 ## 13. Privacy
 

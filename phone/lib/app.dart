@@ -28,6 +28,8 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _timer;
   bool _front = true;
 
+  bool _unlocks = false;
+
   /// The answers of these jobs are spoken: they were asked by voice.
   final Set<String> _aloud = {};
 
@@ -62,7 +64,8 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(look());
     } else {
       _timer?.cancel();
-      if (state != AppLifecycleState.inactive) {
+      // The phone's own page for the code comes before this one.
+      if (state != AppLifecycleState.inactive && !_unlocks) {
         looking?.end('');
       }
       unawaited(phone.quiet());
@@ -288,8 +291,36 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     }
     looking?.end('');
     final fresh = looking = Look(cloud.address, cloud.key, key, door: door);
+    _unlocked = clock();
     unawaited(fresh.begin());
     return fresh;
+  }
+
+  DateTime _unlocked = DateTime(2000);
+
+  /// Be the computer's mouse and keyboard, or no longer. It begins with the
+  /// user's face, finger or code: the one of a moment ago for the first time,
+  /// and a new one each time after.
+  Future<void> control() async {
+    final look = looking;
+    if (look == null || look.over) {
+      return;
+    }
+    if (look.controls) {
+      return look.control(false);
+    }
+    if (!look.may) {
+      say(t('Switch it on at your computer first: Settings, Phone and cloud, "My phone may control this computer".'));
+      return;
+    }
+    if (look.had || clock().difference(_unlocked) > const Duration(minutes: 1)) {
+      _unlocks = true;
+      final sure = await phone.unlock(t('Control your computer')).whenComplete(() => _unlocks = false);
+      if (sure != true) {
+        return;
+      }
+    }
+    await look.control(true);
   }
 
   Future<void> stop([String? id]) => _try(() => cloud!.stop(id));

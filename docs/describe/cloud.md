@@ -1,6 +1,6 @@
 # The user's own cloud, and the phone
 
-Built 2026-12-27, off until the user sets it up. The rules are in [safety.md](safety.md) 12z, and 12zg for the live screen.
+Built 2026-12-27, off until the user sets it up. The rules are in [safety.md](safety.md) 12z, and 12zg for the live screen, and 12zh for the phone as mouse and keyboard.
 
 ## What it is for
 
@@ -23,6 +23,8 @@ The computer is the host while it is on. When it is off, the user's own small cl
 | A job from the phone, done on the computer | `src/brain/cloud.rs` |
 | Settings > Phone and cloud | `src/window/cloud.js`, `src/window/cloud.rs` |
 | The live screen: the computer's side, the phone's side | `src/cloud/screen.rs`, `phone/lib/look.dart` |
+| The phone as mouse and keyboard: the computer's side, the fingers | `src/cloud/screen/hand.rs`, `phone/lib/pad.dart` |
+| What of the picture is new, and whether it is still the same; the straight line | `src/cloud/screen/frames.rs`, `src/cloud/screen/near.rs` |
 | The phone app | `phone/` |
 
 ## Setting it up
@@ -50,10 +52,32 @@ Off until the user switches on "My phone may see this screen". Then the computer
 
 1. The phone asks for the user's face, finger or code, and opens a line to the cloud.
 2. The computer looks at the cloud every 5 seconds. It sees that a phone asks, and opens a line of its own. So the first picture comes after some seconds.
-3. The phone shows that it has the key. Only then pictures go: at most two a second, only when something changed, and the next one only when the last one arrived. A slow line gives fewer pictures, never a queue.
-4. A picture is at most 1440 dots wide. Pictures of our own window were 70 to 85 KB; a full, busy screen can be several times that. So a screen that changes all the time uses roughly 10 to 30 MB of mobile data a minute (a guess, live test 610); a quiet one uses almost nothing.
+3. The phone shows that it has the key. Only then pictures go: at most two a second while the phone only looks over the cloud, only when something changed, and only so many as arrive. A slow line gives fewer pictures, never a queue.
+4. A picture is at most 1440 dots wide. Pictures of our own window were 70 to 85 KB; a full, busy screen can be several times that. A phone app from 0.3.0 on gets only the parts that changed. Over the cloud never more than about 500 KB a second go, so a film uses at most 30 MB a minute and gets slower instead (a sum, not measured: live test 610); a quiet screen uses almost nothing.
 
 The phone can zoom, change between several screens, press Stop, and ask for something. What needs the computer begins there after a click, or by itself when the user allowed that; then it works on web pages in the background, which the live screen shows only if that window is in front.
+
+### The phone as mouse and keyboard
+
+Off until the user switches on "My phone may control this computer", below the first switch. Then the hand sign at the top of the live page asks for control.
+
+| On the phone | On the computer |
+|---|---|
+| Tap | Click. Twice quickly at one place: double click |
+| Hold | Right click |
+| Hold, then move | Drag |
+| Two fingers up or down (or one, when not zoomed) | Scroll |
+| Two fingers apart | Only the picture on the phone gets bigger. One finger then moves it |
+| The mouse sign: trackpad | One finger moves the pointer, a tap clicks where it is. For small buttons |
+| The line below: "Type on the computer" | The whole text goes to where the cursor is, in English and Bangla |
+| Esc, Tab, Enter, ⌫, arrows, Copy, Paste, Undo, Select all, Save, Switch app | The same, with Cmd on a Mac and Ctrl elsewhere |
+| The star | Back to asking Mikuda. "Back to the keys" returns |
+
+While something moves, the computer looks up to 14 times a second, else 4 times. How many arrive depends on the way: in the same Wi-Fi the phone goes straight to a Mac, with nothing over the internet but a word now and then, and a sharper picture (1920 dots). Else it goes over the cloud, with up to 3 messages on their way. If the Wi-Fi has "guest" rules that keep devices apart, or the Mac's firewall says no, the cloud goes on. On Windows the straight way is not built: it would open a question of the Windows firewall.
+
+Cloudflare's free plan counts 100,000 requests a day, and 20 of these small messages as one (from memory, not checked). So hours of control over the cloud fit in it; in the same Wi-Fi it uses almost none.
+
+It cannot wake or unlock the computer, type a password, or use a window that runs as administrator on Windows.
 
 A computer that sleeps or is off shows nothing. A locked one shows only its lock screen, and Mikuda cannot unlock it.
 

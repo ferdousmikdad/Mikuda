@@ -7,7 +7,7 @@ use std::{
 };
 
 use crate::{
-    private,
+    jpeg, private,
     screen::{COVER, Monitor, Picture, Rect},
     system::{Front, System},
 };
@@ -28,8 +28,9 @@ pub struct Layer {
 }
 
 pub const NO_WINDOW: &str = "No window is in front, so there is nothing to show.";
-const UNSURE: &str = "I could not tell for sure which windows are on the screen, so nothing of it \
+pub const UNSURE: &str = "I could not tell for sure which windows are on the screen, so nothing of it \
                       was sent. Look again in a moment.";
+const NOT_THERE: &str = "That window is private. Use it at the computer.";
 const NOT_HERE: &str = "Nothing of the window in front is on that monitor.";
 /// Pictures taken again when windows moved meanwhile.
 const TRIES: usize = 5;
@@ -245,11 +246,25 @@ impl Eyes {
 pub struct View {
     pub picture: Picture,
     pub hidden: Option<String>,
+    /// The windows that were there.
+    pub plan: Plan,
 }
 
 /// Which layers may be seen, from front to back.
-#[derive(PartialEq, Eq)]
-struct Plan(Vec<(String, Rect, bool)>);
+#[derive(Debug, PartialEq, Eq)]
+pub struct Plan(Vec<(String, Rect, bool)>);
+
+impl Plan {
+    /// The window at a place and where it is, `None` on the desktop. An error
+    /// where something private lies.
+    pub fn at(&self, (x, y): (i32, i32)) -> Result<Option<(&str, Rect)>, String> {
+        match self.0.iter().find(|(_, area, _)| area.contains(x, y)) {
+            Some((_, _, false)) => Err(NOT_THERE.into()),
+            Some((id, area, true)) => Ok(Some((id, *area))),
+            None => Ok(None),
+        }
+    }
+}
 
 /// The window a layer belongs to in the end.
 fn root<'a>(layers: &'a [Layer], layer: &'a Layer) -> &'a str {
@@ -400,17 +415,38 @@ fn plan(
 }
 
 /// Paint grey what the plan does not allow. Places with no window at all are
-/// the desktop: shown only with everything.
+/// the desktop: shown only with everything. The picture may be smaller than
+/// the monitor: then what is hidden gets a little more room, never less.
 fn paint(picture: &mut Picture, monitor: &Monitor, plan: &Plan, everything: bool) {
     let (width, height) = (picture.width, picture.height);
+    let small = (width, height) != (monitor.area.width, monitor.area.height);
+    // `more` takes the edge outwards, else inwards.
+    let edge = |place: i32, size: i32, whole: i32, more: bool, end: bool| {
+        if !small {
+            return place.clamp(0, size);
+        }
+        let (at, whole) = (i64::from(place) * i64::from(size), i64::from(whole.max(1)));
+        let down = at.div_euclid(whole);
+        let up = -(-at).div_euclid(whole);
+        let place = match (more, end) {
+            (true, false) => down - 1,
+            (true, true) => up + 1,
+            (false, false) => up,
+            (false, true) => down,
+        };
+        place.clamp(0, i64::from(size)) as i32
+    };
     let areas: Vec<(Rect, bool)> = plan
         .0
         .iter()
         .map(|(_, area, shown)| {
-            let left = (area.x - monitor.area.x).clamp(0, width);
-            let top = (area.y - monitor.area.y).clamp(0, height);
-            let right = (area.x + area.width - monitor.area.x).clamp(0, width);
-            let bottom = (area.y + area.height - monitor.area.y).clamp(0, height);
+            let (x, y) = (area.x - monitor.area.x, area.y - monitor.area.y);
+            let (wide, high) = (monitor.area.width, monitor.area.height);
+            let more = !*shown;
+            let left = edge(x, width, wide, more, false);
+            let top = edge(y, height, high, more, false);
+            let right = edge(x + area.width, width, wide, more, true);
+            let bottom = edge(y + area.height, height, high, more, true);
             let area = Rect {
                 x: left,
                 y: top,
@@ -465,6 +501,7 @@ fn nothing(monitor: &Monitor, why: impl Into<String>) -> View {
             covered: Vec::new(),
         },
         hidden: Some(why.into()),
+        plan: Plan(Vec::new()),
     }
 }
 
@@ -476,6 +513,38 @@ pub fn see(
     monitor: &Monitor,
     front: Option<&Front>,
     everything: bool,
+) -> Result<View, String> {
+    see_as(system, eyes, monitor, front, everything, None)
+}
+
+/// The same of all that is not private, no longer than `longest`: for the
+/// user's own phone.
+pub fn see_small(
+    system: &dyn System,
+    eyes: &Eyes,
+    monitor: &Monitor,
+    front: Option<&Front>,
+    longest: u32,
+) -> Result<View, String> {
+    see_as(system, eyes, monitor, front, true, Some(longest))
+}
+
+/// Which windows there are now, for a hand that is not at this computer.
+pub fn windows_now(
+    system: &dyn System,
+    eyes: &Eyes,
+    front: Option<&Front>,
+) -> Result<Plan, String> {
+    plan(system, eyes, front, true)
+}
+
+fn see_as(
+    system: &dyn System,
+    eyes: &Eyes,
+    monitor: &Monitor,
+    front: Option<&Front>,
+    everything: bool,
+    longest: Option<u32>,
 ) -> Result<View, String> {
     for turn in 0..TRIES {
         if turn > 0 {
@@ -502,13 +571,20 @@ pub fn see(
             .flatten();
         let mut picture = match only {
             Some(picture) => picture?,
-            None => system.capture(monitor)?,
+            None => match longest {
+                Some(longest) => match system.capture_small(monitor, longest) {
+                    Some(picture) => picture?,
+                    None => jpeg::resize(&system.capture(monitor)?, longest),
+                },
+                None => system.capture(monitor)?,
+            },
         };
         if plan(system, eyes, front, everything).is_ok_and(|after| after == before) {
             paint(&mut picture, monitor, &before, everything);
             return Ok(View {
                 picture,
                 hidden: None,
+                plan: before,
             });
         }
     }

@@ -1408,6 +1408,7 @@ impl Ui {
             )
         });
         let phone = self.panel.phone_sees();
+        let steers = self.guard.phone_controls();
         let shown = if let Some((note, _)) = note {
             words.kind = Kind::Message;
             words.main = note.into();
@@ -1460,7 +1461,11 @@ impl Ui {
                 }
                 // Said all the time, with Stop beside it.
                 Mood::Idle if phone => {
-                    words.main = wording::PHONE_SEES.into();
+                    words.main = if steers {
+                        String::new()
+                    } else {
+                        wording::PHONE_SEES.into()
+                    };
                     true
                 }
                 Mood::Idle => match song {
@@ -1562,7 +1567,11 @@ impl Ui {
             words.crew = self.side.at_work();
         }
         // Also at work and in a question the user sees that the phone looks.
-        if phone {
+        if steers {
+            let sign = crate::tongue::shown(wording::PHONE_CONTROLS);
+            let dot = if words.main.is_empty() { "" } else { " · " };
+            words.main = format!("{}{sign}{dot}{}", wording::PHONE, words.main);
+        } else if phone {
             words.main = format!("{}{}", wording::PHONE, words.main);
         }
         // In Background the bar always says where Mikuda is, and no cursor of
@@ -2142,7 +2151,9 @@ impl Ui {
         } else {
             self.drawn_bar.as_ref().map(|(_, bar)| bar.area)
         };
-        let running = matches!(self.mood, Mood::Working | Mood::Thinking);
+        // The phone does not see Mikuda's windows either.
+        let running =
+            matches!(self.mood, Mood::Working | Mood::Thinking) || self.guard.phone_controls();
         let places = {
             let mut shared = self.panel.lock();
             shared.covers = bar

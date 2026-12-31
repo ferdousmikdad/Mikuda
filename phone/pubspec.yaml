@@ -1,7 +1,7 @@
 name: mikuda_phone
 description: "Mikuda on the phone: the user's own cloud and computer"
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ^3.13.5

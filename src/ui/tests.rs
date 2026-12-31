@@ -322,6 +322,23 @@ fn a_click_under_mikuda_goes_through_only_while_it_aims_there() {
 }
 
 #[test]
+fn a_tap_from_the_phone_goes_through_mikuda_too() {
+    let mut rig = rig();
+    let under = rig.cloud();
+    let aims = |rig: &mut Rig| {
+        rig.desk.world().frozen = false;
+        rig.guard.phone_aims(under);
+        rig.desk.world().frozen = true;
+        rig.pass(ms(1));
+        rig.record.lock().unwrap().through.clone()
+    };
+    let grip = rig.guard.phone_takes().unwrap();
+    assert_eq!(aims(&mut rig), [Piece::Character]);
+    rig.guard.phone_lets_go(grip);
+    assert!(aims(&mut rig).is_empty());
+}
+
+#[test]
 fn a_request_goes_out_once_and_the_answer_stays_to_be_read() {
     let mut rig = rig();
     rig.ui.answers = true;
@@ -1480,4 +1497,30 @@ fn the_bar_says_all_the_time_that_the_phone_sees_this_screen() {
     let stop = rig.button(Button::Stop);
     rig.click_at(stop, Whose::User);
     assert_eq!(rig.guard.stops(), stops + 1);
+}
+
+#[test]
+fn the_bar_says_all_the_time_that_the_phone_controls_this_computer() {
+    let mut rig = rig();
+    let life = Life::for_test();
+    rig.panel.side_with(life.clone());
+    life.cloud.pretend_seen(true);
+    let grip = rig.guard.phone_takes().unwrap();
+    rig.pass(ms(10));
+    let said = |rig: &Rig| rig.ui.drawn_bar.as_ref().expect("a bar").0.main.clone();
+    let sign = format!("{}{}", wording::PHONE, wording::PHONE_CONTROLS);
+    assert_eq!(said(&rig), sign);
+    // Whatever else it says, that comes first.
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.pass(ms(10));
+    assert!(said(&rig).starts_with(&sign), "{}", said(&rig));
+    rig.guard.finish(ticket);
+    rig.pass(Duration::from_secs(60));
+    assert!(rig.guard.phone_has(grip).is_ok());
+    // Stop is beside it, and takes it away.
+    let stop = rig.button(Button::Stop);
+    rig.click_at(stop, Whose::User);
+    assert!(rig.guard.phone_has(grip).is_err());
+    rig.pass(ms(10));
+    assert!(!said(&rig).contains(wording::PHONE_CONTROLS));
 }

@@ -34,6 +34,8 @@ pub const CHATS: &str = "cloud_chats";
 pub const PHONE_JOBS: &str = "cloud_phone_jobs";
 /// "true" when the linked phone may see this screen.
 pub const SCREEN: &str = "cloud_screen";
+/// Whether it may also be the user's mouse and keyboard here (12zh).
+pub const CONTROL: &str = "cloud_control";
 /// The AIs there, with commas.
 const THERE: &str = "cloud_ais";
 /// AI answers a day until the user says otherwise.
@@ -365,6 +367,7 @@ impl Cloud {
                 (THERE, None),
                 (PHONE_JOBS, None),
                 (SCREEN, None),
+                (CONTROL, None),
             ],
         )?;
         self.system.keep_secret(SECRET, None)?;
@@ -456,6 +459,7 @@ impl Cloud {
             "chats": settings::on(system, CHATS) != Some(false),
             "phone_jobs": settings::on(system, PHONE_JOBS) == Some(true),
             "screen": settings::on(system, SCREEN) == Some(true),
+            "control": settings::on(system, CONTROL) == Some(true),
             "seen": self.seen(),
             "old": state.now["version"].as_u64().is_some_and(|there| there < deploy::VERSION),
         })

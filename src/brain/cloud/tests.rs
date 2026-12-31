@@ -590,12 +590,20 @@ fn with_the_real_program() {
 #[test]
 #[ignore = "started by cloud/look.mjs"]
 fn a_phone_looks_through_the_real_program() {
+    use crate::input::Input;
     use std::{fs, sync::atomic::AtomicBool, time::Duration};
     let rig = rig(&[], |_| (Arc::new(Near), "https://home.example".into()));
     let desk = &rig.office.desk;
     let cloud = &rig.life().cloud;
     let on = || Some("true".to_owned());
-    settings::set(&**desk, &[("cloud_screen", on())]).unwrap();
+    settings::set(&**desk, &[("cloud_screen", on()), ("cloud_control", on())]).unwrap();
+    {
+        let mut world = desk.world();
+        // Real time, as the phone and the cloud are real.
+        world.frozen = true;
+        world.near = Some(std::net::Ipv4Addr::LOCALHOST.into());
+        world.sent.clear();
+    }
     rig.look(&[]);
     let link = cloud.link().unwrap()["link"].as_str().unwrap().to_owned();
     let file = std::env::var("MIKUDA_LINK").unwrap();
@@ -616,10 +624,38 @@ fn a_phone_looks_through_the_real_program() {
         std::thread::sleep(Duration::from_millis(100));
         let mut world = desk.world();
         world.clock += Duration::from_millis(100);
-        world.shade = (turn / 10 * 20 % 200) as u8;
+        // Something moves far away from where the finger goes.
+        let area = crate::screen::Rect {
+            x: 1200,
+            y: 20,
+            width: 40,
+            height: 40,
+        };
+        world.paint = vec![(area, [(turn / 3 * 40 % 240) as u8, 0, 0])];
+        // All of it was typed: somebody sits down at the computer.
+        let typed = world.inputs().last() == Some(&Input::Text('a'));
+        drop(world);
+        if typed && guard.phone_controls() {
+            desk.now_happens(crate::pretend::user(crate::guard::Hand::Key));
+        }
     }
+    let inputs = desk.world().inputs();
+    let words: String = inputs
+        .iter()
+        .filter_map(|input| match input {
+            Input::Text(letter) => Some(*letter),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(words, "হ্যালো Mikuda");
+    let taps = inputs
+        .iter()
+        .filter(|input| matches!(input, Input::ButtonDown(_)))
+        .count();
+    assert_eq!(taps, 1, "none after the real hand: {inputs:?}");
     let told = rig.office.told();
     let count = |words: &str| told.iter().filter(|line| line.contains(words)).count();
-    assert!(looks >= 2, "{looks} {told:?}");
+    // Between two looks there may be less than one turn here.
+    assert!(looks >= 1, "{looks} {told:?}");
     assert!(count("sees this screen now") >= 2, "{told:?}");
 }

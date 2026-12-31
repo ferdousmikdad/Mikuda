@@ -832,3 +832,24 @@ Before these: 428, 429, 437 and 441 (the cloud, the code, the app file, linking)
 | 608 | With two monitors: the monitor sign at the top | It goes to the other screen | ⬜ |
 | 609 | Only with a cloud made by 0.6.0: Settings, Phone and cloud, "Update my cloud" | The button goes, and tasks and phones are still there | ⬜ |
 | 610 | Five minutes of looking on mobile data | Note how many MB Android counted for Mikuda | ⬜ |
+
+### 66: The phone as mouse and keyboard
+
+First the live screen (599, 600). Put something harmless on the screen, such as an empty note.
+
+| | Do | Must happen | |
+|---|---|---|---|
+| 611 | Look, and press the hand sign before the second switch is on | It says where to switch it on. A tap on the picture does nothing | ⬜ |
+| 612 | Switch on "My phone may control this computer". Press the hand sign within a minute, then stop controlling and press it again | First: at once. Second: it asks for the face, finger or code. Cancelled: nothing | ⬜ |
+| 613 | Tap a folder twice, tap a window, hold on a file | It opens; the window comes to the front; the right-click menu opens | ⬜ |
+| 614 | Hold a file, then move it to another place on the desktop | It moves there | ⬜ |
+| 615 | Two fingers on a long page; two fingers apart; the mouse sign and a small button | It scrolls the right way; only the phone's picture grows; the pointer moves and clicks exactly | ⬜ |
+| 616 | In a note: write a line in English and one in Bangla, then Enter, Undo, Select all, Copy | All letters are right, and each key does its work | ⬜ |
+| 617 | Phone sideways, and "Switch app" | The keys are there without the line; the other app comes | ⬜ |
+| 618 | While you control, somebody touches the mouse at the computer. Again with a key. Again in the middle of a drag | The phone loses it at once and says why; nothing stays held; it may ask again after some seconds, with the lock | ⬜ |
+| 619 | Look at the bar during this, then press Stop there | "📱 Your phone controls this computer" all the time; Stop ends all of it | ⬜ |
+| 620 | A bank page beside a note: tap on it. Bring it to the front, press "Put that window away" | The tap is refused; the page goes, and the screen comes back | ⬜ |
+| 621 | Tap in a password box and type. Tap on Mikuda's own window | Both are refused, and the phone says why | ⬜ |
+| 622 | Tap a button at the moment something opens over it, some times | Never a click on the new thing. "The screen changed just then" may come | ⬜ |
+| 623 | In the same Wi-Fi: move a window, scroll, play a film. Tap the film to pause it | It feels quick (note how it feels); the film pauses | ⬜ |
+| 624 | Switch the phone's Wi-Fi off in the middle, or begin on mobile data | It ends or goes on over the cloud; on mobile data a tap shows within about a second | ⬜ |

@@ -24,9 +24,47 @@ pub fn shrink(picture: &Picture, longest: u32) -> Option<Vec<u8>> {
 
 /// The same with another quality, up to 100.
 pub fn shrink_as(picture: &Picture, longest: u32, quality: u8) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let (w, h) = averaged(picture, longest, |[blue, green, red]| {
+        out.extend([blue, green, red]);
+    });
+    let mut file = Vec::new();
+    Encoder::new(&mut file, quality)
+        .encode(&out, w.try_into().ok()?, h.try_into().ok()?, ColorType::Bgr)
+        .ok()?;
+    Some(file)
+}
+
+/// The same as a picture. One that fits already stays as it is.
+pub fn resize(picture: &Picture, longest: u32) -> Picture {
+    let mut pixels = Vec::new();
+    let (w, h) = averaged(picture, longest, |[blue, green, red]| {
+        pixels.extend([blue, green, red, 255]);
+    });
+    Picture {
+        width: w as i32,
+        height: h as i32,
+        pixels,
+        covered: Vec::new(),
+    }
+}
+
+/// A picture that has its size already, as JPEG.
+pub fn file(picture: &Picture, quality: u8) -> Option<Vec<u8>> {
+    let (w, h) = (
+        picture.width.try_into().ok()?,
+        picture.height.try_into().ok()?,
+    );
+    let mut file = Vec::new();
+    Encoder::new(&mut file, quality)
+        .encode(&picture.pixels, w, h, ColorType::Bgra)
+        .ok()?;
+    Some(file)
+}
+
+fn averaged(picture: &Picture, longest: u32, mut out: impl FnMut([u8; 3])) -> (usize, usize) {
     let (width, height) = (picture.width as usize, picture.height as usize);
     let (w, h) = smaller(width, height, longest.max(1) as usize);
-    let mut out = Vec::with_capacity(w * h * 3);
     for y in 0..h {
         let (top, bottom) = (y * height / h, ((y + 1) * height).div_ceil(h));
         for x in 0..w {
@@ -41,14 +79,10 @@ pub fn shrink_as(picture: &Picture, longest: u32, quality: u8) -> Option<Vec<u8>
                 }
             }
             let count = ((bottom - top) * (right - left)) as u32;
-            out.extend(sum.map(|sum| (sum / count) as u8));
+            out(sum.map(|sum| (sum / count) as u8));
         }
     }
-    let mut file = Vec::new();
-    Encoder::new(&mut file, quality)
-        .encode(&out, w.try_into().ok()?, h.try_into().ok()?, ColorType::Bgr)
-        .ok()?;
-    Some(file)
+    (w, h)
 }
 
 /// A picture back from its file. `None` if it cannot be read.

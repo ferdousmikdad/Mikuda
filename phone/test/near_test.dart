@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikuda_phone/cloud.dart';
 import 'package:mikuda_phone/look.dart';
@@ -23,12 +22,24 @@ void main() {
     final key = await Cloud.link(near, link.code, 'Test phone');
     final look = Look(near, key, link.screen!, door: openLine);
     await look.begin();
-    await until(() => look.picture != null || look.over, 'a picture');
+    await until(() => look.board.image != null || look.over, 'a picture');
     expect(look.why, '');
-    expect(look.picture!.take(2), [0xff, 0xd8]);
     expect(look.state['hidden'], false);
-    final first = look.picture;
-    await until(() => !listEquals(look.picture, first), 'the next picture');
+    // The computer lives in this same network: the phone goes straight.
+    await until(() => look.near, 'the straight line');
+    final first = look.pictures;
+    await until(() => look.pictures > first + 1, 'the next pictures');
+    // The finger moves the mouse there.
+    expect(look.may, true);
+    await look.control(true);
+    await until(() => look.controls, 'control');
+    look.tap(const Offset(0.25, 0.5));
+    await until(() => look.pointer?.dx == 0.25, 'the pointer went there');
+    // It types, and somebody at the computer takes it back.
+    look.type('হ্যালো Mikuda');
+    await until(() => !look.controls, 'a real hand');
+    expect(look.told, startsWith('Somebody uses'));
+    look.tap(const Offset(0.75, 0.5));
     await look.stop();
     await until(() => look.stopped == 1, 'stopped there');
     look.end('');
@@ -36,7 +47,7 @@ void main() {
     final again = Look(near, key, link.screen!, door: openLine);
     await Future<void>.delayed(const Duration(milliseconds: 500));
     await again.begin();
-    await until(() => again.picture != null || again.over, 'again');
+    await until(() => again.board.image != null || again.over, 'again');
     expect(again.why, '');
     again.end('');
   });

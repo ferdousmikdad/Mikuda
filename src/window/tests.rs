@@ -1415,6 +1415,35 @@ fn the_language_and_the_name_change_only_by_a_real_press() {
 }
 
 #[test]
+fn the_phone_may_control_only_after_a_real_press_and_only_with_the_screen() {
+    let (desk, _, window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    let say = |what: &str, body: &str| {
+        let answer = window.answer(&post(&format!("/{}/{what}", window.secret), body));
+        answer.status
+    };
+    let on = |name: &str| settings::on(&*desk, name) == Some(true);
+    assert_ne!(say("cloud-screen", "on"), 200);
+    assert_ne!(say("cloud-control", "on"), 200);
+    desk.now_happens(user(Hand::Press {
+        on_mikuda: true,
+        at: (1, 1),
+    }));
+    assert_eq!(
+        say("cloud-control", "on"),
+        409,
+        "who cannot see cannot steer"
+    );
+    assert_eq!(say("cloud-screen", "on"), 200);
+    assert_eq!(say("cloud-control", "on"), 200);
+    assert!(on("cloud_screen") && on("cloud_control"));
+    // Without the one there is not the other.
+    assert_eq!(say("cloud-screen", "off"), 200);
+    assert!(!on("cloud_screen") && !on("cloud_control"));
+}
+
+#[test]
 fn a_helpers_list_changes_only_by_a_real_press() {
     let (desk, _, window, _) = window();
     let at = |what: &str| format!("/{}/{what}", window.secret);
@@ -1529,7 +1558,12 @@ fn a_page_to_look_at() {
         let on = Some("https://mikuda-home.me.workers.dev".into());
         settings::set(
             &*desk,
-            &[("cloud", on), ("cloud_ais", Some("DEEPSEEK".into()))],
+            &[
+                ("cloud", on),
+                ("cloud_ais", Some("DEEPSEEK".into())),
+                ("cloud_screen", Some("true".into())),
+                ("cloud_control", Some("true".into())),
+            ],
         )
         .unwrap();
         let keys = r#"{"owner": "x", "token": "t"}"#;

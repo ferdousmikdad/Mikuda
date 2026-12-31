@@ -1,7 +1,8 @@
 //! The live screen on the user's phone (`safety.md` 12zg): off until the
 //! user switches it on here. Each picture is locked on this computer with a
 //! key only the linked phone has, so the cloud between them cannot read it.
-//! The phone looks and can say stop. It cannot click or type.
+//! With a second switch the phone is the user's mouse and keyboard too
+//! (12zh, `hand`). In the same network it comes straight here (`near`).
 
 use std::{
     io::ErrorKind,
@@ -21,36 +22,71 @@ use chacha20poly1305::{
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket, client::IntoClientRequest, stream::MaybeTlsStream};
 
-use super::{Cloud, SCREEN, mark, random};
+use super::{CONTROL, Cloud, SCREEN, mark, random};
 use crate::{
     guard::{Guard, State},
-    jpeg, settings,
+    jpeg,
+    screen::{Picture, Rect},
+    settings,
     sight::{self, Eyes},
     system::System,
     window::story::{Story, Who},
 };
+use frames::{Frames, News};
+use hand::Hand;
+use near::{Door, Near};
+
+mod frames;
+mod hand;
+mod near;
 
 const SECRET: &str = "own-cloud-screens";
 /// Phones that were linked and never looked are forgotten after so many.
 const KEYS_AT_MOST: usize = 20;
-/// The longest side of a picture, and how good it is. The second is for a
-/// picture that is too big for one message.
+/// The longest side of a picture, over the cloud and straight, and how good
+/// it is. The second is for a picture that is too big for one message.
 const LONGEST: u32 = 1440;
+const LONGEST_NEAR: u32 = 1920;
 const QUALITIES: [u8; 2] = [60, 30];
 const SHOT_MOST: usize = 850_000;
-/// Between two pictures. The next one also waits until the phone has the last.
+/// Between two pictures: while the phone only looks; while it controls or is
+/// near; and then while something moves.
 const EVERY: Duration = Duration::from_millis(500);
+const OFTEN: Duration = Duration::from_millis(250);
+const FAST: Duration = Duration::from_millis(70);
+/// Something moved so lately.
+const LIVELY: Duration = Duration::from_secs(2);
+/// So many messages may be on their way, and so many bytes go in a second.
+/// Small changes stay quick, and a film does not eat the user's mobile data.
+const ON_THE_WAY: usize = 3;
+const FAR_BYTES: f64 = 500_000.0;
+const NEAR_BYTES: f64 = 8_000_000.0;
 /// Something is said at least so often, so the phone knows the line is good.
 const ALIVE: Duration = Duration::from_secs(5);
 /// No word from the phone for so long: it is gone.
 const QUIET: Duration = Duration::from_secs(20);
-/// Then the user must look again, with their face, finger or code.
+/// Then the user must look again, with their face, finger or code. What the
+/// phone does as the mouse and keyboard starts it anew.
 const LONGEST_LOOK: Duration = Duration::from_secs(15 * 60);
 const CONNECT_TIME: Duration = Duration::from_secs(10);
-const LISTEN: Duration = Duration::from_millis(50);
+const LISTEN: Duration = Duration::from_millis(10);
+/// The settings are read so often.
+const CHECK: Duration = Duration::from_millis(50);
+/// While the phone comes straight, the cloud's line only waits: it is asked
+/// so often, and kept awake so often.
+const FAR_RESTS: Duration = Duration::from_millis(250);
+const FAR_AWAKE: Duration = Duration::from_secs(20);
+/// How long a stranger at the door may take to show the key, how many may
+/// stand there, and how often the phone is told where the door is.
+const STRANGER: Duration = Duration::from_secs(5);
+const STRANGERS: usize = 4;
+const OFFERS: u32 = 5;
 
 const FROM_PC: u8 = b'c';
 const FROM_PHONE: u8 = b'p';
+/// The same two, straight. Each way counts its own messages.
+const NEAR_PC: u8 = b'C';
+const NEAR_PHONE: u8 = b'P';
 const NUMBER: usize = 8;
 const ONCE: usize = 24;
 
@@ -61,6 +97,11 @@ pub fn allowed(system: &dyn System) -> bool {
     settings::on(system, SCREEN) == Some(true)
         && !settings::private(system)
         && system.abilities().see
+}
+
+/// Whether it may also be the user's mouse and keyboard.
+fn may_control(system: &dyn System, guard: &Guard) -> bool {
+    allowed(system) && settings::on(system, CONTROL) == Some(true) && guard.may_act()
 }
 
 /// A phone that asks to look.
@@ -222,9 +263,63 @@ impl Lock {
 
 trait Line {
     fn send(&mut self, message: Vec<u8>) -> Result<(), String>;
-    /// The next message, or `None` after a short wait.
+    /// The next message, or `None` after a short wait or at once.
     fn next(&mut self) -> Result<Option<Vec<u8>>, String>;
     fn close(&mut self) {}
+}
+
+impl Line for &mut dyn Line {
+    fn send(&mut self, message: Vec<u8>) -> Result<(), String> {
+        (**self).send(message)
+    }
+
+    fn next(&mut self) -> Result<Option<Vec<u8>>, String> {
+        (**self).next()
+    }
+}
+
+/// A line with its locks, and the messages the phone has not seen yet.
+struct Way<L> {
+    line: L,
+    ours: Lock,
+    theirs: Lock,
+    waits: Vec<u64>,
+}
+
+impl<L: Line> Way<L> {
+    fn new(line: L, key: &[u8; 32], session: [u8; 16], from: (u8, u8)) -> Self {
+        Self {
+            line,
+            ours: Lock::new(key, session, from.0),
+            theirs: Lock::new(key, session, from.1),
+            waits: Vec::new(),
+        }
+    }
+
+    fn say(&mut self, kind: u8, body: &[u8]) -> Result<u64, String> {
+        let plain = [&[kind], body].concat();
+        let locked = self.ours.close(&plain).ok_or(LOST)?;
+        self.line.send(locked)?;
+        Ok(self.ours.last)
+    }
+
+    fn word(&mut self, word: &Value) -> Result<u64, String> {
+        self.say(b'J', word.to_string().as_bytes())
+    }
+
+    /// What the phone said, if it is ours.
+    fn next(&mut self) -> Result<Option<Value>, String> {
+        let Some(message) = self.line.next()? else {
+            return Ok(None);
+        };
+        let word = self.theirs.open(&message);
+        let word = word.and_then(|word| serde_json::from_slice::<Value>(&word).ok());
+        let word = word.ok_or("What came from the phone could not be opened.")?;
+        if let Some(number) = word["seen"].as_u64() {
+            self.waits.retain(|last| *last > number);
+        }
+        Ok(Some(word))
+    }
 }
 
 impl Line for WebSocket<MaybeTlsStream<TcpStream>> {
@@ -294,143 +389,471 @@ fn connect(url: &str, owner: &str) -> Result<WebSocket<MaybeTlsStream<TcpStream>
 
 // ---- One look ----
 
-/// Shows the screen until one side ends it. Says why it ended.
-fn show(
-    system: &dyn System,
-    guard: &Guard,
-    key: &[u8; 32],
+/// What one look needs from the rest of Mikuda.
+struct Room<'a> {
+    system: &'a dyn System,
+    guard: &'a Guard,
+    may: &'a dyn Fn() -> bool,
+    /// Tell the user, in the chat.
+    note: &'a dyn Fn(&str),
+}
+
+struct Look<'a> {
+    room: Room<'a>,
+    key: [u8; 32],
     session: [u8; 16],
-    line: &mut dyn Line,
-    may: &dyn Fn() -> bool,
-) -> String {
-    let mut ours = Lock::new(key, session, FROM_PC);
-    let mut theirs = Lock::new(key, session, FROM_PHONE);
-    let mut say = |line: &mut dyn Line, kind: u8, body: &[u8]| -> Result<u64, String> {
-        let plain = [&[kind], body].concat();
-        let locked = ours.close(&plain).ok_or(LOST)?;
-        line.send(locked)?;
-        Ok(ours.last)
-    };
-    // Its own, so it is not counted as shown to an AI.
+    /// Its own, so it is not counted as shown to an AI.
+    eyes: &'a Eyes,
+    hand: Hand<'a>,
+    frames: Frames,
+    far: Way<&'a mut dyn Line>,
+    near: Option<Way<Near>>,
+    door: Option<Door>,
+    strangers: Vec<(Way<Near>, Duration)>,
+    offers: u32,
+    /// The phone proved that it has the key. Before that it gets no picture.
+    greeted: bool,
+    /// It can put parts into its picture.
+    parts: bool,
+    /// Which screen.
+    at: usize,
+    /// When it last heard, spoke, saw something move, and made a picture.
+    heard: Duration,
+    said: Duration,
+    moved: Duration,
+    shot: Option<Duration>,
+    /// Not before this, for the sake of the user's data.
+    rests: Duration,
+    told: Value,
+    stops: u64,
+}
+
+/// Shows the screen until one side ends it. Says why it ended.
+fn show(room: Room, key: &[u8; 32], session: [u8; 16], line: &mut dyn Line) -> String {
     let eyes = Eyes::default();
-    let began = system.now();
-    let mut stops = guard.stops();
-    let (mut heard, mut said, mut shot) = (began, began, None::<Duration>);
-    // The phone proves that it has the key before it gets a picture.
-    let mut greeted = false;
-    let mut waits: Option<u64> = None;
-    let (mut before, mut told) = (String::new(), Value::Null);
-    let mut at = 0;
-    if let Err(why) = say(line, b'J', br#"{"here":true}"#) {
-        return why;
+    let now = room.system.now();
+    let mut look = Look {
+        key: *key,
+        session,
+        eyes: &eyes,
+        hand: Hand::new(room.system, room.guard, &eyes),
+        frames: Frames::default(),
+        far: Way::new(line, key, session, (FROM_PC, FROM_PHONE)),
+        near: None,
+        door: None,
+        strangers: Vec::new(),
+        offers: 0,
+        greeted: false,
+        parts: false,
+        at: 0,
+        heard: now,
+        said: now,
+        moved: now,
+        shot: None,
+        rests: now,
+        told: Value::Null,
+        stops: room.guard.stops(),
+        room,
+    };
+    let why = look.run().unwrap_or_else(|why| why);
+    if look.hand.has() {
+        (look.room.note)("Your phone no longer controls this computer.");
     }
-    loop {
-        let over = if !may() {
-            Some("The live screen was switched off.")
-        } else if guard.stops() != stops {
-            Some("Stopped on your computer.")
-        } else if system.now().saturating_sub(began) >= LONGEST_LOOK {
-            Some("15 minutes are over.")
-        } else {
-            None
-        };
-        if let Some(why) = over {
-            let _ = say(line, b'J', json!({ "over": why }).to_string().as_bytes());
-            return why.into();
-        }
-        match line.next() {
-            Err(why) => return why,
-            Ok(Some(message)) => {
-                let word = theirs.open(&message);
-                let Some(word) = word.and_then(|word| serde_json::from_slice::<Value>(&word).ok())
-                else {
-                    return "What came from the phone could not be opened.".into();
-                };
-                heard = system.now();
-                greeted |= word["hello"] == true;
-                if let Some(number) = word["seen"].as_u64() {
-                    waits = waits.filter(|last| *last > number);
+    why
+}
+
+impl Look<'_> {
+    /// The reason it ended: `Ok` when it was decided here, and the phone was
+    /// told; an error when the line broke.
+    fn run(&mut self) -> Result<String, String> {
+        let (system, guard) = (self.room.system, self.room.guard);
+        let began = system.now();
+        let (mut checked, mut asked, mut awake) = (None::<Duration>, began, began);
+        self.far.word(&json!({"here": true}))?;
+        loop {
+            let now = system.now();
+            let mut over = None;
+            if checked.is_none_or(|at| now.saturating_sub(at) >= CHECK) {
+                checked = Some(now);
+                let last = self
+                    .hand
+                    .touched
+                    .map_or(began, |touched| touched.max(began));
+                if !(self.room.may)() {
+                    over = Some("The live screen was switched off.");
+                } else if now.saturating_sub(last) >= LONGEST_LOOK {
+                    over = Some("15 minutes are over.");
+                } else if self.hand.has() && !may_control(system, guard) {
+                    self.hand.give_back();
+                    self.took_away("It was switched off on your computer.")?;
                 }
-                if greeted && word["stop"] == true {
-                    guard.stop();
-                    stops = guard.stops();
-                    if let Err(why) = say(line, b'J', br#"{"stopped":true}"#) {
-                        return why;
-                    }
-                }
-                if let Some(next) = word["screen"].as_u64() {
-                    at = next as usize;
-                    before.clear();
-                    shot = None;
-                }
-                continue;
             }
-            Ok(None) => {}
+            if guard.stops() != self.stops {
+                over = Some("Stopped on your computer.");
+            }
+            if let Some(why) = over {
+                let word = json!({ "over": why });
+                if let Some(near) = &mut self.near {
+                    let _ = near.word(&word);
+                }
+                let _ = self.far.word(&word);
+                return Ok(why.into());
+            }
+            if let Some(why) = self.hand.lost() {
+                self.took_away(why)?;
+            }
+            self.hand.check_hold();
+            self.greet();
+            // The straight way first. The cloud's line only waits then.
+            let mut word = None;
+            if let Some(near) = &mut self.near {
+                match near.next() {
+                    Ok(Some(said)) => word = Some((said, true)),
+                    Ok(None) => {}
+                    Err(_) => self.near_broke(),
+                }
+            }
+            let rests = self.near.is_some();
+            if word.is_none() && (!rests || now.saturating_sub(asked) >= FAR_RESTS) {
+                asked = now;
+                word = self.far.next()?.map(|said| (said, false));
+            } else if word.is_none() {
+                system.sleep(Duration::from_millis(5));
+            }
+            if rests && now.saturating_sub(awake) >= FAR_AWAKE {
+                awake = now;
+                self.far.word(&json!({"still": true}))?;
+            }
+            if let Some((word, near)) = word {
+                self.answer(&word, near)?;
+                // A finger that moves all the time must not keep the pictures.
+                if !self.late() {
+                    continue;
+                }
+            }
+            if system.now().saturating_sub(self.heard) >= QUIET {
+                return Err(LOST.into());
+            }
+            if self.due() {
+                self.picture()?;
+            }
         }
-        let now = system.now();
-        if now.saturating_sub(heard) >= QUIET {
-            return LOST.into();
+    }
+
+    /// To the phone, by the way that is open now. The straight one may break:
+    /// then the cloud's goes on.
+    fn say(&mut self, kind: u8, body: &[u8]) -> Result<Option<u64>, String> {
+        if let Some(near) = &mut self.near {
+            match near.say(kind, body) {
+                Ok(number) => {
+                    near.waits.push(number);
+                    return Ok(Some(number));
+                }
+                Err(_) => {
+                    self.near_broke();
+                    return Ok(None);
+                }
+            }
         }
-        if !greeted || waits.is_some() || shot.is_some_and(|shot| now.saturating_sub(shot) < EVERY)
+        let number = self.far.say(kind, body)?;
+        self.far.waits.push(number);
+        Ok(Some(number))
+    }
+
+    fn word(&mut self, word: &Value) -> Result<(), String> {
+        self.say(b'J', word.to_string().as_bytes()).map(drop)
+    }
+
+    /// The phone gets all of it again, by the other way.
+    fn anew(&mut self) {
+        self.frames.forget();
+        self.told = Value::Null;
+        self.far.waits.clear();
+        (self.shot, self.rests) = (None, self.room.system.now());
+    }
+
+    fn near_broke(&mut self) {
+        self.near = None;
+        self.hand.let_go();
+        self.anew();
+    }
+
+    fn took_away(&mut self, why: &str) -> Result<(), String> {
+        (self.room.note)(&format!(
+            "Your phone no longer controls this computer. {why}"
+        ));
+        self.word(&json!({ "lost": why }))
+    }
+
+    /// Whoever comes to the door must show the key first.
+    fn greet(&mut self) {
+        let now = self.room.system.now();
+        if self.near.is_none()
+            && self.strangers.len() < STRANGERS
+            && let Some(line) = self.door.as_ref().and_then(Door::knock)
         {
-            continue;
+            let way = Way::new(line, &self.key, self.session, (NEAR_PC, NEAR_PHONE));
+            self.strangers.push((way, now));
         }
-        shot = Some(now);
+        let mut known = None;
+        self.strangers.retain_mut(|(way, came)| match way.next() {
+            Ok(None) => now.saturating_sub(*came) < STRANGER,
+            Ok(Some(word)) if word["hello"] == true && known.is_none() => {
+                // Moved out below. What stays here is an empty line.
+                known = Some(());
+                true
+            }
+            _ => false,
+        });
+        if known.is_some()
+            && let Some(at) = self
+                .strangers
+                .iter()
+                .position(|(way, _)| way.theirs.last > 0)
+        {
+            let (way, _) = self.strangers.swap_remove(at);
+            self.strangers.clear();
+            self.hand.let_go();
+            self.anew();
+            (self.near, self.heard) = (Some(way), now);
+        }
+    }
+
+    /// What the phone said.
+    fn answer(&mut self, word: &Value, near: bool) -> Result<(), String> {
+        let (system, guard) = (self.room.system, self.room.guard);
+        self.heard = system.now();
+        if word["hello"] == true && !self.greeted {
+            self.greeted = true;
+            self.parts = word["parts"] == true;
+            if self.parts {
+                self.door = system.near_address().and_then(Door::open);
+            }
+        }
+        if !self.greeted {
+            return Ok(());
+        }
+        if self.parts
+            && !near
+            && self.near.is_none()
+            && self.strangers.is_empty()
+            && self.offers < OFFERS
+            && (word["hello"] == true || word["door"] == true)
+            && let Some(door) = &self.door
+        {
+            self.offers += 1;
+            let address = door.address.to_string();
+            self.word(&json!({ "near": address }))?;
+        }
+        if word["stop"] == true {
+            guard.stop_from_phone();
+            self.stops = guard.stops();
+            self.word(&json!({"stopped": true}))?;
+        }
+        if let Some(next) = word["screen"].as_u64() {
+            self.at = next as usize;
+            self.frames.forget();
+            self.shot = None;
+        }
+        match word["control"].as_bool() {
+            Some(true) if !may_control(system, guard) => {
+                self.word(&json!({"no": "Switch it on at your computer first."}))?;
+            }
+            Some(true) if !self.hand.has() => match self.hand.take() {
+                Ok(()) => (self.room.note)("Your phone controls this computer now."),
+                Err(why) => self.word(&json!({ "no": why }))?,
+            },
+            Some(false) if self.hand.has() => {
+                self.hand.give_back();
+                (self.room.note)("Your phone no longer controls this computer.");
+            }
+            _ => {}
+        }
+        // What the finger did comes by one way only, so nothing overtakes.
+        if near == self.near.is_some() {
+            let monitors = system.monitors().unwrap_or_default();
+            let monitor = monitors.get(self.at).or(monitors.first());
+            match self.hand.does(word, &self.frames, monitor) {
+                Some(Ok(())) => self.moved = system.now(),
+                Some(Err(why)) if self.hand.has() => match self.hand.lost() {
+                    Some(why) => self.took_away(why)?,
+                    None => self.word(&json!({ "no": why }))?,
+                },
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn every(&self) -> Duration {
+        let now = self.room.system.now();
+        let quick = self.parts && (self.near.is_some() || self.hand.has());
+        match quick {
+            true if now.saturating_sub(self.moved) < LIVELY => FAST,
+            true => OFTEN,
+            false => EVERY,
+        }
+    }
+
+    fn due(&self) -> bool {
+        let now = self.room.system.now();
+        let quick = self.parts && (self.near.is_some() || self.hand.has());
+        let waits = self
+            .near
+            .as_ref()
+            .map_or(&self.far.waits, |near| &near.waits);
+        self.greeted
+            && now >= self.rests
+            && waits.len() < if quick { ON_THE_WAY } else { 1 }
+            && self
+                .shot
+                .is_none_or(|shot| now.saturating_sub(shot) >= self.every())
+    }
+
+    fn late(&self) -> bool {
+        let now = self.room.system.now();
+        let shot = self.shot.unwrap_or(now);
+        self.due() && now.saturating_sub(shot) >= self.every() * 2
+    }
+
+    /// Look at the screen, and send what is new.
+    fn picture(&mut self) -> Result<(), String> {
+        let (system, guard) = (self.room.system, self.room.guard);
+        let now = system.now();
+        self.shot = Some(now);
         let monitors = system.monitors().unwrap_or_default();
-        at = if at < monitors.len() { at } else { 0 };
+        self.at = if self.at < monitors.len() { self.at } else { 0 };
+        let monitor = monitors.get(self.at);
         let front = system.front();
-        let seen = monitors
-            .get(at)
-            .and_then(|monitor| sight::see(system, &eyes, monitor, front.as_ref(), true).ok());
-        let picture = seen
-            .filter(|view| view.hidden.is_none())
-            .and_then(|view| small(&view.picture));
-        let private = picture.is_none()
+        let longest = match self.near {
+            Some(_) => LONGEST_NEAR,
+            None => LONGEST,
+        };
+        let seen = monitor.and_then(|monitor| {
+            sight::see_small(system, self.eyes, monitor, front.as_ref(), longest).ok()
+        });
+        let seen = seen.filter(|view| view.hidden.is_none());
+        let private = seen.is_none()
             && front
                 .as_ref()
-                .is_some_and(|front| eyes.private(system, front).is_some());
-        let state = json!({
-            "screens": monitors.len(), "at": at, "hidden": picture.is_none(), "private": private,
-            "works": matches!(guard.state(), State::Running | State::Asking),
-            "asks": guard.state() == State::Asking,
+                .is_some_and(|front| self.eyes.private(system, front).is_some());
+        let state = guard.state();
+        let mut state = json!({
+            "screens": monitors.len(), "at": self.at, "hidden": seen.is_none(),
+            "private": private, "works": matches!(state, State::Running | State::Asking),
+            "asks": state == State::Asking,
         });
+        if self.parts {
+            state["may"] = may_control(system, guard).into();
+            state["control"] = self.hand.has().into();
+            state["cmd"] = system.main_key().into();
+            let pointer = system.pointer();
+            if self.hand.has()
+                && let Some(monitor) = monitor.filter(|one| one.area.contains(pointer.0, pointer.1))
+            {
+                let (x, y) = monitor.part(pointer.0, pointer.1);
+                state["pointer"] = json!([x, y]);
+            }
+        }
         // It may have been switched off while the picture was made.
-        if !may() {
-            continue;
+        if !(self.room.may)() {
+            return Ok(());
         }
-        if state != told || now.saturating_sub(said) >= ALIVE {
-            match say(line, b'J', state.to_string().as_bytes()) {
-                Ok(number) => waits = Some(number),
-                Err(why) => return why,
+        if state != self.told || now.saturating_sub(self.said) >= ALIVE {
+            self.word(&state)?;
+            (self.told, self.said) = (state, now);
+        }
+        let (Some(view), Some(monitor)) = (seen, monitor) else {
+            self.frames.forget();
+            return Ok(());
+        };
+        let file = match self.frames.news(&view, monitor, now) {
+            News::Nothing => return Ok(()),
+            News::Parts(parts) if self.parts => {
+                some(&view.picture, &parts).map(|file| (b'R', file))
             }
-            (told, said) = (state, now);
+            _ => None,
+        };
+        let file = file.or_else(|| whole(&view.picture).map(|file| (b'P', file)));
+        let Some((kind, file)) = file else {
+            return Ok(());
+        };
+        let bytes = match self.near {
+            Some(_) => NEAR_BYTES,
+            None if self.parts => FAR_BYTES,
+            None => f64::INFINITY,
+        };
+        self.rests = now + Duration::from_secs_f64(file.len() as f64 / bytes);
+        let front = front.map(|front| front.id);
+        if let Some(number) = self.say(kind, &file)? {
+            let few = self.hand.has();
+            self.frames
+                .sent(number, view, monitor, front.as_deref(), few);
+            (self.said, self.moved) = (now, now);
         }
-        if let Some(picture) = picture {
-            let this = mark_of(&picture);
-            if this != before {
-                match say(line, b'P', &picture) {
-                    Ok(number) => waits = Some(number),
-                    Err(why) => return why,
-                }
-                (before, said) = (this, now);
-            }
-        } else {
-            before.clear();
-        }
+        Ok(())
     }
 }
 
-fn mark_of(picture: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    let sum = Sha256::digest(picture);
-    sum.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-fn small(picture: &crate::screen::Picture) -> Option<Vec<u8>> {
+/// The whole picture as one file, small enough for one message.
+fn whole(picture: &Picture) -> Option<Vec<u8>> {
     QUALITIES
         .iter()
-        .filter_map(|quality| jpeg::shrink_as(picture, LONGEST, *quality))
+        .filter_map(|quality| jpeg::file(picture, *quality))
         .find(|file| file.len() <= SHOT_MOST)
+}
+
+/// The parts that changed: for each its place and size, two bytes each, how
+/// long its file is, four, and the file. `None` when that is too much.
+fn some(picture: &Picture, parts: &[Rect]) -> Option<Vec<u8>> {
+    let mut all = Vec::new();
+    for part in parts {
+        let file = jpeg::file(&picture.part(*part), QUALITIES[0])?;
+        for number in [part.x, part.y, part.width, part.height] {
+            all.extend(u16::try_from(number).ok()?.to_be_bytes());
+        }
+        all.extend(u32::try_from(file.len()).ok()?.to_be_bytes());
+        all.extend(file);
+    }
+    (all.len() <= SHOT_MOST).then_some(all)
+}
+
+/// How quickly this computer makes pictures for the phone. Nothing is kept or
+/// sent.
+pub fn try_speed(system: &dyn System) -> Result<(), String> {
+    const TURNS: u32 = 20;
+    let eyes = Eyes::default();
+    let monitors = system.monitors()?;
+    let monitor = monitors.first().ok_or("There is no screen.")?;
+    for longest in [LONGEST, LONGEST_NEAR] {
+        let mut frames = Frames::default();
+        let (mut see, mut compare, mut pack) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+        let mut bytes = 0;
+        for number in 0..TURNS {
+            let front = system.front();
+            let began = system.now();
+            let view = sight::see_small(system, &eyes, monitor, front.as_ref(), longest)?;
+            if let Some(why) = view.hidden {
+                return Err(why);
+            }
+            let seen = system.now();
+            frames.news(&view, monitor, seen);
+            let compared = system.now();
+            bytes = whole(&view.picture).map_or(0, |file| file.len());
+            see += seen - began;
+            compare += compared - seen;
+            pack += system.now() - compared;
+            frames.sent(number.into(), view, monitor, None, true);
+        }
+        println!(
+            "{longest} dots: seen in {:?}, compared in {:?}, packed in {:?} ({} KB)",
+            see / TURNS,
+            compare / TURNS,
+            pack / TURNS,
+            bytes / 1000
+        );
+    }
+    Ok(())
 }
 
 /// While it lives, the bar says that the phone sees this screen.
@@ -505,7 +928,13 @@ impl Cloud {
         let url = format!("{address}/screen?session={}", asked.session);
         let mut line = connect(&url, &owner).ok()?;
         story.add(Who::Note, "Your phone sees this screen now.", None);
-        let why = show(system, guard, &key, session, &mut line, &may);
+        let room = Room {
+            system,
+            guard,
+            may: &may,
+            note: &|words| story.add(Who::Note, words, None),
+        };
+        let why = show(room, &key, session, &mut line);
         Line::close(&mut line);
         Some(why)
     }

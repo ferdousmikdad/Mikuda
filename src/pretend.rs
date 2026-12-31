@@ -65,6 +65,8 @@ pub struct World {
     pub page: Option<String>,
     /// What a window calls itself, where that says more.
     pub own_title: Option<String>,
+    /// Where the phone can come straight to this computer.
+    pub near: Option<std::net::IpAddr>,
     pub pointer: (i32, i32),
     /// Every input, in order.
     pub sent: Vec<(Duration, Input)>,
@@ -263,6 +265,7 @@ impl Pretend {
             during_capture: None,
             page: None,
             own_title: None,
+            near: None,
             pointer: (10, 10),
             sent: Vec::new(),
             opened: Vec::new(),
@@ -496,6 +499,10 @@ impl System for Pretend {
                 })
                 .collect()
         }))
+    }
+
+    fn near_address(&self) -> Option<std::net::IpAddr> {
+        self.world().near
     }
 
     fn own_title(&self, _id: &str) -> Option<String> {

@@ -120,6 +120,7 @@ const cloudPage = (() => {
     card.append(switchRow("Share my chats", "What we say here can be read on your phone too. Not in private mode.", got.chats, false, (on) => act("cloud-chats", on ? "on" : "off")),
       switchRow("Jobs from my phone may begin by themselves", "Only when nobody uses this computer, and only on web pages in the background. What is risky waits for your click.", got.phone_jobs, false, (on) => act("cloud-phone-jobs", on ? "on" : "off")),
       switchRow("My phone may see this screen", "Only the phone you linked, after your face, finger or code there. Banks, password managers and your private list stay grey. The bar here says it all the time, and Stop ends it.", got.screen, false, (on) => act("cloud-screen", on ? "on" : "off")),
+      ...(got.screen ? [switchRow("My phone may control this computer", "Your finger on the phone is then your mouse and keyboard here: it can open, write, send and delete, like your own hand. Not in banks and password managers, and not Mikuda's own buttons. Touch the mouse or a key here, and the phone loses it at once.", got.control, false, (on) => act("cloud-control", on ? "on" : "off"))] : []),
       smallButton("Stop all work in the cloud", () => act("cloud-stop"), "danger plain small"));
     box.append(card);
     devices(box);

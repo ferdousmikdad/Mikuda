@@ -60,6 +60,7 @@
 | 62 | "Small and fast" in more languages (planned 2027-01-01, for later) | voice 4a | ⬜ after 61 |
 | 63 | The phone, ready to be tried for real (asked for 2027-01-01) | [cloud](../cloud.md), safety 12z | 🟦 |
 | 64 | The live screen on the phone (asked for 2027-01-01) | [cloud](../cloud.md), safety 12zg | 🟦 |
+| 66 | The phone as mouse and keyboard (asked for 2027-01-01) | [cloud](../cloud.md), safety 12zh | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -362,9 +363,20 @@ The engine is tinyasr (Apache 2.0), as in Bolo. Every other model stays, "Bangla
 - [x] The sign on the bar all the time, Stop on both sides, and all the ways it ends (live tests 602, 603, 605, 606)
 - [x] Zoom, sideways, several screens, and asking for something from that page (live tests 601, 607, 608)
 
-Not planned: clicking and typing on the computer from the phone. It needs its own safety text and the user's yes first.
-
 **Done when:** the user, away from home on mobile data, sees the screen, asks for something and stops it.
+
+### 66: The phone as mouse and keyboard
+- [x] A second switch on the computer, off at first; the lock of the phone each time (live tests 611, 612)
+- [x] Tap, right click, drag, scroll, trackpad, zoom, keys, and words in English and Bangla (live tests 613 to 617)
+- [x] A real hand, Stop or Esc twice takes it back at once, and nothing stays held (live tests 618, 619)
+- [x] Private windows, passwords and Mikuda's own windows cannot be used (live tests 620, 621)
+- [x] Nothing is done when the screen changed just before (live test 622)
+- [x] Only the parts that changed, several on their way, and straight in the same Wi-Fi (on a Mac) (live tests 623, 624)
+- [ ] Straight in the same Wi-Fi on Windows
+
+Not in it: 65, Mikuda doing work in any app when asked from the phone. That needs its own safety text and the user's yes.
+
+**Done when:** the user, away from home, opens an app, writes a line in Bangla and saves it, and a touch on the mouse at home ends it.
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -673,3 +685,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2027-01-01 | 61 | **Approved and built:** "Small and fast" as in `voice.md` 4a, first in the list and the first choice. "Get the voice" brings it in place of the English model, so that download is 73 MB smaller. Also: "stopped" alone counts as stop, and a "!" at the end of a command goes, as this model writes both. **Size:** the program for an Apple chip grew from 11.8 to 12.5 MB; flate2 is now named by us, `image` brought it already. **Checked:** all tests; the real download from Hugging Face; the real process with 57 recordings, nearly all Mac voices: the language right each time, the name right each time it was said; clippy for Windows too. **Mistakes seen:** "ক্রোম খোলো" became "ক্রম হল", "আবহাওয়া" was wrong, one "volume up" became "volume map". **Not tested:** the user's own voice, a real microphone, a noisy room, anything on Windows itself; Linux cannot be compiled on this Mac |
 | 2027-01-01 | Release 0.6.0 | **Asked for by the user:** release this Mac version on the landing page and merge into main, before the live tests of phases 44 to 61. **Built:** version 0.6.0; the right size of the Mac voice on the site (446 MB); two style complaints of the checker on Windows and Linux put right. The push also makes the Windows files from the same code. No library. **Not in these files:** our own Google project and Slack name, which are never committed. **Not tested:** the new parts on a Windows PC, and live tests 499 to 596 |
 | 2027-01-01 | 63, 64 | **Asked for by the user:** the phone test, then the live screen on the phone. **Built:** as in `cloud.md`, "The live screen", and `safety.md` 12zg, in English and Bangla: a switch on the computer (off at first), the phone's lock before each look, pictures locked with a key that goes only through the link's code, 📱 on the bar all the time, Stop on both sides. Stop in the phone's chat now ends the work here at the next look, about 5 seconds, not 30. "Update my cloud" for a cloud with the older program. **Changed in the safety rules:** 12z 2 said that pictures of the screen never go through the cloud; now they may pass, locked, and are not kept there. **Not built, on purpose:** clicking and typing from the phone. **Libraries:** none for the computer; `cryptography` (Apache 2.0) in the phone app. **Checked:** all tests on both sides; clippy for Mac and Windows; the real phone code, the real cloud program and the real computer code together on this Mac with a pretend screen (`cloud/look.mjs`); the phone's page and the settings page looked at as pictures. **Not tested:** a real phone, a real Cloudflare account, the real screen, mobile data, and all of 428 to 441 and 597 to 610. Linux cannot be compiled on this Mac |
+| 2027-01-01 | 66 | **Asked for and approved by the user,** with seven rules, now `safety.md` 12zh: the phone controls the computer. **Built:** as in `cloud.md`, "The phone as mouse and keyboard", in English and Bangla. All of it goes through the guard, which knows the phone as a third hand beside the user's and Mikuda's. The picture is made small by macOS itself, only changed parts go, up to 3 at once, and in the same Wi-Fi straight to a Mac. The cloud's program is unchanged. **Decided without asking, on the safe side:** no password can be typed from the phone, as macOS hides the real keyboard then; Mikuda's own windows cannot be used from it; the straight way is not opened on Windows, as its firewall would ask. **Size:** no library. **Checked:** tests with a pretend desk for each of the seven rules, and with pretend fingers on the phone's side; the real cloud program, the real phone code and this code together, also straight, with a tap, Bangla words and a real hand that takes it back. **Not tested:** a real phone and a real screen, how many pictures a second really come (macOS lets no terminal see the screen), a firewall, mobile data, Windows itself, and all of 611 to 624. Linux cannot be compiled on this Mac |

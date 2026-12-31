@@ -238,7 +238,9 @@ fn take(
     }
     .ok_or_else(|| Trouble::Refused("There is no such monitor.".into()))?
     .clone();
-    let View { picture, hidden } = sight::see(
+    let View {
+        picture, hidden, ..
+    } = sight::see(
         system,
         &guard.eyes,
         &monitor,

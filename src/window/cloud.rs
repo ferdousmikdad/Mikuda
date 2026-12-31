@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{Answer, Window, answered};
 use crate::{
-    cloud::{CHATS, PHONE_JOBS, SCREEN, deploy},
+    cloud::{CHATS, CONTROL, PHONE_JOBS, SCREEN, deploy},
     guard::State,
     settings,
     system::Launch,
@@ -27,7 +27,7 @@ impl Window {
         // To end something always works.
         if settings::private(system)
             && !(matches!(what, "cloud-remove" | "cloud-stop")
-                || (what == "cloud-screen" && body == "off"))
+                || (matches!(what, "cloud-screen" | "cloud-control") && body == "off"))
         {
             return Answer::text(409, settings::PRIVATE);
         }
@@ -47,7 +47,17 @@ impl Window {
             },
             "cloud-chats" => switch(CHATS, (body == "off").then_some("false")),
             "cloud-phone-jobs" => switch(PHONE_JOBS, (body == "on").then_some("true")),
-            "cloud-screen" => switch(SCREEN, (body == "on").then_some("true")),
+            "cloud-screen" if body == "on" => switch(SCREEN, Some("true")),
+            // Who cannot see cannot steer.
+            "cloud-screen" => settings::set(system, &[(SCREEN, None), (CONTROL, None)]),
+            "cloud-control" if body != "on" => switch(CONTROL, None),
+            "cloud-control" if settings::on(system, SCREEN) != Some(true) => {
+                Err("First switch on \"My phone may see this screen\".".into())
+            }
+            "cloud-control" if !self.parts.guard.may_act() => {
+                Err("This computer cannot be controlled yet.".into())
+            }
+            "cloud-control" => switch(CONTROL, Some("true")),
             "cloud-renew" => cloud.renew(),
             "cloud-ai" => cloud.add_ai(body),
             "cloud-stop" => cloud.stop_all(),

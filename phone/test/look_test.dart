@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mikuda_phone/app.dart';
 import 'package:mikuda_phone/cloud.dart';
 import 'package:mikuda_phone/look.dart';
+import 'package:mikuda_phone/pad.dart';
 import 'package:mikuda_phone/screens.dart';
 
 import 'app_test.dart' show PretendPhone;
@@ -18,9 +19,9 @@ final dot = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQV
 
 /// The computer's side, in memory.
 class Pc implements Line {
-  Pc(Uri url, {String? key}) : session = url.queryParameters['session']! {
-    ours = Lock(key ?? secretKey, session, fromPc);
-    theirs = Lock(key ?? secretKey, session, fromPhone);
+  Pc(Uri url, {String? key, bool near = false}) : session = url.queryParameters['session']! {
+    ours = Lock(key ?? secretKey, session, near ? nearPc : fromPc);
+    theirs = Lock(key ?? secretKey, session, near ? nearPhone : fromPhone);
   }
   final String session;
   late final Lock ours, theirs;
@@ -67,13 +68,14 @@ void main() {
     await pc.word({'here': true});
     await settle();
     expect(pc.heard, [
-      {'hello': true}
+      {'hello': true, 'parts': true}
     ]);
     expect(look.live, false);
     await pc.word({'screens': 2, 'at': 1, 'hidden': false, 'works': true});
     await pc.says('P', dot);
     await settle();
-    expect(look.picture, dot);
+    expect(look.board.image!.width, 1);
+    expect(look.shown, 3);
     expect(pc.heard.last, {'seen': 3});
     await look.next();
     await look.stop();
@@ -86,7 +88,7 @@ void main() {
     await pc.word({'screens': 2, 'at': 0, 'hidden': true, 'private': true});
     await settle();
     expect(look.stopped, 1);
-    expect(look.picture, null, reason: 'nothing old stays under a private window');
+    expect(look.board.image, null, reason: 'nothing old stays under a private window');
     pc.raw(List.filled(80, 1));
     await settle();
     expect(look.over, true);
@@ -142,7 +144,7 @@ void main() {
     await tester.runAsync(() => pc!.says('P', dot));
     await settle();
     expect(find.text('Live'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(Pad), findsOneWidget);
     await tester.tap(find.byTooltip('Stop Mikuda'));
     await settle();
     expect(pc!.heard.last, {'stop': true});
@@ -158,8 +160,8 @@ void main() {
     app.didChangeAppLifecycleState(AppLifecycleState.paused);
     await settle();
     expect(pc!.closed, true);
-    expect(app.looking!.picture, null);
-    expect(find.byType(Image), findsNothing);
+    expect(app.looking!.board.image, null);
+    expect(find.byType(Pad), findsNothing);
     await tester.pumpWidget(const SizedBox());
     app.didChangeAppLifecycleState(AppLifecycleState.paused);
   });

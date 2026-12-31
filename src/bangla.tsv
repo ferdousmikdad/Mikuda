@@ -4,6 +4,7 @@ Working	কাজ করছি
 Changing course after this step…	এই ধাপের পর দিক বদলাচ্ছি…
 Done	হয়ে গেছে
 My Chrome window	আমার ক্রোম উইন্ডো
+Your phone controls this computer	তোমার ফোন এই কম্পিউটার চালাচ্ছে
 Your phone sees this screen	তোমার ফোন এই স্ক্রিন দেখছে
 1 job running	১টি কাজ চলছে
 Watching you. Say "done" at the end	তোমাকে দেখছি। শেষে "done" বলো
@@ -1106,3 +1107,9 @@ A password is being typed there, so I do not look.	ওখানে পাসও�
 The AI you chose cannot see pictures, and this part has no words I can read. Choose another AI in Settings, Brain.	তোমার বাছাই করা এআই ছবি দেখতে পারে না, আর এই অংশে পড়ার মতো লেখা নেই। সেটিংসে, ব্রেইন-এ অন্য এআই বেছে নাও।
 The AI gave no answer. Ask it again.	এআই কোনো উত্তর দেয়নি। আবার জিজ্ঞেস করো।
 There are no words to copy there.	ওখানে কপি করার মতো লেখা নেই।
+My phone may control this computer	আমার ফোন এই কম্পিউটার চালাতে পারে
+Your finger on the phone is then your mouse and keyboard here: it can open, write, send and delete, like your own hand. Not in banks and password managers, and not Mikuda's own buttons. Touch the mouse or a key here, and the phone loses it at once.	তখন ফোনে তোমার আঙুলই এখানকার মাউস আর কিবোর্ড: তোমার হাতের মতোই খুলতে, লিখতে, পাঠাতে আর মুছতে পারে। ব্যাংক আর পাসওয়ার্ডের অ্যাপে নয়, মিকুডার নিজের বোতামেও নয়। এখানে মাউস বা কোনো কী ছুঁলেই ফোন সঙ্গে সঙ্গে ছেড়ে দেয়।
+First switch on "My phone may see this screen".	আগে "আমার ফোন এই স্ক্রিন দেখতে পারে" চালু করো।
+This computer cannot be controlled yet.	এই কম্পিউটার এখনো চালানো যায় না।
+Your phone controls this computer now.	তোমার ফোন এখন এই কম্পিউটার চালাচ্ছে।
+Your phone no longer controls this computer.	তোমার ফোন আর এই কম্পিউটার চালাচ্ছে না।
