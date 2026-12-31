@@ -51,6 +51,10 @@ These are not in the installer (on a Mac, whisper.cpp is). Mikuda gets them from
 | Kokoro voice (kokoro-multi-lang-v1_0), without its `espeak-ng-data` | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models |
 | 3D-Speaker CAM++ voice model | Apache-2.0 | https://github.com/modelscope/3D-Speaker |
 
+## The speech engine in the program
+
+`tinyasr/` is a copy of tinyasr (https://github.com/dkaraush/tinyasr), Apache-2.0, not changed. Its license is in `tinyasr/LICENSE`, and among the license texts below.
+
 ## Libraries in the program
 
 | Library | Version | License | Source |
@@ -272,6 +276,9 @@ These are downloaded into Mikuda's data folder on the user's computer and keep t
 |---|---|---|
 | llama.cpp (local model server) | MIT; its OpenMP part Apache-2.0 with LLVM exception | https://github.com/ggml-org/llama.cpp |
 | whisper.cpp (hearing) | MIT | https://github.com/ggml-org/whisper.cpp |
+| TinyASR speech models, English and Bangla (TelegramMessenger), trained mainly on YODAS v3 by ESPnet (CC BY 3.0) | Apache-2.0 | https://huggingface.co/TelegramMessenger/TinyASR |
+| tinylid, which tells languages apart, from the same place, made from Whisper tiny by OpenAI | Apache-2.0, MIT | https://huggingface.co/TelegramMessenger/TinyASR |
+| Silero VAD, from the same place | MIT | https://github.com/snakers4/silero-vad |
 | Whisper model `base.en` | MIT | https://github.com/openai/whisper |
 | Whisper model `small.en`, only if the user downloads it | MIT | https://github.com/openai/whisper |
 | Whisper model large-v3 turbo, only if the user downloads it | MIT | https://github.com/openai/whisper |
@@ -602,6 +609,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - errno 0.3.15 (LICENSE-APACHE)
 - fastrand 2.5.0 (LICENSE-APACHE)
 - flate2 1.1.11 (LICENSE-APACHE)
+- tinyasr, the copy in `tinyasr/` (LICENSE)
 - gif 0.14.2 (LICENSE-APACHE)
 - httparse 1.10.1 (LICENSE-APACHE)
 - linux-raw-sys 0.12.1 (LICENSE-APACHE)

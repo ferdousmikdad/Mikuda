@@ -73,15 +73,15 @@ const setupGuide = (() => {
   function skip(label) { $("setupskip").textContent = label || ""; $("setupskip").hidden = !label; $("setupskip").onclick = () => next(); }
 
   /* ---- What is there: the real thing, or the pretend one of a try. ---- */
-  const TRY_SIZE = 519e6;
+  const TRY_SIZE = 446e6;
   function part(from, time) { return from ? Math.min(1, (Date.now() - from) / time) : 0; }
   function voice() {
     if (fake) {
       const at = part(fake.voice, 24000);
       return {
-        here: at >= 1, can: true, size: "519 MB", problem: null,
+        here: at >= 1, can: true, size: "446 MB", problem: null,
         going: !!fake.voice && at < 1, got: at * TRY_SIZE, total: TRY_SIZE,
-        pieces: [["voice", 371e6], ["hearing", 148e6]],
+        pieces: [["voice", 371e6], ["hearing", 75e6]],
       };
     }
     const files = setup.voiceFiles, down = files && files.download;

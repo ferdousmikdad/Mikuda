@@ -19,7 +19,7 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
-use super::fast_bangla;
+use super::{fast_bangla, tiny};
 use crate::{
     brain::messages::tls,
     keys::{self, Key},
@@ -85,6 +85,9 @@ pub enum Kind {
     /// The small Bangla model: several files in a folder of their own. The
     /// library of the voice runs it.
     Small,
+    /// "Small and fast": several files in a folder of their own, run by
+    /// Mikuda itself.
+    Tiny,
     /// A Whisper file the user added.
     Own(PathBuf),
     /// Sarvam: the sound goes to the cloud.
@@ -112,6 +115,11 @@ pub enum Ear {
     /// The small Bangla model, in this folder.
     Small {
         model: PathBuf,
+    },
+    /// "Small and fast", in this folder.
+    Tiny {
+        model: PathBuf,
+        language: Language,
     },
     Sarvam {
         language: Language,
@@ -155,7 +163,38 @@ const SMALL_FILES: [(&str, u64, &str); 4] = [
     ),
 ];
 
-/// Used when nothing else is chosen: the English model Mikuda has always had.
+/// "Small and fast", for English and Bangla: the first choice.
+pub const TINY: &str = "small-fast";
+const TINY_FOLDER: &str = "small-fast";
+const TINY_FROM: &str = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/";
+/// Its files, with the size and SHA-256 of what comes: each one packed.
+const TINY_FILES: [(&str, u64, &str); 4] = [
+    (
+        tiny::QUIET,
+        1_936_861,
+        "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+    ),
+    (
+        tiny::WHICH,
+        3_877_996,
+        "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+    ),
+    (
+        tiny::ENGLISH,
+        33_400_935,
+        "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+    ),
+    (
+        tiny::BANGLA,
+        35_834_382,
+        "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+    ),
+];
+/// Whether "Small and fast" hears only one language.
+const ONE_LANGUAGE: &str = "hearing_language";
+
+/// The English model Mikuda has always had. Without a choice it is still used
+/// where it is here and "Small and fast" is not.
 pub const FIRST: &str = "english";
 const OWN_FILE: &str = "hearing-models.txt";
 const OWN: &str = "own-";
@@ -175,6 +214,15 @@ fn ours() -> Vec<Model> {
         kind,
     };
     vec![
+        model(
+            TINY,
+            "Small and fast",
+            "English and Bangla. Finds out itself which one you speak. Well under a second a \
+             sentence. The big Bangla model makes fewer mistakes. Apache 2.0.",
+            TINY_FILES.iter().map(|(_, size, _)| size).sum(),
+            Language::Any,
+            Kind::Tiny,
+        ),
         model(
             FIRST,
             "English, fast",
@@ -299,6 +347,9 @@ pub fn all(system: &dyn System) -> Vec<Model> {
         if model.kind == Kind::Small {
             model.size += super::pack::engine_size(system);
         }
+        if model.kind == Kind::Tiny {
+            model.language = one_language(system);
+        }
     }
     all.extend(own(system));
     all
@@ -313,8 +364,40 @@ fn small_folder(system: &dyn System) -> Option<PathBuf> {
     Some(whisper_folder(system)?.join(SMALL_FOLDER))
 }
 
+/// The folder of "Small and fast".
+fn tiny_folder(system: &dyn System) -> Option<PathBuf> {
+    Some(whisper_folder(system)?.join(TINY_FOLDER))
+}
+
+/// What "Small and fast" listens for: one language, or the one it finds.
+pub fn one_language(system: &dyn System) -> Language {
+    settings::get(system, ONE_LANGUAGE)
+        .and_then(|word| Language::read(&word))
+        .unwrap_or(Language::Any)
+}
+
+/// From the next sentence on.
+pub fn set_one_language(system: &dyn System, word: &str) -> Result<(), String> {
+    let language = Language::read(word).ok_or("I do not know that language.")?;
+    let kept = (language != Language::Any).then(|| language.code().into());
+    settings::set(system, &[(ONE_LANGUAGE, kept)])
+}
+
+/// Mikuda's own language changed: "Small and fast" must not stay held to the
+/// other one.
+pub fn hear_too(system: &dyn System, word: &str) {
+    let held = one_language(system);
+    if chosen_id(system) == TINY && held != Language::Any && held.code() != word {
+        let _ = set_one_language(system, "auto");
+    }
+}
+
 /// All that must be here to hear with this model, apart from Whisper's program.
 pub fn files(system: &dyn System, model: &Model) -> Vec<PathBuf> {
+    if model.kind == Kind::Tiny {
+        let folder = tiny_folder(system).unwrap_or_default();
+        return TINY_FILES.map(|(file, ..)| folder.join(file)).into();
+    }
     if model.kind != Kind::Small {
         return file(system, model).into_iter().collect();
     }
@@ -324,15 +407,14 @@ pub fn files(system: &dyn System, model: &Model) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Which Bangla model to use: the better one, or the fast one when only that
+/// Which Bangla model to use: the better one, or a fast one when only that
 /// is here.
 pub fn bangla_here(system: &dyn System) -> &'static str {
     let here = |id| find(system, id).is_some_and(|model| problem(system, &model).is_none());
-    if !here(BANGLA) && here(SMALL) {
-        SMALL
-    } else {
-        BANGLA
-    }
+    [BANGLA, SMALL, TINY]
+        .into_iter()
+        .find(|id| here(id))
+        .unwrap_or(BANGLA)
 }
 
 /// Where the model's file is, if it is one file.
@@ -340,7 +422,7 @@ pub fn file(system: &dyn System, model: &Model) -> Option<PathBuf> {
     match &model.kind {
         Kind::Download { file, .. } => Some(whisper_folder(system)?.join(file)),
         Kind::Own(path) => Some(path.clone()),
-        Kind::Small | Kind::Cloud => None,
+        Kind::Small | Kind::Tiny | Kind::Cloud => None,
     }
 }
 
@@ -356,10 +438,9 @@ pub fn problem(system: &dyn System, model: &Model) -> Option<String> {
             .filter(|file| file.is_file())
             .is_none()
             .then(|| "Not downloaded yet.".into()),
-        Kind::Small => files(system, model)
-            .iter()
-            .any(|file| !file.is_file())
-            .then(|| "Not downloaded yet.".into()),
+        Kind::Small | Kind::Tiny => (whisper_folder(system).is_none()
+            || files(system, model).iter().any(|file| !file.is_file()))
+        .then(|| "Not downloaded yet.".into()),
         Kind::Own(path) => {
             (!path.is_file()).then(|| format!("The file is not there any more: {}", path.display()))
         }
@@ -369,12 +450,22 @@ pub fn problem(system: &dyn System, model: &Model) -> Option<String> {
 pub fn chosen_id(system: &dyn System) -> String {
     settings::get(system, "hearing")
         .filter(|id| find(system, id).is_some())
-        .unwrap_or_else(|| FIRST.into())
+        .unwrap_or_else(|| first(system).into())
+}
+
+/// Used when nothing is chosen. Who has only the English model keeps it.
+fn first(system: &dyn System) -> &'static str {
+    let here = |id| find(system, id).is_some_and(|model| problem(system, &model).is_none());
+    if !here(TINY) && here(FIRST) {
+        FIRST
+    } else {
+        TINY
+    }
 }
 
 pub fn chosen(system: &dyn System) -> Model {
     find(system, &chosen_id(system))
-        .or_else(|| find(system, FIRST))
+        .or_else(|| find(system, TINY))
         .expect("the first model is always there")
 }
 
@@ -387,6 +478,12 @@ pub fn ear(system: &dyn System) -> Result<Ear, String> {
     if model.kind == Kind::Small {
         let model = small_folder(system).ok_or("There is no folder for models here.")?;
         return Ok(Ear::Small { model });
+    }
+    if model.kind == Kind::Tiny {
+        return Ok(Ear::Tiny {
+            model: tiny_folder(system).ok_or("There is no folder for models here.")?,
+            language: model.language,
+        });
     }
     Ok(match file(system, &model) {
         Some(model_file) => Ear::Whisper {
@@ -519,6 +616,19 @@ pub fn is_going(id: &str) -> bool {
 /// Start downloading one of ours, beside everything else.
 pub fn download(system: Arc<dyn System>, id: &str) -> Result<(), String> {
     let model = find(&*system, id).ok_or("I do not know that model.")?;
+    // The voice files bring the model that is used now too.
+    let coming = super::pack::brings(&*system, id) && is_going(super::pack::PACK);
+    if coming {
+        return Err("It is coming with the voice files already.".into());
+    }
+    if model.kind == Kind::Tiny {
+        if problem(&*system, &model).is_none() {
+            return Err("It is downloaded already.".into());
+        }
+        return begin(id, model.size, move |stop, tell| {
+            fetch_tiny(&*system, stop, tell, &grab)
+        });
+    }
     if model.kind == Kind::Small {
         if problem(&*system, &model).is_none() {
             return Err("It is downloaded already.".into());
@@ -537,10 +647,6 @@ pub fn download(system: Arc<dyn System>, id: &str) -> Result<(), String> {
     let to = file(&*system, &model).ok_or("There is no folder for models here.")?;
     if to.is_file() {
         return Err("It is downloaded already.".into());
-    }
-    // The voice files bring the English model too.
-    if id == FIRST && is_going(super::pack::PACK) {
-        return Err("It is coming with the voice files already.".into());
     }
     begin(id, model.size, move |stop, tell| {
         grab(url, &to, model.size, sha256, stop, tell)
@@ -575,6 +681,46 @@ fn fetch_small(
         tell(before);
     }
     Ok(())
+}
+
+/// The files of "Small and fast". Each comes packed, is checked, and gets its
+/// own name only when it is whole.
+pub(super) fn fetch_tiny(
+    system: &dyn System,
+    stop: &AtomicBool,
+    tell: &dyn Fn(u64),
+    grab: &super::pack::Grab,
+) -> Result<(), String> {
+    let folder = tiny_folder(system).ok_or("There is no folder for models here.")?;
+    let mut before = 0;
+    for (file, size, sha256) in TINY_FILES {
+        let to = folder.join(file);
+        if !to.is_file() {
+            let packed = folder.join(format!("{file}.gz"));
+            let so_far = |got| tell(before + got);
+            let url = format!("{TINY_FROM}{file}.gz");
+            grab(&url, &packed, size, sha256, stop, &so_far)?;
+            let done = unpack(&packed, &to);
+            let _ = fs::remove_file(&packed);
+            done.map_err(|_| "I could not unpack the model. Is the disk full?")?;
+        }
+        before += size;
+        tell(before);
+    }
+    Ok(())
+}
+
+fn unpack(packed: &Path, to: &Path) -> io::Result<()> {
+    let fresh = part_of(to);
+    let done = (|| {
+        let mut from = flate2::read::GzDecoder::new(fs::File::open(packed)?);
+        io::copy(&mut from, &mut fs::File::create(&fresh)?)?;
+        fs::rename(&fresh, to)
+    })();
+    if done.is_err() {
+        let _ = fs::remove_file(&fresh);
+    }
+    done
 }
 
 /// Run a download beside everything else, with its progress under this name.
@@ -880,6 +1026,8 @@ mod tests {
         (desk, dir)
     }
 
+    use crate::voice::pack::pretend_grab;
+
     fn whisper_file(dir: &Path, name: &str) -> PathBuf {
         let path = dir.join(name);
         fs::write(&path, b"lmgg and the rest").unwrap();
@@ -930,15 +1078,78 @@ mod tests {
         assert!(!part_of(&to).exists());
     }
 
+    /// Puts an empty English model where it belongs.
+    fn old_english(desk: &Pretend) {
+        let to = file(desk, &find(desk, FIRST).unwrap()).unwrap();
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::write(to, MAGIC).unwrap();
+    }
+
     #[test]
-    fn english_is_used_until_another_is_chosen() {
+    fn small_and_fast_is_first_and_who_has_english_keeps_it_until_it_is_here() {
         let (desk, _dir) = desk();
+        assert_eq!(all(&desk)[0].id, TINY);
+        assert_eq!(chosen_id(&desk), TINY);
+        assert_eq!(size_in_words(chosen(&desk).size), "75 MB");
+        assert!(ear(&desk).is_err() && super::super::cannot_hear(&desk).is_some());
+        // Not downloaded: it cannot be chosen.
+        assert!(choose(&desk, "bangla").is_err());
+        assert!(choose(&desk, "klingon").is_err());
+
+        old_english(&desk);
         assert_eq!(chosen_id(&desk), FIRST);
         assert_eq!(chosen(&desk).language, Language::English);
-        // Not downloaded: it cannot be chosen, and English stays.
-        assert!(choose(&desk, "bangla").is_err());
+        let (stop, tell) = (AtomicBool::new(false), |_| {});
+        fetch_tiny(&desk, &stop, &tell, &pretend_grab).unwrap();
+        assert_eq!(chosen_id(&desk), TINY);
+        // A choice stays.
+        choose(&desk, FIRST).unwrap();
         assert_eq!(chosen_id(&desk), FIRST);
-        assert!(choose(&desk, "klingon").is_err());
+    }
+
+    #[test]
+    fn small_and_fast_is_unpacked_whole_and_hears_two_languages_or_one() {
+        let (desk, dir) = desk();
+        let (stop, seen) = (AtomicBool::new(false), Mutex::new(0));
+        let tell = |got| *seen.lock().unwrap() = got;
+        let folder = dir.path().join("whisper").join(TINY_FOLDER);
+        // What came is no packed file: nothing is left of it, nor used.
+        let bad = |_: &str, to: &Path, _, _: &str, _: &AtomicBool, _: &dyn Fn(u64)| {
+            fs::create_dir_all(to.parent().unwrap()).unwrap();
+            fs::write(to, b"nonsense").map_err(|e| e.to_string())
+        };
+        assert!(fetch_tiny(&desk, &stop, &tell, &bad).is_err());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+        assert!(problem(&desk, &chosen(&desk)).is_some());
+
+        fetch_tiny(&desk, &stop, &tell, &pretend_grab).unwrap();
+        assert_eq!(*seen.lock().unwrap(), chosen(&desk).size);
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), TINY_FILES.len());
+        let english = fs::read_to_string(folder.join(tiny::ENGLISH)).unwrap();
+        assert!(english.ends_with("en-ru-uk.tzf.gz"), "{english}");
+        let hears = |language| {
+            Ok(Ear::Tiny {
+                model: folder.clone(),
+                language,
+            })
+        };
+        assert_eq!(ear(&desk), hears(Language::Any));
+        // It needs no Whisper, and stays on this PC in private mode.
+        assert_eq!(super::super::cannot_hear(&desk), None);
+        settings::set(&desk, &[("private", Some("true".into()))]).unwrap();
+        assert!(ear(&desk).unwrap().is_here());
+        assert_eq!(bangla_here(&desk), TINY);
+
+        set_one_language(&desk, "bn").unwrap();
+        assert_eq!(ear(&desk), hears(Language::Bangla));
+        assert!(set_one_language(&desk, "xx").is_err());
+        hear_too(&desk, "bn");
+        assert_eq!(one_language(&desk), Language::Bangla, "already right");
+        hear_too(&desk, "en");
+        assert_eq!(one_language(&desk), Language::Any);
+        set_one_language(&desk, "en").unwrap();
+        set_one_language(&desk, "auto").unwrap();
+        assert_eq!(ear(&desk), hears(Language::Any));
     }
 
     #[test]
@@ -960,21 +1171,6 @@ mod tests {
         // Gone again: it says so, and is not used.
         fs::remove_file(&path).unwrap();
         assert!(ear(&desk).is_err());
-    }
-
-    /// Puts an empty file where each one belongs.
-    fn pretend_grab(
-        url: &str,
-        to: &Path,
-        size: u64,
-        _: &str,
-        _: &AtomicBool,
-        tell: &dyn Fn(u64),
-    ) -> Result<(), String> {
-        fs::create_dir_all(to.parent().unwrap()).unwrap();
-        fs::write(to, url).unwrap();
-        tell(size);
-        Ok(())
     }
 
     #[test]
@@ -1087,12 +1283,12 @@ mod tests {
                 ..
             })
         ));
-        // Removing forgets it, keeps the file, and English comes back.
+        // Removing forgets it, keeps the file, and the first one comes back.
         assert!(remove(&desk, "bangla").is_err());
         remove(&desk, &id).unwrap();
         assert!(good.is_file());
         assert_eq!(find(&desk, &id), None);
-        assert_eq!(chosen_id(&desk), FIRST);
+        assert_eq!(chosen_id(&desk), TINY);
     }
 
     #[test]
@@ -1189,6 +1385,18 @@ mod tests {
         }
         assert!(progress("crash-test").unwrap().problem.is_some());
         begin("crash-test", 10, |_, _| Ok(())).unwrap();
+    }
+
+    /// The real "Small and fast", over the real internet, into a new folder.
+    #[test]
+    #[ignore = "downloads 75 MB"]
+    fn the_real_small_and_fast_downloads() {
+        let (desk, _dir) = desk();
+        fetch_tiny(&desk, &AtomicBool::new(false), &|_| {}, &grab).unwrap();
+        assert_eq!(problem(&desk, &chosen(&desk)), None);
+        for file in files(&desk, &chosen(&desk)) {
+            println!("{} {}", file.display(), fs::metadata(&file).unwrap().len());
+        }
     }
 
     /// The real English model, over the real internet, into a new folder. Not

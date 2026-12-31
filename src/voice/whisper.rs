@@ -208,6 +208,10 @@ impl Local {
                 let library = super::voice_folder(system).ok_or(NO_FILES)?;
                 Engine::Small(Small::start(system, &us, &library, model)?)
             }
+            Ear::Tiny { model, language } => {
+                let us = std::env::current_exe().map_err(|_| NO_FILES)?;
+                Engine::Small(Small::start_tiny(system, &us, model, language.code())?)
+            }
             Ear::Sarvam { .. } => return Ok(None),
         };
         Ok(Some(Self {

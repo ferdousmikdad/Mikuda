@@ -53,7 +53,7 @@ Skydive facts are from OpenAI's [announcement](https://openai.com/index/meet-sky
 
 Get the installer from [mikuda.ferdousmikdad.com](https://mikuda.ferdousmikdad.com). It needs no administrator. The beta is not signed, so Windows may warn about it. How to use Mikuda is in the [docs](https://mikuda.ferdousmikdad.com/docs).
 
-The voice is a separate download of 564 MB (519 MB on a Mac): in the first setup, or in Settings > Voice, press Download under "Get the voice". Then quit Mikuda and open it again.
+The voice is a separate download of 491 MB (446 MB on a Mac): in the first setup, or in Settings > Voice, press Download under "Get the voice". Then quit Mikuda and open it again.
 
 ## What leaves your computer
 

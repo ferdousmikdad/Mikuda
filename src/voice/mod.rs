@@ -13,6 +13,7 @@ mod sarvam;
 pub mod settings;
 mod sounds;
 pub mod split;
+pub mod tiny;
 mod whisper;
 pub mod who;
 #[allow(dead_code)] // Linux has no voice process yet.
@@ -192,10 +193,11 @@ pub fn cannot_hear(system: &dyn System) -> Option<String> {
     let Some(ears) = ears_file(system).filter(|_| voice_folder(system).is_some()) else {
         return Some("Voice is not built on this system yet.".into());
     };
-    // The chosen speech model too, unless it is in the cloud. The small one
-    // needs no Whisper.
+    // The chosen speech model too, unless it is in the cloud. The small ones
+    // need no Whisper.
     let model = models::chosen(system);
-    let ears = (model.kind != models::Kind::Small).then_some(ears);
+    let whisper = !matches!(model.kind, models::Kind::Small | models::Kind::Tiny);
+    let ears = whisper.then_some(ears);
     gone(ears.into_iter().chain(models::files(system, &model)))
 }
 

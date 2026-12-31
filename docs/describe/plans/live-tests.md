@@ -797,3 +797,17 @@ It needs Input Monitoring, Screen Recording and Accessibility.
 | 585 | Turn on private mode and speak Bangla | It still hears you | ⬜ |
 | 586 | Say "use fast Bangla recognition", then "use Bangla recognition" | The model changes each time, when both are here | ⬜ |
 | 587 | On Windows: 581 and 582, also with a user name in Bangla letters | The same | ⬜ |
+
+## Small and fast (61)
+
+| # | Do | Right when | Result |
+|---|---|---|---|
+| 588 | Settings, Voice, Speech to text: Download on "Small and fast" | The percent goes up to 75 MB. If you never chose a model, the row then says In use by itself; else click Use | ⬜ |
+| 589 | Hold the talk key: an English sentence, then a Bangla one | Each is written in its own language, almost at once | ⬜ |
+| 590 | "Hey Mikuda, open Chrome", then "হেই মিকুডা, ক্রোম খোলো" | It hears its name both times; does Chrome open both times? | ⬜ |
+| 591 | While it works, only "stop"; the next time only "থামো" | It stops both times | ⬜ |
+| 592 | Five Bangla sentences with "Small and fast", the same five with "Bangla, fast" | Count the wrong words of both: this decides if "Bangla, fast" stays | ⬜ |
+| 593 | On its row choose Only Bangla, speak Bangla; then Both languages | It always writes Bangla letters; then both work again | ⬜ |
+| 594 | Private mode on, and speak | It still hears you | ⬜ |
+| 595 | Fan or TV on, or people talking | It does not answer to noise | ⬜ |
+| 596 | On Windows: 588 to 591 | The same | ⬜ |

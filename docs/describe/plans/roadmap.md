@@ -56,6 +56,8 @@
 | 54 | Clean home, tabs, the Planner and Workflows (approved 2026-12-30) | look 12, safety 12zc, 12zd | 🟦 |
 | 55 to 57 | Dashboard, Work and a fuller Usage (approved 2026-12-30) | look 13, safety 12ze | 🟦 |
 | 58 to 60 | Point and ask, and a small cursor behind the user's own (approved 2026-12-30) | look 4, 14, safety 12zf | 🟦 |
+| 61 | "Small and fast": the first speech to text, English and Bangla (approved 2027-01-01) | voice 4, 4a, safety | 🟦 |
+| 62 | "Small and fast" in more languages (planned 2027-01-01, for later) | voice 4a | ⬜ after 61 |
 
 ### Where we are (2026-12-23)
 
@@ -327,6 +329,23 @@ Read first: `safety.md` 12k (its rules were approved by the user on 2026-12-23).
 - [x] Notes of what it would have done, beside what Mikuda did (built: live tests 369 to 373)
 - [ ] Some days of real use, then more training with the marked notes
 - [x] It does a short list of small jobs when it is sure, off until switched on (built: live tests 444 to 448)
+
+### 61: Small and fast, the first speech to text
+The engine is tinyasr (Apache 2.0), as in Bolo. Every other model stays, "Bangla, fast" too, until the user has compared the two with their own voice.
+- [x] The engine as an unchanged copy with its notice. Not the package on crates.io: that one is GPL
+- [x] "Small and fast" at the top of Settings, Voice, Speech to text: English and Bangla, about 75 MB, each file checked. It finds the language itself, or the user fixes it to one
+- [x] The first choice for a new user, in place of the 148 MB English model. Who has the old model keeps it until they click Download; a model the user chose stays chosen
+- [x] In a process of its own. Half a second of quiet before and after the sound, or short commands come back empty. It is told to expect Mikuda's name
+- [x] Short commands: the language is often unsure there, so a wrong guess must not lose "stop" or the name (all built: live tests 588 to 596)
+
+**Done when:** the user speaks English and Bangla with it, without choosing the language, and has compared it with "Bangla, fast".
+
+### 62: Small and fast in more languages (later)
+- [ ] The engine's other languages in a list with search; each comes only on a click, about 30 to 40 MB (some files hold several languages)
+- [ ] The user ticks the languages they speak; the language is looked for only among these
+- [ ] The name, "hey", "stop", "wait" and "bye" in each language that is offered
+
+**Done when:** a third language works by voice, with the name and "stop".
 
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
@@ -631,3 +650,5 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2026-12-30 | 55 to 57 | **Asked for by the user.** **Built:** the Dashboard, the Work page and a fuller Usage, as in `look.md` 13 and `safety.md` 12ze, in English and Bangla, by click and by voice ("put my new mails on my dashboard", "open the dashboard"). The prices are a list of 358 models from a public list of 2026-12-30 inside the program; it gets old and is renewed with a new version. **Size:** no library, about 13 KB for the list. **Checked:** tests with a pretend brain and pretend apps (a card cannot send, a number that was not read is marked, a time by voice stays off, costs against sums made apart); the pages clicked through in a hidden browser in English, and looked at in dark, light and Bangla. **Not tested:** the real app, a real brain, real limits and credit, the real window, and all of 542 to 558. Linux was not checked on this Mac |
 | 2026-12-30 | 58 to 60 | **Asked for by the user:** hold Option, draw round something and ask; and our cursor as small as the Mac's, behind the user's own. **Decided:** drawing by moving only, no button pressed. **Built, on the Mac only:** as in `look.md` 4 and 14 and `safety.md` 12zf, in English and Bangla. The picture of the mark goes with the question to any of the AIs; one that cannot see gets the words in the mark, or says that it cannot. **Not built:** Windows and Linux (the switch does not show there). **Size:** no library. **Checked:** tests with the pretend desk and a pretend brain (circle, line, rest, two marks, a shortcut, a click, Esc, off, private window, password, private mode, "click this" on Send); cursor, line and bubble looked at as pictures, and the switch in Settings, in English and Bangla. **Not tested:** the real app, the real Option key, a real AI, two screens, and all of 559 to 580. Linux was not checked on this Mac |
 | 2026-12-30 | N5 | **Asked for by the user:** the small Bangla model as a faster choice. **Built:** "Bangla, fast" in Settings, Voice, Speech to text, as in `voice.md` 4a: four checked files (94 MB) and, when it is not here yet, the voice library; a process of its own; "use fast Bangla recognition" by voice; and "হেমিকুদা" in one word counts as "hey Mikuda". **Size:** no library in the program; the download only on a click. **Checked:** tests with a pretend desk; the real model on an M1 with a Mac voice's sentences: 0.7 s to start, under 0.15 s a sentence, the name understood in 5 of 6 calls ("হেই মিকুডা, ক্রোম খোলো" was not), "stop" and "bye" right, and eight usual sentences not changed by the name; the four addresses give the right sizes. **Not tested:** the download by clicking, the user's own voice, the real microphone, anything on Windows, and all of 581 to 587. Linux was not checked on this Mac |
+| 2027-01-01 | 61, 62 | **Planned, nothing built.** The user wants Bolo's engine as the first speech to text, named "Small and fast", with English and Bangla first and the other languages later. **Tried** outside the project, on an M1 with Mac voices only: 0.02 to 0.18 s a sentence, 100 to 135 MB of memory for one language; with the name expected, it was right in every sentence that had it. **Next:** 61, after the user's go |
+| 2027-01-01 | 61 | **Approved and built:** "Small and fast" as in `voice.md` 4a, first in the list and the first choice. "Get the voice" brings it in place of the English model, so that download is 73 MB smaller. Also: "stopped" alone counts as stop, and a "!" at the end of a command goes, as this model writes both. **Size:** the program for an Apple chip grew from 11.8 to 12.5 MB; flate2 is now named by us, `image` brought it already. **Checked:** all tests; the real download from Hugging Face; the real process with 57 recordings, nearly all Mac voices: the language right each time, the name right each time it was said; clippy for Windows too. **Mistakes seen:** "ক্রোম খোলো" became "ক্রম হল", "আবহাওয়া" was wrong, one "volume up" became "volume map". **Not tested:** the user's own voice, a real microphone, a noisy room, anything on Windows itself; Linux cannot be compiled on this Mac |

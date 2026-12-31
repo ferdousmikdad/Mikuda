@@ -2218,6 +2218,7 @@ impl Window {
                 }
                 Err(why) => Answer::text(409, &why),
             },
+            ("hearing-language", word) => answered(models::set_one_language(&**system, word)),
             ("hearing-download", id) => answered(models::download(system.clone(), id)),
             ("voice-files", "stop") => {
                 pack::stop(&**system, pack::PACK);
@@ -2397,7 +2398,7 @@ fn hearing(system: &dyn System) -> Value {
         .into_iter()
         .map(|model| {
             let (kind, path) = match &model.kind {
-                Kind::Download { .. } | Kind::Small => ("download", None),
+                Kind::Download { .. } | Kind::Small | Kind::Tiny => ("download", None),
                 Kind::Own(path) => ("own", Some(path.display().to_string())),
                 Kind::Cloud => ("cloud", None),
             };
@@ -2410,6 +2411,7 @@ fn hearing(system: &dyn System) -> Value {
                 "about": model.about,
                 "size": models::size_in_words(model.size),
                 "language": model.language.in_words(),
+                "only": (model.kind == Kind::Tiny).then(|| model.language.code()),
                 "kind": kind,
                 "path": path,
                 "problem": models::problem(system, &model),

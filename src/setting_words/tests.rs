@@ -489,6 +489,7 @@ fn every_mode_is_reached_in_the_users_own_words() {
             "use fast Bangla recognition",
             Change::Hearing("bangla-fast"),
         ),
+        ("use small and fast", Change::Hearing("small-fast")),
         ("change the microphone", Change::Microphone(None)),
         ("use the USB microphone", microphone("usb")),
         ("use the usual microphone", microphone("")),

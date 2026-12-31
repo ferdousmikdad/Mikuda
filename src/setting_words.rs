@@ -662,6 +662,15 @@ fn read_whole(words: &str) -> Option<Change> {
         return Some(Change::Hearing(models::SMALL));
     }
     if is(&[
+        "use small and fast",
+        "use the small and fast model",
+        "use small and fast recognition",
+        "use the small and fast recognition",
+        "small and fast recognition",
+    ]) {
+        return Some(Change::Hearing(models::TINY));
+    }
+    if is(&[
         "use many languages",
         "listen in many languages",
         "listen in any language",
@@ -1513,7 +1522,9 @@ fn bangla(on: bool, here: &Here) -> Done {
     if let Err(why) = changed {
         return said(why);
     }
-    let hears = models::chosen(system).language;
+    models::hear_too(system, if on { "bn" } else { "en" });
+    let model = models::chosen(system);
+    let hears = model.language;
     if !on {
         // Back to hearing English, where that model is here.
         let left = hears != voice::models::Language::Bangla || hearing(models::FIRST, here).is_ok();
@@ -1524,15 +1535,16 @@ fn bangla(on: bool, here: &Here) -> Done {
              Voice, which I opened."
         });
     }
-    if hears != voice::models::Language::English {
+    let coming = model.id == models::TINY && models::problem(system, &model).is_some();
+    if hears != voice::models::Language::English && !coming {
         return said("Bangla mode is on.");
     }
     match hearing(models::bangla_here(system), here) {
         Ok(_) => said("Bangla mode is on. I hear Bangla now too."),
         Err(_) => said(
-            "Bangla mode is on for my words. To understand spoken Bangla I need a Bangla speech \
-             model: the fast one is about 100 MB, the one with fewer mistakes 823 MB. I opened \
-             Voice in Settings: press Download there.",
+            "Bangla mode is on for my words. To understand spoken Bangla I need a speech model \
+             that knows it: \"Small and fast\" is 75 MB, the one with fewer mistakes 823 MB. I \
+             opened Voice in Settings: press Download there.",
         ),
     }
 }

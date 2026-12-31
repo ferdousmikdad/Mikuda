@@ -2681,6 +2681,18 @@ function drawHearing(box) {
     if (model.path) { words.append(el("br"), el("span", "quiet small", model.path)); }
     const right = el("div", "row");
     const down = model.download;
+    if (model.only && !model.problem) {
+      const pick = el("select");
+      pick.setAttribute("aria-label", "Language you speak");
+      for (const [value, label] of [["auto", "Both languages"], ["en", "Only English"], ["bn", "Only Bangla"]]) {
+        const one = el("option", null, label);
+        one.value = value;
+        pick.append(one);
+      }
+      pick.value = model.only;
+      pick.addEventListener("change", async () => { await change("hearing-language", pick.value); refresh(); });
+      right.append(pick);
+    }
     if (model.chosen && !model.problem) {
       right.append(stateMark("ok", "In use"));
     } else if (down && !down.problem) {

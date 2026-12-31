@@ -166,7 +166,8 @@ fn after_name(text: &str) -> Option<&str> {
 
 fn is_stop(text: &str) -> bool {
     let words: Vec<String> = text.split_whitespace().map(bare).collect();
-    ["stop", "stop it", "stop that", "stop stop"].contains(&words.join(" ").as_str())
+    // "Small and fast" sometimes hears "stopped".
+    ["stop", "stop it", "stop that", "stop stop", "stopped"].contains(&words.join(" ").as_str())
 }
 
 fn words_of(text: &str) -> Vec<String> {
@@ -315,8 +316,9 @@ impl Ears {
         if is_bye(text) {
             return Voice::Bye;
         }
-        // Whisper ends sentences with a full stop, which is not to be typed.
-        Voice::Command(text.trim_end_matches(['.', '\u{0964}']).to_owned())
+        // The models end sentences with a full stop, or with "!" after a
+        // short command, which is not to be typed.
+        Voice::Command(text.trim_end_matches(['.', '!', '\u{0964}']).to_owned())
     }
 
     /// `busy` is set while a task runs, when a plain "stop" is enough. `own`
@@ -408,6 +410,22 @@ pub fn is_setting(text: &str) -> bool {
     after_name(&text).is_some_and(|rest| {
         crate::writing::asked(rest).is_some() || crate::setting_words::read(rest).is_some()
     })
+}
+
+/// How much of a text Mikuda knows, to choose between two languages for the
+/// same sound: 0 nothing, more with its name, more with a whole command.
+pub fn known(text: &str) -> u8 {
+    let text = clean(text);
+    let rest = after_name(&text);
+    let order = rest.unwrap_or(&text);
+    let words = words_of(order);
+    let whole = !words.is_empty()
+        && (is_stop(order)
+            || is_bye(order)
+            || matches!(words.join(" ").as_str(), "wait" | "quiet")
+            || crate::writing::asked(order).is_some()
+            || crate::setting_words::read(order).is_some());
+    u8::from(rest.is_some()) + 2 * u8::from(whole)
 }
 
 /// A short call that is no setting, and does not begin as other requests do:
@@ -522,6 +540,7 @@ mod tests {
         // A plain "stop" counts only while something is running.
         assert_eq!(hear("Stop.", false, false), None);
         assert_eq!(hear("Stop.", false, true), Some(Voice::Stop));
+        assert_eq!(hear("Mikuda stopped.", false, true), Some(Voice::Stop));
         // The name alone, then the command, and only the next one.
         assert_eq!(hear("Hey Mikuda.", false, false), Some(Voice::Listening));
         assert_eq!(hear("open chrome", false, false), order("open chrome"));

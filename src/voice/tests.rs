@@ -221,9 +221,10 @@ fn a_tap_transcribes_pauses_but_only_submits_the_finished_request() {
     rig.desk.world().folder = Some(dir.path().to_owned());
     rig.desk.world().knows_voices = true;
     let model = models::chosen(&*rig.desk);
-    let file = models::file(&*rig.desk, &model).unwrap();
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(file, b"lmgg").unwrap();
+    for file in models::files(&*rig.desk, &model) {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, b"lmgg").unwrap();
+    }
 
     tap(&mut rig);
     rig.hears = "Open YouTube";
@@ -252,9 +253,10 @@ fn a_held_key_writes_early_but_never_asks_early_or_half() {
     rig.desk.world().folder = Some(dir.path().to_owned());
     rig.desk.world().knows_voices = true;
     let model = models::chosen(&*rig.desk);
-    let file = models::file(&*rig.desk, &model).unwrap();
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(file, b"lmgg").unwrap();
+    for file in models::files(&*rig.desk, &model) {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, b"lmgg").unwrap();
+    }
 
     rig.keys.send(true).unwrap();
     rig.sound(QUIET, 20);

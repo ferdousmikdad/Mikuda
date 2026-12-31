@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 58] = [
+pub const NAMES: [&str; 59] = [
     // The small brain watches, and may do small jobs alone: `small::watch`.
     "small_brain",
     "small_brain_acts",
@@ -40,6 +40,8 @@ pub const NAMES: [&str; 58] = [
     "microphone",
     // The model that turns speech into text: see `voice::models`.
     "hearing",
+    // "en" or "bn" when "Small and fast" hears only that language.
+    "hearing_language",
     "only_my_voice",
     "place",
     "theme",

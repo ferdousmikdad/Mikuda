@@ -114,6 +114,7 @@ fn main() -> ExitCode {
         ["ear-process", library, model] => {
             system::current().ear_process(library.as_ref(), model.as_ref())
         }
+        ["tiny-process", folder, language] => voice::tiny::serve(folder.as_ref(), language),
         ["mcp", "--print-config"] => mcp_config().map(|text| println!("{text}")),
         // Nothing but messages may be written to the output from here on.
         ["mcp"] => door::pass_through(system::current()).and_then(|found| {

@@ -1,5 +1,5 @@
 //! The files hearing and speaking need, fetched with one click: Whisper's
-//! program, the English speech model, the voice and the Voice ID model. Each
+//! program, the speech model, the voice and the Voice ID model. Each
 //! comes from its own project's official page, and is used only when its size
 //! and SHA-256 are right. Kokoro's archive also holds a GPL folder
 //! (`espeak-ng-data`); it is never unpacked. See `docs/describe/voice.md`.
@@ -166,17 +166,23 @@ pub(super) fn fetch_engine(
     }
 }
 
-/// The English model, when it is the chosen one and not here.
-fn english(system: &dyn System) -> Option<models::Model> {
+/// The model that hears now, when it is one of the first two and not here.
+fn model(system: &dyn System) -> Option<models::Model> {
     let model = models::chosen(system);
-    (model.id == models::FIRST && !models::file(system, &model)?.is_file()).then_some(model)
+    let first = [models::TINY, models::FIRST].contains(&model.id.as_str());
+    (first && models::problem(system, &model).is_some()).then_some(model)
+}
+
+/// Whether the voice files would bring this model too.
+pub(super) fn brings(system: &dyn System, id: &str) -> bool {
+    model(system).is_some_and(|model| model.id == id)
 }
 
 /// How many bytes are still to be fetched. 0 when all is there, or when
 /// voice is not built on this system.
 pub fn size(system: &dyn System) -> u64 {
     gone(system).iter().map(|part| part.size).sum::<u64>()
-        + english(system).map_or(0, |model| model.size)
+        + model(system).map_or(0, |model| model.size)
 }
 
 /// What is still to be fetched, in that order: for hearing or for the voice,
@@ -188,7 +194,7 @@ pub fn pieces(system: &dyn System) -> Vec<(&'static str, u64)> {
             Place::Whisper => ("hearing", part.size),
             Place::Voice => ("voice", part.size),
         })
-        .chain(english(system).map(|model| ("hearing", model.size)))
+        .chain(model(system).map(|model| ("hearing", model.size)))
         .collect()
 }
 
@@ -231,14 +237,20 @@ fn install(
         fetch(system, part, stop, &|got| tell(before + got), grab)?;
         before += part.size;
     }
-    if let Some(model) = english(system)
-        && let models::Kind::Download { url, sha256, .. } = model.kind
-        && let Some(to) = models::file(system, &model)
-    {
-        let so_far = |got| tell(before + got);
-        grab(url, &to, model.size, sha256, stop, &so_far)?;
+    let so_far = |got| tell(before + got);
+    match model(system) {
+        Some(model) if model.kind == models::Kind::Tiny => {
+            models::fetch_tiny(system, stop, &so_far, grab)
+        }
+        Some(model) => {
+            let to = models::file(system, &model).ok_or(NO_PLACE)?;
+            let models::Kind::Download { url, sha256, .. } = model.kind else {
+                return Ok(());
+            };
+            grab(url, &to, model.size, sha256, stop, &so_far)
+        }
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// Only the files we name come out of the archive.
@@ -275,16 +287,20 @@ fn unpack(
     Ok(())
 }
 
-/// The other name of the same download. When only the English model is
-/// missing, the voice files and that model are one file, shown in two places.
+/// The other name of the same download. When only the model that hears is
+/// missing, the voice files and that model are the same, shown in two places.
 fn twin(system: &dyn System, id: &str) -> Option<&'static str> {
-    if !gone(system).is_empty() || english(system).is_none() {
+    if !gone(system).is_empty() {
         return None;
     }
-    match id {
-        PACK => Some(models::FIRST),
-        models::FIRST => Some(PACK),
-        _ => None,
+    let missing = model(system)?.id;
+    let ours = [models::TINY, models::FIRST]
+        .into_iter()
+        .find(|one| missing == *one)?;
+    if id == PACK {
+        Some(ours)
+    } else {
+        (id == ours).then_some(PACK)
     }
 }
 
@@ -332,8 +348,8 @@ pub fn download(system: Arc<dyn System>) -> Result<(), String> {
     if total == 0 {
         return Err("The voice files are here already.".into());
     }
-    if models::is_going(models::FIRST) {
-        return Err("The English model is downloading. Wait for it, or stop it.".into());
+    if model(&*system).is_some_and(|model| models::is_going(&model.id)) {
+        return Err("The speech model is downloading. Wait for it, or stop it.".into());
     }
     // Both would write the same library.
     if models::is_going(models::SMALL) && engine_size(&*system) > 0 {
@@ -342,6 +358,30 @@ pub fn download(system: Arc<dyn System>) -> Result<(), String> {
     models::begin(PACK, total, move |stop, tell| {
         install(&*system, stop, tell, &models::grab)
     })
+}
+
+/// Puts a small file where each one belongs, packed where it comes packed.
+#[cfg(test)]
+pub(super) fn pretend_grab(
+    url: &str,
+    to: &Path,
+    size: u64,
+    _: &str,
+    _: &AtomicBool,
+    tell: &dyn Fn(u64),
+) -> Result<(), String> {
+    use std::io::Write;
+    fs::create_dir_all(to.parent().unwrap()).unwrap();
+    let file = fs::File::create(to).unwrap();
+    if url.ends_with(".gz") {
+        let mut packed = flate2::write::GzEncoder::new(file, Default::default());
+        packed.write_all(url.as_bytes()).unwrap();
+        packed.finish().unwrap();
+    } else {
+        (&file).write_all(url.as_bytes()).unwrap();
+    }
+    tell(size);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -358,25 +398,11 @@ mod tests {
         (desk, dir)
     }
 
-    fn pretend_grab(
-        url: &str,
-        to: &Path,
-        size: u64,
-        _: &str,
-        _: &AtomicBool,
-        tell: &dyn Fn(u64),
-    ) -> Result<(), String> {
-        fs::create_dir_all(to.parent().unwrap()).unwrap();
-        fs::write(to, url).unwrap();
-        tell(size);
-        Ok(())
-    }
-
     #[test]
     fn everything_missing_is_fetched_once_and_then_voice_is_whole() {
         let (desk, dir) = desk();
         let total = size(&desk);
-        assert_eq!(total, 564_019_017);
+        assert_eq!(total, 491_104_980);
         assert!(super::super::missing(&desk).is_some());
         let seen = Mutex::new(0);
         let tell = |got| *seen.lock().unwrap() = got;
@@ -432,23 +458,24 @@ mod tests {
         fs::write(&ears, "").unwrap();
         desk.world().ears = Some(ears);
         assert!(gone(&desk).is_empty());
-        assert_eq!(size(&desk), english(&desk).unwrap().size);
+        assert_eq!(size(&desk), model(&desk).unwrap().size);
         let stop = AtomicBool::new(false);
         install(&desk, &stop, &|_| {}, &pretend_grab).unwrap();
         assert_eq!(super::super::missing(&desk), None);
     }
 
     #[test]
-    fn the_english_model_has_two_names_only_when_it_is_all_that_is_missing() {
+    fn the_first_model_has_two_names_only_when_it_is_all_that_is_missing() {
         let (desk, dir) = desk();
         // The rest is missing too: not the same download.
         assert_eq!(twin(&desk, PACK), None);
         let ears = dir.path().join("ears");
         fs::write(&ears, "").unwrap();
         desk.world().ears = Some(ears);
-        assert_eq!(twin(&desk, PACK), Some(models::FIRST));
-        assert_eq!(twin(&desk, models::FIRST), Some(PACK));
+        assert_eq!(twin(&desk, PACK), Some(models::TINY));
+        assert_eq!(twin(&desk, models::TINY), Some(PACK));
         assert_eq!(twin(&desk, "bangla"), None);
+        assert!(brings(&desk, models::TINY) && !brings(&desk, models::FIRST));
     }
 
     #[test]
@@ -459,9 +486,10 @@ mod tests {
         desk.world().ears = Some(ears);
         desk.world().mac_voice = true;
         // It hears as soon as the model is there, before it can speak.
-        let model = models::file(&desk, &models::chosen(&desk)).unwrap();
-        fs::create_dir_all(model.parent().unwrap()).unwrap();
-        fs::write(&model, "").unwrap();
+        for file in models::files(&desk, &models::chosen(&desk)) {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "").unwrap();
+        }
         assert_eq!(super::super::cannot_hear(&desk), None);
         assert!(!super::super::can_say(&desk));
         assert_eq!(size(&desk), 20_618_611 + 349_886_476);
@@ -522,8 +550,7 @@ mod tests {
                 let file = from.join(url.rsplit('/').next().unwrap());
                 if !file.exists() {
                     // The speech model is not what this is about.
-                    fs::create_dir_all(to.parent().unwrap()).unwrap();
-                    return fs::write(to, "").map_err(|e| e.to_string());
+                    return pretend_grab(url, to, size, sha, stop, tell);
                 }
                 models::save(
                     &mut fs::File::open(file).unwrap(),

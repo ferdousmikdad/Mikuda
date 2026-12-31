@@ -19,7 +19,7 @@ Phase N5. Everything runs on this PC, unless the user chooses Sarvam for Bangla 
 
 Switches: wake word on or off, speak replies on or off, girl or boy voice, only answer to my voice (section 9). Follow-ups need the wake word switched on.
 
-**Get the voice** (`src/voice/pack.rs`): one click in the setup or Settings > Voice gets every missing file from GitHub and Hugging Face, 564 MB in all (on a Mac 519 MB with the English speech model). Each has a fixed size and SHA-256 in the program, and only the files named there are unpacked, never `espeak-ng-data` (GPL). Nothing is downloaded without the click. A download that broke off goes on where it was, also after a restart; Stop throws it away.
+**Get the voice** (`src/voice/pack.rs`): one click in the setup or Settings > Voice gets every missing file from GitHub and Hugging Face, 491 MB in all (on a Mac 446 MB), with "Small and fast" as the speech model. Each has a fixed size and SHA-256 in the program, and only the files named there are unpacked, never `espeak-ng-data` (GPL). Nothing is downloaded without the click. A download that broke off goes on where it was, also after a restart; Stop throws it away.
 
 ## 2. Microphone
 
@@ -58,7 +58,8 @@ Settings > Voice > Speech to text. Code: `src/voice/models.rs`, `src/voice/sarva
 
 | Choice | File | Size | Note |
 |---|---|---|---|
-| English, fast | `ggml-base.en.bin` | 148 MB | As before; used until another is chosen |
+| **Small and fast** | `small-fast`, four files | 75 MB | The first choice (2027-01-01). TinyASR, run by tinyasr, both Apache 2.0. English and Bangla; it finds out which one |
+| English, fast | `ggml-base.en.bin` | 148 MB | The first one until 2027-01-01. Who has it and chose nothing keeps it until "Small and fast" is here |
 | English, better recognition | `ggml-small.en-q5_1.bin` | 190 MB | Whisper small.en; may be slower on an old PC |
 | Bangla, fast | `bangla-fast`, four files | 94 MB | Vosk's small Bangla model (Alpha Cephei), a streaming Zipformer packed for sherpa-onnx, Apache 2.0. The voice library (21 MB on a Mac, 29 MB on Windows) comes with it when it is not here yet |
 | Bangla | `SayedShaun/bengali-whisper-medium-ggml`, q8_0 | 823 MB | Whisper Medium trained on Bangla (Bengali.AI), Apache 2.0 |
@@ -71,7 +72,13 @@ Settings > Voice > Speech to text. Code: `src/voice/models.rs`, `src/voice/sarva
 - The choice is the `hearing` setting. Whisper is started again with the new model and language at the next sentence; no restart.
 - Plain Whisper is weak in Bangla: in one test of 1,001 Bangla clips, Whisper large-v3 got about 72 of 100 words wrong. Sarvam got about 18, and the Bangla Whisper Medium about 14 on clean read speech (FLEURS, another test).
 - **Bangla, fast** is no Whisper: `mikuda ear-process` runs it through sherpa-onnx, in a process of its own (`src/voice/fast_bangla.rs`, `src/system/ear_process.rs`), about 270 MB of memory while it is chosen. On an M1 it is ready in 0.7 s and writes a 2 s sentence in under 0.1 s. By its makers it gets 21 of 100 words wrong on FLEURS, against 14 for the big one. It writes no commas or full stops, and English words badly. It is told to expect Mikuda's name, which it otherwise wrote as "মিউজ". It is not offered on Linux, where the library is not built yet.
-- "Use Bangla recognition" and Bangla mode take the big one when both are here, else the one that is here. "Use fast Bangla recognition" takes the small one.
+- **Small and fast** is no Whisper either: `mikuda tiny-process` runs it (`src/voice/tiny.rs`), with the engine as an unchanged copy in `tinyasr/`. It needs no voice library and no Whisper, and is there on every system.
+  - It looks which language was spoken, for a whole sentence at once: a sentence with both is written in one. When it is less than 95% sure, as with most short commands, both are written, and the one with words Mikuda knows (its name, stop, bye, a setting) counts, else the likelier.
+  - Half a second of quiet goes before and after the sound. When nothing comes although somebody spoke, it is tried again with 0.3 s and with 1 s.
+  - It is told to expect the name (score 2.5), "Mikuda stop" and "Claude Code".
+  - In Settings it can be held to one language (`hearing_language`). Switching Mikuda's own language frees it, if it was held to the other.
+  - On an M1 with Mac voices: ready in 0.1 to 1.4 s, a sentence in 0.02 to 0.25 s, 166 MB of memory with both languages.
+- "Use Bangla recognition" and Bangla mode take the big one when it is here, else a small one that is here. "Use small and fast" takes that one. "Use fast Bangla recognition" takes the small one.
 - **Sarvam** is used only when it is chosen and a Sarvam key is saved, and **never in private mode**: then it says so and sends nothing. The sound goes to Sarvam in India.
 - With a Bangla model the ears know Bangla for the name (মিকুডা and its spellings), hey, stop (থামো), bye (বাই), wait and quiet. Instant commands are English only for now; a brain understands Bangla, and is told to answer in the request's language.
 
@@ -161,7 +168,7 @@ Hearing and speaking. Code: `sound.rs`, `speaker.rs`, `library.rs`, `talk_key.rs
 - **Microphone:** Audio Queues, which change the sound to 16,000 a second, one channel. An open microphone that gives nothing for 3 s counts as gone.
 - **Permission:** macOS asks once, when the user clicks Allow in the setup or first holds the talk key. Only after that is Mikuda in the list in System Settings. Without permission macOS gives silence, so Mikuda checks first and says so.
 - **Talk key:** Option+Space (`alt+space`), because Ctrl+Space changes the keyboard's language. macOS gives it only to Mikuda, and says when it is let go. It needs no permission.
-- **Whisper:** its makers have no ready server for the Mac, so `installer/mac/whisper.sh` builds it from the source of b5907 and it is inside `Mikuda.app`. The user downloads only the English model (148 MB).
+- **Whisper:** its makers have no ready server for the Mac, so `installer/mac/whisper.sh` builds it from the source of b5907 and it is inside `Mikuda.app`. "Small and fast" does not need it.
 - **Only the quick cores** are used. On an M1 with all 8 a sentence took 9 s; with the 4 quick ones 0.5 to 0.6 s, with other programs busy.
 - Whisper ends with Mikuda, even if Mikuda is killed: a small shell waits at a pipe that closes with us.
 - **Voice:** the same Kokoro files and voice process as on Windows (`src/system/voice_process.rs`), with sherpa-onnx's library for both kinds of Mac (21 MB). On an M1 it is ready in 4 to 6 s, then a short sentence takes 0.4 to 1.9 s, with up to 500 MB of memory.

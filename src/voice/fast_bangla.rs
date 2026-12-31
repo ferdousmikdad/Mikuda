@@ -1,6 +1,7 @@
-//! The small, fast Bangla model, in a process of its own, so a fault in it
-//! cannot take Mikuda down. Sound goes in and words come out; both stay in
-//! memory. The other side is `system::ear_process`.
+//! A small speech model in a process of its own, so a fault in it cannot take
+//! Mikuda down: the fast Bangla one, or "Small and fast". Sound goes in and words come out; both stay in
+//! memory. The other side is
+//! `system::ear_process`, or `tiny`.
 
 use std::{
     io::{BufReader, Read, Write},
@@ -34,11 +35,26 @@ impl Small {
         library: &Path,
         model: &Path,
     ) -> Result<Self, String> {
-        const FAILED: &str = "The small Bangla model could not be started.";
-        let mut child = Command::new(us)
-            .arg("ear-process")
-            .arg(library)
-            .arg(model)
+        let mut command = Command::new(us);
+        command.arg("ear-process").arg(library).arg(model);
+        Self::run(system, command)
+    }
+
+    /// "Small and fast", for this language or for any it knows.
+    pub fn start_tiny(
+        system: &dyn System,
+        us: &Path,
+        model: &Path,
+        language: &str,
+    ) -> Result<Self, String> {
+        let mut command = Command::new(us);
+        command.arg("tiny-process").arg(model).arg(language);
+        Self::run(system, command)
+    }
+
+    fn run(system: &dyn System, mut command: Command) -> Result<Self, String> {
+        const FAILED: &str = "The small speech model could not be started.";
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
