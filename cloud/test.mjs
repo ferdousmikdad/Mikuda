@@ -366,6 +366,57 @@ const tests = {
     await flare.dispose();
     rmSync(folder, { recursive: true });
   },
+  async "files pass between two devices only, and the keys go one way"() {
+    const { flare, call } = await start(() => says("x"));
+    const joins = async (kind) => { const one = await call("link/use", { code: (await call("link/new", { for: "computer" })).code, kind }, ""); await call("link/in", { id: one.id, yes: true, sealed: "S" + kind }); return one; };
+    const pc = await joins("windows"), box = await joins("linux");
+    const phone = await call("link/use", { code: (await call("link/new", { lock: "a".repeat(16) })).code }, "");
+    assert.equal((await call("link/wait", null, pc.key)).sealed, "Swindows");
+    assert.equal((await call("devices")).devices.find((one) => one.id === phone.id).lock, "a".repeat(16));
+    const open = async (key, session, more = "") => {
+      const answer = await flare.dispatchFetch(`https://home.example/files?session=${session}${more}`, { headers: { authorization: "Bearer " + key, upgrade: "websocket" } });
+      if (!answer.webSocket) { return { status: answer.status }; }
+      const one = { status: 101, line: answer.webSocket, got: [], over: "" };
+      one.line.addEventListener("message", (event) => { if (typeof event.data === "string") { one.over = event.data; } else { one.got.push(new Uint8Array(event.data)); } });
+      one.line.addEventListener("close", () => { one.over ||= "closed"; });
+      one.line.accept();
+      return one;
+    };
+    const until = async (test) => { for (let i = 0; i < 60 && !test(); i++) { await wait(25); } assert.ok(test(), String(test)); };
+    const one = "1".repeat(32), two = "2".repeat(32), to = "&to=" + pc.id;
+    assert.equal((await open(OWNER, one, to)).status, 409, "off");
+    await call("beat", { can: [] }, pc.key);
+    assert.equal((await open(OWNER, one, to)).status, 409, "not shared");
+    await call("beat", { can: [], files: true }, pc.key);
+    assert.equal((await call("link/wait", null, pc.key)).sealed, "", "used once");
+    assert.equal((await open("b".repeat(64), one, to)).status, 401);
+    assert.equal((await open(OWNER, one, "&to=" + phone.id)).status, 409, "a phone gives nothing");
+    const asks = await open(OWNER, one, to), other = await open(phone.key, two, to + "&key=" + "a".repeat(16));
+    assert.deepEqual([asks.status, other.status], [101, 101]);
+    const files = (await call("sync?since=0", null, pc.key)).files;
+    assert.deepEqual(files.map((ask) => [ask.session, ask.device, ask.key]).sort(), [[one, "owner", ""], [two, phone.id, "a".repeat(16)]]);
+    assert.deepEqual((await call("sync?since=0", null, box.key)).files, []);
+    assert.equal((await call("sync?since=0", null, phone.key)).files, undefined);
+    assert.equal((await open(box.key, one)).status, 409, "only the one that is asked");
+    const gives = await open(pc.key, one), gives2 = await open(pc.key, two);
+    assert.equal((await open(pc.key, one)).status, 409, "once");
+    gives.line.send(new Uint8Array(500_000).fill(3)); asks.line.send(new Uint8Array([5]));
+    gives2.line.send(new Uint8Array([9]));
+    await until(() => asks.got.length === 1 && gives.got.length === 1 && other.got.length === 1);
+    assert.deepEqual([asks.got[0].length, other.got[0][0], gives2.got.length], [500_000, 9, 0], "never mixed");
+    asks.line.close(1000, "");
+    await until(() => gives.over);
+    assert.equal(other.over, "", "the other errand goes on");
+    await call("devices/drop", { id: phone.id });
+    await until(() => gives2.over && other.over);
+    // The keys: each after the one before, and not for a phone.
+    assert.equal((await call("ring", { n: 1, sealed: "A" })).n, 1);
+    assert.equal((await call("ring", { n: 1, sealed: "B" }, pc.key)).status, 409);
+    assert.equal((await call("ring", { n: 2, sealed: "B" }, pc.key)).n, 2);
+    assert.deepEqual((await call("ring?since=1")).rings, [{ n: 2, sealed: "B" }]);
+    assert.equal((await call("now")).ring, 2);
+    await flare.dispose();
+  },
   async "small parts"() {
     assert.deepEqual(picks(["https://a.example/x", "https://www.a.example/y", "http://b.example", "https://localhost/", "https://shop.example/buy", "https://router.lan/", "https://[::1]/", "https://c.example:8080/"]), ["https://a.example/x"]);
     assert.equal(robotsAllow("User-agent: *\nDisallow: /private\nAllow: /private/open", "/private/open/1"), true);

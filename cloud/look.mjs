@@ -1,6 +1,6 @@
 // The live screen as a whole, on this computer only: the real cloud program
 // in Cloudflare's runner, the real side of the computer with a pretend
-// screen, and the real code of the phone.
+// screen and files of this test only, and the real code of the phone.
 //   MINIFLARE=/folder/with/node_modules FLUTTER=/path/to/flutter node cloud/look.mjs
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -19,7 +19,7 @@ const flare = new Miniflare({
 const near = (await flare.ready).origin;
 const folder = mkdtempSync(join(tmpdir(), "mikuda-look-"));
 const link = join(folder, "link");
-const env = { ...process.env, MIKUDA_NEAR: near, MIKUDA_LINK: link };
+const env = { ...process.env, MIKUDA_NEAR: near, MIKUDA_LINK: link, MIKUDA_ROOM: folder };
 const run = (what, args, options) => new Promise((then) => spawn(what, args, { env, stdio: "inherit", ...options }).on("exit", (code) => then(code ?? 1)));
 const pc = run("cargo", ["test", "--bin", "mikuda", "a_phone_looks_through_the_real_program", "--", "--ignored"], {});
 const phone = run(process.env.FLUTTER || "flutter", ["test", "test/near_test.dart"], { cwd: new URL("../phone", import.meta.url) }).then((code) => { writeFileSync(link + ".done", ""); return code; });

@@ -45,7 +45,7 @@ The AI there is DeepSeek, ChatGPT, Gemini, Claude or OpenRouter, with the key an
 
 ## Several computers
 
-Built 2027-01-02. In Settings, Phone and cloud, "Add a computer" shows a short line such as `m1a2b3/abcd-efgh-jkmn`: the name of the user's cloud and a code. It is typed on the other computer under "Join my other computer". Both then show a number, and "Let it in" on the first ends it. No Cloudflare key is needed on the second.
+Built 2027-01-02. In Settings, Phone and cloud, "Add a computer" shows a short line such as `m1a2b3/abcd-efgh-jkmn-pqrs-tuvw-xyz2`: the name of the user's cloud and a code. It is typed on the other computer under "Join my other computer". Both then show a number, and "Let it in" on the first ends it. No Cloudflare key is needed on the second.
 
 - **The list** has every device with its name, its kind, and whether it is on. A computer counts as on for 150 seconds after its last word, a phone for 130.
 - **The first computer** in the user's order does the jobs that any could do. When it is off, busy or has no AI, the next one does, then the cloud.
@@ -55,6 +55,17 @@ Built 2027-01-02. In Settings, Phone and cloud, "Add a computer" shows a short l
 - **When the computer that set it up is gone,** another can take care of the cloud with a new Cloudflare key: "Take care of it here".
 
 A cloud with an older program needs "Update my cloud" first. Phones linked before stay linked.
+
+## Files between devices
+
+Built 2027-01-02 (`safety.md` 12zj). In Settings, Phone and cloud, "Files for my other devices": nothing, chosen folders, or the whole computer, and the switch "Full control of files".
+
+- **Bring and send.** On another computer under "Files on my other computers": look around, find by name, Bring, and "Send a file there". On the phone: Settings, My computers, Files. Or say "bring the invoice PDF from my PC", "send budget.xlsx to my Mac", "পিসি থেকে ইনভয়েস আনো". When several fit, Mikuda asks "Which one?" and takes a number or a part of the name for two minutes.
+- **Where they land:** Downloads, "From my devices". On the phone: Downloads, Mikuda (Android 10 or newer).
+- **The way.** The one who asks opens a line through the cloud; the computer looks every five seconds and answers. Then both try the straight way in the same network: a Mac opens a door for it, and a Windows computer only goes out to that door, so Windows asks no firewall question. Between two Windows computers, and between a Windows computer and the phone, it goes through the cloud.
+- **Pieces** of 512 KB, at most four ahead. When the line breaks, it goes on where it stopped, up to six tries; a half file waits seven days. At the end the SHA-256 of the whole file decides.
+- **The keys** (`src/cloud/ring.rs`): one for the computers, and one for each phone, which came with its picture. The computer that set up the cloud makes them. Each change is locked with the key before it, and the cloud keeps the last 60 changes. A computer that was away for longer must be added again.
+- **Not in it:** whole folders, files of the phone (a phone can send one that the user picks), and on Linux files cannot come in yet.
 
 ## What waits for a yes
 

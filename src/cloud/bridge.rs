@@ -6,7 +6,7 @@ use std::{sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
 
-use super::{Cloud, ON, SECRET, State, deploy, host, screen};
+use super::{Cloud, ON, SECRET, State, deploy, host, ring, screen};
 use crate::{
     apps::wire::Ask,
     guard::Guard,
@@ -21,11 +21,17 @@ const WAITS: Duration = Duration::from_secs(600);
 const BETWEEN: Duration = Duration::from_secs(3);
 pub const REMOVED: &str = "This computer was removed from your bridge.";
 const OLD: &str = "Your cloud has an older program. Press \"Update my cloud\" first.";
-const NO_CODE: &str = "That is no code for a computer. It looks like name/abcd-efgh-jkmn.";
+const NO_CODE: &str =
+    "That is no code for a computer. It looks like name/abcd-efgh-jkmn-pqrs-tuvw-xyz2.";
+const HALF: usize = 12;
+/// None that look alike.
+const LETTERS: &[u8] = b"23456789abcdefghjkmnpqrstuvwxyz";
 
 /// This computer asks to come in. The number is shown on both.
 pub struct Joining {
     number: String,
+    secret: String,
+    code: String,
     /// Which one: after a Cancel the one before must not end the next.
     turn: u32,
 }
@@ -39,30 +45,42 @@ pub fn kind(system: &dyn System) -> &'static str {
         .map_or("computer", |(_, kind)| kind)
 }
 
-/// The address and the code in what the user typed. Only a Mikuda cloud's
+/// The half of the line that the cloud never sees.
+fn half() -> Result<String, String> {
+    let mut bytes = [0_u8; HALF];
+    getrandom::fill(&mut bytes).map_err(|_| "This computer gave no random numbers.")?;
+    let letters = bytes.iter();
+    Ok(letters
+        .map(|byte| char::from(LETTERS[usize::from(*byte) % LETTERS.len()]))
+        .collect())
+}
+
+/// The address, the code and the secret half in what the user typed. Only a Mikuda cloud's
 /// own address: a line from somebody else leads nowhere else.
-fn read(text: &str) -> Option<(String, String)> {
+fn read(text: &str) -> Option<(String, String, String)> {
     let text = text.trim().to_lowercase();
     let (name, code) = text.split_once('/')?;
     let fine = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     let code: String = code.chars().filter(|c| !matches!(c, '-' | ' ')).collect();
     let good = (1..=63).contains(&name.len())
         && name.chars().all(fine)
-        && code.len() == 12
+        && code.len() == 2 * HALF
         && code.chars().all(|c| c.is_ascii_alphanumeric());
     good.then(|| {
         let address = format!("https://{}.{name}.workers.dev", deploy::NAME);
-        (address, code)
+        (address, code[..HALF].to_owned(), code[HALF..].to_owned())
     })
 }
 
 /// The short form of both, for typing on the other computer.
-fn written(address: &str, code: &str) -> Option<String> {
+fn written(address: &str, code: &str, secret: &str) -> Option<String> {
     let name = address
         .strip_prefix(&format!("https://{}.", deploy::NAME))
         .and_then(|rest| rest.strip_suffix(".workers.dev"))?;
-    let fine = code.len() == 12 && code.chars().all(|c| c.is_ascii_alphanumeric());
-    fine.then(|| format!("{name}/{}-{}-{}", &code[..4], &code[4..8], &code[8..]))
+    let fine = code.len() == HALF && code.chars().all(|c| c.is_ascii_alphanumeric());
+    let all: Vec<char> = format!("{code}{secret}").chars().collect();
+    let parts: Vec<String> = all.chunks(4).map(|four| four.iter().collect()).collect();
+    fine.then(|| format!("{name}/{}", parts.join("-")))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +89,8 @@ pub struct Computer {
     pub name: String,
     pub kind: String,
     pub on: bool,
+    /// It shares files.
+    pub files: bool,
 }
 
 /// A request for another computer of the user's.
@@ -198,6 +218,98 @@ pub fn elsewhere(request: &str, all: &[Computer], me: &str) -> Option<Elsewhere>
     }
 }
 
+/// What the user wants with a file of theirs: from another computer, or to it.
+#[derive(Debug, PartialEq)]
+pub struct Errand {
+    pub comes: bool,
+    pub what: String,
+    /// The computers that fit: one, or the user is asked.
+    pub with: Vec<Computer>,
+}
+
+/// "Bring the invoice PDF from my PC", "send budget.xlsx to my Mac",
+/// "পিসি থেকে ইনভয়েস আনো". Only with "my" or a computer's own name.
+pub fn errand(request: &str, all: &[Computer], me: &str) -> Option<Errand> {
+    if all.len() < 2 {
+        return None;
+    }
+    let small = request
+        .trim()
+        .trim_end_matches(['.', '!', '।', '?'])
+        .to_lowercase();
+    let small = small.strip_prefix("please ").unwrap_or(&small);
+    let small = small.strip_suffix(" please").unwrap_or(small);
+    let (comes, what, place, mine) = said(small)?;
+    let place = place.trim();
+    let fits = ["", "তে", "ে"]
+        .iter()
+        .find_map(|end| meant(&format!("{place}{end}"), all, me))?;
+    let named = fits.iter().any(|one| one.name.to_lowercase() == place);
+    let usual = ["mac", "windows", "linux"].contains(&place);
+    let with: Vec<Computer> = fits
+        .into_iter()
+        .filter(|one| one.id != me)
+        .cloned()
+        .collect();
+    let what = what.trim().to_owned();
+    let fine = (mine || (named && !usual)) && !what.is_empty() && !with.is_empty();
+    fine.then_some(Errand { comes, what, with })
+}
+
+/// Whether it comes, what, which computer, and whether "my" was said.
+fn said(small: &str) -> Option<(bool, &str, &str, bool)> {
+    const BRINGS: [&str; 7] = [
+        "bring ",
+        "get ",
+        "fetch ",
+        "copy ",
+        "grab ",
+        "take ",
+        "download ",
+    ];
+    const SENDS: [&str; 4] = ["send ", "copy ", "put ", "give "];
+    let after = |verbs: &[&str]| {
+        let rest = verbs.iter().find_map(|verb| small.strip_prefix(verb))?;
+        Some(rest.strip_prefix("me ").unwrap_or(rest))
+    };
+    let place = |place| -> (&str, bool) {
+        let my = str::strip_prefix(place, "my ").or_else(|| str::strip_prefix(place, "the other "));
+        match my {
+            Some(_) if place.starts_with("the ") => (&place[4..], true),
+            Some(rest) => (rest, true),
+            None => (place.strip_prefix("the ").unwrap_or(place), false),
+        }
+    };
+    if let Some((what, from)) = after(&BRINGS).and_then(|rest| rest.rsplit_once(" from ")) {
+        let (place, mine) = place(from);
+        return Some((true, what, place, mine));
+    }
+    if let Some((what, to)) = after(&SENDS).and_then(|rest| rest.rsplit_once(" to ")) {
+        let (place, mine) = place(to);
+        return Some((false, what, place, mine));
+    }
+    let rest = small.strip_prefix("আমার ").unwrap_or(small);
+    if let Some((place, what)) = rest.split_once(" থেকে ") {
+        let ends = [
+            "নিয়ে আসো",
+            "নিয়ে এসো",
+            "নিয়ে আসুন",
+            "আনো",
+            "আনুন",
+            "এনে দাও",
+            "দাও",
+            "দিন",
+        ];
+        let what = ends.iter().find_map(|end| what.strip_suffix(end))?;
+        return Some((true, what, place, true));
+    }
+    let ends = [" পাঠিয়ে দাও", " পাঠাও", " পাঠান", " রাখো"];
+    let rest = ends.iter().find_map(|end| small.strip_suffix(end))?;
+    let (what, place) = rest.rsplit_once(' ')?;
+    let what = what.strip_suffix("আমার").unwrap_or(what);
+    Some((false, what, place, true))
+}
+
 /// What the cloud says about its computers.
 pub(super) fn computers(now: &Value) -> Vec<Computer> {
     let text = |one: &Value, name: &str| one[name].as_str().unwrap_or_default().to_owned();
@@ -207,6 +319,7 @@ pub(super) fn computers(now: &Value) -> Vec<Computer> {
         name: text(one, "name"),
         kind: text(one, "kind"),
         on: one["on"] == true,
+        files: one["files"] == true,
     })
     .collect()
 }
@@ -234,23 +347,39 @@ impl Cloud {
 
     /// A code for another computer. What it gives is typed there.
     pub fn add_computer(&self) -> Result<Value, String> {
+        let (code, secret, minutes) = self.offer()?;
+        let line = written(&self.address().unwrap_or_default(), &code, &secret).ok_or(OLD)?;
+        Ok(json!({"line": line, "minutes": minutes}))
+    }
+
+    /// The code, the half the cloud does not see, and how long they last.
+    pub(crate) fn offer(&self) -> Result<(String, String, Value), String> {
+        self.ring()?;
         let made = self.call("link/new", Some(json!({"for": "computer"})))?;
-        let code = made["code"].as_str().unwrap_or_default();
-        let line = written(&self.address().unwrap_or_default(), code).ok_or(OLD)?;
-        Ok(json!({"line": line, "minutes": made["minutes"]}))
+        let code = made["code"].as_str().unwrap_or_default().to_owned();
+        let secret = half()?;
+        self.lock().offered = Some((secret.clone(), code.clone()));
+        Ok((code, secret, made["minutes"].clone()))
     }
 
     /// The user compared the numbers and clicked.
     pub fn let_in(&self, id: &str, yes: bool) -> Result<(), String> {
-        self.call("link/in", Some(json!({"id": id, "yes": yes})))?;
+        let mut said = json!({"id": id, "yes": yes});
+        if yes {
+            let offered = self.lock().offered.clone();
+            let (secret, code) = offered.ok_or("That code is over. Make a new one.")?;
+            said["sealed"] = ring::for_typed(&self.ring()?, &secret, &code)?.into();
+        }
+        self.call("link/in", Some(said))?;
+        self.lock().offered = None;
         self.look();
         Ok(())
     }
 
     /// Ask to come into the bridge the code is from.
     pub fn join(self: &Arc<Self>, text: &str) -> Result<(), String> {
-        let (address, code) = read(text).ok_or(NO_CODE)?;
-        let (turn, key, id) = self.knock(&address, &code)?;
+        let (address, code, secret) = read(text).ok_or(NO_CODE)?;
+        let (turn, key, id) = self.knock(&address, &code, &secret)?;
         let cloud = self.clone();
         std::thread::spawn(move || {
             let done = cloud.wait_in(&address, &key, &id, turn);
@@ -265,7 +394,12 @@ impl Cloud {
 
     /// The code is used. Gives this turn, and the key and the name of this
     /// computer there.
-    pub(crate) fn knock(&self, address: &str, code: &str) -> Result<(u32, String, String), String> {
+    pub(crate) fn knock(
+        &self,
+        address: &str,
+        code: &str,
+        secret: &str,
+    ) -> Result<(u32, String, String), String> {
         let system = &*self.system;
         if settings::private(system) {
             return Err(settings::PRIVATE.into());
@@ -291,7 +425,12 @@ impl Cloud {
         let mut state = self.lock();
         state.turns += 1;
         let turn = state.turns;
-        state.joining = Some(Joining { number, turn });
+        state.joining = Some(Joining {
+            number,
+            secret: secret.into(),
+            code: code.into(),
+            turn,
+        });
         state.problem.clear();
         Ok((turn, key, id))
     }
@@ -306,7 +445,11 @@ impl Cloud {
     ) -> Result<(), String> {
         let system = &*self.system;
         let start = system.now();
-        loop {
+        let drop_out = || {
+            let gone = Ask::json(format!("{address}/devices/drop"), &json!({ "id": id }));
+            let _ = self.wire.send(&gone.signed(key));
+        };
+        let sealed = loop {
             let ask = Ask::get(format!("{address}/link/wait")).signed(key);
             let said = self.wire.send(&ask).ok().filter(|reply| reply.ok());
             let said = said.and_then(|reply| reply.json()).unwrap_or_default();
@@ -318,20 +461,37 @@ impl Cloud {
             {
                 // Cancelled here: it does not stay in the list there.
                 if said["state"] == "in" {
-                    let gone = Ask::json(format!("{address}/devices/drop"), &json!({ "id": id }));
-                    let _ = self.wire.send(&gone.signed(key));
+                    drop_out();
                 }
                 return Ok(());
             }
             match said["state"].as_str() {
-                Some("in") => break,
+                Some("in") => break said["sealed"].as_str().unwrap_or_default().to_owned(),
                 Some("no") => return Err("The other computer did not let this one in.".into()),
                 _ if system.now().saturating_sub(start) > WAITS => {
                     return Err("Nobody let this computer in. Make a new code.".into());
                 }
                 _ => system.sleep(BETWEEN),
             }
-        }
+        };
+        // Only the computer the line was typed from can lock these. So this is
+        // its bridge, and nobody else's.
+        let typed = self.lock();
+        let (secret, code) = typed
+            .joining
+            .as_ref()
+            .map(|one| (one.secret.clone(), one.code.clone()))
+            .unwrap_or_default();
+        drop(typed);
+        let Some(keys) = ring::from_typed(&sealed, &secret, &code) else {
+            drop_out();
+            return Err(
+                "The line was not typed right, or it is not your bridge. Make a new \
+                        code."
+                    .into(),
+            );
+        };
+        ring::keep(system, Some(&keys))?;
         let kept = json!({"owner": key, "token": "", "id": id});
         system.keep_secret(SECRET, Some(&kept.to_string()))?;
         host::Host::forget(system);
@@ -351,6 +511,13 @@ impl Cloud {
     }
 
     // ---- In it ----
+
+    /// A file the user wants from another computer, or there.
+    pub fn file_errand(&self, request: &str) -> Option<Errand> {
+        let me = self.me();
+        let all = self.is_on().then(|| self.lock().computers.clone())?;
+        errand(request, &all, &me)
+    }
 
     pub fn rename(&self, id: &str, name: &str) -> Result<(), String> {
         self.call("devices/rename", Some(json!({"id": id, "name": name})))?;
@@ -446,31 +613,35 @@ mod tests {
             name,
             kind,
             on: true,
+            files: true,
         }
     }
 
     #[test]
     fn a_code_is_short_and_leads_only_to_a_cloud_of_mikuda() {
         let address = "https://mikuda-home.m12ab.workers.dev";
-        let line = written(address, "abcdefgh2345").unwrap();
-        assert_eq!(line, "m12ab/abcd-efgh-2345");
-        let both = Some((address.to_owned(), "abcdefgh2345".to_owned()));
+        let line = written(address, "abcdefgh2345", "jkmnpqrs6789").unwrap();
+        assert_eq!(line, "m12ab/abcd-efgh-2345-jkmn-pqrs-6789");
+        let own = str::to_owned;
+        let both = Some((own(address), own("abcdefgh2345"), own("jkmnpqrs6789")));
+        let fresh = half().unwrap();
+        assert!(fresh.len() == 12 && fresh != half().unwrap());
         assert_eq!(read(&line), both);
-        assert_eq!(read(" M12AB/ABCD EFGH 2345 "), both);
+        assert_eq!(read(" M12AB/ABCD EFGH 2345 JKMN PQRS 6789 "), both);
         for bad in [
             "",
             "m12ab",
-            "m12ab/abcd",
-            "evil.example/abcd-efgh-2345",
-            "a@b/abcd-efgh-2345",
-            "https://evil.example/abcd-efgh-2345",
-            "m12ab/abcd-efgh-234/",
+            "m12ab/abcd-efgh-2345",
+            "evil.example/abcd-efgh-2345-jkmn-pqrs-6789",
+            "a@b/abcd-efgh-2345-jkmn-pqrs-6789",
+            "https://evil.example/abcd-efgh-2345-jkmn-pqrs-6789",
+            "m12ab/abcd-efgh-2345-jkmn-pqrs-678/",
         ] {
             assert_eq!(read(bad), None, "{bad}");
         }
         // An older cloud gives a long one.
-        assert_eq!(written(address, &"a".repeat(32)), None);
-        assert_eq!(written("https://other.example", "abcdefgh2345"), None);
+        assert_eq!(written(address, &"a".repeat(32), "x"), None);
+        assert_eq!(written("https://other.example", "abcdefgh2345", "x"), None);
     }
 
     #[test]
@@ -525,5 +696,55 @@ mod tests {
         assert_eq!(elsewhere("On my shop, open mail", &all, "a"), shop);
         // At the shop, "my PC" is this one.
         assert_eq!(elsewhere("open mail on my pc", &all, "b"), None);
+    }
+
+    #[test]
+    fn a_file_is_wanted_from_another_computer_or_there() {
+        let all = [
+            one("a", "Mac", "mac"),
+            one("b", "Windows PC", "windows"),
+            one("c", "Shop", "linux"),
+        ];
+        let to = |said: &str, me: &str| {
+            errand(said, &all, me).map(|one| {
+                let with: Vec<&str> = one.with.iter().map(|one| one.id.as_str()).collect();
+                let way = if one.comes { "from" } else { "to" };
+                format!("{} {way} {}", one.what, with.join(""))
+            })
+        };
+        for (said, me, done) in [
+            (
+                "Bring the invoice PDF from my Windows PC",
+                "a",
+                "the invoice pdf from b",
+            ),
+            (
+                "please get me budget.xlsx from my mac.",
+                "b",
+                "budget.xlsx from a",
+            ),
+            ("bring the invoice from my pc", "a", "the invoice from bc"),
+            ("fetch plan.txt from shop", "a", "plan.txt from c"),
+            ("send photo.jpg to my mac", "b", "photo.jpg to a"),
+            ("copy my cv from the other computer", "b", "my cv from ac"),
+            ("আমার পিসি থেকে ইনভয়েস আনো", "c", "ইনভয়েস from b"),
+            ("ম্যাক থেকে ইনভয়েস নিয়ে আসো", "b", "ইনভয়েস from a"),
+            ("ইনভয়েস ম্যাকে পাঠাও", "b", "ইনভয়েস to a"),
+        ] {
+            assert_eq!(to(said, me).as_deref(), Some(done), "{said}");
+        }
+        for said in [
+            "send the report to Rafi",
+            "get news from windows",
+            "copy the text from the page",
+            "bring from my mac",
+            "send hello to my brother",
+            "ডিম থেকে বাচ্চা আনো",
+            "রাফিকে মেইল পাঠাও",
+        ] {
+            assert_eq!(to(said, "b"), None, "{said}");
+        }
+        assert_eq!(to("bring a.txt from my mac", "a"), None, "it is here");
+        assert_eq!(errand("bring a from my pc", &all[..1], "a"), None);
     }
 }

@@ -9,7 +9,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{CHATS, Cloud, PHONE_JOBS, bridge, mark, random, screen};
+use super::{CHATS, Cloud, PHONE_JOBS, bridge, files, mark, random, screen};
 use crate::{
     apps::outbox,
     guard::{Guard, State as Now},
@@ -96,9 +96,11 @@ pub struct Host {
     kept: Duration,
     /// Done here, so they are not told again.
     ours: HashSet<String>,
-    beat: Option<(Duration, Vec<&'static str>, bool)>,
+    beat: Option<(Duration, Vec<&'static str>, (bool, bool))>,
     /// A phone asks to see this screen.
     pub(super) view: Option<screen::Asked>,
+    /// Devices that want files of this one.
+    pub(super) files: Vec<files::Asked>,
     /// The cloud heard that this computer is off.
     off: bool,
     /// The last line of the chat that was looked at, and this start's name.
@@ -209,6 +211,12 @@ impl Cloud {
     ) {
         let system = &*self.system;
         self.say_removed(story, guard);
+        let due = self.lock().turn_due.take();
+        if let Some(lock) = due.filter(|_| self.is_on() && !settings::private(system))
+            && self.ring_without(&lock).is_err()
+        {
+            self.lock().turn_due = Some(lock);
+        }
         let last = story.since(self.lock().host.line);
         if !self.is_on() || settings::private(system) {
             // What is said in private mode is never shared, also not later.
@@ -246,20 +254,22 @@ impl Cloud {
         let system = &*self.system;
         let now = system.now();
         let shows = screen::allowed(system);
+        let gives = files::allowed(system);
         let due = self
             .lock()
             .host
             .beat
             .as_ref()
             .is_none_or(|(at, before, shown)| {
-                now.saturating_sub(*at) >= BEAT || before != can || *shown != shows
+                now.saturating_sub(*at) >= BEAT || before != can || *shown != (shows, gives)
             });
         if due {
-            let said = json!({"can": can, "screen": shows, "kind": bridge::kind(system)});
+            let said =
+                json!({"can": can, "screen": shows, "files": gives, "kind": bridge::kind(system)});
             let heard = self.call("beat", Some(said))?;
             let mut state = self.lock();
             state.hears(&heard);
-            state.host.beat = Some((now, can.to_vec(), shows));
+            state.host.beat = Some((now, can.to_vec(), (shows, gives)));
         }
         self.keep_job(guard, now);
         self.pull(life, story, guard)?;
@@ -322,6 +332,7 @@ impl Cloud {
             let mut state = self.lock();
             state.host.rev = number("rev").max(since);
             state.host.view = screen::Asked::read(&got["view"]);
+            state.host.files = files::Asked::all(&got["files"]);
             // Written before anything is done with it.
             if !items.is_empty() {
                 state.host.save(&*self.system);
@@ -674,6 +685,7 @@ pub fn follow(
             looked = Some(now);
             cloud.tick(life, story, guard, &can(), ask);
             cloud.show_if_asked(story, guard, over);
+            cloud.give_if_asked(story, guard, over);
         }
         cloud.system.sleep(Duration::from_millis(250));
     }

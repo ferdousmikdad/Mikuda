@@ -1,9 +1,11 @@
 // The one thing the screens look at: the store, the cloud and the phone.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
 import 'cloud.dart';
+import 'files.dart';
 import 'mind.dart';
 import 'look.dart';
 import 'phone.dart';
@@ -37,6 +39,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   /// The look at the computer's screen, while its page is open.
   Look? looking;
 
+  /// The files of a computer, while their page is open.
+  Files? files;
+
   /// The user's computers, the one that does jobs first at the top.
   List<Json> get computers => ((cloud?.now['computers'] as List?) ?? const []).cast<Json>();
   bool get pcOn => cloud?.now['pc'] == true;
@@ -69,6 +74,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       // The phone's own page for the code comes before this one.
       if (state != AppLifecycleState.inactive && !_unlocks) {
         looking?.end('');
+        files?.shut();
       }
       unawaited(phone.quiet());
     }
@@ -78,6 +84,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _timer?.cancel();
     looking?.end('');
+    closeFiles();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -300,6 +307,77 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     return fresh;
   }
 
+  /// The files of this computer, after the user's face, finger or code.
+  Future<Files?> filesOf(Json computer) async {
+    final cloud = this.cloud;
+    final key = await phone.secret('screen');
+    if (cloud == null) {
+      return null;
+    }
+    if (key == null) {
+      say(t('Unlink this phone and link it again, with the newest Mikuda on your computer.'));
+      return null;
+    }
+    await look();
+    final fresh = computers.where((one) => one['id'] == computer['id']).firstOrNull;
+    if (offline || fresh == null || fresh['on'] != true) {
+      say(t(offline ? 'No internet' : 'Your computer is off, or Mikuda is closed there.'));
+      return null;
+    }
+    if (fresh['files'] != true) {
+      say(t('Switch it on at your computer first: Settings, Phone and cloud, "Files for my other devices".'));
+      return null;
+    }
+    final sure = await phone.unlock(t('See the files of your computer'));
+    if (sure != true) {
+      if (sure == null) {
+        say(t('Set a screen lock on this phone first. Your files need your face, finger or code.'));
+      }
+      return null;
+    }
+    closeFiles();
+    final files = this.files = Files(cloud.address, cloud.key, key, fresh, door: door);
+    unawaited(files.start());
+    return files;
+  }
+
+  Future<void> unlockFiles() async {
+    _unlocks = true;
+    final sure = await phone.unlock(t('See the files of your computer')).whenComplete(() => _unlocks = false);
+    if (sure == true) {
+      files?.open();
+    }
+  }
+
+  void closeFiles() {
+    files?.end();
+    files = null;
+  }
+
+  Future<String?> bringFile(Files files, Json one) async => files.bring(one, await phone.room(), phone.save);
+
+  Future<String?> sendFile(Files files) async {
+    _unlocks = true;
+    final ({File file, String name})? one;
+    try {
+      one = await phone.pick();
+    } catch (_) {
+      say(t('It did not work.'));
+      return null;
+    } finally {
+      _unlocks = false;
+    }
+    if (one == null) {
+      return null;
+    }
+    try {
+      return await files.send(one.file, one.name);
+    } finally {
+      // The copy that was made for this.
+      await one.file.delete().catchError((_) => one!.file);
+    }
+  }
+
   DateTime _unlocked = DateTime(2000);
 
   /// Be the computer's mouse and keyboard, or no longer. It begins with the
@@ -377,6 +455,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _gone() async {
     _timer?.cancel();
     looking?.end('');
+    closeFiles();
     cloud = null;
     _aloud.clear();
     await phone.keep('key', null);

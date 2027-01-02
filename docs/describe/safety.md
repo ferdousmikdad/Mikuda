@@ -637,9 +637,22 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 8. **One host for each job.** The user chooses which computer comes first. If it is off, the next one does it, then the cloud. Two never do the same job.
 9. **A job for one device** ("on my PC") waits for that device and goes to no other. It begins after a click there, or by itself only if the user allowed that there and nobody is using it. After a day of waiting it always needs the click.
 10. **Each computer guards itself.** All its rules hold for jobs from other devices too. What is risky waits for Confirm at that computer. A click on one computer never counts on another, and no device can change another's switches. A yes on the phone counts as in 12z.7, and only the computer where the thing waits acts on it.
-11. **No files, screen or control between computers yet.** Each needs its own rules and its own yes. A phone sees only the screen of the computer that linked it (12zg).
+11. **Files between devices** have their own rules (12zj). **No screen or control between computers yet:** each needs its own rules and its own yes. A phone sees only the screen of the computer that linked it (12zg).
 12. **Private mode** shows a computer as off. It then shares nothing and takes no jobs.
 13. **Stop** on a device ends the work there. "Stop everything, on all devices" ends the bridge's jobs on all devices that are online.
+
+## 12zj. Files between the user's devices **[new, 2027-01-02, approved by the user; off until the user switches it on]**
+
+1. **Off at first.** Each computer has its own choice: nothing, chosen folders, or the whole computer. Only a real click at that computer changes it. No voice, phone, brain or other computer can.
+2. **Full control is a second switch,** also off. Only with it may the other devices move, rename and delete files there, and open files and apps. What could run a program or a script is never opened from afar. Apps open only when the whole computer is shared.
+3. **Nobody gets outside** what is shared: not with "..", links, shortcuts or other names of a file. Mikuda follows a path to where it really leads before it looks at it. What is not shared and what does not exist get the same answer.
+4. **Never, also with the whole computer:** saved passwords, keys, browser logins, hidden files, Mikuda's own files and keys, and the system's folders. They cannot be sent from the computer either.
+5. **Locked from device to device.** The cloud only passes the pieces on. It cannot read them and keeps none. The keys go to a new computer with the half of the typed line that the cloud never sees. When a device is removed, the others get new keys. A device that was removed can open nothing that comes later, and an old errand cannot be played again.
+6. **Nothing is overwritten:** a second file gets a second name. A file that comes lies in Downloads, "From my devices", and never opens or runs by itself. It counts only when its SHA-256 is right.
+7. **Deleting** goes to the Recycle Bin or Trash, after a second click. Where there is no bin, nothing is deleted. Voice and brains cannot delete there at all.
+8. **The user sees it.** The computer whose files are read says so in the bar and the chat, with Stop on both sides. A history says what went where, on both, and stays on each computer.
+9. **Only the user asks.** A page, a mail, a file, a brain or a job from another device never can. The phone asks for the face, finger or code first, and again when the app was away.
+10. **Private mode** ends it: nothing is given and nothing is asked for.
 
 ## 13. Privacy
 

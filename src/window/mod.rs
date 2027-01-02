@@ -728,7 +728,10 @@ impl Window {
             .replace("/*APP-SIGNS*/", include_str!("logos.js"))
             .replace("/*APPS-PAGE*/", APPS)
             .replace("/*LOOK-PAGE*/", include_str!("look.js"))
-            .replace("/*CLOUD-PAGE*/", include_str!("cloud.js"))
+            .replace(
+                "/*CLOUD-PAGE*/",
+                concat!(include_str!("files.js"), include_str!("cloud.js")),
+            )
             .replace("/*PLANNER-LOOK*/", include_str!("planner.css"))
             .replace("/*PLANNER-PAGE*/", include_str!("planner.js"))
             .replace("/*FLOWS-PAGE*/", include_str!("flows.js"))

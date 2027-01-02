@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mikuda_phone/app.dart';
 import 'package:mikuda_phone/store.dart';
 import 'package:mikuda_phone/cloud.dart';
+import 'package:mikuda_phone/files_page.dart';
 import 'package:mikuda_phone/phone.dart';
 import 'package:mikuda_phone/screens.dart';
 import 'package:mikuda_phone/words.dart';
@@ -22,6 +23,18 @@ class PretendPhone implements Phone {
 
   @override
   Future<File?> file() async => null;
+  final List<String> saved = [];
+  ({File file, String name})? picks;
+  @override
+  Future<Directory> room() async => Directory.systemTemp;
+  @override
+  Future<String> save(File file, String name) async {
+    saved.add(name);
+    return name;
+  }
+
+  @override
+  Future<({File file, String name})?> pick() async => picks;
   @override
   Future<String?> secret(String name) async => keys[name];
   @override
@@ -173,6 +186,45 @@ void main() {
     expect(phone.keys, isEmpty);
     expect(app.store.items, isEmpty);
     await end(tester);
+  });
+
+  testWidgets('the files of a computer need the switch there and the lock here', (tester) async {
+    await begin(tester);
+    await phone.keep('screen', 'ab' * 32);
+    final pc = {'id': 'b2', 'name': 'Shop', 'kind': 'windows', 'on': true};
+    there.computers = [pc];
+    expect(await app.filesOf(pc), null);
+    expect(phone.locks, 0);
+    expect(app.note, contains('Files for my other devices'));
+    there.computers = [
+      {...pc, 'files': true}
+    ];
+    phone.lock = false;
+    expect(await app.filesOf(pc), null);
+    expect(phone.locks, 1);
+    phone.lock = true;
+    app.didChangeAppLifecycleState(AppLifecycleState.paused);
+    app = App(phone, clock: () => now, send: app.send, door: (_, _) async => throw const SocketException('off'));
+    await app.open();
+    await app.link('mikuda://link?u=https%3A%2F%2Fhome.example&c=${'a' * 32}&k=${'ab' * 32}');
+    final files = (await app.filesOf(pc))!;
+    await tester.pumpWidget(MaterialApp(home: FilesPage(app, files)));
+    await settle(tester);
+    expect(find.text('Your computer did not answer.'), findsOneWidget);
+    // Away and back: the page needs the lock again.
+    app.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await settle(tester);
+    expect(find.text('Your computer did not answer.'), findsNothing);
+    phone.lock = false;
+    await tester.tap(find.text('Show the files again'));
+    await settle(tester);
+    expect(files.locked, true);
+    phone.lock = true;
+    await tester.tap(find.text('Show the files again'));
+    await settle(tester);
+    expect(files.locked, false);
+    await end(tester);
+    app.dispose();
   });
 
   testWidgets('with two computers the phone sees both, and chooses one', (tester) async {

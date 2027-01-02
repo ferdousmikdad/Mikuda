@@ -607,7 +607,18 @@ fn a_phone_looks_through_the_real_program() {
         world.frozen = true;
         world.near = Some(std::net::Ipv4Addr::LOCALHOST.into());
         world.sent.clear();
+        // Files of this test only.
+        let room = std::path::PathBuf::from(std::env::var("MIKUDA_ROOM").unwrap());
+        let room = fs::canonicalize(room).unwrap();
+        fs::create_dir_all(room.join("work/Deep")).unwrap();
+        fs::create_dir_all(room.join("other")).unwrap();
+        fs::create_dir_all(room.join("data")).unwrap();
+        let film: Vec<u8> = (0..1_600_000_u32).map(|n| (n % 249) as u8).collect();
+        fs::write(room.join("work/film.mp4"), film).unwrap();
+        world.search_folders = vec![room.join("work")];
+        world.drawer = Some(crate::pretend::Drawer::kept(&room.join("pc")));
     }
+    cloud.share("all").unwrap();
     rig.look(&[]);
     let link = cloud.link().unwrap()["link"].as_str().unwrap().to_owned();
     let file = std::env::var("MIKUDA_LINK").unwrap();
@@ -623,6 +634,7 @@ fn a_phone_looks_through_the_real_program() {
         }
         rig.look(&[]);
         cloud.show_if_asked(story, guard, &over);
+        cloud.give_if_asked(story, guard, &over);
         looks += usize::from(cloud.seen() && !before);
         before = cloud.seen();
         std::thread::sleep(Duration::from_millis(100));
@@ -662,6 +674,8 @@ fn a_phone_looks_through_the_real_program() {
     // Between two looks there may be less than one turn here.
     assert!(looks >= 1, "{looks} {told:?}");
     assert!(count("sees this screen now") >= 2, "{told:?}");
+    assert_eq!(count("Test phone took a copy of film.mp4"), 1, "{told:?}");
+    assert_eq!(count("photo.jpg came from Test phone"), 1, "{told:?}");
 }
 
 /// A cloud with this computer and a Windows PC that is on.
@@ -830,20 +844,11 @@ fn two_computers_in_the_real_program() {
     settings::set(&**desk, &[("cloud", None)]).unwrap();
     crate::system::System::keep_secret(&**desk, "own-cloud", None).unwrap();
     first.look(&CAN);
-    let ask = |what: &str, body: Value| {
-        let ask = Ask::json(format!("https://home.example/{what}"), &body).signed("owner-key");
-        Near.send(&ask).unwrap().json().unwrap()
-    };
-    let code = || {
-        ask("link/new", json!({"for": "computer"}))["code"]
-            .as_str()
-            .unwrap()
-            .to_owned()
-    };
     let number = |cloud: &Cloud| cloud.view()["joining"].as_str().map(str::to_owned);
     let home = "https://home.example";
     // A no.
-    let (turn, key, id) = b.knock(home, &code()).unwrap();
+    let (code, half, _) = a.offer().unwrap();
+    let (turn, key, id) = b.knock(home, &code, &half).unwrap();
     a.look();
     assert_eq!(a.view()["asks"]["number"].as_str(), number(b).as_deref());
     a.let_in(&id, false).unwrap();
@@ -854,7 +859,8 @@ fn two_computers_in_the_real_program() {
     );
     assert!(!b.is_on());
     // Cancelled there after the yes here: it does not stay in the list.
-    let (turn, key, id) = b.knock(home, &code()).unwrap();
+    let (code, half, _) = a.offer().unwrap();
+    let (turn, key, id) = b.knock(home, &code, &half).unwrap();
     a.let_in(&id, true).unwrap();
     b.join_cancel();
     b.wait_in(home, &key, &id, turn).unwrap();
@@ -862,7 +868,8 @@ fn two_computers_in_the_real_program() {
     a.look();
     assert_eq!(a.view()["devices"].as_array().unwrap().len(), 1);
     // A yes.
-    let (turn, key, id) = b.knock(home, &code()).unwrap();
+    let (code, half, _) = a.offer().unwrap();
+    let (turn, key, id) = b.knock(home, &code, &half).unwrap();
     a.let_in(&id, true).unwrap();
     b.wait_in(home, &key, &id, turn).unwrap();
     assert!(b.is_on());
@@ -904,6 +911,7 @@ fn two_computers_in_the_real_program() {
             .any(|line| line.contains("Done on Shop: open my mail\nDone here.")),
         "{told:?}"
     );
+    files_go_both_ways(&first, &second, &id);
     // Removed: at the next look it is out, and knows it.
     a.unlink(&id).unwrap();
     second.look(&CAN);
@@ -915,4 +923,103 @@ fn two_computers_in_the_real_program() {
             .iter()
             .any(|line| line.contains("was removed"))
     );
+}
+
+/// From the second to the first and back, through the real program.
+fn files_go_both_ways(first: &Rig, second: &Rig, id: &str) {
+    use crate::pretend::Drawer;
+    let room = tempfile::Builder::new().prefix("bridge").tempdir();
+    let room = room.unwrap();
+    let root = std::fs::canonicalize(room.path()).unwrap();
+    for (rig, name) in [(first, "a"), (second, "b")] {
+        let mut world = rig.office.desk.world();
+        world.drawer = Some(Drawer::kept(&root.join(name)));
+        world.search_folders = vec![root.join(name)];
+        world.frozen = true;
+    }
+    let (a, b) = (&first.life().cloud, &second.life().cloud);
+    let bytes: Vec<u8> = (0..1_500_000_u32).map(|n| (n % 253) as u8).collect();
+    std::fs::create_dir_all(root.join("b/Work")).unwrap();
+    let path = root.join("b/Work/invoice.pdf");
+    std::fs::write(&path, &bytes).unwrap();
+    let guard = |rig: &Rig| rig.office.worker.guard.clone();
+    let story = |rig: &Rig| rig.office.worker.story.clone();
+    let text = path.to_str().unwrap();
+    let why = a.bring(id, text, &guard(first), &story(first)).unwrap_err();
+    assert!(why.contains("does not share"), "{why}");
+    b.share("all").unwrap();
+    second.look(&CAN);
+    let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    // It looks for who asks, as `follow` does.
+    let gives = |test: &dyn Fn() -> bool| {
+        for _ in 0..400 {
+            if test() {
+                return;
+            }
+            second.look(&CAN);
+            b.give_if_asked(&story(second), &guard(second), &over);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("it did not come: {:?}", a.view()["files"]["going"]);
+    };
+    let state = |cloud: &Cloud| cloud.view()["files"]["going"][0]["state"].clone();
+    a.bring(id, text, &guard(first), &story(first)).unwrap();
+    gives(&|| state(a) == "done");
+    let here = root.join("a/Downloads/From my devices/invoice.pdf");
+    assert!(std::fs::read(here).unwrap() == bytes);
+    let mine = root.join("a/photo.jpg");
+    std::fs::write(&mine, &bytes[..700_000]).unwrap();
+    a.send_file(id, mine.to_str().unwrap(), &guard(first), &story(first))
+        .unwrap();
+    gives(&|| a.view()["files"]["going"][0]["state"] == "done");
+    let there = root.join("b/Downloads/From my devices/photo.jpg");
+    assert_eq!(std::fs::read(there).unwrap().len(), 700_000);
+    // Looking around, on one line.
+    std::thread::scope(|scope| {
+        let list = scope.spawn(|| {
+            let roots = a.ask_files(id, &json!({"op": "hello"})).unwrap();
+            let root = roots["roots"][0]["path"].clone();
+            a.ask_files(id, &json!({"op": "list", "path": root}))
+                .unwrap()
+        });
+        gives(&|| list.is_finished());
+        let list = list.join().unwrap();
+        assert!(
+            list["all"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|one| one["name"] == "Work")
+        );
+    });
+    let what = |cloud: &Cloud| -> Vec<String> {
+        let all = cloud.files_history();
+        let all = all.as_array().unwrap().iter();
+        all.map(|one| format!("{} {}", one["what"], one["name"]).replace('"', ""))
+            .collect()
+    };
+    assert_eq!(what(a), ["sent photo.jpg", "brought invoice.pdf"]);
+    assert_eq!(what(b), ["got photo.jpg", "gave invoice.pdf"]);
+    for rig in [first, second] {
+        rig.office.desk.world().frozen = false;
+    }
+}
+
+#[test]
+fn which_one_is_answered_by_number_or_name() {
+    let all = ["Invoice May.pdf", "Invoice June.pdf"]
+        .map(|name| (name.to_owned(), format!("C:\\Work\\{name}")));
+    for (said, at) in [
+        ("2", Some(1)),
+        ("The first one.", Some(0)),
+        ("দ্বিতীয়টা", Some(1)),
+        ("june", Some(1)),
+        ("the may file", Some(0)),
+        ("invoice", None),
+        ("third", None),
+        ("open youtube", None),
+        ("", None),
+    ] {
+        assert_eq!(super::picked(said, &all), at, "{said}");
+    }
 }

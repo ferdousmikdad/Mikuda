@@ -1,14 +1,16 @@
 //! The window's part of the user's own cloud and phone. Every change here
 //! came from a real press (`safety.md` 12z).
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{Answer, Window, answered};
 use crate::{
-    cloud::{CHATS, CONTROL, PHONE_JOBS, SCREEN, deploy},
+    cloud::{CHATS, CONTROL, PHONE_JOBS, SCREEN, deploy, files},
+    finder,
     guard::State,
     settings,
     system::Launch,
+    tongue::{chosen, finish},
 };
 
 pub fn ours(what: &str) -> bool {
@@ -33,11 +35,19 @@ impl Window {
                     | "cloud-leave"
                     | "cloud-unlink"
                     | "cloud-join-cancel"
-            ) || (matches!(what, "cloud-screen" | "cloud-control") && body == "off"))
+                    | "cloud-files-stop"
+                    | "cloud-files-history"
+            ) || (matches!(
+                what,
+                "cloud-screen" | "cloud-control" | "cloud-share" | "cloud-share-full"
+            ) && body == "off")
+                || (what == "cloud-share-folder" && form["on"] == false))
         {
             return Answer::text(409, settings::PRIVATE);
         }
-        answered(match what {
+        // A name of the user's is marked for the Bangla words: not on the page.
+        let plain = |done: Result<(), String>| done.map_err(|why| finish(&why, chosen(system)));
+        answered(plain(match what {
             "cloud-help" => system.open(&Launch::Website(deploy::KEY_PAGE.into())),
             "cloud-keys" => system.open(&Launch::Website(deploy::KEYS.into())),
             "cloud-begin" => cloud.begin(text("token"), text("ai"), form["again"] == true),
@@ -80,6 +90,52 @@ impl Window {
                 Err("This computer cannot be controlled yet.".into())
             }
             "cloud-control" => switch(CONTROL, Some("true")),
+            "cloud-share" => cloud.share(body),
+            "cloud-share-folder" => cloud.share_folder(text("path"), form["on"] == true),
+            "cloud-share-full" if body != "on" => switch(files::FULL, None),
+            "cloud-share-full" if !files::allowed(system) => {
+                Err("First choose what your other devices may reach.".into())
+            }
+            "cloud-share-full" => switch(files::FULL, Some("true")),
+            // What a click on the page may ask of another computer.
+            "cloud-files"
+                if [
+                    "hello", "list", "find", "move", "rename", "bin", "open", "app",
+                ]
+                .contains(&text("op")) =>
+            {
+                return match cloud.ask_files(text("to"), &form) {
+                    Ok(said) => Answer::text(200, &said.to_string()),
+                    Err(why) => Answer::text(409, &finish(&why, chosen(system))),
+                };
+            }
+            "cloud-files-bring" => {
+                cloud.bring(text("to"), text("path"), &self.parts.guard, &self.story)
+            }
+            "cloud-files-send" => {
+                cloud.send_file(text("to"), text("path"), &self.parts.guard, &self.story)
+            }
+            "cloud-files-stop" => {
+                cloud.files.stop(body.parse().ok());
+                Ok(())
+            }
+            "cloud-files-history" => {
+                return Answer::text(200, &cloud.files_history().to_string());
+            }
+            "cloud-files-own" => {
+                let found = finder::asked(&format!("search my files for {body}"));
+                let found = found
+                    .map(|query| cloud.own_files(&query))
+                    .unwrap_or_default();
+                let found: Vec<Value> = found
+                    .iter()
+                    .map(|path| {
+                        let name = path.file_name().unwrap_or_default().to_string_lossy();
+                        json!({"name": name, "path": path.to_string_lossy()})
+                    })
+                    .collect();
+                return Answer::text(200, &Value::Array(found).to_string());
+            }
             "cloud-renew" => cloud.renew(),
             "cloud-ai" => cloud.add_ai(body),
             "cloud-stop" => cloud.stop_all(),
@@ -92,6 +148,6 @@ impl Window {
             }
             "phone-no" => cloud.phone_no(body),
             _ => return Answer::text(404, "Not here."),
-        })
+        }))
     }
 }

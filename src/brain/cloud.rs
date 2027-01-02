@@ -2,12 +2,15 @@
 //! (`safety.md` 12z, 5). Words and public pages, or a request like any other
 //! that needs this computer.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use super::{Choice, Kept, Worker, quoted_long, research::Source, times};
 use crate::{
     cloud::{
         bridge::Elsewhere,
+        files::Which,
         host::{How, Job},
     },
     guard::{State as Now, Ticket},
@@ -17,6 +20,39 @@ use crate::{
     tongue::own,
     window::story::Who,
 };
+
+/// "Which one?" is answered within this time.
+const WHICH_FOR: Duration = Duration::from_secs(120);
+const FITS_MOST: usize = 5;
+
+/// "2", "the second one", "প্রথমটা", or words that are in only one name.
+fn picked(said: &str, all: &[(String, String)]) -> Option<usize> {
+    const ORDER: [[&str; 5]; 5] = [
+        ["1", "১", "first", "one", "প্রথম"],
+        ["2", "২", "second", "two", "দ্বিতীয়"],
+        ["3", "৩", "third", "three", "তৃতীয়"],
+        ["4", "৪", "fourth", "four", "চতুর্থ"],
+        ["5", "৫", "fifth", "five", "পঞ্চম"],
+    ];
+    let small = said.trim().trim_end_matches(['.', '!', '।']).to_lowercase();
+    let mut word = small.strip_prefix("the ").unwrap_or(&small);
+    word = word.strip_prefix("number ").unwrap_or(word);
+    for end in [" one", " file", "টা", "টি"] {
+        word = word.strip_suffix(end).unwrap_or(word);
+    }
+    let number = ORDER.iter().position(|words| words.contains(&word));
+    if let Some(at) = number {
+        return (at < all.len()).then_some(at);
+    }
+    let words: Vec<&str> = word.split_whitespace().collect();
+    let mut fits = all.iter().enumerate().filter(|(_, (name, path))| {
+        let folder = path.rsplit(['/', '\\']).nth(1).unwrap_or_default();
+        let whole = format!("{name} {folder}").to_lowercase();
+        words.iter().all(|word| whole.contains(word))
+    });
+    let first = fits.next()?.0;
+    (!words.is_empty() && fits.next().is_none()).then_some(first)
+}
 
 /// Most letters of one page that are kept for another host.
 const LETTERS: usize = 6000;
@@ -82,6 +118,108 @@ impl Worker {
         };
         self.answer("bridge", request, said);
         true
+    }
+
+    /// "Bring the invoice from my PC", "send it to my Mac", and the answer to
+    /// "Which one?" (`safety.md` 12zj, 9: only the user's own words).
+    pub(super) fn file_errand(&self, request: &str) -> bool {
+        let cloud = &self.life.cloud;
+        let said = crate::instant::said::bare(request);
+        let now = self.system.now();
+        if let Some(which) = cloud.files.which()
+            && now.saturating_sub(which.at) < WHICH_FOR
+            && let Some(at) = picked(said, &which.all)
+        {
+            let (_, path) = &which.all[at];
+            self.answer("files", request, self.carry(&which.to, which.comes, path));
+            return true;
+        }
+        let Some(errand) = cloud.file_errand(said) else {
+            return false;
+        };
+        let done = self.find_errand(&errand);
+        self.answer("files", request, done);
+        true
+    }
+
+    fn carry(&self, to: &str, comes: bool, path: &str) -> Result<String, String> {
+        let cloud = &self.life.cloud;
+        let name = own(path.rsplit(['/', '\\']).next().unwrap_or_default());
+        if comes {
+            cloud.bring(to, path, &self.guard, &self.story)?;
+            Ok(format!("{name} is on its way here."))
+        } else {
+            cloud.send_file(to, path, &self.guard, &self.story)?;
+            Ok(format!("{name} is on its way there."))
+        }
+    }
+
+    fn find_errand(&self, errand: &crate::cloud::bridge::Errand) -> Result<String, String> {
+        let cloud = &self.life.cloud;
+        let [to] = &errand.with[..] else {
+            let names: Vec<String> = errand.with.iter().map(|one| own(&one.name)).collect();
+            return Ok(format!(
+                "Which computer: {}? Say its name.",
+                names.join(", ")
+            ));
+        };
+        let what = own(&errand.what);
+        let query = crate::finder::asked(&format!("search my files for {}", errand.what));
+        let query = query.ok_or("Say a part of the file's name.")?;
+        let (found, place) = if errand.comes {
+            let word = json!({"op": "find", "what": errand.what});
+            let said = cloud.ask_files(&to.id, &word)?;
+            let all = said["all"].as_array().into_iter().flatten();
+            let files = all.filter(|one| one["folder"] == false).filter_map(|one| {
+                Some((
+                    one["name"].as_str()?.to_owned(),
+                    one["path"].as_str()?.to_owned(),
+                ))
+            });
+            (files.take(FITS_MOST).collect::<Vec<_>>(), own(&to.name))
+        } else {
+            let all = cloud.own_files(&query).into_iter();
+            let files = all.filter_map(|path| {
+                Some((
+                    path.file_name()?.to_str()?.to_owned(),
+                    path.to_str()?.to_owned(),
+                ))
+            });
+            (files.collect(), own("this computer"))
+        };
+        let same = |name: &str| {
+            let name = name.to_lowercase();
+            let stem = name.rsplit_once('.').map_or(&*name, |(stem, _)| stem);
+            let wanted = query.words.join(" ");
+            name == wanted || stem == wanted
+        };
+        let exact: Vec<&(String, String)> = found.iter().filter(|one| same(&one.0)).collect();
+        let only = match (&found[..], &exact[..]) {
+            ([], _) => return Err(format!("I found no file {what} on {place}.")),
+            ([one], _) => Some(one),
+            (_, [one]) => Some(*one),
+            ([first, ..], _) if query.newest => Some(first),
+            _ => None,
+        };
+        if let Some((_, path)) = only {
+            return self.carry(&to.id, errand.comes, path);
+        }
+        let lines: Vec<String> = found
+            .iter()
+            .enumerate()
+            .map(|(at, (name, path))| {
+                let mut folders = path.rsplit(['/', '\\']).skip(1);
+                let folder = folders.next().unwrap_or_default();
+                format!("{}. {}", at + 1, own(&format!("{name} ({folder})")))
+            })
+            .collect();
+        cloud.files.asks_which(Some(Which {
+            to: to.id.clone(),
+            comes: errand.comes,
+            all: found,
+            at: self.system.now(),
+        }));
+        Ok(format!("Which one?\n{}", lines.join("\n")))
     }
 
     pub(super) fn run_cloud(&self, kept: &mut Kept, id: &str) {

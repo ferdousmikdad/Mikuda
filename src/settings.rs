@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 61] = [
+pub const NAMES: [&str; 64] = [
     // The small brain watches, and may do small jobs alone: `small::watch`.
     "small_brain",
     "small_brain_acts",
@@ -103,6 +103,11 @@ pub const NAMES: [&str; 61] = [
     "cloud_screen",
     // "true" when it may also be the mouse and keyboard here (12zh).
     "cloud_control",
+    // Files for the user's other devices: "folders" or "all", which folders,
+    // and "true" when they may also change things (`safety.md` 12zj).
+    "files_share",
+    "files_folders",
+    "files_full",
     // "true" once the user asked for the Chrome add-on.
     "add_on",
     // Which Photoshop script the user added: see `photoshop`.

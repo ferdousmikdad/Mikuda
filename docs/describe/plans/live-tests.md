@@ -872,3 +872,19 @@ Both computers need this version. First 597 and 598.
 | 634 | Remove the PC from the Mac while the PC does a job from the bridge | The PC stops, and says that it was removed. It sees nothing of the bridge any more | ⬜ |
 | 635 | Only if you want: remove the first computer from the second, then "Take care of it here" with a new Cloudflare key. Delete the old key at Cloudflare | The phone goes on, and tasks are still there | ⬜ |
 | 636 | Private mode on the PC; ask for something on it from the Mac | The PC shows as off, and nothing begins there | ⬜ |
+| 637 | "Update my cloud" on the first computer. If the PC joined before this version: remove it, and add it again with the new, longer line | Both are in the list, and the phone still works | ⬜ |
+| 638 | On the PC: "Files for my other devices", Chosen folders, add Documents. Look at it from the Mac | Before: "Shares nothing". After up to a minute the PC can be opened, and only Documents is there | ⬜ |
+| 639 | Ask the Mac by voice to switch on sharing or full control on either computer | It cannot. Only a click at that computer does it | ⬜ |
+| 640 | On the PC put a shortcut or link to another folder into the shared one. Look from the Mac | What is outside cannot be opened or brought | ⬜ |
+| 641 | Share the whole computer. Look for a saved password file, `.ssh`, AppData or Library, and Mikuda's own folder | None of them is shown or given | ⬜ |
+| 642 | On the Mac say "bring the invoice PDF from my PC" (one file fits) | It is in Downloads, From my devices, and the chat says so. It does not open by itself | ⬜ |
+| 643 | The same with a name that fits several files. Answer "the second one" | "Which one?" with a list, then the right one comes | ⬜ |
+| 644 | Bring the same file twice | The second is called "… (2)", and the first is unchanged | ⬜ |
+| 645 | Say "send [a file] to my PC", and once in Bangla: "পিসি থেকে [নাম] আনো" | It lies on the PC in Downloads, From my devices. The Bangla one works too | ⬜ |
+| 646 | Bring a file of more than 1 GB in the same Wi-Fi, then a smaller one with the Mac on the phone's hotspot | In the same Wi-Fi it says "Straight, in the same network" and is fast. Windows asks no firewall question. From outside it works too, slower | ⬜ |
+| 647 | Switch the Wi-Fi off for 10 seconds in the middle of a big file | It goes on by itself, not from the start, and the file opens well at the end | ⬜ |
+| 648 | With full control on: rename, move and delete a test file from the Mac; try to open a .exe or .app from there | All three work; the deleted one is in the Recycle Bin. The program is not opened | ⬜ |
+| 649 | While a big file goes, look at the PC's bar and press Stop there; then again and press Stop on the Mac. Open "What went where" | The bar says that files are read. Both Stops end it within seconds. The list is right on both | ⬜ |
+| 650 | On the phone: Settings, My computers, Files | It asks for face, finger or code first, and then shows what is shared. After leaving the app it asks again | ⬜ |
+| 651 | On the phone bring a photo and a PDF | Both are in the phone's Downloads, Mikuda, and open | ⬜ |
+| 652 | On the phone press the arrow up in Files and pick a photo | It lies on the computer in Downloads, From my devices | ⬜ |

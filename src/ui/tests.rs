@@ -1471,6 +1471,28 @@ fn pictures_of_a_mark() {
 }
 
 #[test]
+fn the_bar_says_it_while_another_device_reads_files_here() {
+    let mut rig = rig();
+    let life = Life::for_test();
+    rig.panel.side_with(life.clone());
+    rig.pass(ms(10));
+    assert!(rig.ui.drawn_bar.is_none());
+    life.cloud.files.pretend_looks(rig.desk.now());
+    rig.pass(ms(10));
+    let said = |rig: &Rig| rig.ui.drawn_bar.as_ref().expect("a bar").0.main.clone();
+    assert_eq!(
+        said(&rig),
+        format!("{}{}", wording::FILES, wording::FILES_SEEN)
+    );
+    let ticket = rig.guard.begin_talking().unwrap();
+    rig.pass(ms(10));
+    assert!(said(&rig).starts_with(wording::FILES), "{}", said(&rig));
+    rig.guard.finish(ticket);
+    rig.pass(Duration::from_secs(60));
+    assert!(rig.ui.drawn_bar.is_none(), "nobody reads any more");
+}
+
+#[test]
 fn the_bar_says_all_the_time_that_the_phone_sees_this_screen() {
     let mut rig = rig();
     let life = Life::for_test();

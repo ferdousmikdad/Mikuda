@@ -1444,6 +1444,66 @@ fn the_phone_may_control_only_after_a_real_press_and_only_with_the_screen() {
 }
 
 #[test]
+fn files_are_shared_only_by_a_real_press_and_full_control_goes_with_it() {
+    let (desk, _, mut window, _) = window();
+    let dir = tempfile::Builder::new().prefix("bridge").tempdir();
+    let dir = dir.unwrap();
+    let room = std::fs::canonicalize(dir.path()).unwrap();
+    desk.world().folder = Some(room.join("data"));
+    std::fs::create_dir_all(room.join("data")).unwrap();
+    std::fs::create_dir_all(room.join("Bills")).unwrap();
+    let timers = Arc::new(crate::instant::timers::Timers::new(desk.clone()));
+    window.parts.life = Arc::new(crate::life::Life::new(desk.clone(), timers));
+    let say = |what: &str, body: &str| {
+        let answer = window.answer(&post(&format!("/{}/{what}", window.secret), body));
+        answer.status
+    };
+    let kept = |name: &str| settings::get(&*desk, name);
+    for (what, body) in [
+        ("cloud-share", "all"),
+        ("cloud-share-full", "on"),
+        ("cloud-share-folder", "{}"),
+        ("cloud-files", "{}"),
+        ("cloud-files-bring", "{}"),
+        ("cloud-files-send", "{}"),
+    ] {
+        assert_eq!(say(what, body), 403, "{what}");
+    }
+    desk.now_happens(user(Hand::Press {
+        on_mikuda: true,
+        at: (1, 1),
+    }));
+    assert_eq!(say("cloud-share-full", "on"), 409, "nothing is shared");
+    let folder = |name: &str| json!({"path": room.join(name), "on": true}).to_string();
+    let answer = window.answer(&post(
+        &format!("/{}/cloud-share-folder", window.secret),
+        &folder("Bills"),
+    ));
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(say("cloud-share-folder", &folder("data")), 409, "its own");
+    assert_eq!(say("cloud-share-folder", &folder("none")), 409);
+    assert_eq!(say("cloud-share", "folders"), 200);
+    assert_eq!(say("cloud-share-full", "on"), 200);
+    assert!(kept("files_folders").unwrap().contains("Bills"));
+    assert_eq!(
+        say("cloud-files", r#"{"op": "put"}"#),
+        404,
+        "not by the page"
+    );
+    assert_eq!(say("cloud-share", "off"), 200);
+    assert_eq!((kept("files_share"), kept("files_full")), (None, None));
+    // In private mode only the way back works.
+    settings::set(&*desk, &[("private", Some("true".into()))]).unwrap();
+    assert_eq!(say("cloud-share", "all"), 409);
+    assert_eq!(say("cloud-share", "off"), 200);
+}
+
+#[test]
 fn a_helpers_list_changes_only_by_a_real_press() {
     let (desk, _, window, _) = window();
     let at = |what: &str| format!("/{}/{what}", window.secret);
@@ -1546,7 +1606,13 @@ fn a_page_to_look_at() {
             says(
                 200,
                 match what {
-                    "now" => json!({"pc": true, "asks": 12, "limit": 100, "version": 3}),
+                    "now" => {
+                        json!({"pc": true, "asks": 12, "limit": 100, "version": 4, "me": "owner", "ring": 0,
+                        "computers": [
+                            {"id": "owner", "name": "Mac", "kind": "mac", "on": true},
+                            {"id": "b", "name": "Shop PC", "kind": "windows", "on": true, "files": true},
+                            {"id": "c", "name": "Old laptop", "kind": "linux", "on": false}]})
+                    }
                     "devices" => {
                         let seen = 1_790_000_000_000_u64;
                         json!({"devices": [
@@ -1567,6 +1633,12 @@ fn a_page_to_look_at() {
                 ("cloud_ais", Some("DEEPSEEK".into())),
                 ("cloud_screen", Some("true".into())),
                 ("cloud_control", Some("true".into())),
+                ("files_share", Some("folders".into())),
+                (
+                    "files_folders",
+                    Some(r#"["/Users/me/Documents/Bills"]"#.into()),
+                ),
+                ("files_full", Some("true".into())),
             ],
         )
         .unwrap();

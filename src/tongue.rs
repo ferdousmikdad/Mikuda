@@ -59,7 +59,34 @@ pub fn own(text: &str) -> String {
 }
 
 /// Pieces of the answers about tasks and days, the longer ones first.
-const PIECES: [(&str, &str); 88] = [
+const PIECES: [(&str, &str); 103] = [
+    (
+        " looks at files on this computer.",
+        " এই কম্পিউটারের ফাইল দেখছে।",
+    ),
+    (" took a copy of ", " একটা কপি নিয়েছে: "),
+    (" came from ", " এসেছে এখান থেকে: "),
+    (" is here, from ", " এখানে এসেছে, এখান থেকে: "),
+    (
+        ". It is in Downloads, From my devices.",
+        "। এটা Downloads-এর From my devices ফোল্ডারে আছে।",
+    ),
+    (" is on ", " আছে এখানে: "),
+    (
+        " now, in Downloads, From my devices.",
+        ", Downloads-এর From my devices ফোল্ডারে।",
+    ),
+    ("A file did not come over. ", "একটা ফাইল আসা-যাওয়া হয়নি। "),
+    (" into the bin.", " বিনে ফেলেছে।"),
+    (" is on its way here.", " এখানে আসছে।"),
+    (" is on its way there.", " সেখানে যাচ্ছে।"),
+    ("I found no file ", "এই নামের কোনো ফাইল পাইনি: "),
+    (
+        " does not share files. Switch it on there: Settings, Phone and cloud, \"Files for my other devices\".",
+        " ফাইল শেয়ার করে না। সেখানে চালু করো: সেটিংস, ফোন ও ক্লাউড, \"আমার অন্য ডিভাইসের জন্য ফাইল\"।",
+    ),
+    ("Which one?\n", "কোনটা?\n"),
+    ("Say a part of the file's name.", "ফাইলের নামের একটা অংশ বলো।"),
     (
         ". It begins there after your click, or by itself if you allowed that there.",
         "। সেখানে তোমার ক্লিকের পর শুরু হবে, বা তুমি অনুমতি দিয়ে থাকলে নিজে থেকে।",
@@ -254,6 +281,7 @@ mod tests {
         for word in [
             wording::LISTENING,
             wording::THINKING,
+            wording::FILES_SEEN,
             wording::WORKING,
             wording::CHANGING,
             wording::DONE,

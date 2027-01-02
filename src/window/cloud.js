@@ -26,7 +26,7 @@ const cloudPage = (() => {
       card.append(el("p", null, "Look at the other computer. It shows a number too. Click \"Let it in\" there only if it is this one:"),
         el("p", "bridgecode", six(got.joining)), stateMark("ok", "Waiting"), smallButton("Cancel", () => act("cloud-join-cancel")));
     } else {
-      const text = input("name/abcd-efgh-jkmn", "text");
+      const text = input("name/abcd-efgh-jkmn-pqrs-tuvw-xyz2", "text");
       const row = el("div", "keyrow");
       row.append(text, smallButton("Join", () => act("cloud-join", text.value), "main"));
       card.append(el("p", null, "Your cloud is on another computer already? There open Settings, Phone and cloud, and click \"Add a computer\". Type here what it shows."), row,
@@ -42,8 +42,8 @@ const cloudPage = (() => {
     about.append(el("p", null, "With your own cloud, Mikuda answers on your phone also when this computer is off. It lives in your own free Cloudflare account, and only you have the key."));
     const list = el("ul", "learned");
     for (const line of ["What goes there: your chats, tasks, helpers, results, and what waits for your yes.",
-      "Never: passwords, your files, the people book, or anything from private mode.",
-      "Your screen only if you switch that on later, and locked: the cloud cannot read it.",
+      "Never: passwords, the people book, or anything from private mode.",
+      "Your screen and your files only if you switch that on later, and locked: the cloud cannot read them.",
       "The cloud must be able to read what its helpers work on.",
       "The free plan is enough for one person. The AI costs what its maker asks."]) { list.append(el("li", null, line)); }
     about.append(list);
@@ -194,6 +194,7 @@ const cloudPage = (() => {
       smallButton("Stop everything, on all devices", () => act("cloud-stop"), "danger plain small"));
     box.append(card);
     devices(box);
+    filesPage.draw(box, got, (fresh) => fresh ? load() : draw());
     if (!got.sets_up) { return member(box, now); }
     const ai = el("div", "card");
     for (const one of got.ais) {
@@ -240,7 +241,7 @@ const cloudPage = (() => {
     got = fresh;
     more = !!quietly;
     draw();
-    if ($("part-cloud").classList.contains("shown") && $("prefs").classList.contains("shown")) { poll = setTimeout(() => load(true), got.doing || got.joining || got.asks ? 1500 : line ? 2500 : 10000); }
+    if ($("part-cloud").classList.contains("shown") && $("prefs").classList.contains("shown")) { poll = setTimeout(() => load(true), got.doing || got.joining || got.asks || filesPage.goes(got) ? 1500 : line ? 2500 : 10000); }
   }
   return { load };
 })();

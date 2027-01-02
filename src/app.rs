@@ -356,11 +356,12 @@ pub fn run(mode: Mode, toggle: bool) -> Result<(), String> {
             // The user's own cloud and phone: nothing until it is set up.
             let (system, guard, story) = (system.clone(), guard.clone(), story.clone());
             let (life, ask, over) = (life.clone(), ask.clone(), over.clone());
-            let web = service.web().clone();
+            let (web, finder) = (service.web().clone(), finder.clone());
             thread::spawn(move || {
                 let can = || crate::brain::cloud::can(&*system, &guard, web.ready());
                 let send = |request| drop(ask.send(request));
                 let cloud = &life.cloud;
+                cloud.files.with_finder(finder);
                 crate::cloud::host::follow(cloud, &life, &story, &guard, &can, &send, &over);
             });
         }

@@ -16,6 +16,9 @@ pub const WATCHING: &str = "Watching you. Say \"done\" at the end";
 pub const PHONE_SEES: &str = "Your phone sees this screen";
 /// The same while the phone is the user's mouse and keyboard.
 pub const PHONE_CONTROLS: &str = "Your phone controls this computer";
+/// Another device of the user's looks at files here (12zj).
+pub const FILES_SEEN: &str = "Your other device reads files here";
+pub const FILES: &str = "📁 ";
 /// Before other words while it is on.
 pub const PHONE: &str = "📱 ";
 pub const PAUSED: &str = "Over to you";

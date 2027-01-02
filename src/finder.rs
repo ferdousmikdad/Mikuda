@@ -112,7 +112,7 @@ impl Kind {
         }
     }
 
-    fn fits(self, name: &str, folder: bool) -> bool {
+    pub fn fits(self, name: &str, folder: bool) -> bool {
         match self {
             Self::Any => true,
             Self::Folder => folder,
@@ -392,7 +392,7 @@ fn has(name: &str, word: &str) -> bool {
 }
 
 /// How well a name fits: higher is better. None if it does not.
-fn score(name: &str, query: &Query) -> Option<u32> {
+pub fn score(name: &str, query: &Query) -> Option<u32> {
     if !query.words.iter().all(|word| has(name, word)) {
         return None;
     }
@@ -450,6 +450,11 @@ impl Finder {
 
     /// The best matches, best first, only those still there.
     pub fn search(&self, query: &Query) -> Searched {
+        self.search_in(query, SHOWN, &|path| path.exists())
+    }
+
+    /// The same, only those that `fits` says yes to.
+    pub fn search_in(&self, query: &Query, most: usize, fits: &dyn Fn(&Path) -> bool) -> Searched {
         let list = self.lock();
         if list.made.is_none() {
             return Searched::NotYet;
@@ -471,8 +476,8 @@ impl Finder {
                 path: list.folders[item.folder as usize].join(list.name(item)),
                 folder: item.is_folder,
             })
-            .filter(|found| found.path.exists())
-            .take(SHOWN)
+            .filter(|found| fits(&found.path))
+            .take(most)
             .collect::<Vec<_>>();
         Searched::Found(found)
     }

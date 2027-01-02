@@ -7,9 +7,10 @@
 // files, and it can send, post, pay and delete nothing outside of itself.
 // The live screen only passes through, locked by the computer for the phone:
 // it cannot be read here, and is not kept.
-// Several computers can be in it: see safety.md 12zi.
+// Several computers can be in it: see safety.md 12zi. Files between them
+// pass through the same way, locked from device to device (12zj).
 
-const VERSION = 3;
+const VERSION = 4;
 
 const DAY = 86_400_000;
 const CODE_LIVES = 10 * 60_000;
@@ -31,6 +32,10 @@ const JOBS_MOST = 50;
 const PAGES = 4;
 const LETTERS = 6000;
 const SHOT_MOST = 900_000; // One locked picture of the live screen.
+const PIECE_MOST = 900_000; // One locked piece of a file.
+const LINES_MOST = 8; // Lines for files at once.
+const RINGS_KEPT = 60;
+const SEALED_MOST = 60_000;
 const AGENT = "MikudaResearch/1.0";
 
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -77,12 +82,15 @@ export class Home {
       CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS whose (kind TEXT, id TEXT, device TEXT, PRIMARY KEY (kind, id));
       CREATE TABLE IF NOT EXISTS removed (key TEXT PRIMARY KEY, at INTEGER);
+      CREATE TABLE IF NOT EXISTS rings (n INTEGER PRIMARY KEY, sealed TEXT);
     `);
     // A cloud from before the bridge knows only phones. "by" is the
     // computer that linked it: only that one has the key of its live screen.
     const has = this.sql.exec("SELECT * FROM devices LIMIT 0").columnNames;
     if (!has.includes("kind")) { this.sql.exec("ALTER TABLE devices ADD COLUMN kind TEXT DEFAULT 'phone'"); }
     if (!has.includes("by")) { this.sql.exec("ALTER TABLE devices ADD COLUMN by TEXT DEFAULT 'owner'"); }
+    // The name of the key a phone has, so a removed one's key can go too.
+    if (!has.includes("lock")) { this.sql.exec("ALTER TABLE devices ADD COLUMN lock TEXT DEFAULT ''"); }
   }
 
   fact(name, value) {
@@ -168,11 +176,14 @@ export class Home {
     if (who?.removed) { return reply({ why: "This device was removed from the bridge.", removed: true }, 401); }
     if (!who) { return no("This device is not linked.", 401); }
     const owner = ["wipe", "limit"];
-    const computer = ["link/new", "link/in", "beat", "jobs/claim", "jobs/save", "devices/rename", "devices/first"];
+    const computer = ["link/new", "link/in", "beat", "jobs/claim", "jobs/save", "devices/rename", "devices/first", "ring"];
     if (owner.includes(what) && !who.owner) { return no("Only the computer that set up the cloud may do that.", 403); }
     if (computer.includes(what) && !who.computer) { return no("Only a computer may do that.", 403); }
     switch ((post ? "POST " : "GET ") + what) {
       case "GET sync": return this.changes(url, who);
+      case "GET files": return this.filesLine(url, request, who);
+      case "GET ring": return reply({ rings: this.sql.exec("SELECT n, sealed FROM rings WHERE n > ? ORDER BY n", Number(url.searchParams.get("since")) || 0).toArray() });
+      case "POST ring": return this.ringNew(body);
       case "GET screen": return this.look(url, request, who);
       case "POST sync": return this.share(body, who);
       case "GET now": return this.now(who);
@@ -211,7 +222,7 @@ export class Home {
       if (items.length && size > 900_000) { break; }
       items.push({ kind: row.kind, id: row.id, rev: row.rev, at: row.at, gone: !!row.gone, data: JSON.parse(row.data) });
     }
-    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.computer ? { view: this.asksToLook(who.id) } : {}) });
+    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.computer ? { view: this.asksToLook(who.id), files: this.asksForFiles(who.id) } : {}) });
   }
 
   share(body, who) {
@@ -253,7 +264,8 @@ export class Home {
     const computer = body.for === "computer";
     const code = computer ? typed() : bytes(16);
     this.fact("asks", null);
-    this.fact("code", { code, computer, by: who.id, until: Date.now() + CODE_LIVES, wrong: 0 });
+    const lock = /^[0-9a-f]{16}$/.test(body.lock || "") ? body.lock : "";
+    this.fact("code", { code, computer, lock, by: who.id, until: Date.now() + CODE_LIVES, wrong: 0 });
     return reply({ code, minutes: CODE_LIVES / 60_000 });
   }
 
@@ -275,7 +287,7 @@ export class Home {
       this.fact("asks", { id, name: nameOf(body.name, COMPUTERS[kind]), kind, number, key: await hash(key), by: kept.by, until: Date.now() + CODE_LIVES });
       return reply({ id, key, number });
     }
-    this.sql.exec("INSERT INTO devices (id, name, key, at, seen, kind, by) VALUES (?, ?, ?, ?, ?, 'phone', ?)", id, this.free(nameOf(body.name, "Phone")), await hash(key), Date.now(), Date.now(), kept.by || FIRST);
+    this.sql.exec("INSERT INTO devices (id, name, key, at, seen, kind, by, lock) VALUES (?, ?, ?, ?, ?, 'phone', ?, ?)", id, this.free(nameOf(body.name, "Phone")), await hash(key), Date.now(), Date.now(), kept.by || FIRST, kept.lock || "");
     return reply({ id, key });
   }
 
@@ -288,7 +300,7 @@ export class Home {
   async linkWait(request) {
     const mark = await hash((request.headers.get("authorization") || "").replace(/^Bearer /, ""));
     const row = this.sql.exec("SELECT * FROM devices").toArray().find((one) => same(one.key, mark));
-    if (row) { return reply({ state: "in", name: row.name }); }
+    if (row) { return reply({ state: "in", name: row.name, sealed: this.fact("sealed " + row.id) || "" }); }
     const asks = this.asks();
     return reply({ state: asks && same(asks.key, mark) ? "waits" : "no" });
   }
@@ -300,13 +312,17 @@ export class Home {
     this.fact("asks", null);
     if (body.yes !== true) { return reply({ in: false }); }
     if (this.full()) { return no("Too many devices. Unlink one first.", 409); }
+    // The keys of the bridge, locked with what the user typed there and this
+    // cloud never saw.
+    const sealed = typeof body.sealed === "string" && body.sealed.length <= SEALED_MOST ? body.sealed : "";
+    this.fact("sealed " + asks.id, sealed);
     this.sql.exec("INSERT INTO devices (id, name, key, at, seen, kind, by) VALUES (?, ?, ?, ?, ?, ?, ?)", asks.id, this.free(asks.name), asks.key, Date.now(), Date.now(), asks.kind, who.id);
     return reply({ in: true });
   }
 
   devices(who) {
     const first = this.computers().map((one) => one.id);
-    const all = this.sql.exec("SELECT id, name, kind, at, seen FROM devices ORDER BY at").toArray();
+    const all = this.sql.exec("SELECT id, name, kind, at, seen, lock FROM devices ORDER BY at").toArray();
     const on = (one) => (one.kind === "phone" ? Date.now() - one.seen < PHONE_QUIET : this.isOn(one.id));
     const devices = all.map((one) => ({ ...one, on: on(one), me: one.id === who.id, place: first.indexOf(one.id) + 1, setter: one.id === FIRST }));
     const asks = this.asks();
@@ -338,6 +354,8 @@ export class Home {
     this.sql.exec("INSERT OR REPLACE INTO removed VALUES (?, ?)", id === FIRST ? this.env.OWNER : row.key, Date.now());
     this.sql.exec("DELETE FROM devices WHERE id = ?", id);
     this.fact("beat " + id, null);
+    this.fact("sealed " + id, null);
+    for (const one of this.state.getWebSockets("files")) { const its = one.deserializeAttachment(); if (its.device === id || its.to === id) { this.endFiles(its.session, "That device was removed."); } }
     const view = this.fact("view");
     if (view && (view.device === id || view.by === id)) { this.endLook(row.kind === "phone" ? "This phone was unlinked." : "That computer was removed."); }
     for (const one of ["code", "asks"]) { if (this.fact(one)?.by === id) { this.fact(one, null); } }
@@ -356,6 +374,56 @@ export class Home {
     this.sql.exec("DELETE FROM whose WHERE device = ?", id);
     await this.wake();
     return reply({ gone: true });
+  }
+
+  // ---- Files ----
+
+  // The next keys of the bridge, locked with the ones before. Only one comes
+  // after each, so two computers cannot go two ways.
+  ringNew(body) {
+    const last = this.ring(), n = Number(body.n);
+    if (typeof body.sealed !== "string" || body.sealed.length > SEALED_MOST || !Number.isInteger(n) || n < 1) { return no("Broken request."); }
+    if (n !== last + 1) { return no("The keys changed. Try again.", 409); }
+    this.sql.exec("INSERT INTO rings VALUES (?, ?)", n, body.sealed);
+    this.sql.exec("DELETE FROM rings WHERE n <= ?", n - RINGS_KEPT);
+    return reply({ n });
+  }
+
+  ring() { return this.sql.exec("SELECT MAX(n) AS n FROM rings").one().n || 0; }
+
+  // Two lines for one errand: who asks, and the computer that gives.
+  filesLine(url, request, who) {
+    const get = (name) => url.searchParams.get(name) || "";
+    const session = get("session"), to = get("to"), key = get("key");
+    if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket" || !/^[0-9a-f]{32}$/.test(session)) { return no("Broken request."); }
+    const open = this.state.getWebSockets("files").map((one) => one.deserializeAttachment());
+    const there = open.filter((one) => one.session === session);
+    let side = "ask";
+    if (to) {
+      const other = this.device(to);
+      if (!other || other.kind === "phone" || to === who.id) { return no("That computer is not in your bridge.", 409); }
+      if (!this.isOn(to)) { return no("That computer is off.", 409); }
+      if (!this.fact("beat " + to).files) { return no("That computer does not share files. Switch it on there.", 409); }
+      if (there.length || (key && !/^[0-9a-f]{16}$/.test(key))) { return no("Broken request."); }
+      if (open.filter((one) => one.side === "ask").length >= LINES_MOST) { return no("Too much at once. Wait a moment.", 409); }
+    } else {
+      side = "give";
+      if (there.length !== 1 || there[0].to !== who.id) { return no("Nobody asks any more.", 409); }
+    }
+    const [theirs, ours] = Object.values(new WebSocketPair());
+    ours.serializeAttachment({ files: true, side, session, to, key, device: who.id, name: who.name, kind: who.kind });
+    this.state.acceptWebSocket(ours, ["files", "files " + session]);
+    return new Response(null, { status: 101, webSocket: theirs });
+  }
+
+  // Who wants something from this computer, and has no line from it yet.
+  asksForFiles(id) {
+    const open = this.state.getWebSockets("files").filter((one) => one.readyState === 1).map((one) => one.deserializeAttachment());
+    return open.filter((one) => one.to === id && !open.some((other) => other.side === "give" && other.session === one.session)).map(({ session, device, name, kind, key }) => ({ session, device, name, kind, key }));
+  }
+
+  endFiles(session, why) {
+    for (const one of this.state.getWebSockets("files " + session)) { try { one.send(why); one.close(1000, why); } catch { /* It is closed. */ } }
   }
 
   // ---- The live screen ----
@@ -395,16 +463,24 @@ export class Home {
     if (!this.fact("view")) { return; }
     this.fact("view", null);
     // Said first, in words: a line can need a while until it is closed.
-    for (const one of this.state.getWebSockets()) { try { one.send(why); one.close(1000, why); } catch { /* It is closed. */ } }
+    for (const one of [...this.state.getWebSockets("pc"), ...this.state.getWebSockets("phone")]) { try { one.send(why); one.close(1000, why); } catch { /* It is closed. */ } }
   }
 
   webSocketMessage(from, message) {
-    const { side, session } = from.deserializeAttachment();
+    const { side, session, files } = from.deserializeAttachment();
+    if (files) {
+      if (typeof message === "string" || message.byteLength > PIECE_MOST) { return this.endFiles(session, "Broken request."); }
+      const to = this.state.getWebSockets("files " + session).find((one) => one.readyState === 1 && one.deserializeAttachment().side !== side);
+      to?.send(message);
+      return;
+    }
     if (typeof message === "string" || message.byteLength > (side === "pc" ? SHOT_MOST : 2000)) { return this.endLook("Broken request."); }
     this.line(side === "pc" ? "phone" : "pc", session)?.send(message);
   }
 
   webSocketClose(from, code, why) {
+    const its = from.deserializeAttachment();
+    if (its.files) { this.endFiles(its.session, "The line broke."); try { from.close(1000, "Over."); } catch { /* It is closed. */ } return; }
     // One that was replaced ends nothing of the new one.
     if (this.fact("view")?.session === from.deserializeAttachment().session) { this.endLook(why || "The line broke."); }
     try { from.close(1000, "Over."); } catch { /* It is closed. */ }
@@ -423,8 +499,8 @@ export class Home {
 
   now(who) {
     const used = this.used();
-    const computers = this.computers().map((one) => ({ id: one.id, name: one.name, kind: one.kind, on: this.isOn(one.id) }));
-    return reply({ me: who.id, computers, setter: computers.some((one) => one.id === FIRST), pc: computers.some((one) => one.on), screen: this.shows(who.computer ? who.id : who.by || FIRST), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
+    const computers = this.computers().map((one) => ({ id: one.id, name: one.name, kind: one.kind, on: this.isOn(one.id), files: this.isOn(one.id) && !!this.fact("beat " + one.id).files }));
+    return reply({ me: who.id, computers, ring: this.ring(), setter: computers.some((one) => one.id === FIRST), pc: computers.some((one) => one.on), screen: this.shows(who.computer ? who.id : who.by || FIRST), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
   }
 
   async beat(body, who) {
@@ -433,7 +509,9 @@ export class Home {
     if (who.kind === "computer" && Object.hasOwn(COMPUTERS, body.kind) && body.kind !== who.kind) {
       this.sql.exec("UPDATE devices SET kind = ?, name = ? WHERE id = ?", body.kind, who.name === COMPUTERS.computer ? this.free(COMPUTERS[body.kind], who.id) : who.name, who.id);
     }
-    this.fact("beat " + who.id, { at: body.off ? 0 : Date.now(), can, screen: body.screen === true });
+    this.fact("beat " + who.id, { at: body.off ? 0 : Date.now(), can, screen: body.screen === true, files: body.files === true });
+    // It has its keys by now.
+    if (this.fact("sealed " + who.id)) { this.fact("sealed " + who.id, null); }
     // Closed or busy just now: go on at once with what is left.
     if (this.mine()) { await this.state.storage.deleteAlarm(); }
     await this.wake();

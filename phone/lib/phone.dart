@@ -26,6 +26,15 @@ abstract class Phone {
   Future<void> speak(String text, bool bangla);
   Future<void> quiet();
 
+  /// A folder for files on their way.
+  Future<Directory> room();
+
+  /// Into the phone's Downloads. Gives the name it has there.
+  Future<String> save(File file, String name);
+
+  /// The user picks one file, or none.
+  Future<({File file, String name})?> pick();
+
   /// Only these ring from now on. False when the phone does not allow it.
   Future<bool> ring(List<({DateTime at, String what})> alarms, {bool ask = false});
 }
@@ -39,6 +48,17 @@ class RealPhone implements Phone {
 
   @override
   Future<File?> file() async => File('${(await getApplicationSupportDirectory()).path}/phone.json');
+
+  static const _files = MethodChannel('mikuda/files');
+  @override
+  Future<Directory> room() => getTemporaryDirectory();
+  @override
+  Future<String> save(File file, String name) async => (await _files.invokeMethod<String>('save', {'path': file.path, 'name': name}))!;
+  @override
+  Future<({File file, String name})?> pick() async {
+    final got = await _files.invokeMapMethod<String, String>('pick');
+    return got == null ? null : (file: File(got['path']!), name: got['name']!);
+  }
 
   @override
   Future<String?> secret(String name) => _keys.read(key: name);

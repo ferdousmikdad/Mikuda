@@ -37,6 +37,7 @@ impl Door {
         Some(Near {
             stream,
             got: Vec::new(),
+            most: WORD_MOST,
         })
     }
 }
@@ -44,6 +45,33 @@ impl Door {
 pub struct Near {
     stream: TcpStream,
     got: Vec<u8>,
+    most: usize,
+}
+
+impl Near {
+    /// To a door in the home network, and to no other place.
+    pub fn to(address: SocketAddr, wait: Duration) -> Option<Self> {
+        let IpAddr::V4(own) = address.ip() else {
+            return None;
+        };
+        if !(own.is_private() || (cfg!(test) && own.is_loopback())) {
+            return None;
+        }
+        let stream = TcpStream::connect_timeout(&address, wait).ok()?;
+        stream.set_nodelay(true).ok()?;
+        stream.set_write_timeout(Some(WRITE_TIME)).ok()?;
+        Some(Self {
+            stream,
+            got: Vec::new(),
+            most: WORD_MOST,
+        })
+    }
+
+    /// Pieces of files are longer than words.
+    pub fn up_to(mut self, most: usize) -> Self {
+        self.most = most;
+        self
+    }
 }
 
 impl Line for Near {
@@ -63,7 +91,7 @@ impl Line for Near {
         loop {
             if let Some((long, rest)) = self.got.split_first_chunk::<4>() {
                 let long = u32::from_be_bytes(*long) as usize;
-                if long > WORD_MOST {
+                if long > self.most {
                     return Err(LOST.into());
                 }
                 if rest.len() >= long {
@@ -72,7 +100,7 @@ impl Line for Near {
                     return Ok(Some(message));
                 }
             }
-            let mut some = [0; 4096];
+            let mut some = [0; 32 * 1024];
             match self.stream.read(&mut some) {
                 Ok(0) => return Err(LOST.into()),
                 Ok(read) => self.got.extend_from_slice(&some[..read]),

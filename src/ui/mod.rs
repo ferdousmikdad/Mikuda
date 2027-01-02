@@ -258,6 +258,13 @@ impl Panel {
         self.life.get().is_some_and(|life| life.cloud.seen())
     }
 
+    /// Whether another device of the user's reads files here now.
+    fn files_seen(&self) -> bool {
+        let now = self.system.now();
+        let life = self.life.get();
+        life.is_some_and(|life| life.cloud.files.looks(now).is_some())
+    }
+
     /// False when the window thread has not run for a while.
     pub fn alive(&self) -> bool {
         let beat = self.lock().beat;
@@ -1409,6 +1416,7 @@ impl Ui {
         });
         let phone = self.panel.phone_sees();
         let steers = self.guard.phone_controls();
+        let files = self.panel.files_seen();
         let shown = if let Some((note, _)) = note {
             words.kind = Kind::Message;
             words.main = note.into();
@@ -1460,6 +1468,10 @@ impl Ui {
                     true
                 }
                 // Said all the time, with Stop beside it.
+                Mood::Idle if files && !steers => {
+                    words.main = wording::FILES_SEEN.into();
+                    true
+                }
                 Mood::Idle if phone => {
                     words.main = if steers {
                         String::new()
@@ -1573,6 +1585,9 @@ impl Ui {
             words.main = format!("{}{sign}{dot}{}", wording::PHONE, words.main);
         } else if phone {
             words.main = format!("{}{}", wording::PHONE, words.main);
+        }
+        if files {
+            words.main = format!("{}{}", wording::FILES, words.main);
         }
         // In Background the bar always says where Mikuda is, and no cursor of
         // ours is on the user's screen.

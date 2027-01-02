@@ -4,6 +4,7 @@ import 'package:qr_code_dart_scan/qr_code_dart_scan.dart';
 
 import 'app.dart';
 import 'mind.dart';
+import 'files_page.dart';
 import 'look_page.dart';
 import 'phone.dart';
 import 'store.dart';
@@ -416,7 +417,7 @@ class SettingsPage extends StatelessWidget {
       Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(t("Your voice is turned into words by this phone's own service. That may use the internet."), style: Theme.of(context).textTheme.bodySmall)),
       if (app.linked) ...[
         if (app.computers.isNotEmpty) ListTile(title: Text(t('My computers'), style: Theme.of(context).textTheme.titleMedium)),
-        for (final one in app.computers) ListTile(leading: Icon(_sign(one)), title: Text(one['name'] as String), trailing: Text(t(one['on'] == true ? 'On' : 'Off'))),
+        for (final one in app.computers) ListTile(leading: Icon(_sign(one)), title: Text(one['name'] as String), trailing: one['on'] == true && one['files'] == true ? TextButton.icon(icon: const Icon(Icons.folder_open), label: Text(t('Files')), onPressed: () => openFiles(context, app, one)) : Text(t(one['on'] == true ? 'On' : 'Off'))),
         if (now['limit'] != null) ListTile(title: Text(t('AI answers today')), trailing: Text('${now['asks']} / ${now['limit']}')),
         ListTile(leading: const Icon(Icons.stop_circle_outlined), title: Text(t('Stop all work')), onTap: app.stop),
         ListTile(leading: const Icon(Icons.link_off), title: Text(t('Unlink this phone')), onTap: () => _unlink(context)),

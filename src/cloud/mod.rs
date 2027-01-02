@@ -3,7 +3,9 @@
 
 pub mod bridge;
 pub mod deploy;
+pub mod files;
 pub mod host;
+mod ring;
 pub mod screen;
 
 use std::{
@@ -151,6 +153,10 @@ struct State {
     computers: Vec<bridge::Computer>,
     joining: Option<bridge::Joining>,
     turns: u32,
+    /// The half of the typed line that the cloud does not see, and the code.
+    offered: Option<(String, String)>,
+    /// A device was removed and the new keys are not there yet: its lock.
+    turn_due: Option<String>,
     /// Removed from another computer, and whether it was at work for it.
     left: Option<bool>,
 }
@@ -161,6 +167,9 @@ pub struct Cloud {
     state: Mutex<State>,
     /// A phone sees this screen now.
     seen: AtomicBool,
+    /// One change of the keys at a time.
+    rings: Mutex<()>,
+    pub files: files::Desk,
 }
 
 impl Cloud {
@@ -178,6 +187,8 @@ impl Cloud {
                 ..State::default()
             }),
             seen: AtomicBool::new(false),
+            rings: Mutex::default(),
+            files: files::Desk::default(),
         }
     }
 
@@ -421,9 +432,13 @@ impl Cloud {
                 (PHONE_JOBS, None),
                 (SCREEN, None),
                 (CONTROL, None),
+                (files::SHARE, None),
+                (files::FULL, None),
             ],
         )?;
         self.system.keep_secret(SECRET, None)?;
+        ring::keep(&*self.system, None)?;
+        self.files.forget(&*self.system);
         screen::forget(&*self.system, None)
     }
 
@@ -441,13 +456,16 @@ impl Cloud {
 
     /// A code for one phone, once and for 10 minutes, as a picture too.
     pub fn link(&self) -> Result<Value, String> {
-        let made = self.call("link/new", Some(json!({})))?;
+        // The key of the live screen and of files goes only through this
+        // picture, from screen to camera. The cloud gets its name, never it.
+        let key = screen::new_key(&*self.system)?;
+        let lock = json!({"lock": screen::name_of(&key)});
+        let made = self.call("link/new", Some(lock))?;
         let code = made["code"].as_str().filter(|code| code.len() == 32);
         let code = code.ok_or("Your cloud gave no code.")?;
         let address = self.address().unwrap_or_default();
-        // The key of the live screen goes only through this picture, from
-        // screen to camera. The cloud never gets it.
-        let key = screen::new_key(&*self.system)?;
+        // Files need it on every computer. Without that the rest works.
+        let _ = self.ring_with(&key);
         let link = format!(
             "mikuda://link?u={}&c={code}&k={key}",
             wire::escaped(&address)
@@ -457,8 +475,21 @@ impl Cloud {
     }
 
     pub fn unlink(&self, id: &str) -> Result<(), String> {
+        let lock = {
+            let state = self.lock();
+            let all = state.devices.as_array().into_iter().flatten();
+            let mut its = all.filter(|one| one["id"] == id);
+            its.next()
+                .and_then(|one| one["lock"].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
         self.call("devices/drop", Some(json!({"id": id})))?;
         screen::forget(&*self.system, Some(id))?;
+        // It is out already. New keys, so that it also could not read on.
+        if ring::kept(&*self.system).is_some() && self.ring_without(&lock).is_err() {
+            self.lock().turn_due = Some(lock);
+        }
         self.look();
         Ok(())
     }
@@ -514,7 +545,7 @@ impl Cloud {
             "phone_jobs": settings::on(system, PHONE_JOBS) == Some(true),
             "screen": settings::on(system, SCREEN) == Some(true),
             "control": settings::on(system, CONTROL) == Some(true),
-            "seen": self.seen(),
+            "seen": self.seen(), "files": self.files_view(&state),
             "old": state.now["version"].as_u64().is_some_and(|there| there < deploy::VERSION),
         })
     }

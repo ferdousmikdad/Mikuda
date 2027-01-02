@@ -573,7 +573,6 @@ What was made is kept. Say "go on with" and a word of it.	যা বানান
 Phone and cloud	ফোন ও ক্লাউড
 With your own cloud, Mikuda answers on your phone also when this computer is off. It lives in your own free Cloudflare account, and only you have the key.	নিজের ক্লাউড থাকলে এই কম্পিউটার বন্ধ থাকলেও মিকুডা তোমার ফোনে উত্তর দেয়। এটা তোমার নিজের ফ্রি Cloudflare অ্যাকাউন্টে থাকে, আর চাবি শুধু তোমার কাছে।
 What goes there: your chats, tasks, helpers, results, and what waits for your yes.	ওখানে যায়: তোমার চ্যাট, কাজ, সহকারী, ফলাফল, আর যা তোমার হ্যাঁ-এর অপেক্ষায় আছে।
-Never: passwords, your files, the people book, or anything from private mode.	কখনো যায় না: পাসওয়ার্ড, তোমার ফাইল, মানুষের বই, বা প্রাইভেট মোডের কিছু।
 The cloud must be able to read what its helpers work on.	ক্লাউডের সহকারীরা যা নিয়ে কাজ করে, ক্লাউডকে তা পড়তে পারতে হয়।
 The free plan is enough for one person. The AI costs what its maker asks.	একজনের জন্য ফ্রি প্ল্যানই যথেষ্ট। এআই-এর খরচ তার নির্মাতা যা নেয় তাই।
 Setting up your cloud. This takes one or two minutes.	তোমার ক্লাউড তৈরি হচ্ছে। এক-দুই মিনিট লাগবে।
@@ -604,7 +603,6 @@ Only when nobody uses this computer, and only on web pages in the background. Wh
 My phone may see this screen	আমার ফোন এই স্ক্রিন দেখতে পারে
 Only the phone you linked, after your face, finger or code there. Banks, password managers and your private list stay grey. The bar here says it all the time, and Stop ends it.	শুধু তোমার যুক্ত করা ফোন, আর সেখানে মুখ, আঙুল বা কোড দেওয়ার পর। ব্যাংক, পাসওয়ার্ড ম্যানেজার আর তোমার প্রাইভেট তালিকা ধূসর থাকে। এখানকার বার সারাক্ষণ তা জানায়, আর থামাও চাপলে শেষ হয়।
 Update my cloud	আমার ক্লাউড আপডেট করো
-Your screen only if you switch that on later, and locked: the cloud cannot read it.	তোমার স্ক্রিন শুধু তুমি পরে চালু করলে, আর তালা দেওয়া: ক্লাউড তা পড়তে পারে না।
 In your cloud	তোমার ক্লাউডে আছে
 Put its key there	এর চাবি ওখানে রাখো
 No key here	এখানে চাবি নেই
@@ -641,7 +639,7 @@ Leave the bridge	ব্রিজ ছেড়ে যাও
 This computer was removed from your bridge.	এই কম্পিউটার তোমার ব্রিজ থেকে সরানো হয়েছে।
 The other computer did not let this one in.	অন্য কম্পিউটার এটাকে ঢুকতে দেয়নি।
 Nobody let this computer in. Make a new code.	কেউ এই কম্পিউটারকে ঢুকতে দেয়নি। নতুন কোড বানাও।
-That is no code for a computer. It looks like name/abcd-efgh-jkmn.	এটা কম্পিউটারের কোড নয়। কোড দেখতে এমন: name/abcd-efgh-jkmn।
+That is no code for a computer. It looks like name/abcd-efgh-jkmn-pqrs-tuvw-xyz2.	এটা কম্পিউটারের কোড নয়। কোড দেখতে এমন: name/abcd-efgh-jkmn-pqrs-tuvw-xyz2।
 That code is not right.	কোডটা ঠিক নয়।
 That code is over. Make a new one on your computer.	কোডটার সময় শেষ। তোমার কম্পিউটারে নতুন একটা বানাও।
 Another device has that name.	অন্য একটা যন্ত্রের এই নাম আছে।
@@ -1144,3 +1142,55 @@ First switch on "My phone may see this screen".	আগে "আমার ফো�
 This computer cannot be controlled yet.	এই কম্পিউটার এখনো চালানো যায় না।
 Your phone controls this computer now.	তোমার ফোন এখন এই কম্পিউটার চালাচ্ছে।
 Your phone no longer controls this computer.	তোমার ফোন আর এই কম্পিউটার চালাচ্ছে না।
+Your other device reads files here	তোমার আরেকটা ডিভাইস এখানকার ফাইল পড়ছে
+Files for my other devices	আমার অন্য ডিভাইসের জন্য ফাইল
+What may my other devices reach on this computer?	আমার অন্য ডিভাইস এই কম্পিউটারের কী কী পাবে?
+Chosen folders	বাছাই করা ফোল্ডার
+The whole computer	পুরো কম্পিউটার
+No folder is chosen yet.	এখনো কোনো ফোল্ডার বাছাই করা হয়নি।
+The whole path of a folder	ফোল্ডারের পুরো পাথ
+Full control of files	ফাইলের পুরো নিয়ন্ত্রণ
+My other devices may also move, rename and delete what is shared, and open files and apps here. Deleted files go to the Recycle Bin or Trash.	অন্য ডিভাইস থেকে এসব ফাইল সরানো, নাম বদলানো, মোছা আর এখানে ফাইল ও অ্যাপ খোলাও যাবে। মোছা ফাইল রিসাইকেল বিন বা ট্র্যাশে যায়।
+Never, also with the whole computer: saved passwords, logins of browsers, Mikuda's keys and the system's own files. The bar says it when files are read, and Stop ends it.	পুরো কম্পিউটার দিলেও কখনো যাবে না: সেভ করা পাসওয়ার্ড, ব্রাউজারের লগইন, মিকুদার চাবি আর সিস্টেমের ফাইল। ফাইল পড়া হলে বারে লেখা থাকে, আর থামাও চাপলেই শেষ।
+Files on my other computers	আমার অন্য কম্পিউটারের ফাইল
+Shares nothing	কিছু শেয়ার করে না
+On the other computer: Settings, Phone and cloud, "Files for my other devices".	অন্য কম্পিউটারে যাও: সেটিংস, ফোন ও ক্লাউড, "আমার অন্য ডিভাইসের জন্য ফাইল"।
+Asking the other computer. This can take some seconds.	অন্য কম্পিউটারকে জিজ্ঞেস করছি। কয়েক সেকেন্ড লাগতে পারে।
+A part of the name	নামের একটা অংশ
+Up	উপরে
+Bring	আনো
+Open it there	সেখানে খোলো
+Put it here	এখানে রাখো
+Open the folder it shall go to.	যে ফোল্ডারে যাবে সেটা খোলো।
+No file with that name is shared there.	এই নামের কোনো ফাইল সেখানে শেয়ার করা নেই।
+Nothing is here.	এখানে কিছু নেই।
+There is more. Find it by its name.	আরও আছে। নাম দিয়ে খোঁজো।
+Name of an app there	সেখানকার একটা অ্যাপের নাম
+A file here: a part of its name, or its path	এখানকার ফাইল: নামের একটা অংশ, বা পাথ
+Send a file there	সেখানে একটা ফাইল পাঠাও
+No file with that name is here.	এই নামের কোনো ফাইল এখানে নেই।
+Straight, in the same network	সরাসরি, একই নেটওয়ার্কে
+How far it is	কতটা হয়েছে
+Copied from here	এখান থেকে কপি হয়েছে
+Came from another device	আরেক ডিভাইস থেকে এসেছে
+Brought here	এখানে আনা হয়েছে
+Moved here by another device	আরেক ডিভাইস এখানে সরিয়েছে
+Renamed here by another device	আরেক ডিভাইস এখানে নাম বদলেছে
+Put into the bin by another device	আরেক ডিভাইস বিনে ফেলেছে
+Opened here by another device	আরেক ডিভাইস এখানে খুলেছে
+No file went anywhere yet.	এখনো কোনো ফাইল কোথাও যায়নি।
+What went where	কী কোথায় গেছে
+Files on their way	ফাইল আসা-যাওয়া
+First choose what your other devices may reach.	আগে বাছাই করো, তোমার অন্য ডিভাইস কী কী পাবে।
+That folder cannot be shared.	এই ফোল্ডার শেয়ার করা যায় না।
+Write the whole path of the folder.	ফোল্ডারের পুরো পাথ লেখো।
+There is no such folder.	এমন কোনো ফোল্ডার নেই।
+There is no such file here.	এখানে এমন কোনো ফাইল নেই।
+Passwords and keys never leave this computer.	পাসওয়ার্ড আর চাবি কখনো এই কম্পিউটার ছেড়ে যায় না।
+Never: passwords, the people book, or anything from private mode.	কখনো না: পাসওয়ার্ড, মানুষের খাতা, বা প্রাইভেট মোডের কিছু।
+Your screen and your files only if you switch that on later, and locked: the cloud cannot read them.	তোমার স্ক্রিন আর ফাইল শুধু তুমি পরে চালু করলে, আর তালা দেওয়া: ক্লাউড পড়তে পারে না।
+Nothing	কিছু না
+Move	সরাও
+Sent	পাঠানো হয়েছে
+Less	কম
+Find	খোঁজো

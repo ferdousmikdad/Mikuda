@@ -38,7 +38,7 @@ use near::{Door, Near};
 
 mod frames;
 mod hand;
-mod near;
+pub(super) mod near;
 
 const SECRET: &str = "own-cloud-screens";
 /// Phones that were linked and never looked are forgotten after so many.
@@ -90,7 +90,7 @@ const NEAR_PHONE: u8 = b'P';
 const NUMBER: usize = 8;
 const ONCE: usize = 24;
 
-const LOST: &str = "The line to your phone broke.";
+pub(super) const LOST: &str = "The line to your phone broke.";
 
 /// Whether the phone may see this screen now.
 pub fn allowed(system: &dyn System) -> bool {
@@ -140,8 +140,15 @@ fn keep(system: &dyn System, all: &[Value]) -> Result<(), String> {
 }
 
 /// The name of a key, which the cloud may know.
-fn name_of(key: &str) -> String {
+pub(super) fn name_of(key: &str) -> String {
     mark(key)[..16].into()
+}
+
+/// The keys of all phones that were linked here.
+pub(super) fn all_keys(system: &dyn System) -> Vec<String> {
+    let all = keys(system).into_iter();
+    all.filter_map(|one| one["key"].as_str().map(str::to_owned))
+        .collect()
 }
 
 /// A key for the phone that is linked next.
@@ -199,7 +206,7 @@ pub fn keep_only(system: &dyn System, devices: &[&str]) {
     }
 }
 
-fn bytes<const N: usize>(hex: &str) -> Option<[u8; N]> {
+pub(super) fn bytes<const N: usize>(hex: &str) -> Option<[u8; N]> {
     let mut all = [0; N];
     if hex.len() != N * 2 || !hex.is_ascii() {
         return None;
@@ -214,7 +221,7 @@ fn bytes<const N: usize>(hex: &str) -> Option<[u8; N]> {
 
 /// One direction of one look. A message counts only in its own look, its own
 /// direction, and once: an old one played again does not open.
-struct Lock {
+pub(super) struct Lock {
     cipher: XChaCha20Poly1305,
     session: [u8; 16],
     from: u8,
@@ -222,7 +229,7 @@ struct Lock {
 }
 
 impl Lock {
-    fn new(key: &[u8; 32], session: [u8; 16], from: u8) -> Self {
+    pub(super) fn new(key: &[u8; 32], session: [u8; 16], from: u8) -> Self {
         Self {
             cipher: XChaCha20Poly1305::new(&(*key).into()),
             session,
@@ -241,7 +248,7 @@ impl Lock {
         .concat()
     }
 
-    fn close(&mut self, plain: &[u8]) -> Option<Vec<u8>> {
+    pub(super) fn close(&mut self, plain: &[u8]) -> Option<Vec<u8>> {
         let mut once = [0; ONCE];
         getrandom::fill(&mut once).ok()?;
         self.last += 1;
@@ -254,7 +261,7 @@ impl Lock {
         Some([self.last.to_be_bytes().as_slice(), &once, &locked].concat())
     }
 
-    fn open(&mut self, message: &[u8]) -> Option<Vec<u8>> {
+    pub(super) fn open(&mut self, message: &[u8]) -> Option<Vec<u8>> {
         let (number, rest) = message.split_first_chunk::<NUMBER>()?;
         let (once, locked) = rest.split_first_chunk::<ONCE>()?;
         let number = u64::from_be_bytes(*number);
@@ -274,7 +281,7 @@ impl Lock {
 
 // ---- The line ----
 
-trait Line {
+pub(super) trait Line {
     fn send(&mut self, message: Vec<u8>) -> Result<(), String>;
     /// The next message, or `None` after a short wait or at once.
     fn next(&mut self) -> Result<Option<Vec<u8>>, String>;
@@ -362,7 +369,10 @@ impl Line for WebSocket<MaybeTlsStream<TcpStream>> {
 }
 
 /// Only a safe connection, except to this computer for the tests.
-fn connect(url: &str, owner: &str) -> Result<WebSocket<MaybeTlsStream<TcpStream>>, String> {
+pub(super) fn connect(
+    url: &str,
+    owner: &str,
+) -> Result<WebSocket<MaybeTlsStream<TcpStream>>, String> {
     let lost = || LOST.to_string();
     let (rest, port) = if let Some(rest) = url.strip_prefix("wss://") {
         (rest, 443)
@@ -916,6 +926,17 @@ impl Cloud {
         });
     }
 
+    /// Where the lines through the cloud begin.
+    pub(super) fn socket_address(&self) -> Option<String> {
+        let address = self.address()?.replacen("https://", "wss://", 1);
+        #[cfg(test)]
+        let address = match std::env::var("MIKUDA_NEAR") {
+            Ok(near) => near.replacen("http://", "ws://", 1),
+            Err(_) => address,
+        };
+        Some(address)
+    }
+
     /// `None` when nothing was shown at all.
     fn one_look(
         &self,
@@ -932,12 +953,7 @@ impl Cloud {
         let key = key_for(system, asked)?;
         let session = bytes(&asked.session)?;
         let (owner, _) = self.keys()?;
-        let address = self.address()?.replacen("https://", "wss://", 1);
-        #[cfg(test)]
-        let address = match std::env::var("MIKUDA_NEAR") {
-            Ok(near) => near.replacen("http://", "ws://", 1),
-            Err(_) => address,
-        };
+        let address = self.socket_address()?;
         let url = format!("{address}/screen?session={}", asked.session);
         let mut line = connect(&url, &owner).ok()?;
         story.add(Who::Note, "Your phone sees this screen now.", None);
