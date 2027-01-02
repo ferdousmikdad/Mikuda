@@ -5,7 +5,9 @@ use serde_json::{Value, json};
 
 use super::{Answer, Window, answered};
 use crate::{
-    cloud::{CHATS, CONTROL, PHONE_JOBS, SCREEN, deploy, files},
+    cloud::{
+        CHATS, CONTROL, PC_CONTROL, PC_SCREEN, PHONE_JOBS, SCREEN, deploy, files, screen::visit,
+    },
     finder,
     guard::State,
     settings,
@@ -18,6 +20,41 @@ pub fn ours(what: &str) -> bool {
 }
 
 impl Window {
+    /// The next picture or word of the other computer, for the page only:
+    /// its kind, the number of the picture, and the rest.
+    pub(super) fn visit(&self, query: &str) -> Answer {
+        let id = query.strip_prefix("id=").and_then(|id| id.parse().ok());
+        let Some(id) = id else {
+            return Answer::text(400, "Broken request.");
+        };
+        let came = self.parts.life.cloud.visit_next(id);
+        Answer {
+            status: 200,
+            kind: "application/octet-stream",
+            body: [
+                &[came.kind],
+                came.number.to_be_bytes().as_slice(),
+                &came.body,
+            ]
+            .concat(),
+            nonce: None,
+        }
+    }
+
+    /// The user's mouse and keys on that picture. What does something there
+    /// needs a real hand here: no program, no brain and no phone can use this
+    /// computer to reach the next one.
+    pub(super) fn visit_says(&self, body: &str) -> Answer {
+        let form: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+        let Some(id) = form["id"].as_u64().and_then(|id| u32::try_from(id).ok()) else {
+            return Answer::text(400, "Broken request.");
+        };
+        if visit::needs_hand(&form["words"]) && !self.parts.guard.pressed_lately() {
+            return Answer::text(403, "Press a key or click in the window first.");
+        }
+        answered(self.parts.life.cloud.visit_says(id, &form["words"]))
+    }
+
     pub(super) fn change_cloud(&self, what: &str, body: &str) -> Answer {
         let system = &*self.parts.system;
         let cloud = &self.parts.life.cloud;
@@ -39,7 +76,12 @@ impl Window {
                     | "cloud-files-history"
             ) || (matches!(
                 what,
-                "cloud-screen" | "cloud-control" | "cloud-share" | "cloud-share-full"
+                "cloud-screen"
+                    | "cloud-control"
+                    | "cloud-pc-screen"
+                    | "cloud-pc-control"
+                    | "cloud-share"
+                    | "cloud-share-full"
             ) && body == "off")
                 || (what == "cloud-share-folder" && form["on"] == false))
         {
@@ -90,6 +132,22 @@ impl Window {
                 Err("This computer cannot be controlled yet.".into())
             }
             "cloud-control" => switch(CONTROL, Some("true")),
+            "cloud-pc-screen" if body == "on" => switch(PC_SCREEN, Some("true")),
+            "cloud-pc-screen" => settings::set(system, &[(PC_SCREEN, None), (PC_CONTROL, None)]),
+            "cloud-pc-control" if body != "on" => switch(PC_CONTROL, None),
+            "cloud-pc-control" if settings::on(system, PC_SCREEN) != Some(true) => {
+                Err("First switch on \"My other computers may see this screen\".".into())
+            }
+            "cloud-pc-control" if !self.parts.guard.may_act() => {
+                Err("This computer cannot be controlled yet.".into())
+            }
+            "cloud-pc-control" => switch(PC_CONTROL, Some("true")),
+            "cloud-visit" => {
+                return match cloud.visit(body) {
+                    Ok(id) => Answer::text(200, &id.to_string()),
+                    Err(why) => Answer::text(409, &finish(&why, chosen(system))),
+                };
+            }
             "cloud-share" => cloud.share(body),
             "cloud-share-folder" => cloud.share_folder(text("path"), form["on"] == true),
             "cloud-share-full" if body != "on" => switch(files::FULL, None),

@@ -27,6 +27,7 @@ mod stage;
 mod talk_key;
 mod together;
 mod watch;
+mod you;
 
 use std::{
     path::PathBuf,
@@ -158,6 +159,14 @@ impl System for Mac {
 
     fn near_address(&self) -> Option<std::net::IpAddr> {
         own_address()
+    }
+
+    fn can_ask_you(&self) -> bool {
+        true
+    }
+
+    fn is_it_you(&self, why: &str) -> Result<(), String> {
+        you::is_it_you(why)
     }
 
     fn layers(&self) -> Option<Vec<crate::sight::Layer>> {

@@ -10,7 +10,7 @@ import 'package:mikuda_phone/pad.dart';
 
 import 'app_test.dart' show PretendPhone;
 import 'core_test.dart' show There, now;
-import 'look_test.dart' show Pc, dot, secretKey;
+import 'look_test.dart' show Pc, dot, freshWord, secretKey;
 
 List<int> part(int x, int y) => [0, x, 0, y, 0, 1, 0, 1, ...(ByteData(4)..setUint32(0, dot.length)).buffer.asUint8List(), ...dot];
 
@@ -48,7 +48,7 @@ void main() {
     var doors = 0;
     final look = Look('https://home.example', 'k', secretKey, door: (url, key) async => pc = Pc(url), nearDoor: (host, port) async {
       doors++;
-      return near = Pc(Uri.parse('x:?session=${pc.session}'), near: true);
+      return near = Pc(Uri.parse('x:?session=${pc.session}'), key: await freshKey(secretKey, freshWord), near: true);
     });
     await look.begin();
     Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 60));

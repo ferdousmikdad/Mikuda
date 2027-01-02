@@ -10,7 +10,7 @@
 // Several computers can be in it: see safety.md 12zi. Files between them
 // pass through the same way, locked from device to device (12zj).
 
-const VERSION = 4;
+const VERSION = 5;
 
 const DAY = 86_400_000;
 const CODE_LIVES = 10 * 60_000;
@@ -222,7 +222,7 @@ export class Home {
       if (items.length && size > 900_000) { break; }
       items.push({ kind: row.kind, id: row.id, rev: row.rev, at: row.at, gone: !!row.gone, data: JSON.parse(row.data) });
     }
-    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.computer ? { view: this.asksToLook(who.id), files: this.asksForFiles(who.id) } : {}) });
+    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.computer ? { view: this.asksToLook(who.id), files: this.asksForFiles(who.id), looks: this.asksForFiles(who.id, true) } : {}) });
   }
 
   share(body, who) {
@@ -391,10 +391,11 @@ export class Home {
 
   ring() { return this.sql.exec("SELECT MAX(n) AS n FROM rings").one().n || 0; }
 
-  // Two lines for one errand: who asks, and the computer that gives.
+  // Two lines for one errand: who asks, and the computer that gives. With
+  // "for=screen" one computer looks at another: the same, but one at a time.
   filesLine(url, request, who) {
     const get = (name) => url.searchParams.get(name) || "";
-    const session = get("session"), to = get("to"), key = get("key");
+    const session = get("session"), to = get("to"), key = get("key"), looks = get("for") === "screen";
     if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket" || !/^[0-9a-f]{32}$/.test(session)) { return no("Broken request."); }
     const open = this.state.getWebSockets("files").map((one) => one.deserializeAttachment());
     const there = open.filter((one) => one.session === session);
@@ -403,27 +404,36 @@ export class Home {
       const other = this.device(to);
       if (!other || other.kind === "phone" || to === who.id) { return no("That computer is not in your bridge.", 409); }
       if (!this.isOn(to)) { return no("That computer is off.", 409); }
-      if (!this.fact("beat " + to).files) { return no("That computer does not share files. Switch it on there.", 409); }
+      if (looks && (!who.computer || !this.fact("beat " + to).seen)) { return no("That computer does not show its screen. Switch it on there.", 409); }
+      if (!looks && !this.fact("beat " + to).files) { return no("That computer does not share files. Switch it on there.", 409); }
       if (there.length || (key && !/^[0-9a-f]{16}$/.test(key))) { return no("Broken request."); }
-      if (open.filter((one) => one.side === "ask").length >= LINES_MOST) { return no("Too much at once. Wait a moment.", 409); }
+      if (open.filter((one) => one.side === "ask" && !one.looks).length >= LINES_MOST) { return no("Too much at once. Wait a moment.", 409); }
+      if (looks) { this.endLooks(to, "Another device looks now."); }
     } else {
       side = "give";
-      if (there.length !== 1 || there[0].to !== who.id) { return no("Nobody asks any more.", 409); }
+      if (there.length !== 1 || there[0].to !== who.id || there[0].looks !== looks) { return no("Nobody asks any more.", 409); }
     }
     const [theirs, ours] = Object.values(new WebSocketPair());
-    ours.serializeAttachment({ files: true, side, session, to, key, device: who.id, name: who.name, kind: who.kind });
+    ours.serializeAttachment({ files: true, looks, side, session, to, key, device: who.id, name: who.name, kind: who.kind });
     this.state.acceptWebSocket(ours, ["files", "files " + session]);
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
   // Who wants something from this computer, and has no line from it yet.
-  asksForFiles(id) {
+  asksForFiles(id, looks = false) {
     const open = this.state.getWebSockets("files").filter((one) => one.readyState === 1).map((one) => one.deserializeAttachment());
-    return open.filter((one) => one.to === id && !open.some((other) => other.side === "give" && other.session === one.session)).map(({ session, device, name, kind, key }) => ({ session, device, name, kind, key }));
+    return open.filter((one) => one.to === id && !!one.looks === looks && !open.some((other) => other.side === "give" && other.session === one.session)).map(({ session, device, name, kind, key }) => ({ session, device, name, kind, key }));
   }
 
   endFiles(session, why) {
     for (const one of this.state.getWebSockets("files " + session)) { try { one.send(why); one.close(1000, why); } catch { /* It is closed. */ } }
+  }
+
+  // Only one device at a time sees a computer.
+  endLooks(to, why) {
+    const view = this.fact("view");
+    if (view && (view.by || FIRST) === to) { this.endLook(why); }
+    for (const one of this.state.getWebSockets("files")) { const its = one.deserializeAttachment(); if (its.looks && its.to === to) { this.endFiles(its.session, why); } }
   }
 
   // ---- The live screen ----
@@ -441,6 +451,7 @@ export class Home {
       if (!/^[0-9a-f]{16}$/.test(key)) { return no("Broken request."); }
       if (!this.shows(who.by)) { return no("The computer does not show its screen now.", 409); }
       this.endLook("Another phone looks now.");
+      this.endLooks(who.by || FIRST, "Another device looks now.");
       this.fact("view", { device: who.id, by: who.by, key, session, at: Date.now() });
     }
     const [theirs, ours] = Object.values(new WebSocketPair());
@@ -467,9 +478,9 @@ export class Home {
   }
 
   webSocketMessage(from, message) {
-    const { side, session, files } = from.deserializeAttachment();
+    const { side, session, files, looks } = from.deserializeAttachment();
     if (files) {
-      if (typeof message === "string" || message.byteLength > PIECE_MOST) { return this.endFiles(session, "Broken request."); }
+      if (typeof message === "string" || message.byteLength > (looks && side === "ask" ? 2000 : PIECE_MOST)) { return this.endFiles(session, "Broken request."); }
       const to = this.state.getWebSockets("files " + session).find((one) => one.readyState === 1 && one.deserializeAttachment().side !== side);
       to?.send(message);
       return;
@@ -499,7 +510,7 @@ export class Home {
 
   now(who) {
     const used = this.used();
-    const computers = this.computers().map((one) => ({ id: one.id, name: one.name, kind: one.kind, on: this.isOn(one.id), files: this.isOn(one.id) && !!this.fact("beat " + one.id).files }));
+    const computers = this.computers().map((one) => ({ id: one.id, name: one.name, kind: one.kind, on: this.isOn(one.id), files: this.isOn(one.id) && !!this.fact("beat " + one.id).files, seen: this.isOn(one.id) && !!this.fact("beat " + one.id).seen, steered: this.isOn(one.id) && !!this.fact("beat " + one.id).steered }));
     return reply({ me: who.id, computers, ring: this.ring(), setter: computers.some((one) => one.id === FIRST), pc: computers.some((one) => one.on), screen: this.shows(who.computer ? who.id : who.by || FIRST), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
   }
 
@@ -509,7 +520,7 @@ export class Home {
     if (who.kind === "computer" && Object.hasOwn(COMPUTERS, body.kind) && body.kind !== who.kind) {
       this.sql.exec("UPDATE devices SET kind = ?, name = ? WHERE id = ?", body.kind, who.name === COMPUTERS.computer ? this.free(COMPUTERS[body.kind], who.id) : who.name, who.id);
     }
-    this.fact("beat " + who.id, { at: body.off ? 0 : Date.now(), can, screen: body.screen === true, files: body.files === true });
+    this.fact("beat " + who.id, { at: body.off ? 0 : Date.now(), can, screen: body.screen === true, files: body.files === true, seen: body.seen === true, steered: body.steered === true });
     // It has its keys by now.
     if (this.fact("sealed " + who.id)) { this.fact("sealed " + who.id, null); }
     // Closed or busy just now: go on at once with what is left.

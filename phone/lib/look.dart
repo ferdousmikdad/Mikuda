@@ -164,6 +164,13 @@ const fromPc = 0x63, fromPhone = 0x70;
 /// The same two, straight. Each way counts its own messages.
 const nearPc = 0x43, nearPhone = 0x50;
 
+/// The key of one look: the computer puts a new word into it each time, so an
+/// old look played again opens nothing. The same as in src/cloud/screen.rs.
+Future<String> freshKey(String key, String fresh) async {
+  final about = [...ascii.encode('mikuda screen fresh 1 '), ..._bytes(key), ...ascii.encode(fresh)];
+  return (await Sha256().hash(about)).bytes.map((one) => one.toRadixString(16).padLeft(2, '0')).join();
+}
+
 /// The picture, put together from what came.
 class Board {
   ui.Image? image;
@@ -214,11 +221,12 @@ class Board {
 }
 
 class _Way {
-  _Way(this.line, String key, String session, int from, int to)
+  _Way(this.line, String key, String session, this.from, this.to)
       : ours = Lock(key, session, to),
         theirs = Lock(key, session, from);
   final Line line;
-  final Lock ours, theirs;
+  final int from, to;
+  Lock ours, theirs;
   StreamSubscription<void>? hears;
 
   void close() {
@@ -238,6 +246,9 @@ class Look extends ChangeNotifier {
   final NearDoor nearDoor;
 
   _Way? _far, _near;
+
+  /// From the first word of the computer on.
+  String? _fresh;
   Timer? _quiet, _again;
 
   final board = Board();
@@ -302,7 +313,8 @@ class Look extends ChangeNotifier {
   /// Both are in the same Wi-Fi, perhaps. If not, nothing changes.
   Future<void> _straight(String address) async {
     final place = readNear(address);
-    if (place == null || _near != null) {
+    final key = _fresh;
+    if (place == null || _near != null || key == null) {
       return;
     }
     try {
@@ -310,7 +322,7 @@ class Look extends ChangeNotifier {
       if (over || _near != null) {
         return unawaited(line.close());
       }
-      final near = _Way(line, screenKey, session, nearPc, nearPhone);
+      final near = _Way(line, key, session, nearPc, nearPhone);
       void broke() {
         near.close();
         if (_near == near) {
@@ -359,6 +371,16 @@ class Look extends ChangeNotifier {
         return end(_broken);
       }
       if (word['here'] == true) {
+        if (_fresh != null) {
+          return;
+        }
+        final said = word['fresh'];
+        if (said is! String || said.length != 32) {
+          return end('Mikuda on your computer is older. Update it there.');
+        }
+        final key = _fresh = await freshKey(screenKey, said);
+        way.ours = Lock(key, session, way.to);
+        way.theirs = Lock(key, session, way.from);
         return _say({'hello': true, 'parts': true});
       }
       if (word['over'] is String) {

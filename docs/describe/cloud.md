@@ -67,6 +67,18 @@ Built 2027-01-02 (`safety.md` 12zj). In Settings, Phone and cloud, "Files for my
 - **The keys** (`src/cloud/ring.rs`): one for the computers, and one for each phone, which came with its picture. The computer that set up the cloud makes them. Each change is locked with the key before it, and the cloud keeps the last 60 changes. A computer that was away for longer must be added again.
 - **Not in it:** whole folders, files of the phone (a phone can send one that the user picks), and on Linux files cannot come in yet.
 
+## One computer from another
+
+Built 2027-01-02 (`safety.md` 12zk). At the computer that will be seen: Settings, Phone and cloud, "My other computers may see this screen", and below it "… may control this computer". Then, at the other one, click it in the list: **See it** or **Control**. macOS or Windows asks for the finger or password first.
+
+- **Over the whole window** comes its screen. A click, right click, double click, drag, scroll, letters in every language and shortcuts go there. Cmd on a Mac is Ctrl on a PC, and the other way round. "Only look" gives control back, "Next screen" changes the screen, "Stop everything there" stops Mikuda there, "Close" ends it.
+- **Esc twice** is still this computer's own Stop, and goes to the other one too. Keys that this system keeps for itself (Cmd+Tab, the Windows key) stay here.
+- **The way.** It takes up to 5 seconds until the other computer sees that it is asked. Then both try the straight way in the same network: the other computer's door when it has one, else a door here. Between two Windows computers it goes through the cloud, at most 500 KB a second.
+- **The code:** `src/cloud/screen.rs` shows, `src/cloud/screen/visit.rs` looks, `src/window/visit.js` draws. The cloud passes it over the line for files, with `for=screen`.
+- **Not in it:** the sound of the other computer, copy and paste between the two, opening it by voice, and looking from Linux (a Linux computer can be looked at).
+
+The cloud's program is version 5: "Update my cloud". The phone app and the computers must be updated together, because the key of a look changed.
+
 ## What waits for a yes
 
 Mails and comments that wait in the Planner go to the phone, whole, with a mark of every word. The yes comes back with that mark. The computer sends only if what waits there is still exactly the same, the yes is less than a day old, and it was not sent before. Something with a file, and WhatsApp, are shown on the phone but need the computer.

@@ -39,6 +39,9 @@ pub const PHONE_JOBS: &str = "cloud_phone_jobs";
 pub const SCREEN: &str = "cloud_screen";
 /// Whether it may also be the user's mouse and keyboard here (12zh).
 pub const CONTROL: &str = "cloud_control";
+/// The same two, for the user's other computers (12zk).
+pub const PC_SCREEN: &str = "cloud_pc_screen";
+pub const PC_CONTROL: &str = "cloud_pc_control";
 /// The AIs there, with commas.
 const THERE: &str = "cloud_ais";
 /// AI answers a day until the user says otherwise.
@@ -167,6 +170,9 @@ pub struct Cloud {
     state: Mutex<State>,
     /// A phone sees this screen now.
     seen: AtomicBool,
+    /// The name of the computer that does. `None`: the phone.
+    seen_by: Mutex<Option<String>>,
+    pub visits: screen::visit::Visits,
     /// One change of the keys at a time.
     rings: Mutex<()>,
     pub files: files::Desk,
@@ -187,6 +193,8 @@ impl Cloud {
                 ..State::default()
             }),
             seen: AtomicBool::new(false),
+            seen_by: Mutex::default(),
+            visits: screen::visit::Visits::default(),
             rings: Mutex::default(),
             files: files::Desk::default(),
         }
@@ -432,6 +440,8 @@ impl Cloud {
                 (PHONE_JOBS, None),
                 (SCREEN, None),
                 (CONTROL, None),
+                (PC_SCREEN, None),
+                (PC_CONTROL, None),
                 (files::SHARE, None),
                 (files::FULL, None),
             ],
@@ -442,7 +452,13 @@ impl Cloud {
         screen::forget(&*self.system, None)
     }
 
-    /// Whether a phone sees this screen now.
+    /// The computer that sees this screen now, when it is not the phone.
+    pub fn seen_by(&self) -> Option<String> {
+        let by = self.seen_by.lock().unwrap_or_else(|e| e.into_inner());
+        by.clone().filter(|_| self.seen())
+    }
+
+    /// Whether a phone or another computer sees this screen now.
     pub fn seen(&self) -> bool {
         self.seen.load(Ordering::Relaxed)
     }
@@ -545,6 +561,9 @@ impl Cloud {
             "phone_jobs": settings::on(system, PHONE_JOBS) == Some(true),
             "screen": settings::on(system, SCREEN) == Some(true),
             "control": settings::on(system, CONTROL) == Some(true),
+            "pc_screen": settings::on(system, PC_SCREEN) == Some(true),
+            "pc_control": settings::on(system, PC_CONTROL) == Some(true),
+            "asks_you": system.can_ask_you(),
             "seen": self.seen(), "files": self.files_view(&state),
             "old": state.now["version"].as_u64().is_some_and(|there| there < deploy::VERSION),
         })

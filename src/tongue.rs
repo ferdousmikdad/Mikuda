@@ -59,7 +59,18 @@ pub fn own(text: &str) -> String {
 }
 
 /// Pieces of the answers about tasks and days, the longer ones first.
-const PIECES: [(&str, &str); 103] = [
+const PIECES: [(&str, &str); 108] = [
+    (
+        " does not show its screen. Switch it on there: Settings, Phone and cloud, \"My other computers may see this screen\".",
+        " তার স্ক্রিন দেখায় না। সেখানে চালু করো: সেটিংস, ফোন ও ক্লাউড, \"আমার অন্য কম্পিউটার এই স্ক্রিন দেখতে পারে\"।",
+    ),
+    (" no longer sees this screen.", " আর এই স্ক্রিন দেখছে না।"),
+    (" sees this screen now.", " এখন এই স্ক্রিন দেখছে।"),
+    (
+        " no longer controls this computer.",
+        " আর এই কম্পিউটার চালাচ্ছে না।",
+    ),
+    (" controls this computer now.", " এখন এই কম্পিউটার চালাচ্ছে।"),
     (
         " looks at files on this computer.",
         " এই কম্পিউটারের ফাইল দেখছে।",
@@ -282,6 +293,8 @@ mod tests {
             wording::LISTENING,
             wording::THINKING,
             wording::FILES_SEEN,
+            wording::COMPUTER_SEES,
+            wording::COMPUTER_CONTROLS,
             wording::WORKING,
             wording::CHANGING,
             wording::DONE,

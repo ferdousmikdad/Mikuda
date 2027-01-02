@@ -912,6 +912,7 @@ fn two_computers_in_the_real_program() {
         "{told:?}"
     );
     files_go_both_ways(&first, &second, &id);
+    one_looks_at_the_other(&first, &second, &id);
     // Removed: at the next look it is out, and knows it.
     a.unlink(&id).unwrap();
     second.look(&CAN);
@@ -1000,6 +1001,82 @@ fn files_go_both_ways(first: &Rig, second: &Rig, id: &str) {
     };
     assert_eq!(what(a), ["sent photo.jpg", "brought invoice.pdf"]);
     assert_eq!(what(b), ["got photo.jpg", "gave invoice.pdf"]);
+    for rig in [first, second] {
+        rig.office.desk.world().frozen = false;
+    }
+}
+
+/// The first opens the second's screen and types there, through the real
+/// program.
+fn one_looks_at_the_other(first: &Rig, second: &Rig, id: &str) {
+    use crate::input::Input;
+    let (a, b) = (&first.life().cloud, &second.life().cloud);
+    let asked = || first.office.desk.world().asked_you;
+    let on = || Some("true".to_owned());
+    assert!(a.visit(id).unwrap_err().contains("does not show"));
+    assert_eq!(asked(), 0);
+    let there = &second.office.desk;
+    let both = [("cloud_pc_screen", on()), ("cloud_pc_control", on())];
+    settings::set(&**there, &both).unwrap();
+    second.look(&CAN);
+    first.office.desk.world().is_you = false;
+    assert!(a.visit(id).is_err(), "the password was wrong");
+    first.office.desk.world().is_you = true;
+    let visit = a.visit(id).unwrap();
+    assert_eq!(asked(), 2);
+    for rig in [first, second] {
+        rig.office.desk.world().frozen = true;
+    }
+    let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (story, guard) = (&second.office.story, &second.office.worker.guard);
+    let (mut shown, mut steers, mut typed) = (0, false, false);
+    for _ in 0..400 {
+        if shown == 0 {
+            second.look(&CAN);
+            b.show_if_asked(story, guard, &over);
+        }
+        let came = a.visit_next(visit);
+        let text = String::from_utf8_lossy(&came.body).into_owned();
+        match came.kind {
+            b'P' | b'R' if shown == 0 => {
+                shown = came.number;
+                a.visit_says(visit, &json!([{"control": true}])).unwrap();
+            }
+            b'P' | b'R' => shown = came.number,
+            b'J' => steers |= text.contains("\"control\":true"),
+            b'O' => panic!("{text}"),
+            _ => {}
+        }
+        if steers && !typed {
+            typed = true;
+            let word = json!([{"text": "hi", "on": shown}]);
+            a.visit_says(visit, &word).unwrap();
+        }
+        let clock = std::time::Duration::from_millis(100);
+        for rig in [first, second] {
+            rig.office.desk.world().clock += clock;
+        }
+        {
+            let mut world = there.world();
+            world.shade = world.shade.wrapping_add(9);
+        }
+        if there
+            .world()
+            .inputs()
+            .ends_with(&[Input::Text('h'), Input::Text('i')])
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(
+        there
+            .world()
+            .inputs()
+            .ends_with(&[Input::Text('h'), Input::Text('i')])
+    );
+    assert!(b.seen_by().is_some());
+    a.visit_end(visit);
     for rig in [first, second] {
         rig.office.desk.world().frozen = false;
     }

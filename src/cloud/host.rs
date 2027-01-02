@@ -9,7 +9,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{CHATS, Cloud, PHONE_JOBS, bridge, files, mark, random, screen};
+use super::{CHATS, Cloud, PC_CONTROL, PHONE_JOBS, bridge, files, mark, random, screen};
 use crate::{
     apps::outbox,
     guard::{Guard, State as Now},
@@ -96,7 +96,7 @@ pub struct Host {
     kept: Duration,
     /// Done here, so they are not told again.
     ours: HashSet<String>,
-    beat: Option<(Duration, Vec<&'static str>, (bool, bool))>,
+    beat: Option<(Duration, Vec<&'static str>, [bool; 4])>,
     /// A phone asks to see this screen.
     pub(super) view: Option<screen::Asked>,
     /// Devices that want files of this one.
@@ -255,21 +255,24 @@ impl Cloud {
         let now = system.now();
         let shows = screen::allowed(system);
         let gives = files::allowed(system);
+        let seen = screen::allowed_to_computers(system);
+        let steered = seen && settings::on(system, PC_CONTROL) == Some(true);
+        let open = [shows, gives, seen, steered];
         let due = self
             .lock()
             .host
             .beat
             .as_ref()
             .is_none_or(|(at, before, shown)| {
-                now.saturating_sub(*at) >= BEAT || before != can || *shown != (shows, gives)
+                now.saturating_sub(*at) >= BEAT || before != can || *shown != open
             });
         if due {
-            let said =
-                json!({"can": can, "screen": shows, "files": gives, "kind": bridge::kind(system)});
+            let said = json!({"can": can, "screen": shows, "files": gives, "seen": seen,
+                              "steered": steered, "kind": bridge::kind(system)});
             let heard = self.call("beat", Some(said))?;
             let mut state = self.lock();
             state.hears(&heard);
-            state.host.beat = Some((now, can.to_vec(), (shows, gives)));
+            state.host.beat = Some((now, can.to_vec(), open));
         }
         self.keep_job(guard, now);
         self.pull(life, story, guard)?;
@@ -331,7 +334,8 @@ impl Cloud {
             let items = got["items"].as_array().cloned().unwrap_or_default();
             let mut state = self.lock();
             state.host.rev = number("rev").max(since);
-            state.host.view = screen::Asked::read(&got["view"]);
+            state.host.view = screen::Asked::read(&got["view"])
+                .or_else(|| screen::Asked::computer(&got["looks"]));
             state.host.files = files::Asked::all(&got["files"]);
             // Written before anything is done with it.
             if !items.is_empty() {

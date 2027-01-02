@@ -631,6 +631,7 @@ impl Window {
                 self.parts.life.cloud.look();
                 Answer::json(&self.parts.life.cloud.view())
             }
+            ("GET", "visit") => self.visit(query),
             ("GET", "words") => self.words(query == "bn=1"),
             ("GET", "guide") => {
                 let now = self.parts.system.now();
@@ -712,7 +713,10 @@ impl Window {
                 "/*CLOUD-PAGE*/",
                 concat!(include_str!("files.js"), include_str!("cloud.js")),
             )
-            .replace("/*LIST-PAGE*/", include_str!("list.js"))
+            .replace(
+                "/*LIST-PAGE*/",
+                concat!(include_str!("visit.js"), include_str!("list.js")),
+            )
             .replace("/*LIST-LOOK*/", include_str!("list.css"))
             .replace("/*PLANNER-LOOK*/", include_str!("planner.css"))
             .replace("/*PLANNER-PAGE*/", include_str!("planner.js"))
@@ -1494,6 +1498,14 @@ impl Window {
             ("talk", "up") => {
                 if let Some(controls) = controls {
                     controls.talk(false);
+                }
+                return Answer::text(200, "");
+            }
+            ("visit-say", body) => return self.visit_says(body),
+            // To end something always works.
+            ("visit-end", id) => {
+                if let Ok(id) = id.parse() {
+                    self.parts.life.cloud.visit_end(id);
                 }
                 return Answer::text(200, "");
             }

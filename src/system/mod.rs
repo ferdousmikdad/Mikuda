@@ -402,6 +402,16 @@ pub trait System: Send + Sync {
     fn near_address(&self) -> Option<std::net::IpAddr> {
         None
     }
+    /// Whether the system itself can ask who sits here.
+    fn can_ask_you(&self) -> bool {
+        false
+    }
+    /// Let the system ask for the password, PIN or fingerprint of who is
+    /// signed in, and wait. Mikuda never gets what was typed. An error says
+    /// why it was no yes.
+    fn is_it_you(&self, _why: &str) -> Result<(), String> {
+        Err("This system cannot ask for your password here yet.".into())
+    }
     /// All that shows on the screen now, front to back, without Mikuda's own.
     /// `None` if the system does not say.
     fn layers(&self) -> Option<Vec<Layer>>;

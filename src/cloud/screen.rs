@@ -3,6 +3,8 @@
 //! key only the linked phone has, so the cloud between them cannot read it.
 //! With a second switch the phone is the user's mouse and keyboard too
 //! (12zh, `hand`). In the same network it comes straight here (`near`).
+//! Another computer of the user's may do the same with two switches of its
+//! own (12zk); how this one looks at another is in `visit`.
 
 use std::{
     io::ErrorKind,
@@ -20,9 +22,10 @@ use chacha20poly1305::{
     aead::{Aead, Payload},
 };
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tungstenite::{Message, WebSocket, client::IntoClientRequest, stream::MaybeTlsStream};
 
-use super::{CONTROL, Cloud, SCREEN, mark, random};
+use super::{CONTROL, Cloud, PC_CONTROL, PC_SCREEN, SCREEN, mark, random, ring};
 use crate::{
     guard::{Guard, State},
     jpeg,
@@ -30,6 +33,7 @@ use crate::{
     settings,
     sight::{self, Eyes},
     system::System,
+    tongue::{chosen, finish, own, shown},
     window::story::{Story, Who},
 };
 use frames::{Frames, News};
@@ -39,6 +43,7 @@ use near::{Door, Near};
 mod frames;
 mod hand;
 pub(super) mod near;
+pub mod visit;
 
 const SECRET: &str = "own-cloud-screens";
 /// Phones that were linked and never looked are forgotten after so many.
@@ -81,6 +86,8 @@ const FAR_AWAKE: Duration = Duration::from_secs(20);
 const STRANGER: Duration = Duration::from_secs(5);
 const STRANGERS: usize = 4;
 const OFFERS: u32 = 5;
+/// How long the way to a door may take.
+const NEAR_TIME: Duration = Duration::from_millis(900);
 
 const FROM_PC: u8 = b'c';
 const FROM_PHONE: u8 = b'p';
@@ -91,25 +98,34 @@ const NUMBER: usize = 8;
 const ONCE: usize = 24;
 
 pub(super) const LOST: &str = "The line to your phone broke.";
+const NOT_OPENED: &str =
+    "What came from the phone could not be opened. Mikuda there may need an update.";
 
 /// Whether the phone may see this screen now.
 pub fn allowed(system: &dyn System) -> bool {
-    settings::on(system, SCREEN) == Some(true)
+    shows(system, SCREEN)
+}
+
+/// Whether the user's other computers may.
+pub fn allowed_to_computers(system: &dyn System) -> bool {
+    shows(system, PC_SCREEN)
+}
+
+fn shows(system: &dyn System, switch: &str) -> bool {
+    settings::on(system, switch) == Some(true)
         && !settings::private(system)
         && system.abilities().see
 }
 
-/// Whether it may also be the user's mouse and keyboard.
-fn may_control(system: &dyn System, guard: &Guard) -> bool {
-    allowed(system) && settings::on(system, CONTROL) == Some(true) && guard.may_act()
-}
-
-/// A phone that asks to look.
+/// A phone or a computer that asks to look.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Asked {
     device: String,
+    /// The name of a phone's key.
     key: String,
     session: String,
+    /// The name of a computer. A phone has none.
+    computer: Option<String>,
 }
 
 impl Asked {
@@ -123,6 +139,21 @@ impl Asked {
             device: hex("device", 12)?,
             key: hex("key", 16)?,
             session: hex("session", 32)?,
+            computer: None,
+        })
+    }
+
+    /// The first of the computers that ask.
+    pub fn computer(looks: &Value) -> Option<Self> {
+        let one = &looks[0];
+        let session = one["session"].as_str()?;
+        let fine = session.len() == 32 && session.bytes().all(|b| b.is_ascii_hexdigit());
+        let name = one["name"].as_str().unwrap_or("A computer");
+        (fine && one["kind"] != "phone").then(|| Self {
+            device: one["device"].as_str().unwrap_or_default().into(),
+            key: String::new(),
+            session: session.into(),
+            computer: Some(name.chars().take(40).collect()),
         })
     }
 }
@@ -279,6 +310,13 @@ impl Lock {
     }
 }
 
+/// The key of one look. The computer that shows puts a new word into it each
+/// time, so an old look played again opens nothing and does nothing.
+fn mixed(key: &[u8; 32], fresh: &str) -> [u8; 32] {
+    let about = [b"mikuda screen fresh 1 ".as_slice(), key, fresh.as_bytes()].concat();
+    Sha256::digest(about).into()
+}
+
 // ---- The line ----
 
 pub(super) trait Line {
@@ -327,14 +365,21 @@ impl<L: Line> Way<L> {
         self.say(b'J', word.to_string().as_bytes())
     }
 
-    /// What the phone said, if it is ours.
-    fn next(&mut self) -> Result<Option<Value>, String> {
+    /// What came, opened, if it is ours.
+    fn plain(&mut self) -> Result<Option<Vec<u8>>, String> {
         let Some(message) = self.line.next()? else {
             return Ok(None);
         };
-        let word = self.theirs.open(&message);
-        let word = word.and_then(|word| serde_json::from_slice::<Value>(&word).ok());
-        let word = word.ok_or("What came from the phone could not be opened.")?;
+        let plain = self.theirs.open(&message);
+        plain.map(Some).ok_or_else(|| NOT_OPENED.into())
+    }
+
+    /// What the phone said.
+    fn next(&mut self) -> Result<Option<Value>, String> {
+        let Some(word) = self.plain()? else {
+            return Ok(None);
+        };
+        let word = serde_json::from_slice::<Value>(&word).map_err(|_| NOT_OPENED)?;
         if let Some(number) = word["seen"].as_u64() {
             self.waits.retain(|last| *last > number);
         }
@@ -351,7 +396,8 @@ impl Line for WebSocket<MaybeTlsStream<TcpStream>> {
         match self.read() {
             Ok(Message::Binary(message)) => Ok(Some(message.to_vec())),
             // Locked words are bytes. Plain ones are the cloud's: it is over.
-            Ok(Message::Close(_) | Message::Text(_)) => Err("Your phone stopped looking.".into()),
+            Ok(Message::Text(why)) => Err(why.chars().take(80).collect()),
+            Ok(Message::Close(_)) => Err("It was closed there.".into()),
             Ok(_) => Ok(None),
             Err(tungstenite::Error::Io(error))
                 if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
@@ -417,9 +463,48 @@ struct Room<'a> {
     system: &'a dyn System,
     guard: &'a Guard,
     may: &'a dyn Fn() -> bool,
+    /// The computer that looks. `None`: the phone does.
+    computer: Option<&'a str>,
     /// Tell the user, in the chat.
     note: &'a dyn Fn(&str),
 }
+
+impl Room<'_> {
+    /// Whether who looks may also be the user's mouse and keyboard.
+    fn may_control(&self) -> bool {
+        let switch = match self.computer {
+            Some(_) => PC_CONTROL,
+            None => CONTROL,
+        };
+        (self.may)() && settings::on(self.system, switch) == Some(true) && self.guard.may_act()
+    }
+
+    /// Tell the user what the phone or the computer does.
+    fn tell(&self, does: &str) {
+        (self.note)(&told(self.system, self.computer, does, ""));
+    }
+}
+
+/// A line for the chat: who, what it does, and why.
+fn told(system: &dyn System, computer: Option<&str>, does: &str, why: &str) -> String {
+    let end = if why.is_empty() { "" } else { " " };
+    let Some(name) = computer else {
+        return format!("Your phone {does}{end}{why}");
+    };
+    let said = finish(&format!("{} {does}", own(name)), chosen(system));
+    format!("{said}{end}{}", shown(&for_computer(why)))
+}
+
+/// The same reasons, when it is a computer and not the phone.
+fn for_computer(why: &str) -> String {
+    let why = why.replace("so your phone", "so your other computer");
+    let why = why.replace("Your phone", "Your other computer");
+    why.replace("The line to your phone", "The line to your other computer")
+        .replace("from the phone", "from the other computer")
+}
+
+const TOOK: &str = "controls this computer now.";
+const LET_GO: &str = "no longer controls this computer.";
 
 struct Look<'a> {
     room: Room<'a>,
@@ -434,6 +519,8 @@ struct Look<'a> {
     door: Option<Door>,
     strangers: Vec<(Way<Near>, Duration)>,
     offers: u32,
+    /// How often it went to a door of the other computer.
+    visits: u32,
     /// The phone proved that it has the key. Before that it gets no picture.
     greeted: bool,
     /// It can put parts into its picture.
@@ -466,6 +553,7 @@ fn show(room: Room, key: &[u8; 32], session: [u8; 16], line: &mut dyn Line) -> S
         door: None,
         strangers: Vec::new(),
         offers: 0,
+        visits: 0,
         greeted: false,
         parts: false,
         at: 0,
@@ -480,7 +568,7 @@ fn show(room: Room, key: &[u8; 32], session: [u8; 16], line: &mut dyn Line) -> S
     };
     let why = look.run().unwrap_or_else(|why| why);
     if look.hand.has() {
-        (look.room.note)("Your phone no longer controls this computer.");
+        look.room.tell(LET_GO);
     }
     why
 }
@@ -492,7 +580,15 @@ impl Look<'_> {
         let (system, guard) = (self.room.system, self.room.guard);
         let began = system.now();
         let (mut checked, mut asked, mut awake) = (None::<Duration>, began, began);
-        self.far.word(&json!({"here": true}))?;
+        let fresh = random(16);
+        if fresh.len() != 32 {
+            return Err("This computer gave no random numbers.".into());
+        }
+        self.far.word(&json!({"here": true, "fresh": fresh}))?;
+        // From here on both use the new key, also straight.
+        self.key = mixed(&self.key, &fresh);
+        self.far.ours = Lock::new(&self.key, self.session, FROM_PC);
+        self.far.theirs = Lock::new(&self.key, self.session, FROM_PHONE);
         loop {
             let now = system.now();
             let mut over = None;
@@ -506,7 +602,7 @@ impl Look<'_> {
                     over = Some("The live screen was switched off.");
                 } else if now.saturating_sub(last) >= LONGEST_LOOK {
                     over = Some("15 minutes are over.");
-                } else if self.hand.has() && !may_control(system, guard) {
+                } else if self.hand.has() && !self.room.may_control() {
                     self.hand.give_back();
                     self.took_away("It was switched off on your computer.")?;
                 }
@@ -515,12 +611,13 @@ impl Look<'_> {
                 over = Some("Stopped on your computer.");
             }
             if let Some(why) = over {
+                let why = &self.to_them(why);
                 let word = json!({ "over": why });
                 if let Some(near) = &mut self.near {
                     let _ = near.word(&word);
                 }
                 let _ = self.far.word(&word);
-                return Ok(why.into());
+                return Ok(why.clone());
             }
             if let Some(why) = self.hand.lost() {
                 self.took_away(why)?;
@@ -602,10 +699,17 @@ impl Look<'_> {
     }
 
     fn took_away(&mut self, why: &str) -> Result<(), String> {
-        (self.room.note)(&format!(
-            "Your phone no longer controls this computer. {why}"
-        ));
-        self.word(&json!({ "lost": why }))
+        let note = told(self.room.system, self.room.computer, LET_GO, why);
+        (self.room.note)(&note);
+        self.word(&json!({ "lost": self.to_them(why) }))
+    }
+
+    /// A reason, as it is read on the other side.
+    fn to_them(&self, why: &str) -> String {
+        match self.room.computer {
+            Some(_) => for_computer(&why.replace("your computer", "that computer")),
+            None => why.into(),
+        }
     }
 
     /// Whoever comes to the door must show the key first.
@@ -668,6 +772,25 @@ impl Look<'_> {
             let address = door.address.to_string();
             self.word(&json!({ "near": address }))?;
         }
+        // Where this computer may have no door, the other one has one. Who
+        // is there still has to show the key, like anyone at ours.
+        if self.room.computer.is_some()
+            && !near
+            && self.near.is_none()
+            && self.strangers.len() < STRANGERS
+            && self.visits < OFFERS
+            && let Some(address) = word["at"].as_str()
+        {
+            self.visits += 1;
+            if let Some(line) = address
+                .parse()
+                .ok()
+                .and_then(|address| Near::to(address, NEAR_TIME))
+            {
+                let way = Way::new(line, &self.key, self.session, (NEAR_PC, NEAR_PHONE));
+                self.strangers.push((way, system.now()));
+            }
+        }
         if word["stop"] == true {
             guard.stop_from_phone();
             self.stops = guard.stops();
@@ -679,16 +802,17 @@ impl Look<'_> {
             self.shot = None;
         }
         match word["control"].as_bool() {
-            Some(true) if !may_control(system, guard) => {
-                self.word(&json!({"no": "Switch it on at your computer first."}))?;
+            Some(true) if !self.room.may_control() => {
+                let why = self.to_them("Switch it on at your computer first.");
+                self.word(&json!({ "no": why }))?;
             }
             Some(true) if !self.hand.has() => match self.hand.take() {
-                Ok(()) => (self.room.note)("Your phone controls this computer now."),
-                Err(why) => self.word(&json!({ "no": why }))?,
+                Ok(()) => self.room.tell(TOOK),
+                Err(why) => self.word(&json!({ "no": self.to_them(&why) }))?,
             },
             Some(false) if self.hand.has() => {
                 self.hand.give_back();
-                (self.room.note)("Your phone no longer controls this computer.");
+                self.room.tell(LET_GO);
             }
             _ => {}
         }
@@ -700,7 +824,7 @@ impl Look<'_> {
                 Some(Ok(())) => self.moved = system.now(),
                 Some(Err(why)) if self.hand.has() => match self.hand.lost() {
                     Some(why) => self.took_away(why)?,
-                    None => self.word(&json!({ "no": why }))?,
+                    None => self.word(&json!({ "no": self.to_them(&why) }))?,
                 },
                 _ => {}
             }
@@ -767,7 +891,7 @@ impl Look<'_> {
             "asks": state == State::Asking,
         });
         if self.parts {
-            state["may"] = may_control(system, guard).into();
+            state["may"] = self.room.may_control().into();
             state["control"] = self.hand.has().into();
             state["cmd"] = system.main_key().into();
             let pointer = system.pointer();
@@ -914,13 +1038,20 @@ impl Cloud {
         if busy {
             return;
         }
+        *self.seen_by.lock().unwrap_or_else(|e| e.into_inner()) = asked.computer.clone();
         let (cloud, story, guard) = (self.clone(), story.clone(), guard.clone());
         let over = over.clone();
         thread::spawn(move || {
             let _seen = Seen(&cloud.seen);
             let why = cloud.one_look(&asked, &guard, &story, &over);
             if let Some(why) = why {
-                let said = format!("Your phone no longer sees this screen. {why}");
+                let computer = asked.computer.as_deref();
+                let said = told(
+                    &*cloud.system,
+                    computer,
+                    "no longer sees this screen.",
+                    &why,
+                );
                 story.add(Who::Note, &said, None);
             }
         });
@@ -946,23 +1077,32 @@ impl Cloud {
         over: &AtomicBool,
     ) -> Option<String> {
         let system = &*self.system;
-        let may = || allowed(system) && !over.load(Ordering::Relaxed);
+        let computer = asked.computer.as_deref();
+        let switch = computer.map_or(SCREEN, |_| PC_SCREEN);
+        let may = || shows(system, switch) && !over.load(Ordering::Relaxed);
         if !may() {
             return None;
         }
-        let key = key_for(system, asked)?;
+        let key = match computer {
+            Some(_) => ring::look(&self.ring().ok()?.key, &asked.session),
+            None => key_for(system, asked),
+        }?;
         let session = bytes(&asked.session)?;
         let (owner, _) = self.keys()?;
         let address = self.socket_address()?;
-        let url = format!("{address}/screen?session={}", asked.session);
+        let url = match computer {
+            Some(_) => format!("{address}/files?for=screen&session={}", asked.session),
+            None => format!("{address}/screen?session={}", asked.session),
+        };
         let mut line = connect(&url, &owner).ok()?;
-        story.add(Who::Note, "Your phone sees this screen now.", None);
         let room = Room {
             system,
             guard,
             may: &may,
+            computer,
             note: &|words| story.add(Who::Note, words, None),
         };
+        room.tell("sees this screen now.");
         let why = show(room, &key, session, &mut line);
         Line::close(&mut line);
         Some(why)

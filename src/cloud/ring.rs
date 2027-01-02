@@ -128,6 +128,11 @@ pub fn errand(key: &str, session: &str) -> Option<[u8; 32]> {
     screen::bytes(&mark(&format!("mikuda files 1 {key} {session}")))
 }
 
+/// The key of one look from computer to computer, never the one of an errand.
+pub fn look(key: &str, session: &str) -> Option<[u8; 32]> {
+    screen::bytes(&mark(&format!("mikuda look 1 {key} {session}")))
+}
+
 impl Cloud {
     /// The keys as they are now. Made by the computer that set up the cloud,
     /// the first time they are needed.
@@ -246,5 +251,6 @@ mod tests {
         assert_eq!(follow(&first, 3, &to_third), None, "none is left out");
         assert_eq!(follow(&second, 2, &to_second), None, "never back");
         assert_ne!(errand(&first.key, "a"), errand(&first.key, "b"));
+        assert_ne!(errand(&first.key, "a"), look(&first.key, "a"));
     }
 }

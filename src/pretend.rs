@@ -67,6 +67,9 @@ pub struct World {
     pub own_title: Option<String>,
     /// Where the phone can come straight to this computer.
     pub near: Option<std::net::IpAddr>,
+    /// Whether the right password is typed, and how often it was asked.
+    pub is_you: bool,
+    pub asked_you: u32,
     pub pointer: (i32, i32),
     /// Every input, in order.
     pub sent: Vec<(Duration, Input)>,
@@ -109,6 +112,8 @@ pub struct World {
     pub touches: Vec<Touch>,
     /// Sleeping does not move the clock: the test does.
     pub frozen: bool,
+    /// Sleeping takes real time too, for two sides that run at once.
+    pub real: bool,
     /// The open microphone, and how often it was opened.
     pub microphone: Option<mpsc::SyncSender<Caught>>,
     pub opened_microphone: u32,
@@ -266,6 +271,8 @@ impl Pretend {
             page: None,
             own_title: None,
             near: None,
+            is_you: true,
+            asked_you: 0,
             pointer: (10, 10),
             sent: Vec::new(),
             opened: Vec::new(),
@@ -291,6 +298,7 @@ impl Pretend {
             inbox: None,
             touches: Vec::new(),
             frozen: false,
+            real: false,
             microphone: None,
             opened_microphone: 0,
             microphones: Vec::new(),
@@ -445,6 +453,11 @@ impl System for Pretend {
             std::thread::sleep(Duration::from_millis(1));
             return;
         }
+        if world.real {
+            drop(world);
+            std::thread::sleep(time);
+            world = self.world();
+        }
         world.clock += time;
         world.due();
     }
@@ -503,6 +516,19 @@ impl System for Pretend {
 
     fn near_address(&self) -> Option<std::net::IpAddr> {
         self.world().near
+    }
+
+    fn can_ask_you(&self) -> bool {
+        true
+    }
+
+    fn is_it_you(&self, _why: &str) -> Result<(), String> {
+        let mut world = self.world();
+        world.asked_you += 1;
+        world
+            .is_you
+            .then_some(())
+            .ok_or_else(|| "No password.".into())
     }
 
     fn own_title(&self, _id: &str) -> Option<String> {

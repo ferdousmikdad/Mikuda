@@ -903,3 +903,18 @@ Both computers need this version. First 597 and 598.
 | 665 | On the phone open a computer | Files and See it work, and a line written there is a job for it | ⬜ |
 | 666 | On the phone open Mikuda while a mail waits for your yes | The whole mail is in a bubble; Yes asks for face, finger or code | ⬜ |
 | 667 | Both in light and dark, English and Bangla; the computer's window also made narrow | Nothing is cut off or unreadable | ⬜ |
+| 668 | After the update: "Update my cloud", and the new app on the phone. Then See it on the phone | The live screen opens as before. With an old app it says that an update is needed | ⬜ |
+| 669 | At the PC leave both new switches off. On the Mac click the PC in the list | See it and Control are grey, and say where to switch it on | ⬜ |
+| 670 | At the PC switch on "My other computers may see this screen". On the Mac click See it | The Mac asks for finger or password. Then the PC's screen comes within about 6 seconds | ⬜ |
+| 671 | The same, and cancel the question for the password | Nothing opens, and Mikuda says so | ⬜ |
+| 672 | Look at the bar of the PC meanwhile | "Your other computer sees this screen" with the name of the Mac, and Stop | ⬜ |
+| 673 | At the PC switch on control too. On the Mac click Control, open Notepad there and write in English and Bangla | Clicks and letters arrive, and right click, drag and scroll work | ⬜ |
+| 674 | Copy and paste inside the PC with Cmd+C and Cmd+V | It works there as Ctrl+C and Ctrl+V | ⬜ |
+| 675 | Touch the mouse at the PC while the Mac controls it | Control ends at once, and the Mac says why | ⬜ |
+| 676 | Open a password manager or a bank page at the PC | It is grey or nothing is shown, and it cannot be clicked | ⬜ |
+| 677 | Put the cursor in a password box at the PC, and type from the Mac | Nothing is typed, and the Mac says why | ⬜ |
+| 678 | Both in the same Wi-Fi, then the Mac on the phone's internet | In the Wi-Fi it says "Straight, in the same network" and is quick. Outside it works too, slower | ⬜ |
+| 679 | From the PC open the Mac | Windows asks for PIN, finger or face. Without a PIN it says where to set one | ⬜ |
+| 680 | Leave it open for 15 minutes without touching anything | It ends by itself | ⬜ |
+| 681 | While the Mac looks at the PC, open the PC's screen on the phone | The phone sees it, and the Mac says that another device looks now | ⬜ |
+| 682 | The phone controls the Mac while the Mac shows the PC | The phone cannot click or type on the PC | ⬜ |

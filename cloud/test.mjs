@@ -417,6 +417,55 @@ const tests = {
     assert.equal((await call("now")).ring, 2);
     await flare.dispose();
   },
+  async "one computer looks at another, one at a time"() {
+    const { flare, call } = await start(() => says("x"));
+    const joins = async (kind) => { const one = await call("link/use", { code: (await call("link/new", { for: "computer" })).code, kind }, ""); await call("link/in", { id: one.id, yes: true, sealed: "S" }); return one; };
+    const pc = await joins("windows"), box = await joins("linux");
+    const phone = await call("link/use", { code: (await call("link/new", { lock: "a".repeat(16) })).code }, "");
+    const open = async (key, where) => {
+      const answer = await flare.dispatchFetch("https://home.example/" + where, { headers: { authorization: "Bearer " + key, upgrade: "websocket" } });
+      if (!answer.webSocket) { return { status: answer.status }; }
+      const one = { status: 101, line: answer.webSocket, got: 0, over: "" };
+      one.line.addEventListener("message", (event) => { if (typeof event.data === "string") { one.over = event.data; } else { one.got++; } });
+      one.line.addEventListener("close", () => { one.over ||= "closed"; });
+      one.line.accept();
+      return one;
+    };
+    const until = async (test) => { for (let i = 0; i < 60 && !test(); i++) { await wait(25); } assert.ok(test(), String(test)); };
+    const ask = (name) => `files?for=screen&session=${name.repeat(32)}&to=${pc.id}`, show = (name) => `files?for=screen&session=${name.repeat(32)}`;
+    await call("beat", { can: [], files: true, screen: true }, pc.key);
+    assert.equal((await open(OWNER, ask("1"))).status, 409, "files and the phone's switch are no yes");
+    await call("beat", { can: [], seen: true }, pc.key);
+    assert.deepEqual((await call("now")).computers.map((one) => [one.seen, one.steered]), [[false, false], [true, false], [false, false]]);
+    assert.equal((await open(phone.key, ask("1"))).status, 409, "a phone has its own way");
+    assert.equal((await open(OWNER, `files?session=${"1".repeat(32)}&to=${pc.id}`)).status, 409, "a screen is no yes for files");
+    const looks = await open(OWNER, ask("1"));
+    assert.equal(looks.status, 101);
+    const asked = await call("sync?since=0", null, pc.key);
+    assert.deepEqual(asked.looks.map((one) => [one.session, one.device, one.kind]), [["1".repeat(32), "owner", "computer"]]);
+    assert.deepEqual(asked.files, [], "it is no errand");
+    assert.equal((await open(pc.key, `files?session=${"1".repeat(32)}`)).status, 409, "not as an errand");
+    assert.equal((await open(box.key, show("1"))).status, 409);
+    const shows = await open(pc.key, show("1"));
+    assert.deepEqual((await call("sync?since=0", null, pc.key)).looks, []);
+    shows.line.send(new Uint8Array(500_000)); looks.line.send(new Uint8Array(900));
+    await until(() => looks.got === 1 && shows.got === 1);
+    // Whoever comes next takes the place, also a phone.
+    const next = await open(box.key, ask("2"));
+    await until(() => looks.over && shows.over);
+    assert.equal(looks.over, "Another device looks now.");
+    assert.equal(next.over, "");
+    looks.line.close(); shows.line.close();
+    const large = await open(pc.key, show("2"));
+    next.line.send(new Uint8Array(3000));
+    await until(() => large.over && next.over);
+    // A removed one is out at once.
+    const last = await open(box.key, ask("3"));
+    await call("devices/drop", { id: box.id });
+    await until(() => last.over);
+    assert.equal(last.over, "That device was removed.");
+    await flare.dispose();
+  },
   async "small parts"() {
     assert.deepEqual(picks(["https://a.example/x", "https://www.a.example/y", "http://b.example", "https://localhost/", "https://shop.example/buy", "https://router.lan/", "https://[::1]/", "https://c.example:8080/"]), ["https://a.example/x"]);
     assert.equal(robotsAllow("User-agent: *\nDisallow: /private\nAllow: /private/open", "/private/open/1"), true);

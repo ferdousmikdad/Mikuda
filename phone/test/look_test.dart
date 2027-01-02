@@ -14,6 +14,9 @@ import 'app_test.dart' show PretendPhone;
 import 'core_test.dart' show There, now;
 
 final secretKey = 'ab' * 32;
+
+/// The new word of the computer in each look.
+final freshWord = 'f0' * 16;
 // A picture of one dot.
 final dot = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
@@ -24,7 +27,7 @@ class Pc implements Line {
     theirs = Lock(key ?? secretKey, session, near ? nearPhone : fromPhone);
   }
   final String session;
-  late final Lock ours, theirs;
+  late Lock ours, theirs;
   final _out = StreamController<Uint8List>();
   final List<Map<String, dynamic>> heard = [];
   bool closed = false;
@@ -39,7 +42,16 @@ class Pc implements Line {
   Future<void> close() async => closed = true;
 
   Future<void> says(String kind, List<int> body) async => _out.add(await ours.close([kind.codeUnitAt(0), ...body]));
-  Future<void> word(Map<String, dynamic> word) => says('J', utf8.encode(jsonEncode(word)));
+  Future<void> word(Map<String, dynamic> word) async {
+    final here = word['here'] == true;
+    final key = here ? await freshKey(secretKey, freshWord) : '';
+    await says('J', utf8.encode(jsonEncode({...word, if (here) 'fresh': freshWord})));
+    if (here) {
+      ours = Lock(key, session, ours.from);
+      theirs = Lock(key, session, theirs.from);
+    }
+  }
+
   void raw(List<int> bytes) => _out.add(Uint8List.fromList(bytes));
 }
 
@@ -75,8 +87,8 @@ void main() {
     await pc.says('P', dot);
     await settle();
     expect(look.board.image!.width, 1);
-    expect(look.shown, 3);
-    expect(pc.heard.last, {'seen': 3});
+    expect(look.shown, 2);
+    expect(pc.heard.last, {'seen': 2});
     await look.next();
     await look.stop();
     await settle();

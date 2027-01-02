@@ -39,6 +39,8 @@ enum Does {
 struct Phone<'a> {
     desk: &'a Pretend,
     guard: &'a Guard,
+    /// Another one after the first word of the computer.
+    key: [u8; 32],
     ours: Lock,
     theirs: Lock,
     plays: VecDeque<Does>,
@@ -57,6 +59,14 @@ struct Phone<'a> {
 impl Line for Phone<'_> {
     fn send(&mut self, message: Vec<u8>) -> Result<(), String> {
         let plain = self.theirs.open(&message).expect("locked for the phone");
+        if self.key == KEY {
+            let word: Value = serde_json::from_slice(&plain[1..]).unwrap();
+            self.key = mixed(&KEY, word["fresh"].as_str().unwrap());
+            self.ours = Lock::new(&self.key, SESSION, FROM_PHONE);
+            self.theirs = Lock::new(&self.key, SESSION, FROM_PC);
+            self.words.push(word);
+            return Ok(());
+        }
         match plain[0] {
             b'P' => {
                 self.last = self.theirs.last;
@@ -94,6 +104,7 @@ impl Line for Phone<'_> {
                     .rev()
                     .find_map(|word| word["near"].as_str());
                 let mut door = std::net::TcpStream::connect(near.unwrap()).unwrap();
+                let key = if key == KEY { self.key } else { key };
                 let mut ours = Lock::new(&key, SESSION, NEAR_PHONE);
                 let hello = ours.close(br#"{"hello":true,"parts":true}"#).unwrap();
                 door.write_all(&(hello.len() as u32).to_be_bytes()).unwrap();
@@ -173,6 +184,7 @@ fn play_on(desk: Pretend, answers: bool, plays: Vec<Does>) -> Seen {
     let mut phone = Phone {
         desk: &desk,
         guard: &guard,
+        key: KEY,
         ours: Lock::new(&KEY, SESSION, FROM_PHONE),
         theirs: Lock::new(&KEY, SESSION, FROM_PC),
         plays: plays.into(),
@@ -191,6 +203,7 @@ fn play_on(desk: Pretend, answers: bool, plays: Vec<Does>) -> Seen {
         system: &*desk,
         guard: &guard,
         may: &|| allowed(&*desk),
+        computer: None,
         note: &|words| notes.lock().unwrap().push(words.to_owned()),
     };
     let why = show(room, &KEY, SESSION, &mut phone);
@@ -416,6 +429,7 @@ fn a_key_is_for_one_phone_and_goes_with_it() {
         device: device.into(),
         key: name_of(key),
         session: "0".repeat(32),
+        computer: None,
     };
     assert_eq!(key_for(&desk, &asked("a", &one)), bytes(&one));
     assert_eq!(key_for(&desk, &asked("a", &one)), bytes(&one));
@@ -994,7 +1008,8 @@ fn whoever_knocks_needs_the_key_and_the_cloud_takes_over_again() {
     );
     assert_eq!(seen.pictures.len(), 2);
     assert_eq!(presses(&seen), 2, "the tap over the cloud counts again");
-    let mut theirs = Lock::new(&KEY, SESSION, NEAR_PC);
+    let key = mixed(&KEY, seen.said("fresh")[0]);
+    let mut theirs = Lock::new(&key, SESSION, NEAR_PC);
     let (mut kinds, mut rest) = (Vec::new(), &seen.straight[..]);
     while let Some((long, more)) = rest.split_first_chunk::<4>() {
         let (message, more) = more.split_at(u32::from_be_bytes(*long) as usize);

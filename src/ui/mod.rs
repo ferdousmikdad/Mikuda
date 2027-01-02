@@ -258,6 +258,11 @@ impl Panel {
         self.life.get().is_some_and(|life| life.cloud.seen())
     }
 
+    /// The computer that does, when it is not the phone.
+    fn computer_sees(&self) -> Option<String> {
+        self.life.get().and_then(|life| life.cloud.seen_by())
+    }
+
     /// Whether another device of the user's reads files here now.
     fn files_seen(&self) -> bool {
         let now = self.system.now();
@@ -1416,6 +1421,9 @@ impl Ui {
         });
         let phone = self.panel.phone_sees();
         let steers = self.guard.phone_controls();
+        let computer = self.panel.computer_sees();
+        // Always with the name of the computer.
+        let named = |words: &str, name: &str| format!("{}: {name}", crate::tongue::shown(words));
         let files = self.panel.files_seen();
         let shown = if let Some((note, _)) = note {
             words.kind = Kind::Message;
@@ -1473,10 +1481,10 @@ impl Ui {
                     true
                 }
                 Mood::Idle if phone => {
-                    words.main = if steers {
-                        String::new()
-                    } else {
-                        wording::PHONE_SEES.into()
+                    words.main = match &computer {
+                        _ if steers => String::new(),
+                        Some(name) => named(wording::COMPUTER_SEES, name),
+                        None => wording::PHONE_SEES.into(),
                     };
                     true
                 }
@@ -1579,12 +1587,19 @@ impl Ui {
             words.crew = self.side.at_work();
         }
         // Also at work and in a question the user sees that the phone looks.
+        let mark = match &computer {
+            Some(_) => wording::COMPUTER,
+            None => wording::PHONE,
+        };
         if steers {
-            let sign = crate::tongue::shown(wording::PHONE_CONTROLS);
+            let sign = match &computer {
+                Some(name) => named(wording::COMPUTER_CONTROLS, name),
+                None => crate::tongue::shown(wording::PHONE_CONTROLS),
+            };
             let dot = if words.main.is_empty() { "" } else { " · " };
-            words.main = format!("{}{sign}{dot}{}", wording::PHONE, words.main);
+            words.main = format!("{mark}{sign}{dot}{}", words.main);
         } else if phone {
-            words.main = format!("{}{}", wording::PHONE, words.main);
+            words.main = format!("{mark}{}", words.main);
         }
         if files {
             words.main = format!("{}{}", wording::FILES, words.main);

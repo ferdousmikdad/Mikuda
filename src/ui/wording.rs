@@ -16,11 +16,15 @@ pub const WATCHING: &str = "Watching you. Say \"done\" at the end";
 pub const PHONE_SEES: &str = "Your phone sees this screen";
 /// The same while the phone is the user's mouse and keyboard.
 pub const PHONE_CONTROLS: &str = "Your phone controls this computer";
+/// The same two for another computer of the user's. Its name comes after.
+pub const COMPUTER_SEES: &str = "Your other computer sees this screen";
+pub const COMPUTER_CONTROLS: &str = "Your other computer controls this computer";
 /// Another device of the user's looks at files here (12zj).
 pub const FILES_SEEN: &str = "Your other device reads files here";
 pub const FILES: &str = "📁 ";
 /// Before other words while it is on.
 pub const PHONE: &str = "📱 ";
+pub const COMPUTER: &str = "🖥 ";
 pub const PAUSED: &str = "Over to you";
 pub const STOPPED: &str = "Stopped";
 pub const ASKING: &str = "Shall I do this?";

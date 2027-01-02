@@ -27,6 +27,7 @@ mod talk_key;
 mod things;
 mod unpack;
 mod watch;
+mod you;
 
 use std::{
     env,
@@ -508,6 +509,14 @@ impl System for Windows {
 
     fn sound_devices(&self) -> (bool, bool) {
         sound::devices()
+    }
+
+    fn can_ask_you(&self) -> bool {
+        true
+    }
+
+    fn is_it_you(&self, why: &str) -> Result<(), String> {
+        you::is_it_you(why)
     }
 
     fn secret(&self, name: &str) -> Option<String> {

@@ -1443,6 +1443,47 @@ fn the_phone_may_control_only_after_a_real_press_and_only_with_the_screen() {
 }
 
 #[test]
+fn another_computer_is_opened_and_steered_only_by_a_real_hand() {
+    let (desk, _, window, _) = window();
+    let dir = tempfile::tempdir().unwrap();
+    desk.world().folder = Some(dir.path().to_owned());
+    let say = |what: &str, body: &str| {
+        let answer = window.answer(&post(&format!("/{}/{what}", window.secret), body));
+        answer.status
+    };
+    let on = |name: &str| settings::on(&*desk, name) == Some(true);
+    let tap = json!({"id": 1, "words": [{"tap": [0, 0], "on": 1}]}).to_string();
+    let moves = json!({"id": 1, "words": [{"move": [0, 0], "on": 1}]}).to_string();
+    for (what, body) in [
+        ("cloud-pc-screen", "on"),
+        ("cloud-pc-control", "on"),
+        ("cloud-visit", "shop"),
+        ("visit-say", tap.as_str()),
+    ] {
+        assert_eq!(say(what, body), 403, "{what}");
+    }
+    // A program, such as the phone's own touch here, is no hand.
+    desk.now_happens(crate::pretend::Happens::Hand(
+        crate::guard::Whose::Program,
+        Hand::Key,
+    ));
+    assert_eq!(say("visit-say", &tap), 403);
+    assert_eq!(say("visit-say", &moves), 409, "nothing is open");
+    desk.now_happens(user(Hand::Key));
+    assert_eq!(say("visit-say", &tap), 409, "nothing is open");
+    assert_eq!(say("visit-say", "x"), 400);
+    assert_eq!(say("cloud-visit", "shop"), 409, "there is no cloud");
+    assert_eq!(desk.world().asked_you, 0);
+    assert_eq!(say("cloud-pc-control", "on"), 409, "first to see");
+    assert_eq!(say("cloud-pc-screen", "on"), 200);
+    assert_eq!(say("cloud-pc-control", "on"), 200);
+    assert!(on("cloud_pc_screen") && on("cloud_pc_control"));
+    assert!(!on("cloud_screen") && !on("cloud_control"), "not the phone");
+    assert_eq!(say("cloud-pc-screen", "off"), 200);
+    assert!(!on("cloud_pc_screen") && !on("cloud_pc_control"));
+}
+
+#[test]
 fn files_are_shared_only_by_a_real_press_and_full_control_goes_with_it() {
     let (desk, _, mut window, _) = window();
     let dir = tempfile::Builder::new().prefix("bridge").tempdir();
@@ -1606,10 +1647,10 @@ fn a_page_to_look_at() {
                 200,
                 match what {
                     "now" => {
-                        json!({"pc": true, "asks": 12, "limit": 100, "version": 4, "me": "owner", "ring": 0,
+                        json!({"pc": true, "asks": 12, "limit": 100, "version": 5, "me": "owner", "ring": 0,
                         "computers": [
                             {"id": "owner", "name": "Mac", "kind": "mac", "on": true},
-                            {"id": "b", "name": "Shop PC", "kind": "windows", "on": true, "files": true},
+                            {"id": "b", "name": "Shop PC", "kind": "windows", "on": true, "files": true, "seen": true, "steered": true},
                             {"id": "c", "name": "Old laptop", "kind": "linux", "on": false}]})
                     }
                     "devices" => {
@@ -1632,6 +1673,7 @@ fn a_page_to_look_at() {
                 ("cloud_ais", Some("DEEPSEEK".into())),
                 ("cloud_screen", Some("true".into())),
                 ("cloud_control", Some("true".into())),
+                ("cloud_pc_screen", Some("true".into())),
                 ("files_share", Some("folders".into())),
                 (
                     "files_folders",

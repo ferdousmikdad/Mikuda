@@ -603,7 +603,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 
 1. **Off at first.** Only a real click on the computer switches it on, in Settings, Phone and cloud. No voice, no phone and no brain can.
 2. **Only the linked phone, after its lock.** Each look begins with the user's face, finger or code on the phone. A phone with no lock cannot look.
-3. **Locked from end to end.** The computer locks each picture (XChaCha20-Poly1305) with a key that only this computer and that phone have. The key goes from screen to camera, inside the code that links the phone, and never to the cloud. A message counts once, in its own look and its own direction. The cloud passes it on, cannot read it and keeps nothing of it; it writes down only which phone looks, and since when.
+3. **Locked from end to end.** The computer locks each picture (XChaCha20-Poly1305) with a key that only this computer and that phone have. The key goes from screen to camera, inside the code that links the phone, and never to the cloud. A message counts once, in its own look and its own direction. The cloud passes it on, cannot read it and keeps nothing of it; it writes down only which phone looks, and since when. Since 2027-01-02 the computer puts a new random word into the key of each look, so an old look played again shows nothing and does nothing.
 4. **What is never in it:** the windows of 12k: password managers, banks, private browsing and the user's own list are grey. With one of them in front, no picture goes at all. When Mikuda cannot tell which windows are there, no picture goes either.
 5. **The computer says it all the time:** "📱 Your phone sees this screen" on the bar with Stop, and the 📱 before other words while Mikuda works or asks. The chat notes when a look begins and why it ended.
 6. **The phone looks, says stop, and asks for work as before.** It cannot click or type, unless the user allows that too with a switch of its own: 12zh. It never presses Confirm, and what is risky in Mikuda's work still waits at the computer.
@@ -637,7 +637,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 8. **One host for each job.** The user chooses which computer comes first. If it is off, the next one does it, then the cloud. Two never do the same job.
 9. **A job for one device** ("on my PC") waits for that device and goes to no other. It begins after a click there, or by itself only if the user allowed that there and nobody is using it. After a day of waiting it always needs the click.
 10. **Each computer guards itself.** All its rules hold for jobs from other devices too. What is risky waits for Confirm at that computer. A click on one computer never counts on another, and no device can change another's switches. A yes on the phone counts as in 12z.7, and only the computer where the thing waits acts on it.
-11. **Files between devices** have their own rules (12zj). **No screen or control between computers yet:** each needs its own rules and its own yes. A phone sees only the screen of the computer that linked it (12zg).
+11. **Files between devices** have their own rules (12zj). **Seeing and controlling one computer from another** too (12zk). A phone sees only the screen of the computer that linked it (12zg).
 12. **Private mode** shows a computer as off. It then shares nothing and takes no jobs.
 13. **Stop** on a device ends the work there. "Stop everything, on all devices" ends the bridge's jobs on all devices that are online.
 
@@ -653,6 +653,16 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 8. **The user sees it.** The computer whose files are read says so in the bar and the chat, with Stop on both sides. A history says what went where, on both, and stays on each computer.
 9. **Only the user asks.** A page, a mail, a file, a brain or a job from another device never can. The phone asks for the face, finger or code first, and again when the app was away.
 10. **Private mode** ends it: nothing is given and nothing is asked for.
+
+## 12zk. Seeing and controlling one computer from another **[new, 2027-01-02, approved by the user; off until the user switches it on]**
+
+1. **Two switches, both off at first:** "My other computers may see this screen", and "My other computers may control this computer". They are not the phone's switches. Only a real click at the computer that will be seen changes them. Control needs the first; when that goes off, both are off. Only computers in the bridge (12zi) count.
+2. **All rules of the phone hold** (12zg, 12zh): private windows stay grey and cannot be used, no password is typed, Confirm and Mikuda's own windows cannot be pressed, each touch is only about what the user saw, and nothing of it is kept on either side. It is locked from computer to computer with the keys of the bridge, with a new word in each look.
+3. **A real hand at the controlled computer always wins,** at once. Its bar says all the time which computer sees or controls it, by name, with Stop.
+4. **Each look starts with the password of the user** at the computer they sit at: macOS asks for the finger or the password of the Mac, Windows for the PIN, finger or face of Windows Hello. Mikuda hears only yes or no. Where the system cannot ask (Linux for now, or Windows with no PIN), no other computer is opened. It ends after 15 minutes without use.
+5. **Only a real hand at the computer one sits at** may click or type on the other one. A brain, a job, another program, or a phone that controls this computer cannot use it to reach the next.
+6. **One at a time:** when another device looks, the one before is out. Removing a computer from the bridge, private mode on either side, Stop there, or closing the page ends it.
+7. **It cannot wake or unlock** a computer.
 
 ## 13. Privacy
 

@@ -7,7 +7,7 @@ const listPage = (() => {
   const JOB = '<svg viewBox="0 0 24 24"><path d="M4 8h16v10.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 8V6.5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2V8"/></svg>';
   const TINTS = ["rose", "violet", "amber", "teal", "green"];
   const unread = new Set();
-  let first = true, all = [], shares = [], work = null, experts = false, side = null, past = [], today = null, poll = null, drawn = "";
+  let first = true, all = [], shares = [], others = {}, work = null, experts = false, side = null, past = [], today = null, poll = null, drawn = "";
 
   /* The colour of who speaks. */
   function tint(name) {
@@ -157,8 +157,16 @@ const listPage = (() => {
     const other = shares.find((each) => each.id === one.id), press = (name, run, look) => { const made = el("button", look || null, name); made.type = "button"; made.addEventListener("click", run); return made; };
     if (!isPhone(one) || one.me) { box.append(el("div", "screenpic" + (one.on ? "" : " off"))); }
     if (one.me) { buttons.append(press("See it", () => go("screen"), "main")); }
+    if (other && others.asks) {
+      const see = press("See it", () => visitPage.open(one.id, one.name, false), "main"), steer = press("Control", () => visitPage.open(one.id, one.name, true));
+      see.disabled = !one.on || !other.seen;
+      steer.disabled = !one.on || !other.steered;
+      see.title = !one.on ? "It is off." : other.seen ? "" : "Switch it on there: Settings, Phone and cloud.";
+      steer.title = !one.on ? "It is off." : other.steered ? "" : "Switch it on there: Settings, Phone and cloud.";
+      buttons.append(see, steer);
+    }
     if (other) {
-      const files = press("Files", async () => { openSettings("cloud"); await cloudPage.load(); filesPage.open(one.id); }, "main"), job = press("Give it a job", () => { showChat("mikuda"); write("On my " + one.name + ", "); });
+      const files = press("Files", async () => { openSettings("cloud"); await cloudPage.load(); filesPage.open(one.id); }), job = press("Give it a job", () => { showChat("mikuda"); write("On my " + one.name + ", "); });
       files.disabled = !one.on || !other.files;
       files.title = !one.on ? "It is off." : other.files ? "" : "It shares nothing yet. Switch it on there: Settings, Phone and cloud.";
       job.disabled = !one.on;
@@ -181,6 +189,7 @@ const listPage = (() => {
         all = got.on && got.devices && got.devices.length ? got.devices : [{ id: "me", me: true, on: true, name: "This computer", kind: "" , mac }];
         if (!got.on) { all[0].kind = mac ? "mac" : "windows"; }
         shares = got.on ? got.files.computers : [];
+        others = { asks: got.asks_you };
         // The other computer is at the side from the start, where there is room.
         const other = first && innerWidth > 1020 && all.find((one) => shares.some((each) => each.id === one.id && each.on));
         first = false;

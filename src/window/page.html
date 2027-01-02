@@ -873,6 +873,14 @@ body.quick .ways button svg { display: none; }
   </section>
   <aside id="side" aria-label="A device"></aside>
 </div>
+<div id="visit" role="dialog" aria-label="Your other computer" aria-modal="true" hidden>
+  <div id="visithead"></div>
+  <div id="visitroom">
+    <canvas id="visitboard" hidden></canvas>
+    <p id="visithidden" hidden>A private window is in front there, so nothing is shown.</p>
+    <textarea id="visitkeys" aria-label="What you type goes to your other computer" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  </div>
+</div>
 
 
 <div id="setup" role="dialog" aria-label="First setup" aria-modal="true">

@@ -91,6 +91,9 @@ pub struct Computer {
     pub on: bool,
     /// It shares files.
     pub files: bool,
+    /// It shows its screen to the user's other computers, and lets them steer.
+    pub seen: bool,
+    pub steered: bool,
 }
 
 /// A request for another computer of the user's.
@@ -320,6 +323,8 @@ pub(super) fn computers(now: &Value) -> Vec<Computer> {
         kind: text(one, "kind"),
         on: one["on"] == true,
         files: one["files"] == true,
+        seen: one["seen"] == true,
+        steered: one["steered"] == true,
     })
     .collect()
 }
@@ -614,6 +619,8 @@ mod tests {
             kind,
             on: true,
             files: true,
+            seen: true,
+            steered: true,
         }
     }
 

@@ -889,7 +889,7 @@ impl Cloud {
             .filter(|one| one.id != me)
             .map(|one| {
                 json!({"id": one.id, "name": one.name, "kind": one.kind, "on": one.on,
-                              "files": one.files})
+                       "files": one.files, "seen": one.seen, "steered": one.steered})
             })
             .collect();
         let going: Vec<Value> = self

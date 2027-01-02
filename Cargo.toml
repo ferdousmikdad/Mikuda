@@ -48,6 +48,9 @@ windows = { version = "0.101", features = [
     "Foundation",
     "Media_Control",
     "Storage_Streams",
+    # Asks for the PIN, finger or face before another computer is opened.
+    "Security_Credentials_UI",
+    "Win32_System_WinRT",
 ] }
 # Our own window (phase 8): WebView2 through webview2-com, MIT. It brings an
 # older `windows`, named here for its types.
