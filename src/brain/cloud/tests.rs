@@ -929,9 +929,7 @@ fn two_computers_in_the_real_program() {
 /// From the second to the first and back, through the real program.
 fn files_go_both_ways(first: &Rig, second: &Rig, id: &str) {
     use crate::pretend::Drawer;
-    let room = tempfile::Builder::new().prefix("bridge").tempdir();
-    let room = room.unwrap();
-    let root = std::fs::canonicalize(room.path()).unwrap();
+    let (_room, root) = crate::pretend::room();
     for (rig, name) in [(first, "a"), (second, "b")] {
         let mut world = rig.office.desk.world();
         world.drawer = Some(Drawer::kept(&root.join(name)));

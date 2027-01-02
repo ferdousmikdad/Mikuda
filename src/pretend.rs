@@ -19,6 +19,32 @@ use crate::{
     },
 };
 
+/// A folder of the test's own that may be shared with other devices, and its
+/// path as the user would write it. On Windows the usual place for such
+/// folders is in `AppData`, which is never shared.
+pub fn room() -> (tempfile::TempDir, PathBuf) {
+    let hidden = |path: &Path| {
+        let mut parts = path.components();
+        parts.any(|part| match part {
+            std::path::Component::Normal(name) => {
+                crate::cloud::files::inside::never(&name.to_string_lossy())
+            }
+            _ => false,
+        })
+    };
+    let usual = fs::canonicalize(std::env::temp_dir()).unwrap();
+    let place = if hidden(&crate::job::plain(usual.clone())) {
+        // Beside the test program.
+        std::env::current_exe().unwrap().parent().unwrap().into()
+    } else {
+        usual
+    };
+    let room = tempfile::Builder::new().prefix("bridge").tempdir_in(place);
+    let room = room.unwrap();
+    let path = crate::job::plain(fs::canonicalize(room.path()).unwrap());
+    (room, path)
+}
+
 pub fn ms(time: u64) -> Duration {
     Duration::from_millis(time)
 }

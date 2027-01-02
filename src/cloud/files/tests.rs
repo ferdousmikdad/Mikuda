@@ -11,7 +11,7 @@ use super::*;
 use crate::{
     cloud::screen::Line,
     finder,
-    pretend::{Drawer, Pretend},
+    pretend::{Drawer, Pretend, room},
     system::Launch,
 };
 
@@ -60,7 +60,7 @@ fn wires(lives: Option<usize>) -> (Box<Wire>, Box<Wire>) {
 
 /// A computer with its own folders.
 fn computer(root: &Path, name: &str) -> Arc<Pretend> {
-    let home = fs::canonicalize(root).unwrap().join(name);
+    let home = root.join(name);
     fs::create_dir_all(home.join("data")).unwrap();
     let desk = Pretend::new();
     {
@@ -82,10 +82,6 @@ fn write(path: &Path, bytes: &[u8]) -> String {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
     path.to_str().unwrap().to_owned()
-}
-
-fn room() -> tempfile::TempDir {
-    tempfile::Builder::new().prefix("bridge").tempdir().unwrap()
 }
 
 fn set(desk: &Pretend, all: &[(&str, &str)]) {
@@ -162,8 +158,8 @@ fn names(said: &Value) -> Vec<&str> {
 
 #[test]
 fn nothing_is_shared_at_first_and_only_the_chosen_folders_then() {
-    let room = room();
-    let desk = computer(room.path(), "pc");
+    let (_room, room) = room();
+    let desk = computer(&room, "pc");
     let root = home(&desk);
     let inside_ = write(&root.join("Work/invoice.pdf"), b"one");
     let outside = write(&root.join("Private/diary.txt"), b"two");
@@ -198,8 +194,8 @@ fn nothing_is_shared_at_first_and_only_the_chosen_folders_then() {
 #[test]
 fn a_link_leads_nowhere_else() {
     use crate::system::link_for_test as link;
-    let room = room();
-    let desk = computer(room.path(), "pc");
+    let (_room, room) = room();
+    let desk = computer(&room, "pc");
     let root = home(&desk);
     write(&root.join("Work/a.txt"), b"a");
     write(&root.join("Work/Deep/in.txt"), b"a");
@@ -245,8 +241,8 @@ fn a_link_leads_nowhere_else() {
 
 #[test]
 fn passwords_keys_and_guarded_folders_stay_also_when_all_is_shared() {
-    let room = room();
-    let desk = computer(room.path(), "pc");
+    let (_room, room) = room();
+    let desk = computer(&room, "pc");
     let root = home(&desk);
     set(&desk, &[(SHARE, "all"), (FULL, "true")]);
     let inside = Inside::now(&*desk).unwrap();
@@ -302,8 +298,8 @@ fn a_name_over_the_line_is_only_a_name() {
 
 #[test]
 fn a_big_file_comes_whole_and_never_replaces_one() {
-    let room = room();
-    let (pc, mac) = (computer(room.path(), "pc"), computer(room.path(), "mac"));
+    let (_room, room) = room();
+    let (pc, mac) = (computer(&room, "pc"), computer(&room, "mac"));
     let bytes: Vec<u8> = (0..3_000_001_u32).map(|n| (n % 251) as u8).collect();
     let path = write(&home(&pc).join("Work/film.mp4"), &bytes);
     set(&pc, &[(SHARE, "all")]);
@@ -331,8 +327,8 @@ fn a_big_file_comes_whole_and_never_replaces_one() {
 
 #[test]
 fn a_broken_one_goes_on_where_it_stopped_and_a_changed_one_does_not() {
-    let room = room();
-    let (pc, mac) = (computer(room.path(), "pc"), computer(room.path(), "mac"));
+    let (_room, room) = room();
+    let (pc, mac) = (computer(&room, "pc"), computer(&room, "mac"));
     let bytes: Vec<u8> = (0..3_000_000_u32).map(|n| (n % 241) as u8).collect();
     let path = write(&home(&pc).join("film.mp4"), &bytes);
     set(&pc, &[(SHARE, "all")]);
@@ -377,8 +373,8 @@ fn a_broken_one_goes_on_where_it_stopped_and_a_changed_one_does_not() {
 
 #[test]
 fn one_can_be_sent_there_and_lands_in_the_one_folder() {
-    let room = room();
-    let (pc, mac) = (computer(room.path(), "pc"), computer(room.path(), "mac"));
+    let (_room, room) = room();
+    let (pc, mac) = (computer(&room, "pc"), computer(&room, "mac"));
     let bytes = vec![5_u8; 1_200_000];
     let path = home(&mac).join("photo.jpg");
     write(&path, &bytes);
@@ -407,8 +403,8 @@ fn one_can_be_sent_there_and_lands_in_the_one_folder() {
 
 #[test]
 fn only_full_control_changes_something_and_deleting_goes_to_the_bin() {
-    let room = room();
-    let (pc, mac) = (computer(room.path(), "pc"), computer(room.path(), "mac"));
+    let (_room, room) = room();
+    let (pc, mac) = (computer(&room, "pc"), computer(&room, "mac"));
     let root = home(&pc);
     let path = |name: &str| root.join(name).to_str().unwrap().to_owned();
     for name in ["Work/a.txt", "Work/b.txt", "Work/run.exe", "Other/a.txt"] {
@@ -458,8 +454,8 @@ fn only_full_control_changes_something_and_deleting_goes_to_the_bin() {
 
 #[test]
 fn stop_and_the_switch_end_it_on_the_giving_side() {
-    let room = room();
-    let (pc, mac) = (computer(room.path(), "pc"), computer(room.path(), "mac"));
+    let (_room, room) = room();
+    let (pc, mac) = (computer(&room, "pc"), computer(&room, "mac"));
     let path = write(&home(&pc).join("film.mp4"), &vec![1; 9_000_000]);
     set(&pc, &[(SHARE, "all")]);
     let (never, stop) = (|| false, AtomicBool::new(false));
@@ -495,8 +491,8 @@ fn stop_and_the_switch_end_it_on_the_giving_side() {
 #[test]
 fn in_the_same_network_it_comes_straight() {
     for (door_at_pc, door_at_mac) in [(true, false), (false, true), (true, true), (false, false)] {
-        let room = room();
-        let (pc, mac) = (computer(room.path(), "pc"), computer(room.path(), "mac"));
+        let (_room, room) = room();
+        let (pc, mac) = (computer(&room, "pc"), computer(&room, "mac"));
         let here = Some(std::net::Ipv4Addr::LOCALHOST.into());
         pc.world().near = here.filter(|_| door_at_pc);
         mac.world().near = here.filter(|_| door_at_mac);
@@ -518,8 +514,8 @@ fn in_the_same_network_it_comes_straight() {
 
 #[test]
 fn an_old_errand_played_again_or_another_key_opens_nothing() {
-    let room = room();
-    let pc = computer(room.path(), "pc");
+    let (_room, room) = room();
+    let pc = computer(&room, "pc");
     let never = || false;
     // What the asking side said once, seen by the cloud.
     let mut kept = Vec::new();
@@ -563,8 +559,8 @@ fn an_old_errand_played_again_or_another_key_opens_nothing() {
 
 #[test]
 fn a_name_is_found_only_where_it_is_shared() {
-    let room = room();
-    let desk = computer(room.path(), "pc");
+    let (_room, room) = room();
+    let desk = computer(&room, "pc");
     let root = home(&desk);
     for name in [
         "Work/Deep/Invoice May.pdf",

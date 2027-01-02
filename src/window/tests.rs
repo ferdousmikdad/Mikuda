@@ -1510,9 +1510,7 @@ fn another_computer_is_opened_and_steered_only_by_a_real_hand() {
 #[test]
 fn files_are_shared_only_by_a_real_press_and_full_control_goes_with_it() {
     let (desk, _, mut window, _) = window();
-    let dir = tempfile::Builder::new().prefix("bridge").tempdir();
-    let dir = dir.unwrap();
-    let room = std::fs::canonicalize(dir.path()).unwrap();
+    let (_dir, room) = crate::pretend::room();
     desk.world().folder = Some(room.join("data"));
     std::fs::create_dir_all(room.join("data")).unwrap();
     std::fs::create_dir_all(room.join("Bills")).unwrap();
