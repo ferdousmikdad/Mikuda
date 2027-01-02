@@ -15,5 +15,5 @@ const flare = new Miniflare({
   outboundService: async () => Response.json({ choices: [{ message: { content: "From the cloud" } }], usage: { total_tokens: 9 } }),
 });
 const near = (await flare.ready).origin;
-const test = spawn(process.env.FLUTTER || "flutter", ["test", "test/core_test.dart"], { cwd: new URL("../phone", import.meta.url), env: { ...process.env, MIKUDA_NEAR: near, MIKUDA_OWNER: owner }, stdio: "inherit" });
+const test = spawn(process.env.FLUTTER || "flutter", ["test", "test/core_test.dart", "test/worker_test.dart", "-j", "1"], { cwd: new URL("../phone", import.meta.url), env: { ...process.env, MIKUDA_NEAR: near, MIKUDA_OWNER: owner }, stdio: "inherit" });
 test.on("exit", async (code) => { await flare.dispose(); process.exit(code ?? 1); });

@@ -19,6 +19,7 @@ class There {
   bool lostAnswer = false;
   bool unlinked = false;
   final Map<String, Json> items = {};
+  final Map<String, Json> dailies = {};
   final List<String> asked = [];
   int jobs = 0;
 
@@ -53,7 +54,11 @@ class There {
       }
       answer = {'job': items['job $id']!['data']};
     } else if (what == 'now') {
-      answer = {'pc': true, 'asks': 1, 'limit': 100, 'computers': computers};
+      answer = {'me': 'me', 'pc': true, 'asks': 1, 'limit': 100, 'computers': computers};
+    } else if (what == 'daily') {
+      final id = sent!['id'] as String;
+      sent['gone'] == true ? dailies.remove(id) : dailies[id] = {...sent, 'from': 'me'};
+      answer = {'daily': dailies[id]};
     } else if (what == 'decide') {
       final wait = items['wait ${sent!['id']}']!['data'] as Json;
       if (wait['mark'] != sent['mark']) {

@@ -1647,7 +1647,7 @@ fn a_page_to_look_at() {
                 200,
                 match what {
                     "now" => {
-                        json!({"pc": true, "asks": 12, "limit": 100, "version": 5, "me": "owner", "ring": 0,
+                        json!({"pc": true, "asks": 12, "limit": 100, "version": 6, "me": "owner", "ring": 0,
                         "computers": [
                             {"id": "owner", "name": "Mac", "kind": "mac", "on": true},
                             {"id": "b", "name": "Shop PC", "kind": "windows", "on": true, "files": true, "seen": true, "steered": true},

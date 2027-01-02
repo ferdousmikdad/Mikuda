@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikuda_phone/app.dart';
+import 'package:mikuda_phone/brain.dart';
 import 'package:mikuda_phone/store.dart';
 import 'package:mikuda_phone/cloud.dart';
 import 'package:mikuda_phone/files_page.dart';
@@ -51,6 +52,21 @@ class PretendPhone implements Phone {
     return true;
   }
 
+  /// This phone working by itself, and what was asked of it.
+  final Map<String, Object?> works = {'can': true, 'on': false, 'runs': false, 'free': false, 'maker': 'xiaomi'};
+  final List<String> worked = [];
+  bool notices = true;
+  @override
+  Future<Map<String, Object?>> workState() async => {...works};
+  @override
+  Future<bool> work(String what) async {
+    worked.add(what);
+    if (what == 'start' && notices || what == 'stop') {
+      works['on'] = works['runs'] = what == 'start';
+    }
+    return what != 'start' || notices;
+  }
+
   @override
   Future<void> stopHearing() async {}
   @override
@@ -70,7 +86,7 @@ void main() {
   late PretendPhone phone;
   late App app;
 
-  Future<void> begin(WidgetTester tester, {bool linked = true}) async {
+  Future<void> begin(WidgetTester tester, {bool linked = true, Think think = askAi}) async {
     there = There();
     phone = PretendPhone();
     app = App(phone, send: there.send, clock: () => now);
@@ -78,7 +94,7 @@ void main() {
     if (linked) {
       final link = 'mikuda://link?u=https%3A%2F%2Fhome.example&c=${'a' * 32}';
       there.items.clear();
-      app = App(phone, clock: () => now, send: (method, url, key, body) async => url.path == '/link/use' ? Said(200, {'id': 'd1', 'key': 'k' * 64}) : there.send(method, url, key, body));
+      app = App(phone, think: think, clock: () => now, send: (method, url, key, body) async => url.path == '/link/use' ? Said(200, {'id': 'd1', 'key': 'k' * 64}) : there.send(method, url, key, body));
       await app.open();
       expect(await app.link(link), true);
       app.note = '';
@@ -334,6 +350,89 @@ void main() {
     await app.ask('my password is blue42');
     await tester.pump();
     expect(app.store.chat(), isEmpty);
+    await end(tester);
+  });
+
+  testWidgets('this phone works only after a good key and the switch, and unlinking ends it', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final tried = <String>[];
+    await begin(tester, think: (ai, key, words) async {
+      tried.add('${ai.id} $key');
+      return key.startsWith('bad') ? throw Plain('The AI does not accept its key.', key: true) : 'OK';
+    });
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    await tester.tap(find.text('This phone works when my computers are off'));
+    await settle(tester);
+    await settle(tester);
+    Switch first() => tester.widget<Switch>(find.byType(Switch).first);
+    expect(first().onChanged, null, reason: 'no key yet');
+    expect(find.textContaining('Autostart'), findsOneWidget, reason: 'the help of this maker');
+    await tester.tap(find.text('Claude'));
+    await settle(tester);
+    for (final (key, kept) in [('too short', false), ('bad-key-of-sixteen', false), ('good-key-of-sixteen', true)]) {
+      await tester.enterText(find.byType(TextField), key);
+      await tester.pump();
+      await tester.tap(find.text('Try it and keep it'));
+      await settle(tester);
+      expect(phone.keys.containsKey('work-key'), kept, reason: key);
+      app.say('');
+    }
+    expect(tried, ['CLAUDE bad-key-of-sixteen', 'CLAUDE good-key-of-sixteen']);
+    expect(app.store.settings.toString().contains('good-key'), false);
+    // No notice, no work.
+    phone.notices = false;
+    await app.workOn(true);
+    expect(phone.works['on'], false);
+    expect(app.note, startsWith('Allow notices'));
+    phone.notices = true;
+    await tester.tap(find.byType(Switch).first);
+    await settle(tester);
+    expect(phone.works['on'], true);
+    expect(phone.keys['work'], allOf(contains('"ai":"CLAUDE"'), contains('home.example'), isNot(contains('good-key'))));
+    await app.unlink();
+    expect(phone.works['on'], false);
+    expect(phone.worked.last, 'forget');
+    expect(phone.keys.keys.where((one) => one.startsWith('work')), isEmpty);
+    await end(tester);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a daily job is kept in the cloud, moves with the clock, and goes', (tester) async {
+    await begin(tester);
+    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    await tester.tap(find.text('A daily job'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    await tester.enterText(find.byType(TextField), 'my password is blue42');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(there.dailies, isEmpty);
+    await tester.enterText(find.byType(TextField), 'research goat milk prices');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    final kept = there.dailies.values.single;
+    expect((kept['what'], kept['kind'], kept['minute'], kept['on'], kept['offset']), ('research goat milk prices', 'research', 420, true, now.timeZoneOffset.inMinutes));
+    expect(find.text('research goat milk prices'), findsOneWidget);
+    // It was made in another place.
+    kept['offset'] = 5;
+    app.store.items['daily ${kept['id']}'] = {...kept};
+    await app.look();
+    expect(there.dailies.values.single['offset'], now.timeZoneOffset.inMinutes);
+    await tester.tap(find.byType(Switch));
+    await settle(tester);
+    expect(there.dailies.values.single['on'], false);
+    await tester.tap(find.text('research goat milk prices'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+    expect(there.dailies, isEmpty);
     await end(tester);
   });
 }

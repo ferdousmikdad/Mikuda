@@ -11,6 +11,7 @@ import 'package:mikuda_phone/app.dart';
 import 'package:mikuda_phone/cloud.dart';
 import 'package:mikuda_phone/screens.dart';
 import 'package:mikuda_phone/words.dart';
+import 'package:mikuda_phone/work_page.dart';
 
 import 'app_test.dart' show PretendPhone;
 import 'core_test.dart' show There, now;
@@ -76,6 +77,20 @@ void main() {
       await shot('list');
       for (final (row, what) in [('', 'mikuda'), ('h0', 'helper'), ('pc', 'computer')]) {
         await tester.tap(find.byKey(ValueKey('row $row')));
+        await shot(what);
+        await tester.pageBack();
+        await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+      }
+      app.workSet = {'ai': 'CLAUDE', 'limit': 50};
+      app.hasKey = light;
+      phone.works.addAll({'on': light, 'runs': light, 'status': 'Ready for work.', 'asks': 3});
+      await app.seeWork();
+      app.store.items.addAll({
+        'daily day-1': {'id': 'day-1', 'what': 'Research the price of goat milk, and say what changed', 'kind': 'research', 'minute': 420, 'on': true, 'from': 'x'},
+        'daily day-2': {'id': 'day-2', 'what': 'A short post for the shop', 'kind': 'write', 'minute': 1080, 'on': false, 'from': 'x'},
+      });
+      for (final (open, what) in [(openWork, 'work'), (openDaily, 'daily')]) {
+        open(tester.element(find.byType(ListView).first), app);
         await shot(what);
         await tester.pageBack();
         await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));

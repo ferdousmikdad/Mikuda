@@ -18,8 +18,9 @@ typedef Send = Future<Said> Function(String method, Uri url, String key, Object?
 class Unlinked implements Exception {}
 
 class Refused implements Exception {
-  Refused(this.why);
+  Refused(this.why, [this.status = 0]);
   final String why;
+  final int status;
 }
 
 Future<Said> internet(String method, Uri url, String key, Object? body) async {
@@ -92,7 +93,7 @@ class Cloud {
       throw const SocketException('not well');
     }
     if (!said.ok) {
-      throw Refused(said.body['why'] as String? ?? 'Your cloud said no.');
+      throw Refused(said.body['why'] as String? ?? 'Your cloud said no.', said.status);
     }
     return said.body;
   }
@@ -154,6 +155,21 @@ class Cloud {
   Future<void> stop([String? id]) async {
     await _call('stop', {'id': ?id});
     await sync();
+  }
+
+  // ---- When this phone works (worker.dart) ----
+
+  /// What this phone can do now. `off`: it stops working.
+  Future<void> beat(List<String> can, {bool off = false}) async => now = await _call('beat', {'can': can, if (off) 'off': true});
+  Future<Json?> claim(List<String> can) async => (await _call('jobs/claim', {'can': can}))['job'] as Json?;
+  Future<void> keepJob(Json job, [Json change = const {}]) => _call('jobs/save', {'id': job['id'], 'lease': job['lease'], ...change});
+
+  /// A job for each day, or with `gone` no longer.
+  Future<void> daily(Json one) async {
+    final got = await _call('daily', one);
+    final id = 'daily ${one['id']}';
+    got['daily'] == null ? store.items.remove(id) : store.items[id] = got['daily'] as Json;
+    await store.save();
   }
 
   Future<void> unlink() => _call('devices/drop', {});

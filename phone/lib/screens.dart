@@ -12,6 +12,7 @@ import 'store.dart';
 import 'tones.dart';
 import 'when.dart';
 import 'words.dart';
+import 'work_page.dart';
 
 class Mikuda extends StatelessWidget {
   const Mikuda(this.app, {super.key});
@@ -552,6 +553,8 @@ class SettingsPage extends StatelessWidget {
       SwitchListTile(title: Text(t('Speak the answers')), subtitle: Text(t('Only answers to what you said by voice.')), value: app.speaks, onChanged: (on) => app.set('speak', on)),
       ListTile(title: Text(t('Reminders may ring')), subtitle: Text(t('Allow it, so a reminder rings also when the app is closed.')), trailing: app.rings ? Text(t('On')) : FilledButton.tonal(onPressed: app.allowRinging, child: Text(t('Allow')))),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(t("Your voice is turned into words by this phone's own service. That may use the internet."), style: Theme.of(context).textTheme.bodySmall)),
+      ListTile(leading: const Icon(Icons.nights_stay_outlined), title: Text(t('This phone works when my computers are off')), subtitle: app.workNow['on'] == true ? Text(t('On')) : null, trailing: const Icon(Icons.chevron_right), onTap: () => openWork(context, app)),
+      ListTile(leading: const Icon(Icons.event_repeat), title: Text(t('Daily jobs')), trailing: const Icon(Icons.chevron_right), onTap: () => openDaily(context, app)),
       if (app.linked) ...[
         if (app.computers.isNotEmpty) ListTile(title: Text(t('My computers'), style: Theme.of(context).textTheme.titleMedium)),
         for (final one in app.computers) ListTile(leading: Icon(signOf(one)), title: Text(one['name'] as String), trailing: one['on'] == true && one['files'] == true ? TextButton.icon(icon: const Icon(Icons.folder_open), label: Text(t('Files')), onPressed: () => openFiles(context, app, one)) : Text(t(one['on'] == true ? 'On' : 'Off'))),

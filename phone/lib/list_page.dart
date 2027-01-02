@@ -8,6 +8,7 @@ import 'store.dart';
 import 'tones.dart';
 import 'when.dart';
 import 'words.dart';
+import 'work_page.dart';
 
 class _Row {
   _Row(this.id, this.name, this.sign, this.last, this.open, {this.at, this.fresh = false});
@@ -96,6 +97,7 @@ class _HomeState extends State<Home> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (!app.linked) tile(Icons.qr_code_scanner, 'Link this phone', null, () => push(context, app, () => SettingsPage(app))),
             tile(Icons.add_task, 'A task or a reminder', null, () => push(context, app, () => DayPage(app))),
+            tile(Icons.event_repeat, 'A daily job', null, () => openDaily(context, app)),
             tile(Icons.person_add_alt, 'A helper', 'On your computer, press plus in the list, then "New helper".', null),
             tile(Icons.add_to_queue, 'A computer', 'On your computer: Settings, Phone and cloud, "Add a computer".', null),
           ]),
@@ -123,7 +125,7 @@ class _HomeState extends State<Home> {
             ? (Colors.orange, 'No internet')
             : app.pcOn
                 ? (green, 'Computer on')
-                : (blue, 'Computer off, the cloud works');
+                : (blue, app.phoneWorks ? 'Computer off, a phone works' : 'Computer off, the cloud works');
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,

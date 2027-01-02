@@ -35,6 +35,14 @@ abstract class Phone {
   /// The user picks one file, or none.
   Future<({File file, String name})?> pick();
 
+  /// How it is with this phone working by itself (WorkService.kt): `on`,
+  /// `runs`, `status`, `asks`, `free`, `maker`.
+  Future<Map<String, Object?>> workState();
+
+  /// `start`, `again`, `stop`, `forget`, `look`, or `battery`: Android's page
+  /// for it. False when it cannot be.
+  Future<bool> work(String what);
+
   /// Only these ring from now on. False when the phone does not allow it.
   Future<bool> ring(List<({DateTime at, String what})> alarms, {bool ask = false});
 }
@@ -58,6 +66,20 @@ class RealPhone implements Phone {
   Future<({File file, String name})?> pick() async {
     final got = await _files.invokeMapMethod<String, String>('pick');
     return got == null ? null : (file: File(got['path']!), name: got['name']!);
+  }
+
+  static const _work = MethodChannel('mikuda/work');
+  @override
+  Future<Map<String, Object?>> workState() async => Platform.isAndroid ? await _work.invokeMapMethod<String, Object?>('state') ?? const {} : const {};
+  @override
+  Future<bool> work(String what) async {
+    if (!Platform.isAndroid) {
+      return false;
+    }
+    if (what == 'start') {
+      await _bells.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    }
+    return await _work.invokeMethod<bool>(what) ?? false;
   }
 
   @override

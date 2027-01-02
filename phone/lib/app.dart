@@ -1,9 +1,11 @@
 // The one thing the screens look at: the store, the cloud and the phone.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import 'brain.dart';
 import 'cloud.dart';
 import 'files.dart';
 import 'mind.dart';
@@ -14,10 +16,11 @@ import 'when.dart';
 import 'words.dart';
 
 class App extends ChangeNotifier with WidgetsBindingObserver {
-  App(this.phone, {this.send = internet, this.door = openLine, DateTime Function()? clock}) : clock = clock ?? DateTime.now;
+  App(this.phone, {this.send = internet, this.door = openLine, this.think = askAi, DateTime Function()? clock}) : clock = clock ?? DateTime.now;
   final Phone phone;
   final Send send;
   final Door door;
+  final Think think;
   final DateTime Function() clock;
   Store store = Store(null);
   Cloud? cloud;
@@ -68,6 +71,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     unawaited(_alarms());
     unawaited(look());
+    await _openWork();
   }
 
   @override
@@ -108,6 +112,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       offline = false;
       _speakNew();
       await _alarms();
+      await _moved();
     } on Unlinked {
       await _gone();
       say(t('This phone was unlinked on your computer.'));
@@ -170,6 +175,115 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(look());
   }
 
+  // ---- This phone works by itself (safety.md 12zl) ----
+
+  /// How the user set it up, and how it is now. The key is in neither.
+  Json workSet = {};
+  Map<String, Object?> workNow = const {};
+  bool hasKey = false;
+  bool get phoneWorks => ((cloud?.now['phones'] as List?) ?? const []).any((one) => (one as Map)['works'] == true);
+
+  Future<void> _openWork() async {
+    try {
+      workSet = jsonDecode(await phone.secret('work') ?? '{}') as Json;
+      hasKey = await phone.secret('work-key') != null;
+      workNow = await phone.workState();
+      // Android ended it meanwhile: begun anew now that it may be.
+      if (workNow['on'] == true && workNow['runs'] != true && linked) {
+        await phone.work('again');
+        await seeWork();
+      }
+    } catch (_) {
+      // Without it the rest works as ever.
+    }
+  }
+
+  Future<void> seeWork() async {
+    try {
+      workNow = await phone.workState();
+    } catch (_) {
+      return;
+    }
+    notifyListeners();
+  }
+
+  Future<void> setWork(String name, Object? value) async {
+    workSet = {...workSet, name: value};
+    notifyListeners();
+    await _keepWork();
+  }
+
+  Future<void> _keepWork() async {
+    await phone.keep('work', jsonEncode({...workSet, 'cloud': store.settings['cloud'], 'bangla': banglaOn}));
+    await phone.work('look');
+  }
+
+  /// Tried with one small question before it is kept.
+  Future<bool> workKey(String ai, String key) async {
+    final one = brains.where((one) => one.id == ai).firstOrNull;
+    if (one == null || !RegExp(r'^[\x21-\x7e]{16,300}$').hasMatch(key)) {
+      say(t('That does not look like a key.'));
+      return false;
+    }
+    try {
+      await think(one, key, 'Answer only with: OK');
+    } on Plain catch (no) {
+      say(t(no.why));
+      return false;
+    } catch (_) {
+      say(t('The AI did not answer. Try again.'));
+      return false;
+    }
+    await phone.keep('work-key', key);
+    hasKey = true;
+    await setWork('ai', ai);
+    return true;
+  }
+
+  Future<void> workOn(bool on) async {
+    if (on) {
+      if (!linked) {
+        return say(t('Link this phone first.'));
+      }
+      await _keepWork();
+      if (!await phone.work('start')) {
+        say(t('Allow notices for Mikuda first. It only works while its notice is shown.'));
+      }
+    } else {
+      await phone.work('stop');
+    }
+    await seeWork();
+    await look();
+  }
+
+  // ---- Daily jobs ----
+
+  /// True when it is kept in the cloud.
+  Future<bool> keepDaily(Json one) async {
+    if (secret(one['what'] as String? ?? '')) {
+      say(t('That has a password or a card number in it. I do not keep those.'));
+      return false;
+    }
+    if (!linked) {
+      say(t('Link this phone first.'));
+      return false;
+    }
+    var done = false;
+    await _try(() async {
+      await cloud!.daily({...one, 'offset': clock().timeZoneOffset.inMinutes});
+      done = true;
+    });
+    return done;
+  }
+
+  /// The user travelled, or the summer time began: still at the same hour.
+  Future<void> _moved() async {
+    final offset = clock().timeZoneOffset.inMinutes;
+    for (final one in store.all('daily').where((one) => one['from'] == cloud?.now['me'] && one['offset'] != offset)) {
+      await cloud?.daily({...one, 'offset': offset});
+    }
+  }
+
   /// What the user typed or said.
   Future<void> ask(String said, {String? kind, String helper = '', String ai = '', String to = '', bool aloud = false}) async {
     said = said.trim();
@@ -212,6 +326,10 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       say(t('Sent. It begins there after your click, or by itself if you allowed that on your computer.'));
     }
     await _changed();
+    // This phone may be the one that does it: not only at its next round.
+    if (workNow['on'] == true) {
+      unawaited(cloud?.sync().then((_) => phone.work('look')).catchError((_) => false));
+    }
   }
 
   Future<void> listen(void Function(String words) then) async {
@@ -477,6 +595,15 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     _timer?.cancel();
     looking?.end('');
     closeFiles();
+    // It works for nobody now, and its key goes too.
+    await phone.work('stop');
+    for (final name in ['work', 'work-key']) {
+      await phone.keep(name, null);
+    }
+    await phone.work('forget');
+    workSet = {};
+    hasKey = false;
+    await seeWork();
     cloud = null;
     _aloud.clear();
     await phone.keep('key', null);
@@ -506,6 +633,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     store.settings[name] = value;
     if (name == 'bangla') {
       banglaOn = value == true;
+      if (workSet.isNotEmpty) {
+        await _keepWork();
+      }
     }
     notifyListeners();
     await store.save();

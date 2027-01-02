@@ -918,3 +918,26 @@ Both computers need this version. First 597 and 598.
 | 680 | Leave it open for 15 minutes without touching anything | It ends by itself | ⬜ |
 | 681 | While the Mac looks at the PC, open the PC's screen on the phone | The phone sees it, and the Mac says that another device looks now | ⬜ |
 | 682 | The phone controls the Mac while the Mac shows the PC | The phone cannot click or type on the PC | ⬜ |
+
+### The phone that is always on (72)
+
+First "Update my cloud" on the computer, and the new app on the phone.
+
+| No. | Try | Right when | Now |
+|---|---|---|---|
+| 683 | Phone: Settings, "This phone works when my computers are off". Look at the switch before a key is there | It cannot be switched on yet | ⬜ |
+| 684 | Choose an AI, paste a wrong key, then the right one | The wrong one is refused and not kept. The right one is kept | ⬜ |
+| 685 | Switch it on | Android asks for notices. Then a notice of Mikuda stays, with "Turn off" | ⬜ |
+| 686 | Say no to the notices | It stays off, and Mikuda says why | ⬜ |
+| 687 | Close Mikuda on all computers, wait 3 minutes, ask the phone to research something, and close the app | The notice says "Working…". A message comes, and the answer with its sources is in the chat | ⬜ |
+| 688 | The same with a computer on | The computer does it | ⬜ |
+| 689 | Switch the phone's work off in the middle of research, with the computers off | The cloud ends it, within about 3 minutes | ⬜ |
+| 690 | Ask "open my sales sheet on my PC" with the PC off | It waits for the PC, and the phone does not take it | ⬜ |
+| 691 | Press Stop all work at a computer while the phone works | The job is stopped, and no answer comes later | ⬜ |
+| 692 | Swipe the notice away | It comes back | ⬜ |
+| 693 | Restart the phone, and do not open Mikuda | After the phone is unlocked the notice is there again | ⬜ |
+| 694 | Let the battery go under 20 %, then put it on the charger | It says that it pauses, and goes on by itself | ⬜ |
+| 695 | Leave the phone with the screen off for a night, allowed in Android's list, and ask from another device in the morning | It answers. Look how much battery the night took | ⬜ |
+| 696 | Make a daily job for 3 minutes from now, and close everything | It is done once, and the answer is in the chat | ⬜ |
+| 697 | On a computer: Settings, Phone and cloud | The phone says "Works for you now" | ⬜ |
+| 698 | Unlink the phone while it works | The notice goes, and the key is gone from its page | ⬜ |

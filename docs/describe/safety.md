@@ -538,7 +538,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 2. **What goes there:** the chats, tasks, results and helpers the user shares, and one AI key, as a secret there. **Never:** passwords, other keys, the history of the computer, Watch mode, the people book unless the user shares it, and nothing from private mode. Pictures of the screen are never kept there, and pass through only as in 12zg: locked, so the cloud cannot read them.
 3. **It must be able to read what its helpers work on.** Mikuda says so before it is set up.
 4. **Devices are linked with a code** that works once and for 10 minutes. Each device has its own key. Unlinking one ends it at once.
-5. **One host at a time.** The PC while it is on, else the cloud. A step is written down before it is done. A step told to others that broke off is never repeated by itself.
+5. **One host at a time.** The PC while it is on, else a phone that the user let work (12zl), else the cloud. A step is written down before it is done. A step told to others that broke off is never repeated by itself.
 6. **The cloud has no computer:** no screen, no files, no commands. Its helpers read public pages and write words. They cannot send, post, pay or delete.
 7. **A tap on the linked phone counts as the click** for what waits, for that one thing, shown whole, on a phone that was unlocked for it by face, finger or code. A tap cannot give a power, connect an app or change a safety setting. Also not as mouse and keyboard (12zh).
 8. **Limits:** AI answers for each day, counted before each one. At the limit it stops and says so. Stop ends the work in every place.
@@ -634,7 +634,7 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 5. **Removing works at once.** The device's key stops working, its open lines close, and its jobs are given back or stopped. What it copied before stays on it, and Mikuda says so.
 6. **A lost computer** can be removed from any other one, also the one that set up the cloud. Then Mikuda also tells the user to delete its Cloudflare key on Cloudflare's page, as that key could still change the cloud.
 7. **What they share:** what 12z.2 allows, and each device's name, kind, and when it was last seen. Passwords, AI keys, history and settings stay on each computer.
-8. **One host for each job.** The user chooses which computer comes first. If it is off, the next one does it, then the cloud. Two never do the same job.
+8. **One host for each job.** The user chooses which computer comes first. If it is off, the next one does it, then a phone that the user let work (12zl), then the cloud. Two never do the same job.
 9. **A job for one device** ("on my PC") waits for that device and goes to no other. It begins after a click there, or by itself only if the user allowed that there and nobody is using it. After a day of waiting it always needs the click.
 10. **Each computer guards itself.** All its rules hold for jobs from other devices too. What is risky waits for Confirm at that computer. A click on one computer never counts on another, and no device can change another's switches. A yes on the phone counts as in 12z.7, and only the computer where the thing waits acts on it.
 11. **Files between devices** have their own rules (12zj). **Seeing and controlling one computer from another** too (12zk). A phone sees only the screen of the computer that linked it (12zg).
@@ -663,6 +663,14 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 5. **Only a real hand at the computer one sits at** may click or type on the other one. A brain, a job, another program, or a phone that controls this computer cannot use it to reach the next.
 6. **One at a time:** when another device looks, the one before is out. Removing a computer from the bridge, private mode on either side, Stop there, or closing the page ends it.
 7. **It cannot wake or unlock** a computer.
+
+## 12zl. The phone that is always on **[new, 2027-01-02, approved by the user; off until the user switches it on]**
+
+1. **Off at first.** Only the user switches it on, at that phone. A notice says all the time that it works, with "Turn off" in it. Where Android does not allow the notice, it does not work.
+2. **It uses an AI key of its own,** kept in the phone's safe store. The key goes only to that AI, never to the cloud or another device. AI answers have a limit for each day on the phone, counted before each one.
+3. **Only questions, research, texts, plans and reminders.** It reads public pages, and never an address in the home network. It cannot send, post, pay, delete or open an app, and takes no job that needs a computer.
+4. **One worker at a time:** the computer, then the phone, then the cloud. Each step is saved in the user's cloud, so the next one goes on from there.
+5. **It pauses when the battery is low,** and can be set to work only while it charges. Stop works from every device. Unlinking the phone ends it and deletes its key.
 
 ## 13. Privacy
 

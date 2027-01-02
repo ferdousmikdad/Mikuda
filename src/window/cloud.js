@@ -99,7 +99,7 @@ const cloudPage = (() => {
     }
     words.append(el("span", null, phone ? "📱 " : (kinds[one.kind] || "🖥️") + " "), el("b", "mine", one.name));
     if (one.me) { words.append(" ", el("span", "quiet small", "This computer")); }
-    words.append(el("br"), one.on ? stateMark("ok", "On") : el("span", "quiet small", "Last seen " + new Date(one.seen).toLocaleString()));
+    words.append(el("br"), one.works ? stateMark("ok", "Works for you now") : one.on ? stateMark("ok", "On") : el("span", "quiet small", "Last seen " + new Date(one.seen).toLocaleString()));
     if (!phone && computers > 1 && one.place === 1) { words.append(" ", el("span", "quiet small", "Does jobs first")); }
     row.append(words);
     if (!phone && computers > 1 && one.place !== 1) { row.append(smallButton("Put first", () => act("cloud-first", one.id))); }

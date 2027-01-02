@@ -4,10 +4,12 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -30,6 +32,37 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mikuda/work").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "state" -> result.success(work())
+                "start" -> result.success(CAN_WORK && WorkService.start(this))
+                "again" -> result.success(WorkService.running != null || WorkService.again(this))
+                "stop" -> WorkService.stop(this) { result.success(true) }
+                "forget" -> { WorkService.forget(this); result.success(true) }
+                "look" -> { WorkService.running?.look(); result.success(true) }
+                // Android's own list. Mikuda does not ask to be let off itself.
+                "battery" -> result.success(runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }.isSuccess)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun work() = mapOf(
+        "can" to CAN_WORK,
+        "on" to WorkService.isOn(this),
+        "runs" to (WorkService.running != null),
+        "status" to WorkService.status,
+        "asks" to WorkService.asks,
+        "free" to (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName),
+        "maker" to Build.MANUFACTURER.lowercase(),
+    )
+
+    override fun onResume() { super.onResume(); front = true }
+    override fun onPause() { front = false; super.onPause() }
+    companion object {
+        var front = false
+        /** The service needs Android 8. */
+        val CAN_WORK = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
     }
 
     /** Files can be big: never on the thread that draws. */

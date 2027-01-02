@@ -77,7 +77,24 @@ Built 2027-01-02 (`safety.md` 12zk). At the computer that will be seen: Settings
 - **The code:** `src/cloud/screen.rs` shows, `src/cloud/screen/visit.rs` looks, `src/window/visit.js` draws. The cloud passes it over the line for files, with `for=screen`.
 - **Not in it:** the sound of the other computer, copy and paste between the two, opening it by voice, and looking from Linux (a Linux computer can be looked at).
 
-The cloud's program is version 5: "Update my cloud". The phone app and the computers must be updated together, because the key of a look changed.
+The phone app and the computers must be updated together, because the key of a look changed.
+
+## The phone that is always on
+
+Built 2027-01-02 (`safety.md` 12zl), for Android 8 and newer. On the phone: Settings, "This phone works when my computers are off". First an AI and its key, which is tried with one small question; then the switch.
+
+- **The order** is the computers, then the phones that were let, then the cloud. The phone says each minute what it can do, as a computer does. When it pauses it says so, and the cloud goes on.
+- **It runs** in a service of Android (`WorkService.kt`) with a Flutter engine of its own (`lib/worker.dart`), which has the safe store and nothing else: no microphone, no camera. It has a file of its own, so the app and the service never write in one. It starts again after the phone or the app was restarted.
+- **The kind of the service is "special use".** Android ends the usual kind for data after 6 hours a day, and does not let it start with the phone. In the Play Store this kind must be explained, with a video. So that is work to do before the app goes there.
+- **Battery.** Under 20 % it pauses, and goes on from 25 % or on the charger. While it waits for the charger the phone may sleep. Android may put it to sleep with the screen off: the page opens Android's own list, and says what Xiaomi, Oppo, Vivo, Huawei and Samsung want besides.
+- **Research** is the same as in the cloud: `robots.txt`, one page for each site, and each claim looked up in what was read. As a phone is in the home network, the address a name leads to is looked at too, and only public ones are opened.
+- **A message** comes when a job that was asked on this phone is done, also by another device. Only while this is on, and not while the app is open.
+
+### Daily jobs
+
+On the phone: plus, "A daily job". Words, a kind and a time; ten at most. The cloud keeps them, so one begins at its time whoever is on, and the order above decides who does it. It begins once a day. One that is more than 3 hours late waits for the next day, and none begins while yesterday's is still not done. When the phone is in another time zone, they move with it. They are not the daily jobs of a computer, which stay there.
+
+The cloud's program is version 6: "Update my cloud".
 
 ## What waits for a yes
 
@@ -133,7 +150,7 @@ Flutter, first for Android (7 and newer). The iPhone needs the full Xcode.
 - What is asked with no internet waits on the phone and goes later. Each job gets its name on the phone, so one that is sent twice is begun once.
 - A yes asks for the user's face, finger or code each time, and shows every word before. A phone with no lock cannot say yes. A "no" needs none.
 - The key is in Android's safe store; the rest is in the app's own file, left out of backups. Unlinking deletes both.
-- The app looks for news only while it is open: every 3 seconds when something is on its way, else every 12. There is no message when a job is done and the app is closed.
+- The app looks for news only while it is open: every 3 seconds when something is on its way, else every 12. A message when a job is done and the app is closed comes only while "This phone works" is on.
 - The phone's own service turns the voice into words. It may use the internet.
 
 | Library | Licence | For |

@@ -9,7 +9,7 @@ const API: &str = "https://api.cloudflare.com/client/v4";
 /// Its name in the account.
 pub const NAME: &str = "mikuda-home";
 /// Which program this is. An older one there does not know the bridge.
-pub const VERSION: u64 = 5;
+pub const VERSION: u64 = 6;
 const PROGRAM: &str = include_str!("../../cloud/worker.js");
 /// Cloudflare's rules of that day. Never moved without the tests of `cloud/`.
 const RULES_OF: &str = "2026-06-01";
