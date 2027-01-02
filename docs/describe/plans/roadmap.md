@@ -61,6 +61,7 @@
 | 63 | The phone, ready to be tried for real (asked for 2027-01-01) | [cloud](../cloud.md), safety 12z | 🟦 |
 | 64 | The live screen on the phone (asked for 2027-01-01) | [cloud](../cloud.md), safety 12zg | 🟦 |
 | 66 | The phone as mouse and keyboard (asked for 2027-01-01) | [cloud](../cloud.md), safety 12zh | 🟦 |
+| 68 | The bridge: several computers (asked for 2027-01-02) | [cloud](../cloud.md), safety 12zi | 🟦 |
 
 ### Where we are (2026-12-23)
 
@@ -378,6 +379,17 @@ Not in it: 65, Mikuda doing work in any app when asked from the phone. That need
 
 **Done when:** the user, away from home, opens an app, writes a line in Bangla and saves it, and a touch on the mouse at home ends it.
 
+### 68: The bridge, several computers
+- [x] A second computer joins with a code, a number on both and a click; it gets its own key (live tests 625, 626)
+- [x] All devices in one list: name, kind, on or off, last seen; rename and remove (live tests 627, 628, 634)
+- [x] One host among several computers, in the user's order, then the cloud (live test 632)
+- [x] "On my PC": for that one only, its click, and the answer comes back (live tests 629 to 631)
+- [x] The phone sees the computers and can choose one (live test 633)
+- [x] A lost computer, also the one that set up the cloud, is removed from another, which can take over the care of the cloud (live test 635)
+- [x] "Update my cloud" keeps the phones and tasks of an older one (live test 625)
+
+**Done when:** Mac, PC and phone see each other, and a removed one can do nothing.
+
 ## 3. App skills and learning (asked for on 2026-12-17, phase 12)
 
 - [ ] Connect apps that have their own official connector, **Figma first**. Check sign-in and plan limits before
@@ -686,3 +698,4 @@ Rules: Stop stays in reach whenever there is work; questions still go beside the
 | 2027-01-01 | Release 0.6.0 | **Asked for by the user:** release this Mac version on the landing page and merge into main, before the live tests of phases 44 to 61. **Built:** version 0.6.0; the right size of the Mac voice on the site (446 MB); two style complaints of the checker on Windows and Linux put right. The push also makes the Windows files from the same code. No library. **Not in these files:** our own Google project and Slack name, which are never committed. **Not tested:** the new parts on a Windows PC, and live tests 499 to 596 |
 | 2027-01-01 | 63, 64 | **Asked for by the user:** the phone test, then the live screen on the phone. **Built:** as in `cloud.md`, "The live screen", and `safety.md` 12zg, in English and Bangla: a switch on the computer (off at first), the phone's lock before each look, pictures locked with a key that goes only through the link's code, 📱 on the bar all the time, Stop on both sides. Stop in the phone's chat now ends the work here at the next look, about 5 seconds, not 30. "Update my cloud" for a cloud with the older program. **Changed in the safety rules:** 12z 2 said that pictures of the screen never go through the cloud; now they may pass, locked, and are not kept there. **Not built, on purpose:** clicking and typing from the phone. **Libraries:** none for the computer; `cryptography` (Apache 2.0) in the phone app. **Checked:** all tests on both sides; clippy for Mac and Windows; the real phone code, the real cloud program and the real computer code together on this Mac with a pretend screen (`cloud/look.mjs`); the phone's page and the settings page looked at as pictures. **Not tested:** a real phone, a real Cloudflare account, the real screen, mobile data, and all of 428 to 441 and 597 to 610. Linux cannot be compiled on this Mac |
 | 2027-01-01 | 66 | **Asked for and approved by the user,** with seven rules, now `safety.md` 12zh: the phone controls the computer. **Built:** as in `cloud.md`, "The phone as mouse and keyboard", in English and Bangla. All of it goes through the guard, which knows the phone as a third hand beside the user's and Mikuda's. The picture is made small by macOS itself, only changed parts go, up to 3 at once, and in the same Wi-Fi straight to a Mac. The cloud's program is unchanged. **Decided without asking, on the safe side:** no password can be typed from the phone, as macOS hides the real keyboard then; Mikuda's own windows cannot be used from it; the straight way is not opened on Windows, as its firewall would ask. **Size:** no library. **Checked:** tests with a pretend desk for each of the seven rules, and with pretend fingers on the phone's side; the real cloud program, the real phone code and this code together, also straight, with a tap, Bangla words and a real hand that takes it back. **Not tested:** a real phone and a real screen, how many pictures a second really come (macOS lets no terminal see the screen), a firewall, mobile data, Windows itself, and all of 611 to 624. Linux cannot be compiled on this Mac |
+| 2027-01-02 | 68 | **Asked for and approved by the user,** with thirteen rules, now `safety.md` 12zi: several computers in one bridge. **Built:** as in `cloud.md`, "Several computers", in English and Bangla. The cloud's program is version 3 and needs "Update my cloud"; its phones and tasks stay. **Changed:** the button "Stop all work in the cloud" is now "Stop everything, on all devices", and "Unlink" is "Remove". **Decided without asking, on the safe side:** the code for a computer leads only to an address of a Mikuda cloud; a job that came from another computer is never sent on; only the computer that set up the cloud changes the AI answers a day. **Libraries:** none. **Checked:** all tests; the real cloud program with two real computer sides, one joining, working and removed (`cloud/together.mjs`); an older cloud brought up to the new program; the settings page looked at as pictures; clippy for Mac and Windows. **Not tested:** a real second computer, Windows itself, a real Cloudflare account, and all of 625 to 636. Linux cannot be compiled on this Mac |

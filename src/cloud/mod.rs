@@ -1,6 +1,7 @@
 //! The user's own cloud and phone: off until the user sets it up
 //! (`safety.md` 12z). The program that runs there is `cloud/worker.js`.
 
+pub mod bridge;
 pub mod deploy;
 pub mod host;
 pub mod screen;
@@ -142,7 +143,16 @@ struct State {
     /// The last word from the cloud.
     now: Value,
     devices: Value,
+    /// Another computer that asks to come in, with its number.
+    asks: Value,
     host: host::Host,
+    /// This computer's name in the cloud, and the computers there.
+    me: String,
+    computers: Vec<bridge::Computer>,
+    joining: Option<bridge::Joining>,
+    turns: u32,
+    /// Removed from another computer, and whether it was at work for it.
+    left: Option<bool>,
 }
 
 pub struct Cloud {
@@ -211,6 +221,10 @@ impl Cloud {
         if reply.ok() {
             return Ok(body);
         }
+        if reply.status == 401 && body["removed"] == true {
+            self.was_removed();
+            return Err(bridge::REMOVED.into());
+        }
         let why = body["why"]
             .as_str()
             .unwrap_or("Your cloud does not answer well just now.");
@@ -247,6 +261,12 @@ impl Cloud {
         if there && !again {
             return Err(deploy::THERE.into());
         }
+        // This computer is in a bridge and takes the care of its cloud: not
+        // of another one.
+        let before = self.system.secret(SECRET).filter(|_| self.is_on());
+        if before.is_some() && !there {
+            return Err("Your cloud is not in that Cloudflare account.".into());
+        }
         let owner = random(32);
         if owner.len() != 64 {
             return Err("This computer could not make a key.".into());
@@ -267,7 +287,11 @@ impl Cloud {
         // Kept before it is used, so nothing there is ever without its key.
         let kept = json!({"owner": owner, "token": token});
         self.system.keep_secret(SECRET, Some(&kept.to_string()))?;
-        account.put(!there, &mark(&owner), &self.listed(&ais), secret)?;
+        if let Err(why) = account.put(!there, &mark(&owner), &self.listed(&ais), secret) {
+            // Nothing changed there, so the key from before is still right.
+            self.system.keep_secret(SECRET, before.as_deref())?;
+            return Err(why);
+        }
         let address = account.open()?;
         for look in 0.. {
             let reply = self.wire.send(&Ask::get(format!("{address}/hello")));
@@ -286,12 +310,23 @@ impl Cloud {
             }
             self.system.sleep(Duration::from_secs(3));
         }
-        self.lock().host = host::Host::default();
+        let mut state = self.lock();
+        state.host = host::Host::default();
+        state.me = bridge::FIRST.into();
+        drop(state);
         settings::set(
             &*self.system,
             &[(ON, Some(address)), (THERE, Some(ais.join(",")))],
         )?;
-        self.call("limit", Some(json!({"a_day": A_DAY}))).map(drop)
+        self.call("limit", Some(json!({"a_day": A_DAY})))?;
+        // The place it had before as one of several.
+        let old: Value = before
+            .and_then(|kept| serde_json::from_str(&kept).ok())
+            .unwrap_or_default();
+        if let Some(id) = old["id"].as_str() {
+            self.call("devices/drop", Some(json!({ "id": id })))?;
+        }
+        Ok(())
     }
 
     /// Another AI works there too, with the key that is here.
@@ -358,8 +393,26 @@ impl Cloud {
             return gone;
         }
         let left = gone.is_err();
+        self.forget_all()?;
+        if left {
+            return Err(
+                "All that was kept there is deleted. The empty program is still in your \
+                        Cloudflare account: delete \"mikuda-home\" there."
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Nothing of the cloud stays on this computer, but what it shared.
+    fn forget_all(&self) -> Result<(), String> {
         host::Host::forget(&*self.system);
-        self.lock().host = host::Host::default();
+        let mut state = self.lock();
+        state.host = host::Host::default();
+        (state.now, state.devices, state.asks) = Default::default();
+        state.me.clear();
+        state.computers.clear();
+        drop(state);
         settings::set(
             &*self.system,
             &[
@@ -371,15 +424,7 @@ impl Cloud {
             ],
         )?;
         self.system.keep_secret(SECRET, None)?;
-        screen::forget(&*self.system, None)?;
-        if left {
-            return Err(
-                "All that was kept there is deleted. The empty program is still in your \
-                        Cloudflare account: delete \"mikuda-home\" there."
-                    .into(),
-            );
-        }
-        Ok(())
+        screen::forget(&*self.system, None)
     }
 
     /// Whether a phone sees this screen now.
@@ -435,15 +480,23 @@ impl Cloud {
             return;
         }
         let (now, devices) = (self.call("now", None), self.call("devices", None));
+        if !self.is_on() {
+            return; // Removed just now.
+        }
+        let mut devices = devices.unwrap_or_default();
+        self.tidy_keys(&devices["devices"]);
         let mut state = self.lock();
         state.problem = now.as_ref().err().cloned().unwrap_or_default();
         state.now = now.unwrap_or_default();
-        state.devices = devices.unwrap_or_default()["devices"].take();
+        let heard = state.now.clone();
+        state.hears(&heard);
+        state.devices = devices["devices"].take();
+        state.asks = devices["asks"].take();
     }
 
     pub fn view(&self) -> Value {
         let system = &*self.system;
-        let ours = self.ais();
+        let (ours, sets_up) = (self.ais(), self.sets_up());
         let ais: Vec<Value> = AIS
             .iter()
             .map(|one| {
@@ -455,7 +508,8 @@ impl Cloud {
         json!({
             "on": self.is_on(), "doing": state.doing, "problem": state.problem,
             "there": state.problem == deploy::THERE, "now": state.now, "ais": ais,
-            "devices": state.devices, "private": settings::private(system),
+            "devices": state.devices, "asks": state.asks, "sets_up": sets_up,
+            "joining": Self::joining_number(&state), "private": settings::private(system),
             "chats": settings::on(system, CHATS) != Some(false),
             "phone_jobs": settings::on(system, PHONE_JOBS) == Some(true),
             "screen": settings::on(system, SCREEN) == Some(true),

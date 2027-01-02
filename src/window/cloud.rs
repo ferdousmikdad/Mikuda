@@ -26,13 +26,20 @@ impl Window {
         };
         // To end something always works.
         if settings::private(system)
-            && !(matches!(what, "cloud-remove" | "cloud-stop")
-                || (matches!(what, "cloud-screen" | "cloud-control") && body == "off"))
+            && !(matches!(
+                what,
+                "cloud-remove"
+                    | "cloud-stop"
+                    | "cloud-leave"
+                    | "cloud-unlink"
+                    | "cloud-join-cancel"
+            ) || (matches!(what, "cloud-screen" | "cloud-control") && body == "off"))
         {
             return Answer::text(409, settings::PRIVATE);
         }
         answered(match what {
             "cloud-help" => system.open(&Launch::Website(deploy::KEY_PAGE.into())),
+            "cloud-keys" => system.open(&Launch::Website(deploy::KEYS.into())),
             "cloud-begin" => cloud.begin(text("token"), text("ai"), form["again"] == true),
             "cloud-link" => {
                 return match cloud.link() {
@@ -40,6 +47,21 @@ impl Window {
                     Err(why) => Answer::text(409, &why),
                 };
             }
+            "cloud-computer" => {
+                return match cloud.add_computer() {
+                    Ok(made) => Answer::text(200, &made.to_string()),
+                    Err(why) => Answer::text(409, &why),
+                };
+            }
+            "cloud-let-in" => cloud.let_in(text("id"), form["yes"] == true),
+            "cloud-join" => cloud.join(body),
+            "cloud-join-cancel" => {
+                cloud.join_cancel();
+                Ok(())
+            }
+            "cloud-rename" => cloud.rename(text("id"), text("name")),
+            "cloud-first" => cloud.first(body),
+            "cloud-leave" => cloud.leave(),
             "cloud-unlink" => cloud.unlink(body),
             "cloud-limit" => match body.trim().parse() {
                 Ok(a_day) => cloud.limit(a_day),

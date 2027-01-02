@@ -1546,9 +1546,13 @@ fn a_page_to_look_at() {
             says(
                 200,
                 match what {
-                    "now" => json!({"pc": true, "asks": 12, "limit": 100, "version": 1}),
+                    "now" => json!({"pc": true, "asks": 12, "limit": 100, "version": 3}),
                     "devices" => {
-                        json!({"devices": [{"id": "a", "name": "Pixel", "seen": 1_790_000_000_000_u64}]})
+                        let seen = 1_790_000_000_000_u64;
+                        json!({"devices": [
+                            {"id": "owner", "name": "Mac", "kind": "mac", "seen": seen, "on": true, "me": true, "place": 1, "setter": true},
+                            {"id": "b", "name": "Shop PC", "kind": "windows", "seen": seen, "on": true, "place": 2},
+                            {"id": "a", "name": "Pixel", "kind": "phone", "seen": seen}]})
                     }
                     "new" => json!({"code": "a".repeat(32), "minutes": 10}),
                     _ => json!({}),

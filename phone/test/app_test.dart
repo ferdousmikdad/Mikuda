@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikuda_phone/app.dart';
+import 'package:mikuda_phone/store.dart';
 import 'package:mikuda_phone/cloud.dart';
 import 'package:mikuda_phone/phone.dart';
 import 'package:mikuda_phone/screens.dart';
@@ -171,6 +172,41 @@ void main() {
     expect(app.linked, false);
     expect(phone.keys, isEmpty);
     expect(app.store.items, isEmpty);
+    await end(tester);
+  });
+
+  testWidgets('with two computers the phone sees both, and chooses one', (tester) async {
+    await begin(tester);
+    there.computers = [
+      {'id': 'owner', 'name': 'Mac', 'kind': 'mac', 'on': true},
+      {'id': 'b2', 'name': 'Shop', 'kind': 'windows', 'on': false},
+    ];
+    await app.look();
+    await tester.pump();
+    Json job(String what) => there.items.values.singleWhere((one) => one['kind'] == 'job' && one['data']['what'] == what)['data'] as Json;
+    Future<void> ask(String what, [String? chip]) async {
+      await tester.enterText(find.byType(TextField), what);
+      await tester.pump();
+      if (chip != null) {
+        await tester.ensureVisible(find.text(chip));
+        await tester.pump();
+        await tester.tap(find.text(chip));
+        await tester.pump();
+      }
+      await tester.tap(find.byIcon(Icons.arrow_upward));
+      await settle(tester);
+    }
+
+    await ask('open my mail', 'Shop');
+    expect(job('open my mail')['for'], 'b2');
+    await ask('open the door on my mac');
+    expect(job('open the door on my mac')['for'], 'owner');
+    await ask('open a page');
+    expect(job('open a page')['for'], null, reason: 'the choice was for one job');
+    await tester.tap(find.text('Settings'));
+    await settle(tester);
+    expect(find.text('Shop'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
     await end(tester);
   });
 

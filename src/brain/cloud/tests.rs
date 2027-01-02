@@ -449,7 +449,11 @@ fn a_job_for_the_computer_waits_for_it_and_for_the_users_word() {
     );
     // It is still known after a restart.
     let again = Cloud::new(rig.office.desk.clone());
-    assert_eq!(again.phone_jobs(), [("j1".into(), "Make a banner".into())]);
+    let known = again.phone_jobs();
+    assert_eq!(
+        (&*known[0].id, &*known[0].what, &*known[0].from),
+        ("j1", "Make a banner", "your phone")
+    );
     let work = rig.life().cloud.phone_go("j1").unwrap();
     rig.office.ask(&[&work]);
     let job = rig.there().one("job", "j1").unwrap();
@@ -658,4 +662,257 @@ fn a_phone_looks_through_the_real_program() {
     // Between two looks there may be less than one turn here.
     assert!(looks >= 1, "{looks} {told:?}");
     assert!(count("sees this screen now") >= 2, "{told:?}");
+}
+
+/// A cloud with this computer and a Windows PC that is on.
+fn bridge(answers_: &[&str]) -> Rig {
+    rig(answers_, |there| {
+        let wire = Pretended::new(move |ask| {
+            let mut there = there.lock().unwrap();
+            if ask.url.ends_with("/beat") || ask.url.ends_with("/now") {
+                let body: Value = serde_json::from_slice(&ask.body).unwrap_or_default();
+                there.beats.push(body);
+                let computers = json!([
+                    {"id": "owner", "name": "Mac", "kind": "mac", "on": true},
+                    {"id": "b2", "name": "Windows PC", "kind": "windows", "on": true}]);
+                return answers(
+                    200,
+                    json!({"me": "owner", "setter": true, "computers": computers}),
+                );
+            }
+            if ask.url.ends_with("/jobs") {
+                let mut job: Value = serde_json::from_slice(&ask.body).unwrap();
+                (job["state"], job["from"]) = ("open".into(), "owner".into());
+                let id = job["id"].as_str().unwrap().to_owned();
+                there.put("job", &id, job.clone());
+                return answers(200, json!({ "job": job }));
+            }
+            there.answer(ask)
+        });
+        (Arc::new(wire), "https://home.example".into())
+    })
+}
+
+#[test]
+fn on_my_pc_goes_to_the_pc_and_its_answer_comes_back_once() {
+    let rig = bridge(&[]);
+    rig.look(&[]);
+    rig.office.ask(&["On my PC, open YouTube"]);
+    let job = rig.there().all("job").remove(0);
+    assert_eq!(
+        (&job["for"], &job["what"], &job["kind"]),
+        (&"b2".into(), &"open YouTube".into(), &"pc".into())
+    );
+    let told = rig.office.told();
+    assert!(
+        told.iter()
+            .any(|line| line.contains("Sent to Windows PC. It begins there after your click")),
+        "{told:?}"
+    );
+    // It is none of this computer's.
+    rig.look(&CAN);
+    assert!(rig.life().cloud.phone_jobs().is_empty());
+    let mut done = job.clone();
+    (done["state"], done["result"], done["did"]) =
+        ("done".into(), "YouTube is open.".into(), "b2".into());
+    done["for_name"] = "Windows PC".into();
+    let id = job["id"].as_str().unwrap();
+    rig.there().put("job", id, done);
+    rig.look(&[]);
+    rig.look(&[]);
+    let told = rig.office.told();
+    let said = "Done on Windows PC: open YouTube\nYouTube is open.";
+    assert_eq!(
+        told.iter().filter(|line| line.contains(said)).count(),
+        1,
+        "{told:?}"
+    );
+    // What one computer did for the phone, the other need not tell.
+    rig.there().put(
+        "job",
+        "j9",
+        json!({"id": "j9", "kind": "ask", "what": "Quiet", "state": "done", "result": "x",
+               "from": "phone1", "did": "b2"}),
+    );
+    rig.look(&[]);
+    assert!(!rig.office.told().iter().any(|line| line.contains("Quiet")));
+    // In private mode nothing goes.
+    settings::set(&*rig.office.desk, &[("private", Some("true".into()))]).unwrap();
+    rig.office.ask(&["On my PC, open my bank"]);
+    assert_eq!(rig.there().all("job").len(), 2);
+}
+
+#[test]
+fn a_job_from_another_computer_is_never_sent_on_and_an_old_one_needs_a_click() {
+    let rig = bridge(&["I did it here."]);
+    let now = crate::system::System::calendar(&*rig.office.desk) * 1000;
+    settings::set(
+        &*rig.office.desk,
+        &[("cloud_phone_jobs", Some("true".into()))],
+    )
+    .unwrap();
+    let job = |at: u64, to: &str| {
+        json!({"id": "j1", "kind": "pc", "what": "on my pc, open YouTube", "state": "open",
+               "for": to, "from": "b2", "by": "Windows PC", "by_kind": "windows", "at": at})
+    };
+    // For the other one.
+    rig.there().put("job", "j1", job(now, "b2"));
+    assert!(rig.look(&[]).is_empty());
+    assert!(rig.life().cloud.phone_jobs().is_empty());
+    // It waited for more than a day: only with a click.
+    rig.there()
+        .put("job", "j1", job(now.saturating_sub(90_000_000), "owner"));
+    assert!(rig.look(&[]).is_empty(), "never by itself after a day");
+    let moment = crate::life::when::Moment::now(&*rig.office.desk).unwrap();
+    let waits = rig.life().waiting(moment, None);
+    let one = waits.iter().find(|one| one.id == "j1").unwrap();
+    assert!(
+        crate::tongue::finish(&one.what, false).starts_with("Asked on Windows PC: "),
+        "{}",
+        one.what
+    );
+    let work = rig.life().cloud.phone_go("j1").unwrap();
+    rig.office.ask(&[&work]);
+    assert_eq!(rig.there().all("job").len(), 1, "not sent back");
+    assert_eq!(rig.there().one("job", "j1").unwrap()["state"], "done");
+}
+
+#[test]
+fn removed_from_afar_it_stops_forgets_the_keys_and_says_so_once() {
+    let out = Arc::new(Mutex::new(false));
+    let now = out.clone();
+    let rig = rig(&[], move |there| {
+        let wire = Pretended::new(move |ask| {
+            if *now.lock().unwrap() {
+                return answers(401, json!({"why": "x", "removed": true}));
+            }
+            there.lock().unwrap().answer(ask)
+        });
+        (Arc::new(wire), "https://home.example".into())
+    });
+    let desk = &rig.office.desk;
+    let cloud = &rig.life().cloud;
+    settings::set(&**desk, &[("cloud_screen", Some("true".into()))]).unwrap();
+    rig.there().job("j1", "ask", "One", json!({}));
+    rig.look(&CAN);
+    cloud.begins("j1").unwrap();
+    let guard = &rig.office.worker.guard;
+    let ticket = guard.begin_talking().unwrap();
+    *out.lock().unwrap() = true;
+    crate::system::System::sleep(&**desk, std::time::Duration::from_secs(70));
+    rig.look(&CAN);
+    assert!(guard.is_over(ticket), "its work ends");
+    assert!(!cloud.is_on());
+    assert_eq!(crate::system::System::secret(&**desk, "own-cloud"), None);
+    assert_eq!(settings::get(&**desk, "cloud_screen"), None);
+    rig.look(&CAN);
+    let told = rig.office.told();
+    let said = told.iter().filter(|line| line.contains("was removed"));
+    assert_eq!(said.count(), 1, "{told:?}");
+    // A cloud that only does not know the key for a moment changes nothing.
+    let other = self::rig(&[], |_| {
+        let wire = Pretended::new(|_| answers(401, json!({"why": "This device is not linked."})));
+        (Arc::new(wire), "https://home.example".into())
+    });
+    other.look(&CAN);
+    assert!(other.life().cloud.is_on());
+}
+
+/// Two computers and the real program between them.
+#[test]
+#[ignore = "started by cloud/together.mjs"]
+fn two_computers_in_the_real_program() {
+    let near = |_| -> (Arc<dyn Wire>, String) { (Arc::new(Near), "https://home.example".into()) };
+    let first = rig(&[], near);
+    let second = rig(&["Done here."], near);
+    let (a, b) = (&first.life().cloud, &second.life().cloud);
+    let desk = &second.office.desk;
+    settings::set(&**desk, &[("cloud", None)]).unwrap();
+    crate::system::System::keep_secret(&**desk, "own-cloud", None).unwrap();
+    first.look(&CAN);
+    let ask = |what: &str, body: Value| {
+        let ask = Ask::json(format!("https://home.example/{what}"), &body).signed("owner-key");
+        Near.send(&ask).unwrap().json().unwrap()
+    };
+    let code = || {
+        ask("link/new", json!({"for": "computer"}))["code"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let number = |cloud: &Cloud| cloud.view()["joining"].as_str().map(str::to_owned);
+    let home = "https://home.example";
+    // A no.
+    let (turn, key, id) = b.knock(home, &code()).unwrap();
+    a.look();
+    assert_eq!(a.view()["asks"]["number"].as_str(), number(b).as_deref());
+    a.let_in(&id, false).unwrap();
+    assert!(
+        b.wait_in(home, &key, &id, turn)
+            .unwrap_err()
+            .contains("did not let")
+    );
+    assert!(!b.is_on());
+    // Cancelled there after the yes here: it does not stay in the list.
+    let (turn, key, id) = b.knock(home, &code()).unwrap();
+    a.let_in(&id, true).unwrap();
+    b.join_cancel();
+    b.wait_in(home, &key, &id, turn).unwrap();
+    assert!(!b.is_on());
+    a.look();
+    assert_eq!(a.view()["devices"].as_array().unwrap().len(), 1);
+    // A yes.
+    let (turn, key, id) = b.knock(home, &code()).unwrap();
+    a.let_in(&id, true).unwrap();
+    b.wait_in(home, &key, &id, turn).unwrap();
+    assert!(b.is_on());
+    a.rename(&id, "Shop").unwrap();
+    // The same tasks on both.
+    let now = crate::life::when::Moment::now(&*first.office.desk).unwrap();
+    let task = first
+        .life()
+        .tasks
+        .add("Call Rafi", None, None, now)
+        .unwrap();
+    first.look(&CAN);
+    second.look(&CAN);
+    assert!(
+        second
+            .life()
+            .tasks
+            .all()
+            .iter()
+            .any(|one| one.id == task.id)
+    );
+    a.look();
+    b.look();
+    assert_eq!(b.view()["sets_up"], false);
+    assert!(b.limit(5).is_err(), "only the one that set it up");
+    // From the first to the second, and the answer back.
+    first.office.ask(&["open my mail on shop"]);
+    assert!(first.look(&[]).is_empty());
+    assert!(second.look(&CAN).is_empty(), "it waits for a click");
+    let waits = b.phone_jobs();
+    assert_eq!(waits[0].what, "open my mail");
+    assert!(a.phone_jobs().is_empty());
+    let work = b.phone_go(&waits[0].id).unwrap();
+    second.office.ask(&[&work]);
+    first.look(&[]);
+    let told = first.office.told();
+    assert!(
+        told.iter()
+            .any(|line| line.contains("Done on Shop: open my mail\nDone here.")),
+        "{told:?}"
+    );
+    // Removed: at the next look it is out, and knows it.
+    a.unlink(&id).unwrap();
+    second.look(&CAN);
+    assert!(!b.is_on());
+    assert!(
+        second
+            .office
+            .told()
+            .iter()
+            .any(|line| line.contains("was removed"))
+    );
 }

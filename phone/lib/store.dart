@@ -105,11 +105,11 @@ class Store {
 
   /// Shown at once, and sent when there is internet. The id is made here, so
   /// a job that is sent twice is begun once.
-  Json ask(String kind, String what, {String helper = '', String ai = '', required DateTime now}) {
-    final job = <String, dynamic>{'id': newId(), 'kind': kind, 'what': what, 'helper': helper, 'ai': ai, 'state': 'unsent', 'result': '', 'why': '', 'at': now.millisecondsSinceEpoch, 'mine': true};
+  Json ask(String kind, String what, {String helper = '', String ai = '', String to = '', required DateTime now}) {
+    final job = <String, dynamic>{'id': newId(), 'kind': kind, 'what': what, 'helper': helper, 'ai': ai, 'for': to, 'state': 'unsent', 'result': '', 'why': '', 'at': now.millisecondsSinceEpoch, 'mine': true};
     items['job ${job['id']}'] = job;
     out.add({
-      'job': {'id': job['id'], 'kind': kind, 'what': what, 'helper': helper, 'ai': ai}
+      'job': {'id': job['id'], 'kind': kind, 'what': what, 'helper': helper, 'ai': ai, if (to.isNotEmpty) 'for': to}
     });
     return job;
   }

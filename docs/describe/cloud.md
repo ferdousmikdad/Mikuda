@@ -1,6 +1,6 @@
 # The user's own cloud, and the phone
 
-Built 2026-12-27, off until the user sets it up. The rules are in [safety.md](safety.md) 12z, and 12zg for the live screen, and 12zh for the phone as mouse and keyboard.
+Built 2026-12-27, off until the user sets it up. The rules are in [safety.md](safety.md) 12z, and 12zg for the live screen, 12zh for the phone as mouse and keyboard, and 12zi for several computers.
 
 ## What it is for
 
@@ -21,6 +21,7 @@ The computer is the host while it is on. When it is off, the user's own small cl
 | Putting it there, renewing it and taking it out | `src/cloud/deploy.rs` |
 | Sharing, and one host at a time | `src/cloud/host.rs` |
 | A job from the phone, done on the computer | `src/brain/cloud.rs` |
+| Several computers: joining, names, "on my PC" | `src/cloud/bridge.rs` |
 | Settings > Phone and cloud | `src/window/cloud.js`, `src/window/cloud.rs` |
 | The live screen: the computer's side, the phone's side | `src/cloud/screen.rs`, `phone/lib/look.dart` |
 | The phone as mouse and keyboard: the computer's side, the fingers | `src/cloud/screen/hand.rs`, `phone/lib/pad.dart` |
@@ -41,6 +42,19 @@ The AI there is DeepSeek, ChatGPT, Gemini, Claude or OpenRouter, with the key an
 - Who takes a job gets a lease of 2 minutes and renews it. Only the holder of the lease can save. An answer that comes too late changes nothing.
 - A step is saved when it is done. The next host goes on after the last saved step. After three breaks in one step the job ends with a reason.
 - Nothing in the cloud sends, posts, pays or deletes. So a step that is done twice after a break can cost one more AI answer, and never tells somebody something twice.
+
+## Several computers
+
+Built 2027-01-02. In Settings, Phone and cloud, "Add a computer" shows a short line such as `m1a2b3/abcd-efgh-jkmn`: the name of the user's cloud and a code. It is typed on the other computer under "Join my other computer". Both then show a number, and "Let it in" on the first ends it. No Cloudflare key is needed on the second.
+
+- **The list** has every device with its name, its kind, and whether it is on. A computer counts as on for 150 seconds after its last word, a phone for 130.
+- **The first computer** in the user's order does the jobs that any could do. When it is off, busy or has no AI, the next one does, then the cloud.
+- **"On my PC, open …"**, "open … on my PC", "পিসিতে … খোলো", or the name of a computer sends that request there. "PC" is a Windows or Linux computer, "Mac" a Mac. If two fit, Mikuda asks. The answer comes back into the chat here. A question or a reminder that only ends in "on my PC" stays here.
+- **What is shared:** tasks are the same on all. Helpers, and what waits for a yes, belong to the computer they came from: the phone sees them, the other computers cannot change them.
+- **Removed:** the key is marked as removed, so the computer knows that it is out and forgets its keys. A cloud that does not know a key for another reason changes nothing on the computer.
+- **When the computer that set it up is gone,** another can take care of the cloud with a new Cloudflare key: "Take care of it here".
+
+A cloud with an older program needs "Update my cloud" first. Phones linked before stay linked.
 
 ## What waits for a yes
 

@@ -9,7 +9,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{CHATS, Cloud, PHONE_JOBS, mark, random, screen};
+use super::{CHATS, Cloud, PHONE_JOBS, bridge, mark, random, screen};
 use crate::{
     apps::outbox,
     guard::{Guard, State as Now},
@@ -35,6 +35,8 @@ const RESTED: Duration = Duration::from_secs(60);
 const LONG: usize = 50_000;
 /// A yes on the phone older than this is asked again, in milliseconds.
 const YES_LIVES: u64 = 86_400_000;
+/// A job for this computer that waited longer needs a click, in milliseconds.
+const BY_ITSELF: u64 = 86_400_000;
 const NOT_OURS: &str = "That job is no longer yours.";
 
 /// A job this computer took.
@@ -45,12 +47,32 @@ pub struct Job {
     pub what: String,
     /// The helper it is for, or empty.
     pub helper: String,
+    /// Who asked: "your phone", or the name of another computer.
+    pub from: String,
     /// What was done of it before.
     pub data: Value,
     /// The user clicked "Do it now" here.
     pub clicked: bool,
     lease: String,
     begun: bool,
+}
+
+/// A job that needs this computer and waits for the user.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Waiting {
+    pub id: String,
+    pub what: String,
+    pub from: String,
+    /// Waits for so short a time that it may begin by itself.
+    fresh: bool,
+}
+
+/// Who asked for it. A cloud from before the bridge knows only phones.
+fn asker(job: &Value) -> String {
+    match job["by"].as_str() {
+        Some(name) if job["by_kind"].as_str().is_some_and(|kind| kind != "phone") => name.into(),
+        _ => "your phone".into(),
+    }
 }
 
 pub enum How {
@@ -97,6 +119,11 @@ impl Host {
             }
         }
         host
+    }
+
+    /// At work on a job from the cloud now.
+    pub(super) fn works(&self) -> bool {
+        self.job.as_ref().is_some_and(|job| job.begun)
     }
 
     fn save(&self, system: &dyn System) {
@@ -181,6 +208,7 @@ impl Cloud {
         ask: &dyn Fn(String),
     ) {
         let system = &*self.system;
+        self.say_removed(story, guard);
         let last = story.since(self.lock().host.line);
         if !self.is_on() || settings::private(system) {
             // What is said in private mode is never shared, also not later.
@@ -198,6 +226,7 @@ impl Cloud {
             return;
         }
         let done = self.exchange(life, story, guard, can, &last, ask);
+        self.say_removed(story, guard);
         let mut state = self.lock();
         state.host.off = false;
         if !state.doing {
@@ -226,8 +255,11 @@ impl Cloud {
                 now.saturating_sub(*at) >= BEAT || before != can || *shown != shows
             });
         if due {
-            self.call("beat", Some(json!({ "can": can, "screen": shows })))?;
-            self.lock().host.beat = Some((now, can.to_vec(), shows));
+            let said = json!({"can": can, "screen": shows, "kind": bridge::kind(system)});
+            let heard = self.call("beat", Some(said))?;
+            let mut state = self.lock();
+            state.hears(&heard);
+            state.host.beat = Some((now, can.to_vec(), shows));
         }
         self.keep_job(guard, now);
         self.pull(life, story, guard)?;
@@ -236,7 +268,8 @@ impl Cloud {
             return Ok(());
         }
         let by_itself = settings::on(system, PHONE_JOBS) == Some(true) && guard.rested(RESTED);
-        let phone = self.phone_jobs().first().map(|one| one.0.clone());
+        let mut phone = self.phone_jobs().into_iter();
+        let phone = phone.find(|one| one.fresh).map(|one| one.id);
         let taken = match phone.filter(|_| by_itself) {
             Some(id) => self.claim(json!({ "id": id }), false)?,
             None if can.is_empty() => None,
@@ -333,13 +366,17 @@ impl Cloud {
             }
             "wait" if !gone => self.decided(life, story, id, data),
             "job" => {
+                let me = self.me();
                 let mut state = self.lock();
                 state.host.phone.retain(|one| one["id"] != id);
-                if !gone && data["kind"] == "pc" && data["state"] == "open" {
-                    state
-                        .host
-                        .phone
-                        .push(json!({"id": id, "what": data["what"]}));
+                // One for another computer is none of this one's.
+                let to = data["for"].as_str().unwrap_or_default();
+                let for_this = to.is_empty() || to == me;
+                if !gone && for_this && data["kind"] == "pc" && data["state"] == "open" {
+                    let from = asker(data);
+                    state.host.phone.push(
+                        json!({"id": id, "what": data["what"], "from": from, "at": data["at"]}),
+                    );
                 }
                 let ours = state.host.ours.contains(id);
                 // Stopped on the phone: it ends here at once.
@@ -349,13 +386,47 @@ impl Cloud {
                 if here.is_some_and(|job| job.begun) {
                     guard.stop();
                 }
-                if !gone && !first && !ours && data["state"] == "done" {
-                    let text = |name: &str| data[name].as_str().unwrap_or_default().to_owned();
-                    let said = format!("Done in your cloud: {}\n{}", text("what"), text("result"));
+                if !gone
+                    && !first
+                    && !ours
+                    && let Some(said) = self.told(data, &me)
+                {
                     story.add(Who::Note, &said, None);
                 }
             }
             _ => {}
+        }
+    }
+
+    /// What this computer says of a job that ended somewhere else: what the
+    /// cloud did, and what was asked for here. The rest another one tells.
+    fn told(&self, job: &Value, me: &str) -> Option<String> {
+        let text = |name: &str| job[name].as_str().unwrap_or_default();
+        let (did, asked_here) = (text("did"), text("from") == me);
+        let by_cloud = did.is_empty() || did == "cloud";
+        let place = match did {
+            _ if by_cloud && text("for").is_empty() => "in your cloud".to_owned(),
+            _ if !text("for_name").is_empty() => format!("on {}", text("for_name")),
+            _ => {
+                let state = self.lock();
+                let one = state.computers.iter().find(|one| one.id == did);
+                format!("on {}", one.map_or("another computer", |one| &one.name))
+            }
+        };
+        match text("state") {
+            "done" if asked_here || by_cloud => Some(format!(
+                "Done {place}: {}\n{}",
+                text("what"),
+                text("result")
+            )),
+            "failed" | "stopped" if asked_here => {
+                let why = match text("why") {
+                    "" => "It was stopped.",
+                    why => why,
+                };
+                Some(format!("Not done {place}: {}\n{why}", text("what")))
+            }
+            _ => None,
         }
     }
 
@@ -471,6 +542,7 @@ impl Cloud {
             kind: text("kind"),
             what: text("what"),
             helper: text("helper"),
+            from: asker(&got["job"]),
             lease: text("lease"),
             data: got["job"]["data"].clone(),
             clicked,
@@ -503,13 +575,21 @@ impl Cloud {
         Ok(())
     }
 
-    /// What the phone asked for that needs this computer.
-    pub fn phone_jobs(&self) -> Vec<(String, String)> {
+    /// What the phone or another computer asked for that needs this one.
+    pub fn phone_jobs(&self) -> Vec<Waiting> {
         let text = |one: &Value, name: &str| one[name].as_str().unwrap_or_default().to_owned();
+        let now = self.system.calendar() * 1000;
         let state = self.lock();
         let all = state.host.phone.iter();
-        all.map(|one| (text(one, "id"), text(one, "what")))
-            .collect()
+        all.map(|one| Waiting {
+            id: text(one, "id"),
+            what: text(one, "what"),
+            from: Some(text(one, "from"))
+                .filter(|from| !from.is_empty())
+                .unwrap_or_else(|| "your phone".into()),
+            fresh: one["at"].as_u64().is_none_or(|at| now < at + BY_ITSELF),
+        })
+        .collect()
     }
 
     /// The worker begins with it.

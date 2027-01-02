@@ -42,6 +42,27 @@ String? answerHere(Store store, String said, DateTime now) {
   return null;
 }
 
+/// The computer named in it ("on my PC", "on Shop"), or empty: then any may
+/// do it.
+String computerIn(String said, List<Json> computers) {
+  final text = ' ${said.toLowerCase().replaceAll(RegExp(r'[,.!?:]'), ' ')} ';
+  bool on(String word) => text.contains(' on my $word ') || text.contains(' on the $word ');
+  bool fits(Json one) {
+    final name = (one['name'] as String).toLowerCase();
+    return on(name) ||
+        text.contains(' on $name ') ||
+        switch (one['kind']) {
+          'mac' => on('mac') || on('macbook') || text.contains(' ম্যাকে '),
+          'windows' => on('pc') || on('windows') || text.contains(' পিসিতে '),
+          'linux' => on('pc') || on('linux') || text.contains(' পিসিতে '),
+          _ => false,
+        };
+  }
+
+  final found = computers.where(fits).toList();
+  return found.length == 1 ? found.first['id'] as String : '';
+}
+
 /// Which kind of job this is, for the row of kinds. The user can change it.
 String kindOf(String said) {
   final text = said.toLowerCase();

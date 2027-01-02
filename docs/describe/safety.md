@@ -625,6 +625,22 @@ Mikuda can read and work in the user's mail, calendar, files and work apps.
 10. **What the finger did and what was typed is kept nowhere,** not in the chat, the history or a file. The chat notes only when control began and why it ended.
 11. Keys that lock the computer or log the user out are refused, as nobody could come in again from afar.
 
+## 12zi. The bridge: several computers **[new, 2027-01-02, approved by the user; off until the user adds a second computer]**
+
+1. **Whose it is.** The bridge is the user's own cloud (12z). Only devices the user lets in are part of it.
+2. **Joining needs both computers.** One in the bridge makes a code that works once and for 10 minutes. The new one uses it, and both show the same 6-digit number. It is in only after a real click on "Let it in" at the first one. No voice, phone or brain can do this.
+3. **Each device has its own key,** in its safe store. The cloud keeps only the key's mark. Joining never takes another computer's place.
+4. **Who may do what.** Any computer in the bridge may add, rename or remove a device, with a real click. A phone may only remove itself. Only the computer that set up the cloud holds the Cloudflare key, so only that one can update or delete the cloud, or add an AI to it.
+5. **Removing works at once.** The device's key stops working, its open lines close, and its jobs are given back or stopped. What it copied before stays on it, and Mikuda says so.
+6. **A lost computer** can be removed from any other one, also the one that set up the cloud. Then Mikuda also tells the user to delete its Cloudflare key on Cloudflare's page, as that key could still change the cloud.
+7. **What they share:** what 12z.2 allows, and each device's name, kind, and when it was last seen. Passwords, AI keys, history and settings stay on each computer.
+8. **One host for each job.** The user chooses which computer comes first. If it is off, the next one does it, then the cloud. Two never do the same job.
+9. **A job for one device** ("on my PC") waits for that device and goes to no other. It begins after a click there, or by itself only if the user allowed that there and nobody is using it. After a day of waiting it always needs the click.
+10. **Each computer guards itself.** All its rules hold for jobs from other devices too. What is risky waits for Confirm at that computer. A click on one computer never counts on another, and no device can change another's switches. A yes on the phone counts as in 12z.7, and only the computer where the thing waits acts on it.
+11. **No files, screen or control between computers yet.** Each needs its own rules and its own yes. A phone sees only the screen of the computer that linked it (12zg).
+12. **Private mode** shows a computer as off. It then shares nothing and takes no jobs.
+13. **Stop** on a device ends the work there. "Stop everything, on all devices" ends the bridge's jobs on all devices that are online.
+
 ## 13. Privacy
 
 - Keys, API keys and screenshots never go into a log. Write that typing failed, not what was typed.

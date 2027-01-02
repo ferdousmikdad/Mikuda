@@ -186,6 +186,19 @@ pub fn forget(system: &dyn System, device: Option<&str>) -> Result<(), String> {
     keep(system, &all)
 }
 
+/// Only the keys of these phones stay, and those no phone has used yet.
+pub fn keep_only(system: &dyn System, devices: &[&str]) {
+    let mut all = keys(system);
+    let before = all.len();
+    all.retain(|one| {
+        let device = one["device"].as_str().unwrap_or_default();
+        device.is_empty() || devices.contains(&device)
+    });
+    if all.len() != before {
+        let _ = keep(system, &all);
+    }
+}
+
 fn bytes<const N: usize>(hex: &str) -> Option<[u8; N]> {
     let mut all = [0; N];
     if hex.len() != N * 2 || !hex.is_ascii() {

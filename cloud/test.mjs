@@ -3,8 +3,10 @@
 //   MINIFLARE=/folder/with/node_modules node cloud/test.mjs
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Home } from "./worker.js";
 
 const { claims, picks, robotsAllow, secret, wordsOf } = Home.parts;
@@ -51,7 +53,7 @@ const tests = {
     const phone = await call("link/use", { code, name: "My <phone>" }, "");
     assert.equal(phone.status, 200);
     assert.equal((await call("link/use", { code }, "")).status, 403, "twice");
-    assert.equal((await call("devices", null, phone.key)).devices[0].name, "My phone");
+    assert.equal((await call("devices", null, phone.key)).devices.find((one) => one.id === phone.id).name, "My phone");
     for (const what of ["link/new", "wipe", "limit", "jobs/claim", "beat", "jobs/save"]) { assert.equal((await call(what, {}, phone.key)).status, 403, what); }
     await call("devices/drop", { id: phone.id });
     assert.equal((await call("now", null, phone.key)).status, 401, "unlinked at once");
@@ -83,7 +85,7 @@ const tests = {
     const { job } = await call("jobs", { id: "job-000001", kind: "research", what: "How much milk does a goat give?" });
     assert.equal((await call("jobs", { id: "job-000001", kind: "research", what: "again" })).job.what, job.what, "sent twice, begun once");
     const mine = (await call("jobs/claim", { can })).job;
-    assert.equal(mine.host, "pc");
+    assert.equal(mine.host, "owner");
     assert.equal((await call("jobs/claim", { can })).job, null, "one host at a time");
     await wait(500);
     assert.equal(asked.length, 0, "the cloud leaves it alone");
@@ -207,6 +209,162 @@ const tests = {
     assert.equal(await view(), null);
     assert.deepEqual((await call("sync?since=0")).items, []);
     await flare.dispose();
+  },
+  async "another computer comes in only after the click, with the same number on both"() {
+    const { flare, call } = await start(() => says("x"));
+    const phone = await call("link/use", { code: (await call("link/new", {})).code }, "");
+    await call("beat", { can: [], kind: "mac" });
+    const { code } = await call("link/new", { for: "computer" });
+    assert.match(code, /^[2-9a-z]{12}$/);
+    const pc = await call("link/use", { code, name: "Windows PC", kind: "windows" }, "");
+    assert.match(pc.number, /^\d{6}$/);
+    assert.equal((await call("link/use", { code }, "")).status, 403, "twice");
+    assert.equal((await call("now", null, pc.key)).status, 401, "not in yet");
+    assert.equal((await call("link/wait", null, pc.key)).state, "waits");
+    assert.equal((await call("devices", null, phone.key)).asks, null, "a phone sees no number");
+    const { asks } = await call("devices");
+    assert.deepEqual([asks.id, asks.number, asks.kind, asks.key], [pc.id, pc.number, "windows", undefined]);
+    assert.equal((await call("link/in", { id: asks.id, yes: true }, phone.key)).status, 403, "never from a phone");
+    assert.equal((await call("link/in", { id: "other", yes: true })).status, 409);
+    assert.equal((await call("link/in", { id: asks.id, yes: true })).in, true);
+    assert.equal((await call("link/wait", null, pc.key)).state, "in");
+    const now = await call("now", null, pc.key);
+    assert.equal(now.me, pc.id);
+    assert.deepEqual(now.computers.map((one) => [one.name, one.kind, one.on]), [["Mac", "mac", true], ["Windows PC", "windows", false]]);
+    for (const what of ["wipe", "limit"]) { assert.equal((await call(what, {}, pc.key)).status, 403, what); }
+    // A no, and a code for a phone that a computer tries.
+    const no = await call("link/use", { code: (await call("link/new", { for: "computer" }, pc.key)).code }, "");
+    assert.equal((await call("link/in", { id: no.id, yes: true })).status, 409, "only where the code was made");
+    assert.equal((await call("link/in", { id: no.id, yes: false }, pc.key)).in, false);
+    assert.equal((await call("link/wait", null, no.key)).state, "no");
+    const sly = await call("link/use", { code: (await call("link/new", {})).code, kind: "windows" }, "");
+    assert.equal((await call("beat", { can: [] }, sly.key)).status, 403, "it is a phone");
+    // Names: one each, and a phone gives none.
+    assert.equal((await call("devices/rename", { id: pc.id, name: "mac" })).status, 409);
+    assert.equal((await call("devices/rename", { id: pc.id, name: "Shop <PC>" }, phone.key)).status, 403);
+    assert.equal((await call("devices/rename", { id: pc.id, name: "দোকান <PC>" })).name, "দোকান PC");
+    await flare.dispose();
+  },
+  async "one computer for each job, in the user's order, and a job for one goes to no other"() {
+    const { flare, call, job } = await start(() => says("x"));
+    const phone = await call("link/use", { code: (await call("link/new", {})).code }, "");
+    const pc = await call("link/use", { code: (await call("link/new", { for: "computer" })).code, kind: "windows" }, "");
+    await call("link/in", { id: pc.id, yes: true });
+    const both = async () => { await call("beat", { can: ["ask"] }); await call("beat", { can: ["ask"] }, pc.key); };
+    const claim = async (key) => { await both(); return (await call("jobs/claim", { can: ["ask"] }, key)).job; };
+    const one = (await call("jobs", { kind: "ask", what: "One" }, phone.key)).job;
+    await both();
+    assert.equal(await claim(pc.key), null, "the first does it");
+    const mine = await claim(OWNER);
+    assert.equal(mine.id, one.id);
+    assert.equal((await call("jobs/save", { id: one.id, lease: mine.lease, state: "done", result: "no" }, pc.key)).status, 409, "only who holds it");
+    await call("jobs/save", { id: one.id, lease: mine.lease, state: "done", result: "yes" });
+    assert.equal((await job(one.id)).did, "owner");
+    await call("devices/first", { id: pc.id });
+    await both();
+    await call("jobs", { kind: "ask", what: "Two" }, phone.key);
+    assert.equal(await claim(OWNER), null);
+    assert.ok(await claim(pc.key));
+    // Busy or off: the next one.
+    await both();
+    await call("beat", { can: [] }, pc.key);
+    await call("jobs", { kind: "ask", what: "Three" }, phone.key);
+    assert.ok((await call("jobs/claim", { can: ["ask"] })).job);
+    const only = (await call("jobs", { kind: "pc", what: "Open it", for: pc.id })).job;
+    assert.deepEqual([only.by, only.by_kind, only.for], ["Computer", "computer", pc.id]);
+    assert.equal((await call("jobs/claim", { id: only.id })).job, null, "not for this one");
+    assert.equal((await call("jobs/claim", { id: only.id }, pc.key)).job.id, only.id);
+    assert.equal((await call("jobs", { kind: "pc", what: "x", for: phone.id })).status, 409);
+    assert.equal((await call("jobs", { kind: "pc", what: "x", for: "nobody" })).status, 409);
+    await flare.dispose();
+  },
+  async "a removed device can do nothing, also the one that set it up"() {
+    const { flare, call, job } = await start(async () => { await wait(300); return says("x"); });
+    const joins = async (kind, key) => { const one = await call("link/use", { code: (await call("link/new", { for: "computer" }, key)).code, kind }, ""); await call("link/in", { id: one.id, yes: true }, key); return one; };
+    const pc = await joins("windows"), box = await joins("linux");
+    const phone = await call("link/use", { code: (await call("link/new", {}, pc.key)).code }, "");
+    await call("beat", { can: ["ask"], screen: true }, pc.key);
+    assert.equal((await call("now", null, phone.key)).screen, true, "the one that linked it");
+    assert.equal((await call("now")).screen, false);
+    const waits = (id, key) => call("sync", { items: [{ kind: "wait", id, data: { id, state: "waits", mark: "m" } }] }, key);
+    await waits("w1", pc.key); await waits("w2");
+    assert.deepEqual((await call("sync", { items: [{ kind: "wait", id: "w1", gone: true }] }, box.key)).refused, ["w1"], "not its own");
+    const view = { headers: { authorization: "Bearer " + phone.key, upgrade: "websocket" } };
+    const line = (await flare.dispatchFetch(`https://home.example/screen?session=${"5".repeat(32)}&key=${"6".repeat(16)}`, view)).webSocket;
+    let over = ""; line.addEventListener("message", (event) => { over = event.data; }); line.accept();
+    assert.equal((await call("sync?since=0", null, pc.key)).view.device, phone.id);
+    assert.equal((await call("sync?since=0")).view, null, "not this one's");
+    const began = (await call("jobs", { kind: "ask", what: "Going" }, phone.key)).job;
+    await call("jobs/claim", { can: ["ask"] }, pc.key);
+    const its = (await call("jobs", { kind: "pc", what: "Of it", for: box.id }, pc.key)).job;
+    const forIt = (await call("jobs", { kind: "pc", what: "For it", for: pc.id })).job;
+    await call("beat", { can: [] });
+    const other = await call("link/use", { code: (await call("link/new", {})).code }, "");
+    assert.equal((await call("devices/drop", { id: pc.id }, other.key)).status, 200, "a phone ends only itself");
+    assert.equal((await call("now", null, other.key)).removed, true);
+    assert.equal((await call("now", null, pc.key)).status, 200);
+    const made = await call("link/use", { code: (await call("link/new", { for: "computer" }, pc.key)).code }, "");
+    await call("devices/drop", { id: pc.id }, box.key);
+    for (let i = 0; i < 40 && !over; i++) { await wait(25); }
+    assert.match(over, /computer was removed/);
+    for (const what of ["now", "sync?since=0", "devices"]) { const said = await call(what, null, pc.key); assert.deepEqual([said.status, said.removed], [401, true], what); }
+    for (const what of ["beat", "jobs", "jobs/claim", "sync", "stop", "link/new"]) { assert.equal((await call(what, {}, pc.key)).status, 401, what); }
+    assert.equal((await call("link/wait", null, made.key)).state, "no", "nor whom it asked in");
+    assert.deepEqual([(await job(its.id)).state, (await job(forIt.id)).state], ["stopped", "stopped"]);
+    assert.ok(["open", "going", "done"].includes((await job(began.id)).state), "given back");
+    assert.equal((await call("now", null, phone.key)).screen, false);
+    const left = (await call("sync?since=0")).items.filter((one) => one.kind === "wait" && !one.gone).map((one) => one.id);
+    assert.deepEqual(left, ["w2"]);
+    // The first one is lost: another computer removes it.
+    await call("devices/drop", { id: "owner" }, box.key);
+    assert.equal((await call("now")).removed, true);
+    assert.equal((await call("wipe", {})).status, 401);
+    const now = await call("now", null, box.key);
+    assert.deepEqual([now.setter, now.computers.length], [false, 1]);
+    await flare.dispose();
+  },
+  async "what a removed computer had begun for others goes on"() {
+    const { flare, call, until } = await start(() => says("From the cloud"));
+    const phone = await call("link/use", { code: (await call("link/new", {})).code }, "");
+    const pc = await call("link/use", { code: (await call("link/new", { for: "computer" })).code }, "");
+    await call("link/in", { id: pc.id, yes: true });
+    await call("beat", { can: ["ask"] }, pc.key);
+    const one = (await call("jobs", { kind: "ask", what: "Going" }, phone.key)).job;
+    const took = (await call("jobs/claim", { can: ["ask"] }, pc.key)).job;
+    await call("devices/drop", { id: pc.id });
+    assert.equal((await call("jobs/save", { id: one.id, lease: took.lease, state: "done", result: "late" }, pc.key)).status, 401);
+    const done = await until(one.id, (now) => now.state === "done");
+    assert.deepEqual([done.result, done.did], ["From the cloud", "cloud"]);
+    await flare.dispose();
+  },
+  async "a cloud from before the bridge keeps its phones and tasks, and another computer can take it over"() {
+    const folder = mkdtempSync(join(tmpdir(), "mikuda-cloud-"));
+    const now = readFileSync(new URL("./worker.js", import.meta.url), "utf8");
+    const phone = "c".repeat(64);
+    // The tables as the program before this one made them.
+    const before = `export default { async fetch(r, env) { return env.HOME.get(env.HOME.idFromName("home")).fetch(r); } };
+      export class Home { constructor(state) { this.sql = state.storage.sql; } async fetch() {
+        this.sql.exec("CREATE TABLE items (kind TEXT, id TEXT, rev INTEGER, at INTEGER, gone INTEGER, data TEXT, PRIMARY KEY (kind, id)); CREATE TABLE devices (id TEXT PRIMARY KEY, name TEXT, key TEXT, at INTEGER, seen INTEGER); CREATE TABLE facts (name TEXT PRIMARY KEY, value TEXT);");
+        this.sql.exec("INSERT INTO devices VALUES ('ab12', 'My phone', '${sha(phone)}', 5, 5)");
+        this.sql.exec("INSERT INTO items VALUES ('task', 't1', 1, 5, 0, '{\\"what\\":\\"Milk\\"}')");
+        this.sql.exec("INSERT INTO facts VALUES ('rev', '1')");
+        return new Response("ok"); } }`;
+    const with_ = (script, owner) => ({ modules: true, script, compatibilityDate: "2026-06-01", durableObjects: { HOME: { className: "Home", useSQLite: true } }, durableObjectsPersist: folder, bindings: { OWNER: sha(owner), AIS: "[]" } });
+    const flare = new Miniflare(with_(before, OWNER));
+    const call = async (what, body, key = OWNER) => { const answer = await flare.dispatchFetch("https://home.example/" + what, { method: body ? "POST" : "GET", headers: { authorization: "Bearer " + key }, body: body && JSON.stringify(body) }); return { status: answer.status, ...(await answer.json()) }; };
+    await flare.dispatchFetch("https://home.example/");
+    await flare.setOptions(with_(now, OWNER));
+    assert.equal((await call("sync?since=0", null, phone)).items[0].data.what, "Milk");
+    await call("beat", { can: [], screen: true, kind: "mac" });
+    assert.equal((await call("now", null, phone)).screen, true, "a phone from before still sees this computer");
+    assert.deepEqual((await call("devices")).devices.map((one) => [one.name, one.kind]).sort(), [["Mac", "mac"], ["My phone", "phone"]]);
+    // The care of it goes to another computer, with a new key.
+    await flare.setOptions(with_(now, "d".repeat(64)));
+    assert.equal((await call("now")).status, 401);
+    await call("beat", { can: [], kind: "windows" }, "d".repeat(64));
+    assert.deepEqual((await call("now", null, phone)).computers.map((one) => one.name), ["Windows PC"]);
+    await flare.dispose();
+    rmSync(folder, { recursive: true });
   },
   async "small parts"() {
     assert.deepEqual(picks(["https://a.example/x", "https://www.a.example/y", "http://b.example", "https://localhost/", "https://shop.example/buy", "https://router.lan/", "https://[::1]/", "https://c.example:8080/"]), ["https://a.example/x"]);

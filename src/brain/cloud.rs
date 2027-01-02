@@ -6,11 +6,15 @@ use serde_json::{Value, json};
 
 use super::{Choice, Kept, Worker, quoted_long, research::Source, times};
 use crate::{
-    cloud::host::{How, Job},
+    cloud::{
+        bridge::Elsewhere,
+        host::{How, Job},
+    },
     guard::{State as Now, Ticket},
     hands::Hands,
     settings,
     system::System,
+    tongue::own,
     window::story::Who,
 };
 
@@ -50,6 +54,36 @@ fn pages_of(data: &Value) -> Vec<(Source, String)> {
 }
 
 impl Worker {
+    /// "On my PC, …": it goes to that computer, and its rules hold there.
+    /// Only for what the user says here now: what came from another computer
+    /// is never sent on.
+    pub(super) fn sent_elsewhere(&self, request: &str) -> bool {
+        let cloud = &self.life.cloud;
+        let said = match cloud.elsewhere(crate::instant::said::bare(request)) {
+            None => return false,
+            Some(Elsewhere::Which(names)) => {
+                let names: Vec<String> = names.iter().map(|name| own(name)).collect();
+                Ok(format!(
+                    "Which computer: {}? Say its name.",
+                    names.join(", ")
+                ))
+            }
+            Some(Elsewhere::To(to, what)) => cloud.send_to(&to, &what).map(|()| {
+                let name = own(&to.name);
+                if to.on {
+                    format!(
+                        "Sent to {name}. It begins there after your click, or by itself if you \
+                         allowed that there."
+                    )
+                } else {
+                    format!("{name} is off. It gets this when it is on.")
+                }
+            }),
+        };
+        self.answer("bridge", request, said);
+        true
+    }
+
     pub(super) fn run_cloud(&self, kept: &mut Kept, id: &str) {
         let Some(job) = self.life.cloud.begins(id) else {
             return;
@@ -66,7 +100,10 @@ impl Worker {
         if settings::private(&*self.system) || !self.brains {
             return How::Back;
         }
-        let from = format!("From your phone: {}", job.what);
+        let from = match &*job.from {
+            "your phone" => format!("From your phone: {}", job.what),
+            name => format!("Asked on {name}: {}", job.what),
+        };
         if job.kind == "pc" {
             if !matches!(way, "do" | "background") {
                 return How::Back;

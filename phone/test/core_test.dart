@@ -13,6 +13,7 @@ final today = dayOf(now);
 
 /// A small cloud in memory.
 class There {
+  List<Json> computers = [];
   int rev = 0;
   bool off = false;
   bool lostAnswer = false;
@@ -52,7 +53,7 @@ class There {
       }
       answer = {'job': items['job $id']!['data']};
     } else if (what == 'now') {
-      answer = {'pc': true, 'asks': 1, 'limit': 100};
+      answer = {'pc': true, 'asks': 1, 'limit': 100, 'computers': computers};
     } else if (what == 'decide') {
       final wait = items['wait ${sent!['id']}']!['data'] as Json;
       if (wait['mark'] != sent['mark']) {
@@ -109,6 +110,15 @@ void main() {
 
   test('the kind is guessed', () {
     expect([for (final one in ['Research goat milk prices', 'make a banner for the shop', 'write a post', 'plan my week', 'how are you', 'গবেষণা করো ছাগল', 'an advert for milk']) kindOf(one)], ['research', 'pc', 'write', 'plan', 'ask', 'research', 'marketing']);
+  });
+
+  test('a computer that is named is found, and no guess when several fit', () {
+    final two = <Json>[
+      {'id': 'a', 'name': 'Mac', 'kind': 'mac'},
+      {'id': 'b', 'name': 'Shop', 'kind': 'windows'},
+    ];
+    expect([for (final said in ['Open my mail on my PC.', 'on shop, open my mail', 'on my mac open it', 'পিসিতে মেইল খোলো', 'open the shop page']) computerIn(said, two)], ['b', 'b', 'a', 'b', '']);
+    expect(computerIn('open it on my pc', [...two, {'id': 'c', 'name': 'Home', 'kind': 'linux'}]), '');
   });
 
   test('offline work goes later, and a lost answer begins nothing twice', () async {

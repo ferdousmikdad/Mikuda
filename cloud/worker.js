@@ -7,8 +7,9 @@
 // files, and it can send, post, pay and delete nothing outside of itself.
 // The live screen only passes through, locked by the computer for the phone:
 // it cannot be read here, and is not kept.
+// Several computers can be in it: see safety.md 12zi.
 
-const VERSION = 2;
+const VERSION = 3;
 
 const DAY = 86_400_000;
 const CODE_LIVES = 10 * 60_000;
@@ -18,9 +19,14 @@ const LEASE = 120_000;
 const TRIES = 3;
 const ITEM_MOST = 60_000;
 const SHARED = ["chat", "task", "result", "helper", "wait", "note", "job"];
+const OWN = ["helper", "wait", "note"]; // Each belongs to the device it came from.
 const CLOUD_CAN = ["research", "write", "plan", "marketing", "ask"];
 const KEEP = { chat: 90, job: 90, wait: 30 }; // Days; the rest until deleted.
 const DEVICES_MOST = 10;
+const PHONE_QUIET = 130_000;
+const COMPUTERS = { mac: "Mac", windows: "Windows PC", linux: "Linux PC", computer: "Computer" };
+const LETTERS_OF_CODES = "23456789abcdefghjkmnpqrstuvwxyz"; // None that look alike.
+const FIRST = "owner"; // The computer that set this up.
 const JOBS_MOST = 50;
 const PAGES = 4;
 const LETTERS = 6000;
@@ -34,6 +40,9 @@ async function hash(text) {
   const all = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(all)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+const nameOf = (text, usual) => String(text || "").replace(/[^\p{L}\p{N}\p{M} ._-]/gu, "").trim().slice(0, 40) || usual;
+// Short enough to type on another keyboard: 59 bits, for 10 tries.
+const typed = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => LETTERS_OF_CODES[b % LETTERS_OF_CODES.length]).join("");
 function same(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) { return false; }
   let other = 0;
@@ -66,7 +75,14 @@ export class Home {
       CREATE INDEX IF NOT EXISTS by_rev ON items (rev);
       CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, name TEXT, key TEXT, at INTEGER, seen INTEGER);
       CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS whose (kind TEXT, id TEXT, device TEXT, PRIMARY KEY (kind, id));
+      CREATE TABLE IF NOT EXISTS removed (key TEXT PRIMARY KEY, at INTEGER);
     `);
+    // A cloud from before the bridge knows only phones. "by" is the
+    // computer that linked it: only that one has the key of its live screen.
+    const has = this.sql.exec("SELECT * FROM devices LIMIT 0").columnNames;
+    if (!has.includes("kind")) { this.sql.exec("ALTER TABLE devices ADD COLUMN kind TEXT DEFAULT 'phone'"); }
+    if (!has.includes("by")) { this.sql.exec("ALTER TABLE devices ADD COLUMN by TEXT DEFAULT 'owner'"); }
   }
 
   fact(name, value) {
@@ -97,12 +113,42 @@ export class Home {
     const key = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
     if (key.length < 32) { return null; }
     const mark = await hash(key);
-    if (same(mark, this.env.OWNER)) { return { id: "owner", owner: true }; }
-    const row = this.sql.exec("SELECT id, key FROM devices").toArray().find((one) => same(one.key, mark));
-    if (!row) { return null; }
+    // One that was removed stays out, also the one that set this up.
+    if (this.sql.exec("SELECT key FROM removed WHERE key = ?", mark).toArray().length) { return { removed: true }; }
+    const owner = same(mark, this.env.OWNER);
+    if (owner && this.fact("owner") !== mark) {
+      // Another computer took the care of this cloud: it says what it is.
+      this.fact("owner", mark);
+      if (this.fact("set_up_before")) { this.sql.exec("DELETE FROM devices WHERE id = ?", FIRST); this.fact("beat " + FIRST, null); }
+      this.fact("set_up_before", true);
+    }
+    let row = owner ? this.device(FIRST) : this.sql.exec("SELECT * FROM devices").toArray().find((one) => same(one.key, mark));
+    if (!row && !owner) { return null; }
+    if (!row) {
+      // Its key is the program's own, so none is written here.
+      this.sql.exec("INSERT INTO devices (id, name, key, at, seen, kind, by) VALUES (?, ?, '', ?, ?, 'computer', ?)", FIRST, this.free(COMPUTERS.computer), Date.now(), Date.now(), FIRST);
+      row = this.device(FIRST);
+    }
     // Once a minute is enough: each write counts for the free plan.
     this.sql.exec("UPDATE devices SET seen = ? WHERE id = ? AND seen < ?", Date.now(), row.id, Date.now() - 60_000);
-    return { id: row.id, owner: false };
+    return { id: row.id, owner, computer: row.kind !== "phone", name: row.name, kind: row.kind, by: row.by };
+  }
+
+  device(id) { return this.sql.exec("SELECT * FROM devices WHERE id = ?", id).toArray()[0]; }
+
+  // The computers, the one the user wants first at the top.
+  computers() {
+    const order = this.fact("order") || [];
+    const place = (one) => (order.includes(one.id) ? order.indexOf(one.id) : order.length + (one.id === FIRST ? 0 : 1));
+    return this.sql.exec("SELECT * FROM devices WHERE kind != 'phone' ORDER BY at").toArray().sort((a, b) => place(a) - place(b));
+  }
+
+  // No two devices have one name: the user says it to choose.
+  free(name, but = "") {
+    const taken = new Set(this.sql.exec("SELECT id, name FROM devices").toArray().filter((one) => one.id !== but).map((one) => one.name.toLowerCase()));
+    let one = name;
+    for (let n = 2; taken.has(one.toLowerCase()); n++) { one = `${name.slice(0, 36)} ${n}`; }
+    return one;
   }
 
   async fetch(request) {
@@ -117,22 +163,29 @@ export class Home {
       if (!body || typeof body !== "object") { return no("Broken request."); }
     }
     if (post && what === "link/use") { return this.linkUse(body); }
+    if (!post && what === "link/wait") { return this.linkWait(request); }
     const who = await this.who(request);
+    if (who?.removed) { return reply({ why: "This device was removed from the bridge.", removed: true }, 401); }
     if (!who) { return no("This device is not linked.", 401); }
-    const owner = ["link/new", "wipe", "limit", "beat", "jobs/claim", "jobs/save"];
-    if (owner.includes(what) && !who.owner) { return no("Only the computer may do that.", 403); }
+    const owner = ["wipe", "limit"];
+    const computer = ["link/new", "link/in", "beat", "jobs/claim", "jobs/save", "devices/rename", "devices/first"];
+    if (owner.includes(what) && !who.owner) { return no("Only the computer that set up the cloud may do that.", 403); }
+    if (computer.includes(what) && !who.computer) { return no("Only a computer may do that.", 403); }
     switch ((post ? "POST " : "GET ") + what) {
       case "GET sync": return this.changes(url, who);
       case "GET screen": return this.look(url, request, who);
       case "POST sync": return this.share(body, who);
-      case "GET now": return this.now();
-      case "POST beat": return this.beat(body);
-      case "POST link/new": return this.linkNew();
-      case "GET devices": return reply({ devices: this.sql.exec("SELECT id, name, at, seen FROM devices ORDER BY at").toArray() });
+      case "GET now": return this.now(who);
+      case "POST beat": return this.beat(body, who);
+      case "POST link/new": return this.linkNew(body, who);
+      case "POST link/in": return this.linkIn(body, who);
+      case "GET devices": return this.devices(who);
+      case "POST devices/rename": return this.rename(body);
+      case "POST devices/first": return this.first(body);
       case "POST devices/drop": return this.drop(who, body);
       case "POST jobs": return this.jobNew(body, who);
-      case "POST jobs/claim": return this.jobClaim(body);
-      case "POST jobs/save": return this.jobSave(body);
+      case "POST jobs/claim": return this.jobClaim(body, who);
+      case "POST jobs/save": return this.jobSave(body, who);
       case "POST stop": return this.stop(body);
       case "POST decide": return this.decide(body, who);
       case "POST limit": return this.limit(body);
@@ -158,7 +211,7 @@ export class Home {
       if (items.length && size > 900_000) { break; }
       items.push({ kind: row.kind, id: row.id, rev: row.rev, at: row.at, gone: !!row.gone, data: JSON.parse(row.data) });
     }
-    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.owner ? { view: this.asksToLook() } : {}) });
+    return reply({ items, rev: items.length ? items.at(-1).rev : Math.max(since, 0), more: items.length < rows.length || rows.length === 200, first: this.fact("first") || 0, top: this.fact("rev") || 0, ...(who.computer ? { view: this.asksToLook(who.id) } : {}) });
   }
 
   share(body, who) {
@@ -170,7 +223,7 @@ export class Home {
       // A job is begun and changed by its own ways only; one that ended may
       // be deleted. What waits for a yes comes only from the computer.
       const job = kind === "job" && gone ? this.one("job", String(id)) : null;
-      const closed = (kind === "job" && (!job || job.state === "open" || job.state === "going")) || (kind === "wait" && !who.owner);
+      const closed = (kind === "job" && (!job || job.state === "open" || job.state === "going")) || (kind === "wait" && !who.computer) || this.others(kind, id, who);
       if (!SHARED.includes(kind) || closed || typeof id !== "string" || !id || id.length > 80 || text.length > ITEM_MOST || secret(text)) {
         refused.push(id);
         continue;
@@ -180,19 +233,31 @@ export class Home {
       // other for ever.
       if (old && (gone ? old.gone : !old.gone && old.data === text)) { continue; }
       this.put(kind, id, data, !!gone);
+      if (OWN.includes(kind)) { this.sql.exec("INSERT OR REPLACE INTO whose VALUES (?, ?, ?)", kind, id, who.id); }
     }
     return reply({ rev: this.fact("rev") || 0, refused });
   }
 
+  // What waits on one computer, and its helpers, can be changed only by it.
+  others(kind, id, who) {
+    if (!OWN.includes(kind)) { return false; }
+    const row = this.sql.exec("SELECT device FROM whose WHERE kind = ? AND id = ?", kind, String(id)).toArray()[0];
+    return !!row && row.device !== who.id && !!this.device(row.device);
+  }
+
   // ---- Devices ----
 
-  linkNew() {
-    const count = this.sql.exec("SELECT COUNT(*) AS n FROM devices").one().n;
-    if (count >= DEVICES_MOST) { return no("Too many devices. Unlink one first.", 409); }
-    const code = bytes(16);
-    this.fact("code", { code, until: Date.now() + CODE_LIVES, wrong: 0 });
+  // A code for a phone, or one for another computer. Only the newest counts.
+  linkNew(body, who) {
+    if (this.full()) { return no("Too many devices. Unlink one first.", 409); }
+    const computer = body.for === "computer";
+    const code = computer ? typed() : bytes(16);
+    this.fact("asks", null);
+    this.fact("code", { code, computer, by: who.id, until: Date.now() + CODE_LIVES, wrong: 0 });
     return reply({ code, minutes: CODE_LIVES / 60_000 });
   }
+
+  full() { return this.sql.exec("SELECT COUNT(*) AS n FROM devices").one().n > DEVICES_MOST; }
 
   async linkUse(body) {
     const kept = this.fact("code");
@@ -203,16 +268,93 @@ export class Home {
     }
     this.fact("code", null);
     const id = bytes(6), key = bytes(32);
-    const name = String(body.name || "Phone").replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 40) || "Phone";
-    this.sql.exec("INSERT INTO devices VALUES (?, ?, ?, ?, ?)", id, name, await hash(key), Date.now(), Date.now());
+    if (kept.computer) {
+      // Not in yet: the user compares the number, and lets it in there.
+      const kind = Object.hasOwn(COMPUTERS, body.kind) ? body.kind : "computer";
+      const number = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+      this.fact("asks", { id, name: nameOf(body.name, COMPUTERS[kind]), kind, number, key: await hash(key), by: kept.by, until: Date.now() + CODE_LIVES });
+      return reply({ id, key, number });
+    }
+    this.sql.exec("INSERT INTO devices (id, name, key, at, seen, kind, by) VALUES (?, ?, ?, ?, ?, 'phone', ?)", id, this.free(nameOf(body.name, "Phone")), await hash(key), Date.now(), Date.now(), kept.by || FIRST);
     return reply({ id, key });
   }
 
-  drop(who, body) {
+  asks() {
+    const asks = this.fact("asks");
+    return asks && Date.now() < asks.until ? asks : null;
+  }
+
+  // The new computer asks whether the user let it in.
+  async linkWait(request) {
+    const mark = await hash((request.headers.get("authorization") || "").replace(/^Bearer /, ""));
+    const row = this.sql.exec("SELECT * FROM devices").toArray().find((one) => same(one.key, mark));
+    if (row) { return reply({ state: "in", name: row.name }); }
+    const asks = this.asks();
+    return reply({ state: asks && same(asks.key, mark) ? "waits" : "no" });
+  }
+
+  // The user's click, at the computer that made the code.
+  linkIn(body, who) {
+    const asks = this.asks();
+    if (!asks || asks.id !== body.id || asks.by !== who.id) { return no("That one no longer asks.", 409); }
+    this.fact("asks", null);
+    if (body.yes !== true) { return reply({ in: false }); }
+    if (this.full()) { return no("Too many devices. Unlink one first.", 409); }
+    this.sql.exec("INSERT INTO devices (id, name, key, at, seen, kind, by) VALUES (?, ?, ?, ?, ?, ?, ?)", asks.id, this.free(asks.name), asks.key, Date.now(), Date.now(), asks.kind, who.id);
+    return reply({ in: true });
+  }
+
+  devices(who) {
+    const first = this.computers().map((one) => one.id);
+    const all = this.sql.exec("SELECT id, name, kind, at, seen FROM devices ORDER BY at").toArray();
+    const on = (one) => (one.kind === "phone" ? Date.now() - one.seen < PHONE_QUIET : this.isOn(one.id));
+    const devices = all.map((one) => ({ ...one, on: on(one), me: one.id === who.id, place: first.indexOf(one.id) + 1, setter: one.id === FIRST }));
+    const asks = this.asks();
+    // The number is shown where the code was made, and nowhere else.
+    return reply({ devices, asks: asks && asks.by === who.id ? { id: asks.id, name: asks.name, kind: asks.kind, number: asks.number } : null });
+  }
+
+  rename(body) {
+    const id = String(body.id || ""), name = nameOf(body.name, "");
+    if (!name) { return no("Write a name with letters."); }
+    if (!this.device(id)) { return no("That device is gone.", 404); }
+    if (this.free(name, id) !== name) { return no("Another device has that name.", 409); }
+    this.sql.exec("UPDATE devices SET name = ? WHERE id = ?", name, id);
+    return reply({ name });
+  }
+
+  first(body) {
+    const all = this.computers().map((one) => one.id), id = String(body.id || "");
+    if (!all.includes(id)) { return no("That computer is gone.", 404); }
+    this.fact("order", [id, ...all.filter((one) => one !== id)]);
+    return reply({ first: id });
+  }
+
+  async drop(who, body) {
     // A phone may only unlink itself.
-    const id = who.owner ? body.id : who.id;
-    this.sql.exec("DELETE FROM devices WHERE id = ?", String(id || ""));
-    if (this.fact("view")?.device === id) { this.endLook("This phone was unlinked."); }
+    const id = String((who.computer ? body.id : who.id) || "");
+    const row = this.device(id);
+    if (!row) { return reply({ gone: true }); }
+    this.sql.exec("INSERT OR REPLACE INTO removed VALUES (?, ?)", id === FIRST ? this.env.OWNER : row.key, Date.now());
+    this.sql.exec("DELETE FROM devices WHERE id = ?", id);
+    this.fact("beat " + id, null);
+    const view = this.fact("view");
+    if (view && (view.device === id || view.by === id)) { this.endLook(row.kind === "phone" ? "This phone was unlinked." : "That computer was removed."); }
+    for (const one of ["code", "asks"]) { if (this.fact(one)?.by === id) { this.fact(one, null); } }
+    for (const job of this.jobs().filter((one) => one.state === "open" || one.state === "going")) {
+      // What it asked for ends, and what only it could do. What it had begun
+      // for others goes on somewhere else.
+      if (job.from === id || job.for === id) {
+        this.over(job, { state: "stopped", why: `${row.name} was removed.` });
+      } else if (job.host === id) {
+        Object.assign(job, { state: "open", lease: "", host: "", until: 0 });
+        this.put("job", job.id, job);
+      }
+    }
+    // Only it could send what waited there.
+    for (const one of this.sql.exec("SELECT kind, id FROM whose WHERE device = ?", id).toArray()) { this.put(one.kind, one.id, null, true); }
+    this.sql.exec("DELETE FROM whose WHERE device = ?", id);
+    await this.wake();
     return reply({ gone: true });
   }
 
@@ -224,14 +366,14 @@ export class Home {
   look(url, request, who) {
     const session = url.searchParams.get("session") || "", key = url.searchParams.get("key") || "";
     if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket" || !/^[0-9a-f]{32}$/.test(session)) { return no("Broken request."); }
-    const side = who.owner ? "pc" : "phone";
-    if (who.owner) {
-      if (this.asksToLook()?.session !== session) { return no("Nobody looks any more.", 409); }
+    const side = who.computer ? "pc" : "phone";
+    if (who.computer) {
+      if (this.asksToLook(who.id)?.session !== session) { return no("Nobody looks any more.", 409); }
     } else {
       if (!/^[0-9a-f]{16}$/.test(key)) { return no("Broken request."); }
-      if (!this.shows()) { return no("The computer does not show its screen now.", 409); }
+      if (!this.shows(who.by)) { return no("The computer does not show its screen now.", 409); }
       this.endLook("Another phone looks now.");
-      this.fact("view", { device: who.id, key, session, at: Date.now() });
+      this.fact("view", { device: who.id, by: who.by, key, session, at: Date.now() });
     }
     const [theirs, ours] = Object.values(new WebSocketPair());
     ours.serializeAttachment({ side, session });
@@ -241,13 +383,13 @@ export class Home {
 
   line(side, session) { return this.state.getWebSockets(side).find((one) => one.readyState === 1 && one.deserializeAttachment().session === session); }
 
-  // A phone that looks and has no computer on the other side yet.
-  asksToLook() {
+  // A phone that looks at this computer, which is not on the other side yet.
+  asksToLook(id) {
     const view = this.fact("view");
-    return view && this.line("phone", view.session) && !this.line("pc", view.session) ? view : null;
+    return view && (view.by || FIRST) === id && this.line("phone", view.session) && !this.line("pc", view.session) ? view : null;
   }
 
-  shows() { return this.pcOn() && this.fact("beat").screen === true; }
+  shows(id) { return this.isOn(id) && this.fact("beat " + id).screen === true; }
 
   endLook(why) {
     if (!this.fact("view")) { return; }
@@ -272,24 +414,30 @@ export class Home {
 
   // ---- One host at a time ----
 
-  pcOn() { return Date.now() - (this.fact("beat")?.at || 0) < PC_QUIET; }
+  isOn(id) { return Date.now() - (this.fact("beat " + id)?.at || 0) < PC_QUIET; }
+  pcOn() { return this.computers().some((one) => this.isOn(one.id)); }
 
-  // The computer said it can do this kind just now. When it is busy or has no
-  // AI it says so, and nobody waits for it.
-  pcDoes(kind) { return this.pcOn() && (kind === "pc" || (this.fact("beat").can || []).includes(kind)); }
+  // The first computer, in the user's order, that said it can do this kind
+  // just now. When one is busy or has no AI it says so, and nobody waits.
+  doer(kind) { return this.computers().find((one) => this.isOn(one.id) && (this.fact("beat " + one.id).can || []).includes(kind))?.id; }
 
-  now() {
+  now(who) {
     const used = this.used();
-    return reply({ pc: this.pcOn(), screen: this.shows(), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
+    const computers = this.computers().map((one) => ({ id: one.id, name: one.name, kind: one.kind, on: this.isOn(one.id) }));
+    return reply({ me: who.id, computers, setter: computers.some((one) => one.id === FIRST), pc: computers.some((one) => one.on), screen: this.shows(who.computer ? who.id : who.by || FIRST), asks: used.asks, tokens: used.tokens, limit: this.fact("limit") ?? 100, ais: this.ais().map((one) => one.name), version: VERSION });
   }
 
-  async beat(body) {
+  async beat(body, who) {
     const can = Array.isArray(body.can) ? body.can.filter((kind) => CLOUD_CAN.includes(kind)) : [];
-    this.fact("beat", { at: body.off ? 0 : Date.now(), can, screen: body.screen === true });
+    // The one that set this up says here what it is.
+    if (who.kind === "computer" && Object.hasOwn(COMPUTERS, body.kind) && body.kind !== who.kind) {
+      this.sql.exec("UPDATE devices SET kind = ?, name = ? WHERE id = ?", body.kind, who.name === COMPUTERS.computer ? this.free(COMPUTERS[body.kind], who.id) : who.name, who.id);
+    }
+    this.fact("beat " + who.id, { at: body.off ? 0 : Date.now(), can, screen: body.screen === true });
     // Closed or busy just now: go on at once with what is left.
     if (this.mine()) { await this.state.storage.deleteAlarm(); }
     await this.wake();
-    return this.now();
+    return this.now(who);
   }
 
   limit(body) {
@@ -310,24 +458,29 @@ export class Home {
     const text = typeof what === "string" ? what.trim() : "";
     if (!text || text.length > 4000 || (kind !== "pc" && !CLOUD_CAN.includes(kind))) { return no("Broken request."); }
     if (secret(text)) { return no("That has a password or a key in it. I do not keep those."); }
+    // For one computer only: it waits for that one, and goes to no other.
+    const to = typeof body.for === "string" && body.for ? this.device(body.for) : null;
+    if (body.for && (!to || to.kind === "phone" || kind !== "pc")) { return no("That computer is not in your bridge.", 409); }
     // The same request sent again, as the first answer got lost.
     const given = typeof body.id === "string" && /^[a-z0-9-]{6,40}$/i.test(body.id) ? body.id : bytes(8);
     const old = this.one("job", given);
     if (old) { return reply({ job: old }); }
     if (this.jobs().filter((one) => one.state === "open" || one.state === "going").length >= JOBS_MOST) { return no("Too many jobs wait already.", 409); }
-    const job = { id: given, kind, what: text, ai: typeof ai === "string" ? ai.slice(0, 40) : "", helper: typeof helper === "string" ? helper.slice(0, 80) : "", from: who.id, state: "open", step: 0, tries: 0, host: "", lease: "", until: 0, data: {}, result: "", why: "", sources: [], at: Date.now() };
+    const job = { id: given, kind, what: text, ai: typeof ai === "string" ? ai.slice(0, 40) : "", helper: typeof helper === "string" ? helper.slice(0, 80) : "", from: who.id, by: who.name, by_kind: who.kind, for: to ? to.id : "", for_name: to ? to.name : "", state: "open", step: 0, tries: 0, host: "", lease: "", until: 0, data: {}, result: "", why: "", sources: [], at: Date.now() };
     this.put("job", job.id, job);
     await this.wake();
     return reply({ job });
   }
 
-  // The computer takes the next job, with everything done so far.
-  jobClaim(body) {
+  // A computer takes the next job, with everything done so far. One that
+  // another computer before it in the order can do is left to that one.
+  jobClaim(body, who) {
     const now = Date.now();
     const can = Array.isArray(body.can) ? body.can : [];
-    const job = this.jobs().find((one) => (body.id ? one.id === body.id : can.includes(one.kind)) && (one.state === "open" || (one.state === "going" && one.until < now)));
+    const turn = (kind) => can.includes(kind) && [undefined, who.id].includes(this.doer(kind));
+    const job = this.jobs().find((one) => (!one.for || one.for === who.id) && (body.id ? one.id === body.id : turn(one.kind)) && (one.state === "open" || (one.state === "going" && one.until < now)));
     if (!job) { return reply({ job: null }); }
-    return reply({ job: this.take(job, "pc") });
+    return reply({ job: this.take(job, who.id) });
   }
 
   take(job, host) {
@@ -342,9 +495,9 @@ export class Home {
   }
 
   // Only the one that holds the job now may save. A late host changes nothing.
-  jobSave(body) {
+  jobSave(body, who) {
     const job = this.one("job", String(body.id || ""));
-    if (!job || job.state !== "going" || !same(job.lease, body.lease)) { return no("That job is no longer yours.", 409); }
+    if (!job || job.state !== "going" || job.host !== who.id || !same(job.lease, body.lease)) { return no("That job is no longer yours.", 409); }
     const text = JSON.stringify([body.data ?? null, body.result ?? ""]);
     if (text.length > ITEM_MOST || secret(text)) { return no("That cannot be kept here.", 413); }
     this.saved(job, body);
@@ -356,9 +509,14 @@ export class Home {
     if (Number.isInteger(change.step) && change.step > job.step) { job.step = change.step; job.tries = 0; }
     job.until = Date.now() + LEASE;
     if (["done", "failed", "waits", "open"].includes(change.state)) {
-      Object.assign(job, { state: change.state, lease: "", host: "", until: 0, result: String(change.result ?? job.result), why: String(change.why ?? ""), sources: Array.isArray(change.sources) ? change.sources.slice(0, 10) : job.sources, ended: Date.now() });
+      Object.assign(job, { state: change.state, did: job.host, lease: "", host: "", until: 0, result: String(change.result ?? job.result), why: String(change.why ?? ""), sources: Array.isArray(change.sources) ? change.sources.slice(0, 10) : job.sources, ended: Date.now() });
       if (change.state !== "open") { job.data = {}; }
     }
+    this.put("job", job.id, job);
+  }
+
+  over(job, how) {
+    Object.assign(job, { lease: "", host: "", until: 0, data: {}, ended: Date.now(), ...how });
     this.put("job", job.id, job);
   }
 
@@ -366,8 +524,7 @@ export class Home {
     let count = 0;
     for (const job of this.jobs()) {
       if ((job.state === "open" || job.state === "going") && (!body.id || body.id === job.id)) {
-        Object.assign(job, { state: "stopped", lease: "", host: "", until: 0, data: {}, ended: Date.now() });
-        this.put("job", job.id, job);
+        this.over(job, { state: "stopped" });
         count++;
       }
     }
@@ -391,7 +548,7 @@ export class Home {
   // The next job for the cloud. One it began it also ends.
   mine() {
     const now = Date.now();
-    return this.jobs().find((one) => one.kind !== "pc" && ((one.state === "going" && one.host === "cloud") || (!this.pcDoes(one.kind) && (one.state === "open" || (one.state === "going" && one.until < now)))));
+    return this.jobs().find((one) => one.kind !== "pc" && ((one.state === "going" && one.host === "cloud") || (!this.doer(one.kind) && (one.state === "open" || (one.state === "going" && one.until < now)))));
   }
 
   async wake() {

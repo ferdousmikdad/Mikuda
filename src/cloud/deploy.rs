@@ -8,8 +8,8 @@ use crate::apps::wire::{Ask, Reply, Wire};
 const API: &str = "https://api.cloudflare.com/client/v4";
 /// Its name in the account.
 pub const NAME: &str = "mikuda-home";
-/// Which program this is. An older one there does not know the live screen.
-pub const VERSION: u64 = 2;
+/// Which program this is. An older one there does not know the bridge.
+pub const VERSION: u64 = 3;
 const PROGRAM: &str = include_str!("../../cloud/worker.js");
 /// Cloudflare's rules of that day. Never moved without the tests of `cloud/`.
 const RULES_OF: &str = "2026-06-01";
@@ -19,6 +19,8 @@ pub const KEY_PAGE: &str = "https://dash.cloudflare.com/profile/api-tokens?permi
     %5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C\
     %7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D\
     &accountId=%2A&zoneId=all&name=Mikuda";
+/// Where the keys made before are deleted.
+pub const KEYS: &str = "https://dash.cloudflare.com/profile/api-tokens";
 pub const THERE: &str = "There is a Mikuda cloud in this account already.";
 
 /// The user's account, and the key for it.

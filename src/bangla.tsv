@@ -589,11 +589,9 @@ There is a Mikuda cloud in this account already.	এই অ্যাকাউন
 Paste the key again and use it: what it keeps stays, and this computer gets a new key for it.	চাবিটা আবার বসিয়ে এটাই ব্যবহার করো: যা রাখা আছে তা থাকবে, আর এই কম্পিউটার নতুন চাবি পাবে।
 Use the one that is there	যেটা আছে সেটাই ব্যবহার করো
 No phone is linked yet.	এখনো কোনো ফোন যুক্ত নেই।
-Unlink	বিচ্ছিন্ন করো
 Open Mikuda on your phone, press Link, and point it at this picture. It works once, for 10 minutes.	ফোনে মিকুডা খোলো, যুক্ত করো চাপো, আর এই ছবির দিকে ধরো। একবারই কাজ করে, ১০ মিনিট ধরে।
 No camera? Send yourself this line and paste it in the app:	ক্যামেরা নেই? এই লাইনটা নিজেকে পাঠিয়ে অ্যাপে বসাও:
 Link a phone	ফোন যুক্ত করো
-Phones	ফোন
 Your cloud	তোমার ক্লাউড
 Works when this computer is off.	এই কম্পিউটার বন্ধ থাকলে কাজ করে।
 Not reached	পাওয়া যায়নি
@@ -602,18 +600,51 @@ Private mode is on: nothing goes to your cloud.	প্রাইভেট মো�
 AI answers a day	দিনে এআই উত্তর
 Share my chats	আমার চ্যাট শেয়ার করো
 What we say here can be read on your phone too. Not in private mode.	এখানে যা বলি তা তোমার ফোনেও পড়া যায়। প্রাইভেট মোডে নয়।
-Jobs from my phone may begin by themselves	ফোনের কাজ নিজে থেকে শুরু হতে পারে
 Only when nobody uses this computer, and only on web pages in the background. What is risky waits for your click.	শুধু যখন কেউ এই কম্পিউটার ব্যবহার করছে না, আর শুধু পেছনে ওয়েব পাতায়। ঝুঁকির কিছু তোমার ক্লিকের অপেক্ষায় থাকে।
 My phone may see this screen	আমার ফোন এই স্ক্রিন দেখতে পারে
 Only the phone you linked, after your face, finger or code there. Banks, password managers and your private list stay grey. The bar here says it all the time, and Stop ends it.	শুধু তোমার যুক্ত করা ফোন, আর সেখানে মুখ, আঙুল বা কোড দেওয়ার পর। ব্যাংক, পাসওয়ার্ড ম্যানেজার আর তোমার প্রাইভেট তালিকা ধূসর থাকে। এখানকার বার সারাক্ষণ তা জানায়, আর থামাও চাপলে শেষ হয়।
-Your cloud has an older program. The live screen needs the new one. What it keeps stays.	তোমার ক্লাউডে পুরোনো প্রোগ্রাম আছে। লাইভ স্ক্রিনের জন্য নতুনটা লাগে। যা রাখা আছে তা থাকবে।
 Update my cloud	আমার ক্লাউড আপডেট করো
 Your screen only if you switch that on later, and locked: the cloud cannot read it.	তোমার স্ক্রিন শুধু তুমি পরে চালু করলে, আর তালা দেওয়া: ক্লাউড তা পড়তে পারে না।
-Stop all work in the cloud	ক্লাউডের সব কাজ থামাও
 In your cloud	তোমার ক্লাউডে আছে
 Put its key there	এর চাবি ওখানে রাখো
 No key here	এখানে চাবি নেই
-Deletes everything that is kept there, and unlinks your phones. What is on this computer stays.	ওখানে রাখা সব মুছে যায়, আর ফোনগুলো বিচ্ছিন্ন হয়। এই কম্পিউটারের কিছু মোছে না।
+This computer	এই কম্পিউটার
+Does jobs first	আগে কাজ করে
+Put first	আগে রাখো
+Rename	নাম বদলাও
+My devices	আমার যন্ত্র
+Add a computer	কম্পিউটার যোগ করো
+Join my other computer	আমার অন্য কম্পিউটারের সঙ্গে যুক্ত হও
+Join	যুক্ত হও
+Waiting	অপেক্ষা করছি
+Let it in	ঢুকতে দাও
+wants to come in. Does it show the same number?	ঢুকতে চায়। সেখানে কি একই নম্বর দেখাচ্ছে?
+Look at the other computer. It shows a number too. Click "Let it in" there only if it is this one:	অন্য কম্পিউটারটা দেখো। সেখানেও একটা নম্বর আছে। এই নম্বরটাই হলে তবেই সেখানে "ঢুকতে দাও" চাপো:
+Your cloud is on another computer already? There open Settings, Phone and cloud, and click "Add a computer". Type here what it shows.	তোমার ক্লাউড কি আগেই অন্য কম্পিউটারে আছে? সেখানে সেটিংস, ফোন ও ক্লাউড খুলে "কম্পিউটার যোগ করো" চাপো। যা দেখায় তা এখানে লেখো।
+Only a code you made yourself. Your chats and tasks go to the cloud it belongs to.	শুধু নিজের বানানো কোড দাও। কোডটা যে ক্লাউডের, তোমার চ্যাট আর কাজ সেখানে যায়।
+Is it from another computer that you still use? Then do not take it over: join it, below.	এটা কি তোমার অন্য কম্পিউটারের, যা এখনো ব্যবহার করো? তাহলে এটা নিয়ে নিয়ো না: নিচে যুক্ত হও।
+On the other computer open Mikuda, Settings, Phone and cloud, and type this under "Join my other computer". It works once, for 10 minutes.	অন্য কম্পিউটারে মিকুডা, সেটিংস, ফোন ও ক্লাউড খোলো, আর "আমার অন্য কম্পিউটারের সঙ্গে যুক্ত হও"-এর নিচে এটা লেখো। একবারই কাজ করে, ১০ মিনিট ধরে।
+A removed device is out at once. What it has already stays on it.	সরানো যন্ত্র সঙ্গে সঙ্গে বাইরে। তাতে আগে যা আছে তা থেকে যায়।
+That computer also had your Cloudflare key. If it is lost, delete the key "Mikuda" on Cloudflare's page too.	ওই কম্পিউটারে তোমার Cloudflare চাবিও ছিল। সেটা হারিয়ে গেলে Cloudflare-এর পাতায় "Mikuda" চাবিটাও মুছে দাও।
+Your cloud has an older program. Several computers need the new one. What it keeps stays.	তোমার ক্লাউডে পুরোনো প্রোগ্রাম আছে। একাধিক কম্পিউটারের জন্য নতুনটা লাগে। যা রাখা আছে তা থাকবে।
+Your cloud has an older program. Press "Update my cloud" first.	তোমার ক্লাউডে পুরোনো প্রোগ্রাম আছে। আগে "আমার ক্লাউড আপডেট করো" চাপো।
+Update it on the computer that set it up.	যে কম্পিউটারে ক্লাউড তৈরি করেছ সেখানে আপডেট করো।
+Jobs from my other devices may begin by themselves	অন্য যন্ত্রের কাজ নিজে থেকে শুরু হতে পারে
+Stop everything, on all devices	সব যন্ত্রে সব কাজ থামাও
+Deletes everything that is kept there, and unlinks all your devices. What is on this computer stays.	ওখানে রাখা সব মুছে যায়, আর সব যন্ত্র বিচ্ছিন্ন হয়। এই কম্পিউটারের কিছু মোছে না।
+Take care of it here	এখান থেকে দেখাশোনা করো
+The computer that set up your cloud is gone, so nobody can update it. Make a new key at Cloudflare and paste it here. What the cloud keeps stays.	যে কম্পিউটারে ক্লাউড তৈরি হয়েছিল সেটা আর নেই, তাই কেউ আপডেট করতে পারে না। Cloudflare-এ নতুন চাবি বানিয়ে এখানে বসাও। যা রাখা আছে তা থাকবে।
+The AI in the cloud is then:	তখন ক্লাউডের এআই:
+This computer leaves. Your cloud and the other devices go on, and what is here stays.	এই কম্পিউটার বেরিয়ে যায়। তোমার ক্লাউড আর অন্য যন্ত্র চলতে থাকে, আর এখানে যা আছে তা থাকে।
+Leave	বেরিয়ে যাও
+Leave the bridge	ব্রিজ ছেড়ে যাও
+This computer was removed from your bridge.	এই কম্পিউটার তোমার ব্রিজ থেকে সরানো হয়েছে।
+The other computer did not let this one in.	অন্য কম্পিউটার এটাকে ঢুকতে দেয়নি।
+Nobody let this computer in. Make a new code.	কেউ এই কম্পিউটারকে ঢুকতে দেয়নি। নতুন কোড বানাও।
+That is no code for a computer. It looks like name/abcd-efgh-jkmn.	এটা কম্পিউটারের কোড নয়। কোড দেখতে এমন: name/abcd-efgh-jkmn।
+That code is not right.	কোডটা ঠিক নয়।
+That code is over. Make a new one on your computer.	কোডটার সময় শেষ। তোমার কম্পিউটারে নতুন একটা বানাও।
+Another device has that name.	অন্য একটা যন্ত্রের এই নাম আছে।
 Remove my cloud	আমার ক্লাউড সরাও
 Do it now	এখন করো
 Do not do it	এটা কোরো না

@@ -59,7 +59,18 @@ pub fn own(text: &str) -> String {
 }
 
 /// Pieces of the answers about tasks and days, the longer ones first.
-const PIECES: [(&str, &str); 83] = [
+const PIECES: [(&str, &str); 88] = [
+    (
+        ". It begins there after your click, or by itself if you allowed that there.",
+        "। সেখানে তোমার ক্লিকের পর শুরু হবে, বা তুমি অনুমতি দিয়ে থাকলে নিজে থেকে।",
+    ),
+    (
+        " is off. It gets this when it is on.",
+        " বন্ধ আছে। চালু হলে এটা পাবে।",
+    ),
+    ("Which computer: ", "কোন কম্পিউটার: "),
+    ("? Say its name.", "? নামটা বলো।"),
+    ("Asked on ", "যেখানে বলা হয়েছে: "),
     ("Copied: ", "কপি হয়েছে: "),
     ("The card is on your dashboard: ", "কার্ডটা তোমার ড্যাশবোর্ডে: "),
     (

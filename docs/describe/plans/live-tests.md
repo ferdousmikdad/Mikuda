@@ -853,3 +853,22 @@ First the live screen (599, 600). Put something harmless on the screen, such as 
 | 622 | Tap a button at the moment something opens over it, some times | Never a click on the new thing. "The screen changed just then" may come | ⬜ |
 | 623 | In the same Wi-Fi: move a window, scroll, play a film. Tap the film to pause it | It feels quick (note how it feels); the film pauses | ⬜ |
 | 624 | Switch the phone's Wi-Fi off in the middle, or begin on mobile data | It ends or goes on over the cloud; on mobile data a tap shows within about a second | ⬜ |
+
+### 68: The bridge, several computers
+
+Both computers need this version. First 597 and 598.
+
+| | Do | Must happen | |
+|---|---|---|---|
+| 625 | On the first computer: Settings, Phone and cloud, "Update my cloud" | The button goes; your phone and tasks are still there | ⬜ |
+| 626 | "Add a computer". On the other one type the line under "Join my other computer". Once press No, then again with a new code and "Let it in" | The number is the same on both. No: it is not in. Let it in: it is in within some seconds | ⬜ |
+| 627 | Look at "My devices" on both | Both computers and the phone are there, with On or Last seen | ⬜ |
+| 628 | Rename the second one, for example "Shop" | The new name shows on the other computer and on the phone | ⬜ |
+| 629 | On the Mac say "on my PC, open YouTube" | The Mac says it was sent. The PC shows it in the Planner; after "Do it now" it opens, and the Mac's chat says so | ⬜ |
+| 630 | The same with the PC off; then switch it on | The Mac says it is off. The PC shows it when it is on, and waits for the click | ⬜ |
+| 631 | Ask the Mac for something risky on the PC, such as deleting a test file, and press "Do it now" there | The PC asks with Confirm. No click on the Mac can answer it | ⬜ |
+| 632 | Ask a question from the phone with both on; then close Mikuda on the first one and ask again | The first answers, then the second. Never two answers | ⬜ |
+| 633 | On the phone type "open my mail" and choose the PC in the row above | Only the PC shows it. In the phone's Settings both computers are listed | ⬜ |
+| 634 | Remove the PC from the Mac while the PC does a job from the bridge | The PC stops, and says that it was removed. It sees nothing of the bridge any more | ⬜ |
+| 635 | Only if you want: remove the first computer from the second, then "Take care of it here" with a new Cloudflare key. Delete the old key at Cloudflare | The phone goes on, and tasks are still there | ⬜ |
+| 636 | Private mode on the PC; ask for something on it from the Mac | The PC shows as off, and nothing begins there | ⬜ |

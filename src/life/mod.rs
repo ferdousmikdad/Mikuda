@@ -229,8 +229,12 @@ impl Life {
         for one in self.apps.follow.today(now.day) {
             add("follow", &one.id, one.said(now.day));
         }
-        for (id, what) in self.cloud.phone_jobs() {
-            add("phone", &id, format!("From your phone: {}", own(&what)));
+        for one in self.cloud.phone_jobs() {
+            let from = match &*one.from {
+                "your phone" => "From your phone".to_owned(),
+                name => format!("Asked on {}", own(name)),
+            };
+            add("phone", &one.id, format!("{from}: {}", own(&one.what)));
         }
         let people = self.people.waiting();
         if people > 0 {

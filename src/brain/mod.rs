@@ -1439,6 +1439,9 @@ impl Worker {
             self.story.add(Who::You, said, None);
             self.small.begin(&self.system, &self.guard, said);
         }
+        if kept.own_words && !kept.only_work() && self.sent_elsewhere(request) {
+            return;
+        }
         // Only for the very next request, and only if it comes soon.
         let now = self.system.now();
         let mut unfinished = kept

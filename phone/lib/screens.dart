@@ -93,6 +93,8 @@ class _HomeState extends State<Home> {
 
 const kinds = {'ask': 'Ask', 'research': 'Research', 'write': 'Write', 'plan': 'Plan', 'marketing': 'Marketing', 'pc': 'On my computer'};
 
+IconData _sign(Json computer) => computer['kind'] == 'mac' ? Icons.laptop_mac : Icons.desktop_windows_outlined;
+
 /// The line to type or speak in, with the kind of job under it.
 class AskLine extends StatefulWidget {
   const AskLine(this.app, {this.helper = '', this.first, super.key});
@@ -112,6 +114,9 @@ class _AskLineState extends State<AskLine> {
   /// The AI in the cloud for this one. The computer uses its own.
   String ai = '';
 
+  /// The computer this one is for. Empty: any of them.
+  String to = '';
+
   @override
   void dispose() {
     text.dispose();
@@ -119,16 +124,20 @@ class _AskLineState extends State<AskLine> {
   }
 
   void go(String said, {bool aloud = false}) {
-    widget.app.ask(said, kind: widget.helper.isEmpty ? chosen ?? widget.first : chosen ?? 'ask', helper: widget.helper, ai: ai, aloud: aloud);
+    widget.app.ask(said, kind: widget.helper.isEmpty ? chosen ?? widget.first : chosen ?? 'ask', helper: widget.helper, ai: ai, to: to, aloud: aloud);
     text.clear();
-    setState(() => chosen = null);
+    setState(() {
+      chosen = null;
+      to = '';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final app = widget.app;
     final said = app.hearing ? app.heard : text.text;
-    final kind = chosen ?? widget.first ?? (widget.helper.isEmpty ? kindOf(said) : 'ask');
+    final there = to.isEmpty ? computerIn(said, app.computers) : to;
+    final kind = to.isNotEmpty ? 'pc' : chosen ?? widget.first ?? (widget.helper.isEmpty ? kindOf(said) : 'ask');
     return Material(
       elevation: 3,
       child: Padding(
@@ -138,8 +147,15 @@ class _AskLineState extends State<AskLine> {
             SizedBox(
               height: 44,
               child: ListView(scrollDirection: Axis.horizontal, children: [
+                // Which computer, when there are several: first, so it is seen.
+                if (kind == 'pc' && app.computers.length > 1)
+                  for (final one in app.computers)
+                    Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(avatar: Icon(_sign(one), size: 16, color: one['on'] == true ? Colors.green : Colors.grey), label: Text(one['name'] as String), selected: there == one['id'], onSelected: (_) => setState(() => to = one['id'] as String))),
                 for (final one in kinds.entries)
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(t(one.value)), selected: kind == one.key, onSelected: (_) => setState(() => chosen = one.key))),
+                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(t(one.value)), selected: kind == one.key && (kind != 'pc' || there.isEmpty), onSelected: (_) => setState(() {
+                                chosen = one.key;
+                                to = '';
+                              }))),
                 // Which AI, when the cloud has more than one.
                 if (kind != 'pc' && !app.pcOn && app.ais.length > 1)
                   for (final one in app.ais)
@@ -228,6 +244,7 @@ class Bubble extends StatelessWidget {
         'stopped' => t('Stopped.'),
         'unsent' => t('Waits for the internet'),
         'going' => t('Working on it'),
+        _ when job['for_name'] is String && job['for_name'] != '' => '${t('Waits for')} ${job['for_name']}. ${t('It begins there after your click.')}',
         _ => t(job['kind'] == 'pc' ? 'Please open your computer. I do it there after your click.' : 'Waits'),
       };
 }
@@ -398,6 +415,8 @@ class SettingsPage extends StatelessWidget {
       ListTile(title: Text(t('Reminders may ring')), subtitle: Text(t('Allow it, so a reminder rings also when the app is closed.')), trailing: app.rings ? Text(t('On')) : FilledButton.tonal(onPressed: app.allowRinging, child: Text(t('Allow')))),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(t("Your voice is turned into words by this phone's own service. That may use the internet."), style: Theme.of(context).textTheme.bodySmall)),
       if (app.linked) ...[
+        if (app.computers.isNotEmpty) ListTile(title: Text(t('My computers'), style: Theme.of(context).textTheme.titleMedium)),
+        for (final one in app.computers) ListTile(leading: Icon(_sign(one)), title: Text(one['name'] as String), trailing: Text(t(one['on'] == true ? 'On' : 'Off'))),
         if (now['limit'] != null) ListTile(title: Text(t('AI answers today')), trailing: Text('${now['asks']} / ${now['limit']}')),
         ListTile(leading: const Icon(Icons.stop_circle_outlined), title: Text(t('Stop all work')), onTap: app.stop),
         ListTile(leading: const Icon(Icons.link_off), title: Text(t('Unlink this phone')), onTap: () => _unlink(context)),

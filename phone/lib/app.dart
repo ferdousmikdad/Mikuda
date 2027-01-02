@@ -37,6 +37,8 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   /// The look at the computer's screen, while its page is open.
   Look? looking;
 
+  /// The user's computers, the one that does jobs first at the top.
+  List<Json> get computers => ((cloud?.now['computers'] as List?) ?? const []).cast<Json>();
   bool get pcOn => cloud?.now['pc'] == true;
   List<String> get ais => ((cloud?.now['ais'] as List?) ?? const []).cast<String>();
   bool get speaks => store.settings['speak'] != false;
@@ -156,7 +158,7 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// What the user typed or said.
-  Future<void> ask(String said, {String? kind, String helper = '', String ai = '', bool aloud = false}) async {
+  Future<void> ask(String said, {String? kind, String helper = '', String ai = '', String to = '', bool aloud = false}) async {
     said = said.trim();
     if (said.isEmpty) {
       return;
@@ -187,7 +189,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       here(t('Link a cloud first, in Settings. Without it I only do tasks and reminders.'));
       return _changed();
     }
-    final job = store.ask(kind ?? kindOf(said), said, helper: helper, ai: ai, now: at);
+    final does = to.isEmpty ? kind ?? kindOf(said) : 'pc';
+    final there = does == 'pc' && to.isEmpty ? computerIn(said, computers) : to;
+    final job = store.ask(does, said, helper: helper, ai: ai, to: there, now: at);
     if (aloud) {
       _aloud.add(job['id'] as String);
     }
