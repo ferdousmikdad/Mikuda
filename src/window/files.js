@@ -110,7 +110,9 @@ const filesPage = (() => {
   function others(box, got) {
     const all = got.files.computers, card = el("div", "card");
     if (!all.length) { return; }
-    box.append(el("h3", null, "Files on my other computers"), card);
+    const title = el("h3", null, "Files on my other computers");
+    title.dataset.files = "yes";
+    box.append(title, card);
     const pick = el("div", "keyrow");
     for (const one of all) {
       const button = smallButton(one.name, () => open(one.id), at === one.id ? "main mine" : "mine");
@@ -206,6 +208,13 @@ const filesPage = (() => {
   }
 
   return {
+    /* From the device at the side of the chat. */
+    async open(id) {
+      const going = open(id);
+      const title = [...document.querySelectorAll("#setcloud h3")].find((one) => one.dataset.files);
+      if (title) { title.scrollIntoView({ block: "start" }); }
+      await going;
+    },
     draw(box, got, again) {
       redraw = again;
       share(box, got);

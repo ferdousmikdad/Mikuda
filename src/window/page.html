@@ -94,38 +94,7 @@ button:disabled { opacity: .45; cursor: default; }
 .seg button { border: 0; border-radius: 7px; padding: 3px 10px; font-size: 12px; background: transparent; color: var(--quiet); }
 .seg button[aria-pressed="true"] { background: light-dark(#fff, rgb(84, 84, 88)); color: var(--words); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
 
-/* The window: a thin bar of places, a list, and the main part. */
-#app { display: grid; grid-template-columns: 72px 264px minmax(0, 1fr); height: 100%; }
-#rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; background: var(--deep); border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; }
-#rail .icon { position: relative; width: 42px; height: 42px; flex: none; border-radius: 12px; border-color: transparent; background: transparent; color: var(--quiet); }
-#rail .icon svg { width: 20px; height: 20px; }
-#rail .icon:hover { background: var(--hover); color: var(--words); }
-#rail .icon[aria-current="page"] { background: var(--pick); color: var(--words); }
-#rail .gap { flex: 1; }
-#railmenu { position: fixed; left: 76px; top: 14px; z-index: 8; width: 250px; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .3); }
-#railmenu.low { top: auto; bottom: 14px; }
-#railmenu .line { display: flex; align-items: center; border-radius: 9px; }
-#railmenu .line:hover { background: var(--hover); }
-#railmenu button { border: 0; background: transparent; }
-#railmenu .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 10px; text-align: left; }
-#railmenu .open svg { width: 18px; height: 18px; color: var(--quiet); }
-#railmenu .pin { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--quiet); opacity: .45; }
-#railmenu .pin svg { width: 16px; height: 16px; }
-#railmenu .pin[aria-pressed="true"] { opacity: 1; color: var(--words); }
-#railmenu .pin[aria-pressed="true"] svg { fill: currentColor; }
-.badge { position: absolute; top: -3px; right: -6px; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--ink); color: var(--onink); font-size: 10px; line-height: 16px; font-weight: 600; text-align: center; }
-.badge:empty { display: none; }
-#me { position: relative; width: 44px; height: 44px; flex: none; padding: 0; border-color: transparent; background: transparent; }
-#me img { width: 44px; height: 44px; }
-#me .lamp { position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--green); border: 2px solid var(--deep); }
-#me .lamp.busy { background: var(--blue); }
-#me .lamp.wait { background: var(--amber); }
-#me .lamp.bad { background: var(--red); }
-
-#list { background: var(--side); display: flex; flex-direction: column; min-height: 0; padding: 16px 16px 12px; gap: 14px; border-right: 1px solid var(--line); }
-.listhead { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
-.listhead h2 { font-size: 15px; font-weight: 650; }
-.listhead .icon { margin-right: -8px; color: var(--quiet); }
+/*LIST-LOOK*/
 .ink { background: var(--ink); border-color: var(--ink); color: var(--onink); font-weight: 600; }
 .ink:hover:not(:disabled) { border-color: var(--ink); opacity: .88; }
 .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--edge); background: var(--well); border-radius: 12px; padding: 0 12px; color: var(--quiet); }
@@ -133,24 +102,12 @@ button:disabled { opacity: .45; cursor: default; }
 .search svg { width: 16px; height: 16px; }
 #search, #libraryfind { border: 0; background: transparent; padding: 8px 0; width: 100%; color: var(--words); }
 #search:focus-visible, #libraryfind:focus-visible { outline: none; }
-.pane { display: none; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; }
-.pane.shown { display: flex; }
-.pane > * { flex: none; }
 .blurb { color: var(--quiet); font-size: 13px; }
 .panehead { display: flex; align-items: center; gap: 8px; }
 .cap { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-radius: 8px; background: transparent; padding: 4px 0; font-size: 13px; font-weight: 500; color: var(--quiet); text-align: left; text-transform: none; letter-spacing: 0; }
 .cap svg { width: 16px; height: 16px; }
 .cap .chev { margin-left: auto; width: 14px; height: 14px; transition: transform var(--move); }
 .cap[aria-expanded="false"] .chev { transform: rotate(-90deg); }
-.folder { background: var(--well); border: 1px solid var(--edge); border-radius: 14px; padding: 4px; }
-.folder .cap { padding: 8px 10px; color: var(--words); font-weight: 600; }
-.folder .cap > svg:first-child { color: var(--quiet); }
-.folder .chat-item { background: var(--mine); grid-template-columns: 34px minmax(0, 1fr) auto; padding: 8px; }
-.folder .chat-item img { width: 34px; height: 34px; }
-#agentlist .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.folder .chat-item + .chat-item, #agentlist:not([hidden]):not(:empty) { margin-top: 3px; }
-#agentlist { display: flex; flex-direction: column; gap: 3px; }
-.folder .chat-item[aria-current="true"] { outline: 1.5px solid var(--quiet); outline-offset: -1.5px; }
 .crown { width: 14px; height: 14px; flex: none; color: rgb(245, 180, 30); }
 .team { width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--quiet); padding: 0; display: grid; place-items: center; }
 .team:hover { background: var(--soft); }
@@ -163,8 +120,6 @@ button:disabled { opacity: .45; cursor: default; }
 #teambody label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; }
 #teambody label span { font-weight: 400; color: var(--quiet); font-size: 12px; }
 #teambody input, #teambody textarea { font: inherit; font-weight: 400; color: inherit; background: var(--well); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; width: 100%; resize: vertical; }
-#teamlist { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-#teamlist .folder .chat-item + .chat-item { margin-top: 3px; }
 details.steps { align-self: flex-start; margin-left: 42px; max-width: 80%; color: var(--quiet); font-size: 13px; }
 details.steps summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; }
 details.steps summary::-webkit-details-marker { display: none; }
@@ -179,24 +134,12 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .note .goto { border: 0; background: transparent; color: var(--words); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-weight: 600; padding: 0; cursor: pointer; }
 .aboutme { display: flex; flex-direction: column; gap: 10px; }
 .aboutme .linkish { border: 0; background: transparent; color: var(--words); font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }
-#savedtop, .dayitems { display: flex; flex-direction: column; gap: 2px; }
-.savedrow { display: flex; align-items: center; border-radius: 10px; }
-.savedrow:hover { background: var(--hover); }
-.savedrow .use { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; padding: 8px; text-align: left; font-weight: 600; font-size: 13px; }
-.savedrow .use span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.savedrow .more { border: 0; background: transparent; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; color: var(--quiet); }
+.dayitems { display: flex; flex-direction: column; gap: 2px; }
 .more svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 .letter { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
 .letter svg { width: 14px; height: 14px; }
 .t0, .t1, .t2, .t3, .t4 { background: var(--mine); color: var(--words); }
-.chat-item { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; border: 0; border-radius: 12px; background: var(--well); padding: 8px 10px; text-align: left; }
-.chat-item:hover:not(:disabled) { background: var(--mine); }
-.chat-item img { width: 32px; height: 32px; grid-row: 1 / 3; }
-.chat-item .who { display: flex; gap: 6px; align-items: center; min-width: 0; font-size: 13px; }
-.chat-item b { font-weight: 650; }
 .tag { font-size: 11px; color: var(--quiet); background: var(--mine); border-radius: 6px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.chat-item .at { font-size: 11px; color: var(--quiet); }
-.chat-item .last { grid-column: 2 / 4; font-size: 12px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 .list .cap { padding: 8px 8px 4px; }
 .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 8px; border: 0; border-radius: 10px; background: transparent; text-align: left; width: 100%; }
@@ -212,18 +155,6 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 .dot.cut { background: var(--amber); }
 .empty { padding: 18px 10px; text-align: center; color: var(--quiet); font-size: 13px; }
 
-#main { container: main / inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 16px 16px 20px; }
-#status { display: flex; align-items: center; gap: 10px; flex: none; height: 72px; }
-#headface { width: 32px; height: 32px; flex: none; }
-#status .name { font-size: 19px; font-weight: 600; }
-#state { font-size: 12px; color: var(--quiet); background: var(--mine); border-radius: 10px; padding: 2px 9px; white-space: nowrap; }
-#doing { min-width: 0; color: var(--quiet); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#everything { display: flex; align-items: center; gap: 10px; width: 264px; flex: none; height: 38px; padding: 0 6px 0 12px; border-color: transparent; background: var(--field2); color: var(--quiet); text-align: left; }
-#everything svg { width: 16px; height: 16px; color: var(--words); opacity: .7; }
-#everything span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#everything kbd { background: var(--button); color: var(--words); border-color: transparent; border-radius: 7px; padding: 4px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
-#status .pill { height: 40px; min-width: 112px; border-radius: 20px; font-size: 15px; }
-#panel { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: 12px; overflow: hidden; }
 #banner { margin: 12px 14px 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 10px; display: none; }
 #banner.shown { display: block; }
 #banner.problem { border-left-color: var(--red); }
@@ -246,9 +177,6 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 #chatview.home #prompt { display: block; }
 #chatview.home .fine { display: none; }
 
-/* Pages that need the whole window. */
-#app.wide { grid-template-columns: 72px minmax(0, 1fr); }
-#app.wide #list { display: none; }
 #flash { margin: 12px 14px 0; padding: 9px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .pagebar { display: flex; align-items: center; gap: 10px; }
 .pagebar .search { flex: 1; max-width: 420px; }
@@ -262,20 +190,9 @@ details.steps .inside div.bad { color: light-dark(rgb(200, 60, 40), rgb(255, 130
 /* The chat. */
 #chat { flex: 1; overflow-y: auto; padding: 20px max(20px, calc((100% - 860px) / 2)); display: flex; flex-direction: column; gap: 8px; min-height: 0; scrollbar-width: thin; }
 .day { align-self: center; color: var(--quiet); font-size: 12px; margin: 8px 0 6px; }
-.msg { display: flex; gap: 10px; align-items: flex-start; max-width: 80%; }
-.msg.you { align-self: flex-end; }
-.msg.from { align-self: flex-start; }
-.msg .av { width: 32px; height: 32px; flex: none; }
-.msg .pad { width: 32px; flex: none; }
-.msg .col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.msg .by { font-size: 12px; font-weight: 600; padding-left: 2px; }
-.bubble { padding: 10px 15px; border-radius: 16px; background: var(--card); border: 1px solid var(--edge); white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg.you .bubble { background: var(--said); border-color: var(--said); color: var(--onsaid); border-bottom-right-radius: 6px; }
-.msg.from .bubble { border-top-left-radius: 6px; }
 .note { align-self: center; color: var(--quiet); font-size: 12px; text-align: center; max-width: 85%; white-space: pre-wrap; }
 .took { display: block; font-size: 11px; color: var(--quiet); font-weight: 400; margin-top: 2px; }
 #compose { flex: none; width: 100%; max-width: 928px; margin: 0 auto; padding: 0 20px 14px; display: flex; flex-direction: column; gap: 12px; }
-.dock { background: var(--dock); border: 1px solid var(--edge); border-radius: 22px; min-width: 0; box-shadow: 0 6px 22px rgba(0, 0, 0, .05); }
 .dock { position: relative; }
 .ways { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 body:not(.quick) .ways { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 7; flex-direction: column; gap: 2px; min-width: 220px; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .3); }
@@ -288,22 +205,10 @@ body:not(.quick) .ways button { padding: 9px 10px; }
 .ways button:hover:not(:disabled) { color: var(--words); background: var(--hover); }
 .ways button[aria-pressed="true"] { color: var(--words); font-weight: 600; }
 .ways button[aria-pressed="true"] svg { color: var(--words); }
-.box { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--edge); background: var(--field); border-radius: 22px; padding: 14px 22px 14px 24px; margin: 0 -1px -1px; }
-.box:focus-within { border-color: var(--quiet); }
-.askrow { display: flex; align-items: flex-start; gap: 6px; color: var(--quiet); }
-.askrow svg { width: 18px; height: 18px; margin-top: 9px; }
-.boxrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#text { resize: none; border: 0; background: transparent; color: var(--words); font-size: 15px; padding: 6px 2px; height: 36px; max-height: 160px; min-width: 0; width: 100%; }
-#text::placeholder { color: var(--quiet); opacity: .85; }
-#text:focus-visible { outline: none; }
-.pillbtn { display: inline-flex; align-items: center; gap: 8px; height: 38px; flex: none; padding: 0 16px; border-radius: 19px; font-size: 15px; font-weight: 500; box-shadow: 0 1px 4px rgba(0, 0, 0, .05); }
-.pillbtn svg { width: 17px; height: 17px; }
-#newtask { width: 38px; padding: 0; justify-content: center; }
 .pick { position: relative; flex: 0 1 auto; min-width: 0; max-width: 270px; }
 .pick select { appearance: none; width: 100%; height: 38px; padding: 0 36px 0 16px; border-radius: 19px; font-size: 14px; font-weight: 500; text-overflow: ellipsis; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .05); }
 .pick select:disabled { cursor: default; }
 .pick svg { position: absolute; right: 14px; top: 12px; width: 14px; height: 14px; pointer-events: none; }
-#send { font-weight: 600; }
 #talk[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
 .fine { text-align: center; color: var(--quiet); font-size: 13px; }
 .fine button { border: 0; background: transparent; padding: 0 2px; color: var(--words); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
@@ -512,15 +417,14 @@ kbd { font: 11px "Segoe UI", sans-serif; border: 1px solid var(--line); border-r
 /* The quick panel: only the main card, made small. */
 .quickonly { display: none; }
 body.quick #app { grid-template-columns: minmax(0, 1fr); }
-body.quick #rail, body.quick #list, body.quick .full { display: none !important; }
+body.quick #list, body.quick #side, body.quick .full { display: none !important; }
 body.quick #main { padding: 0; }
 body.quick #status { height: 54px; padding: 0 12px; }
 body.quick #status .name { font-size: 15px; }
 body.quick #status .pill { height: 32px; min-width: 0; font-size: 13px; }
 body.quick #panel { border-radius: 0; }
 body.quick #compose { padding: 0 10px 10px; gap: 6px; }
-body.quick .box { padding: 8px 12px 10px; gap: 4px; }
-body.quick .pillbtn { height: 34px; font-size: 13px; padding: 0 13px; }
+body.quick .box { padding: 4px 0 2px; }
 body.quick .quickonly { display: flex; }
 body.quick #chat, body.quick #home { display: none !important; }
 /* Five ways do not fit beside the message in 400 pixels: their own row. */
@@ -542,20 +446,9 @@ body.quick .ways button svg { display: none; }
 #jobbar .grow { min-width: 0; display: flex; flex-direction: column; }
 #jobbar .grow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #jobtimer { font-variant-numeric: tabular-nums; }
-#jobitem[hidden] { display: none; }
-#jobitem .jobicon { width: 32px; height: 32px; grid-row: 1 / 3; border-radius: 50%; background: var(--soft); color: var(--blue); display: grid; place-items: center; }
-#jobitem .jobicon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-/* Less room: first the smaller things go, then the list. */
-@container main (max-width: 760px) {
-  .box { padding: 10px 16px 12px 18px; }
-  #everything { width: 190px; }
-}
-@container main (max-width: 620px) {
-  #everything { width: auto; }
-  #everything span { display: none; }
-}
+/* Less room. */
+@container main (max-width: 560px) { .how .fine { display: none; } }
 @media (max-height: 820px) {
-  body:not(.quick) #status { height: 62px; }
   .homein { gap: 16px; }
   .hello { padding-bottom: 4px; }
   .hello img { width: 68px; height: 68px; margin-bottom: 4px; }
@@ -564,8 +457,6 @@ body.quick .ways button svg { display: none; }
   #home { padding: 12px 20px; }
 }
 @media (max-height: 700px) { .hello img { display: none; } }
-@media (max-width: 1240px) { body:not(.quick) #app:not(.wide) { grid-template-columns: 68px 236px minmax(0, 1fr); } #doing { display: none; } }
-@media (max-width: 820px) { body:not(.quick) #app { grid-template-columns: 64px minmax(0, 1fr); } #list { display: none; } }
 .smallnotes { max-height: 340px; overflow-y: auto; margin: 6px 0; }
 .smallnotes .switch { align-items: flex-start; }
 #setbackup .row + .row { margin-top: 8px; }
@@ -574,116 +465,45 @@ body.quick .ways button svg { display: none; }
 </head>
 <body class="{{MODE}}">
 <div id="app">
-  <aside id="rail" aria-label="Places">
-    <button type="button" class="icon" data-place="agents" title="Agents" aria-label="Agents">
-      <svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="4.5"/><path d="M12 7V4M9.2 11.8v2M14.8 11.8v2M1.8 12v2.5M22.2 12v2.5"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="chats" aria-current="page" title="Chat" aria-label="Chat">
-      <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h-.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 10v.1M12 10v.1M15.5 10v.1"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="work" title="Work" aria-label="Work">
-      <svg viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M9 7.5V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.5M3.5 12.5h17M12 11.5v2"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="dash" title="Dashboard" aria-label="Dashboard">
-      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13.5" y="4" width="6.5" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="6.5" height="8.5" rx="2"/><rect x="4" y="15.5" width="7" height="4.5" rx="1.8"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="day" title="Planner" aria-label="Planner">
-      <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.8l2 2 4-4"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="flows" title="Workflows" aria-label="Workflows">
-      <svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="5" rx="1.6"/><rect x="13.5" y="9.5" width="7" height="5" rx="1.6"/><rect x="3.5" y="15" width="7" height="5" rx="1.6"/><path d="M10.5 6.5H15a2 2 0 0 1 2 2v1M10.5 17.5H15a2 2 0 0 0 2-2v-1"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="calendar" title="Calendar" aria-label="Calendar" hidden>
-      <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 13.5h.1M12 13.5h.1M16 13.5h.1M8 16.8h.1M12 16.8h.1"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="past" title="History" aria-label="History">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-      <span class="badge" id="pastcount"></span>
-    </button>
-    <button type="button" class="icon" data-place="saved" title="Saved steps" aria-label="Saved steps">
-      <svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10.5 21 19 10.5h-6z"/></svg>
-      <span class="badge" id="savedcount"></span>
-    </button>
-    <button type="button" class="icon" data-place="library" title="Files made" aria-label="Files made" hidden>
-      <svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2.5h5.5A2.5 2.5 0 0 1 20 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="usage" title="Usage" aria-label="Usage" hidden>
-      <svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg>
-    </button>
-    <button type="button" class="icon" data-place="screen" title="Screen" aria-label="Screen">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>
-    </button>
-    <button type="button" class="icon" id="openapps" title="Apps" aria-label="Apps">
-      <svg viewBox="0 0 24 24"><path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/></svg>
-    </button>
-    <button type="button" class="icon" id="openskills" title="Skills" aria-label="Skills">
-      <svg viewBox="0 0 24 24"><path d="M9.5 6.5a2.5 2.5 0 0 1 5 0H18a1.5 1.5 0 0 1 1.5 1.5v2.5a2.5 2.5 0 0 0 0 5v3A1.5 1.5 0 0 1 18 20h-3.5a2.5 2.5 0 0 0-5 0H6a1.5 1.5 0 0 1-1.5-1.5v-3a2.5 2.5 0 0 0 0-5V8A1.5 1.5 0 0 1 6 6.5z"/></svg>
-    </button>
-    <button type="button" class="icon" id="openchrome" title="Background in Chrome" aria-label="Background in Chrome">
-      <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9h17M10 12.5l-2 2 2 2M14 12.5l2 2-2 2"/></svg>
-    </button>
-    <button type="button" class="icon" id="railmore" title="All places" aria-label="All places" aria-expanded="false" aria-controls="railmenu">
-      <svg viewBox="0 0 24 24"><path d="M5.5 12v.1M12 12v.1M18.5 12v.1" stroke-width="3"/></svg>
-    </button>
-    <span class="gap"></span>
-    <button type="button" class="icon" id="help" title="How it works" aria-label="How it works">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.5a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M12 16.8v.2"/></svg>
-    </button>
-    <button type="button" class="icon" id="opensettings" title="Settings (Ctrl+,)" aria-label="Settings">
-      <svg viewBox="0 0 24 24"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><circle cx="12" cy="12" r="3.2"/></svg>
-    </button>
-    <button type="button" id="me" title="Mikuda" aria-label="Mikuda's state"><img id="face" alt=""><span class="lamp" id="lamp"></span></button>
-  </aside>
-
-  <div id="railmenu" role="group" aria-label="All places" hidden></div>
-
-  <section id="list" aria-label="List">
-    <div class="listhead"><h2 id="listtitle">Chat</h2><button type="button" id="opensearch" class="icon plain" title="Search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></div>
-
-    <div class="pane" id="pane-agents">
-      <div class="folder">
-        <button type="button" class="cap" id="fold" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Agents<svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
-        <button type="button" class="chat-item" id="mikudaagent" title="Talk with Mikuda">
-          <img id="agentface" alt="">
-          <span class="who"><b>Mikuda</b><span class="tag" id="agenttag"></span></span>
-          <span class="at" id="agenttime"></span>
-          <span class="last" id="agentlast">Ask me anything.</span>
-        </button>
-        <div id="agentlist"></div>
-      </div>
-      <p class="blurb" id="moreagents"></p>
-      <div id="teamlist"></div>
-      <div class="row"><button type="button" class="small" id="newhelper" title="A helper has one job and a list of what it may touch.">New helper</button><button type="button" class="small" id="newbranch" title="A branch is a closed room with a manager and two workers.">New branch</button></div>
-     
+  <section id="list" aria-label="Mikuda, helpers and devices">
+    <div class="listhead"><h1>Mikuda</h1><button type="button" id="addnew" class="round ink" title="Add" aria-label="Add" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="menu" id="addmenu" role="group" aria-label="Add" hidden>
+      <button type="button" id="newhelper" title="A helper has one job and a list of what it may touch."><span class="grow">New helper</span></button>
+      <button type="button" id="newbranch" title="A branch is a closed room with a manager and two or three workers."><span class="grow">New branch</span></button>
+      <button type="button" id="newdevice"><span class="grow">Add a phone or a computer</span></button>
     </div>
-
-    <div class="pane shown" id="pane-chats">
-      <button type="button" class="chat-item" id="mikudachat" title="Go to the chat">
-        <img id="chatface" alt="">
-        <span class="who"><b>This chat</b></span>
-        <span class="at" id="lasttime"></span>
-        <span class="last" id="lastline">Nothing said yet.</span>
-      </button>
-      <button type="button" class="chat-item" id="jobitem" hidden title="The job">
-        <span class="jobicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h16v10.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 8V6.5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2V8"/></svg></span>
-        <span class="who"><b>Job</b><span class="tag" id="jobtag"></span></span>
-        <span class="at" id="jobtime"></span>
-        <span class="last" id="jobnow"></span>
-      </button>
-      <h3 class="cap"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>Saved</h3>
-      <div id="savedtop"></div>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="listfind" type="search" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label>
+    <div id="rows"></div>
+    <div class="menu" id="places" role="group" aria-label="Settings and more" hidden>
+      <button type="button" data-place="work"><svg viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M9 7.5V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.5M3.5 12.5h17M12 11.5v2"/></svg><span class="grow">Work</span></button>
+      <button type="button" data-place="dash"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13.5" y="4" width="6.5" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="6.5" height="8.5" rx="2"/><rect x="4" y="15.5" width="7" height="4.5" rx="1.8"/></svg><span class="grow">Dashboard</span></button>
+      <button type="button" data-place="day"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.8l2 2 4-4"/></svg><span class="grow">Planner</span></button>
+      <button type="button" data-place="flows"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="5" rx="1.6"/><rect x="13.5" y="9.5" width="7" height="5" rx="1.6"/><rect x="3.5" y="15" width="7" height="5" rx="1.6"/><path d="M10.5 6.5H15a2 2 0 0 1 2 2v1M10.5 17.5H15a2 2 0 0 0 2-2v-1"/></svg><span class="grow">Workflows</span></button>
+      <button type="button" data-place="calendar"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 13.5h.1M12 13.5h.1M16 13.5h.1M8 16.8h.1M12 16.8h.1"/></svg><span class="grow">Calendar</span></button>
+      <button type="button" data-place="past"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="grow">History</span><span class="many" id="pastcount"></span></button>
+      <button type="button" data-place="saved"><svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10.5 21 19 10.5h-6z"/></svg><span class="grow">Saved steps</span><span class="many" id="savedcount"></span></button>
+      <button type="button" data-place="library"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2.5h5.5A2.5 2.5 0 0 1 20 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/></svg><span class="grow">Files made</span></button>
+      <button type="button" data-place="usage"><svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg><span class="grow">Usage</span></button>
+      <button type="button" data-place="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg><span class="grow">Screen</span></button>
+      <button type="button" id="openapps"><svg viewBox="0 0 24 24"><path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/></svg><span class="grow">Apps</span></button>
+      <button type="button" id="openskills"><svg viewBox="0 0 24 24"><path d="M9.5 6.5a2.5 2.5 0 0 1 5 0H18a1.5 1.5 0 0 1 1.5 1.5v2.5a2.5 2.5 0 0 0 0 5v3A1.5 1.5 0 0 1 18 20h-3.5a2.5 2.5 0 0 0-5 0H6a1.5 1.5 0 0 1-1.5-1.5v-3a2.5 2.5 0 0 0 0-5V8A1.5 1.5 0 0 1 6 6.5z"/></svg><span class="grow">Skills</span></button>
+      <button type="button" id="openchrome"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9h17M10 12.5l-2 2 2 2M14 12.5l2 2-2 2"/></svg><span class="grow">Background in Chrome</span></button>
+      <hr>
+      <button type="button" id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.5a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M12 16.8v.2"/></svg><span class="grow">How it works</span></button>
+      <button type="button" id="opensettings"><svg viewBox="0 0 24 24"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><circle cx="12" cy="12" r="3.2"/></svg><span class="grow">Settings</span></button>
     </div>
-
+    <button type="button" id="more" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><circle cx="12" cy="12" r="3.2"/></svg><span class="grow">Settings and more</span><span class="lamp" id="lamp"></span></button>
   </section>
 
   <section id="main" aria-label="Mikuda">
     <div id="status">
-      <img id="headface" alt="">
-      <span class="name" id="headname">Mikuda</span><button type="button" class="small" id="headlist" hidden>List and notes</button>
-      <span id="state" aria-live="polite">Ready</span>
+      <button type="button" id="back" class="round" title="Back to the chat" aria-label="Back to the chat" hidden><svg viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+      <span class="face" id="headdisc"><img id="headface" alt=""></span>
+      <span class="who"><span class="name" id="headname">Mikuda</span>
+        <span class="under"><span id="state" aria-live="polite">Ready</span><span id="headjob"></span><span id="doing"></span></span></span>
       <span class="tag" id="privatetag" hidden>Private</span>
-      <span id="doing"></span><span class="grow"></span>
-      <button type="button" id="everything" class="full" aria-label="Search everything" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Search everything…</span><kbd id="searchkey">Ctrl K</kbd></button>
+      <span class="grow"></span>
+      <button type="button" class="small" id="headlist" hidden>List and notes</button>
       <button id="resume" class="pill" type="button" hidden>Resume</button>
       <button id="stop" class="stop pill" type="button">Stop</button>
     </div>
@@ -717,23 +537,14 @@ body.quick .ways button svg { display: none; }
               <button type="button" id="answeronly" aria-pressed="false" title="Answers in words and never uses the computer"><svg viewBox="0 0 24 24"><path d="M4.5 6A2.5 2.5 0 0 1 7 3.5h10A2.5 2.5 0 0 1 19.5 6v7a2.5 2.5 0 0 1-2.5 2.5h-6.5L6 19.5v-4H7A2.5 2.5 0 0 1 4.5 13z"/></svg><span>Answer only</span></button>
             </div>
             <div class="box">
-              <div class="askrow"><svg class="full" viewBox="0 0 24 24"><path d="M4 20 15 9M13.5 7.5l3 3 3-3-3-3zM6 4v4M4 6h4M19 14v4M17 16h4"/></svg><textarea id="text" rows="1" aria-label="Ask Mikuda" placeholder="Ask me anything…" maxlength="2000"></textarea></div>
-              <div class="boxrow">
-                <button type="button" id="newtask" class="pillbtn full" title="New task" aria-label="New task"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-                <span class="pick full"><select id="brain" aria-label="Brain" title="The brain that answers"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
-                <button type="button" id="waypick" class="pillbtn full" aria-haspopup="true" aria-expanded="false" title="Way of working"><span></span></button>
-                <span class="grow"></span>
-                <button id="talk" class="pillbtn" type="button" aria-pressed="false" title="Click, or hold, to talk" aria-label="Voice: click or hold to talk">
-                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Voice
-                </button>
-                <button id="send" class="pillbtn ink" type="button" title="Enter sends. Shift+Enter makes a new line.">
-                  <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Send
-                </button>
-              </div>
+              <button type="button" id="newtask" class="round full" title="New task" aria-label="New task"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+              <textarea id="text" rows="1" aria-label="Ask Mikuda" placeholder="Ask me anything…" maxlength="2000"></textarea>
+              <button id="talk" class="round" type="button" aria-pressed="false" title="Click, or hold, to talk" aria-label="Voice: click or hold to talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+              <button id="send" class="round ink" type="button" title="Enter sends. Shift+Enter makes a new line." aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
             </div>
           </div>
           <button type="button" id="prompt" class="full" title="Put it in the message box"></button>
-          <p class="fine full">Mikuda can make mistakes, so please check its work. Esc twice stops it. <button type="button" id="privacylink">Your Privacy</button></p>
+          <div class="how full"><button type="button" id="waypick" class="full" aria-haspopup="true" aria-expanded="false" title="Way of working"><span></span></button><span class="pick full"><select id="brain" aria-label="Brain" title="The brain that answers"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="grow"></span><span class="fine">Mikuda can make mistakes. Esc twice stops it.</span><button type="button" id="privacylink">Your Privacy</button></div>
           <div class="row quickonly"><button type="button" id="openmain" class="plain small">Open Mikuda</button><span class="grow"></span><span class="quiet small">Esc hides this</span></div>
         </div>
       </div>
@@ -1060,6 +871,7 @@ body.quick .ways button svg { display: none; }
 </div>
     </div>
   </section>
+  <aside id="side" aria-label="A device"></aside>
 </div>
 
 
@@ -1208,30 +1020,11 @@ for (const [id, name] of [["openchrome", "background"], ["openskills", "skills"]
   $(id).addEventListener("click", () => openSettings(name));
 }
 
-/* The saved steps beside the chat. */
 const folded = new Set();
 function dayOf(at) {
   const day = new Date(at * 1000).toDateString(), yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   return day === new Date().toDateString() ? "Today" : day === yesterday.toDateString() ? "Yesterday" : "Earlier";
-}
-function showSavedTop() {
-  const box = $("savedtop");
-  box.replaceChildren();
-  saved.slice(0, 3).forEach((one, index) => {
-    const row = el("div", "savedrow"), use = el("button", "use"), more = el("button", "more");
-    use.type = more.type = "button";
-    use.title = asSaid(one.request) + " (" + one.app + ")";
-    use.append(el("span", "letter t" + index, (one.app || one.request).charAt(0).toUpperCase()), el("span", null, asSaid(one.request)));
-    use.addEventListener("click", () => write(toWrite(one.request)));
-    more.title = "All saved steps";
-    more.setAttribute("aria-label", more.title);
-    more.append(icon(DOTS));
-    more.addEventListener("click", () => go("saved"));
-    row.append(use, more);
-    box.append(row);
-  });
-  if (!saved.length) { box.append(el("p", "blurb", "Steps you keep show here.")); }
 }
 
 /* The chat. A time line comes first, and again after a quiet while. */
@@ -1286,7 +1079,7 @@ function put(chat, line, node) {
   chat.append(node);
 }
 function isStep(line) {
-  return line.who === "note" && !line.link && !/gave this to|^From /.test(line.text);
+  return line.who === "note" && !line.link && !line.file && !/gave this to|^From /.test(line.text);
 }
 function closeFold(whose, took) {
   const fold = folds[whose];
@@ -1296,6 +1089,15 @@ function closeFold(whose, took) {
   const many = fold.count === 1 ? "1 step" : fold.count + " steps";
   fold.head.textContent = (took >= 1000 ? "Worked for " + seconds(took) + " · " : "") + many + (fold.bad ? " · " + fold.bad + " not done" : "");
 }
+/* A bubble of Mikuda or a helper, in its own colour. Where several speak, the name is above. */
+function theirs(line, bubble, chat) {
+  const whose = line.chat || "mikuda", msg = el("div", "msg from " + listPage.tint(line.by || (whose === "mikuda" ? "" : whose)));
+  const owner = whoseChat(whose);
+  if (line.by && lastBy[whose] !== "mikuda" + line.by && !(owner && owner.name === line.by)) { msg.append(el("span", "by mine", line.by)); }
+  msg.append(bubble);
+  put(chat, line, msg);
+}
+let loaded = false;
 function add(line, chat) {
   if (!line.chat || line.chat === "mikuda") { setupGuide.heard(line); }
   const whose = line.chat || "mikuda";
@@ -1321,7 +1123,7 @@ function add(line, chat) {
   }
   closeFold(whose, line.who === "mikuda" ? line.took : null);
   const bubble = document.createElement("div");
-  bubble.className = line.who === "note" || line.who === "keep" || line.who === "shown" ? "note" : "bubble";
+  bubble.className = line.who === "note" && !line.file ? "note" : "bubble";
   bubble.textContent = line.text;
   if (line.link) {
     // "Gave this to @Head of Design.": the name leads to that chat.
@@ -1341,7 +1143,7 @@ function add(line, chat) {
   if (line.who === "keep") {
     // Steps that worked wait for a click on Keep. Only the last offer counts.
     for (const old of document.querySelectorAll(".keepask")) { old.replaceWith(el("div", "quiet small", "Not kept.")); }
-    const ask = el("div", "keepask");
+    const ask = el("div", "answers keepask");
     const answer = (what, said) => async () => {
       const done = await post(what);
       ask.replaceWith(el("div", "quiet small", done ? said : "Not kept."));
@@ -1355,8 +1157,7 @@ function add(line, chat) {
     no.addEventListener("click", answer("routine-drop", "Not kept."));
     ask.append(keep, no);
     bubble.append(ask);
-    put(chat, line, bubble);
-    lastBy[whose] = "note";
+    theirs(line, bubble, chat);
     return;
   }
   if (line.who === "card") {
@@ -1377,12 +1178,19 @@ function add(line, chat) {
     const go = el("button", "main doask", "Now do it");
     go.type = "button";
     go.addEventListener("click", async () => { if (await post("now-do-it")) { go.remove(); } });
-    bubble.append(el("br"), go);
-    put(chat, line, bubble);
-    lastBy[whose] = "note";
+    const doing = el("div", "answers");
+    doing.append(go);
+    bubble.append(doing);
+    theirs(line, bubble, chat);
     return;
   }
-  if (line.who === "note") {
+  if (line.file) {
+    const card = el("div", "filecard"), words = el("span", "grow");
+    words.append(el("b", "mine", line.file.name), el("small", "mine", line.file.with));
+    card.append(icon(PAPER), words);
+    bubble.append(card);
+  }
+  if (line.who === "note" && !line.file) {
     put(chat, line, bubble);
   } else if (line.who === "you") {
     const msg = document.createElement("div");
@@ -1390,40 +1198,14 @@ function add(line, chat) {
     msg.append(bubble);
     put(chat, line, msg);
   } else {
-    const msg = document.createElement("div");
-    msg.className = "msg from";
-    const col = document.createElement("div");
-    col.className = "col";
-    if (lastBy[whose] !== "mikuda" + (line.by || "")) {
-      const av = document.createElement("img");
-      av.className = "av";
-      av.alt = "";
-      av.src = base + "face/" + (line.by ? faceOf(line.by) : "idle");
-      const by = document.createElement("span");
-      by.className = "by";
-      by.textContent = line.by || "Mikuda";
-      col.append(by, bubble);
-      msg.append(av, col);
-    } else {
-      const pad = document.createElement("span");
-      pad.className = "pad";
-      col.append(bubble);
-      msg.append(pad, col);
-    }
-    put(chat, line, msg);
+    theirs(line, bubble, chat);
   }
   lastBy[whose] = line.who + (line.who === "mikuda" && line.by || "");
-  if (line.who !== "note") {
+  if (line.who !== "note" || line.file) {
     const said = (line.who === "you" ? "You: " : "") + line.text;
-    lastSaid[whose] = { text: said, at: clock(new Date()) };
-    if (whose === "mikuda") {
-      $("lastline").textContent = said;
-      $("lasttime").textContent = lastSaid[whose].at;
-      $("agentlast").textContent = said;
-      $("agenttime").textContent = lastSaid[whose].at;
-    } else {
-      agentRows();
-    }
+    lastSaid[whose] = { text: said, at: clock(new Date()), time: Date.now() };
+    if (line.who !== "you" && loaded) { listPage.came(whose); }
+    listPage.draw();
   }
   if (line.who === "you") { $("steps").replaceChildren(); }
   // A new one is there.
@@ -1498,30 +1280,28 @@ for (const button of document.querySelectorAll("[data-screen-pick]")) {
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themed);
 
-/* Places: the bar on the left picks the list, the list picks what is in the main card. */
+/* Places: the chat, and the pages under "Settings and more". */
 function view(name) {
   for (const section of document.querySelectorAll(".view")) { section.classList.toggle("shown", section.id === name); }
 }
-const TITLES = { agents: "Agents", chats: "Chat", work: "Work", dash: "Dashboard", day: "Planner", flows: "Workflows", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen", prefs: "Settings" };
+const TITLES = { chats: "Chat", work: "Work", dash: "Dashboard", day: "Planner", flows: "Workflows", past: "History", saved: "Saved steps", calendar: "Calendar", library: "Files made", usage: "Usage", screen: "Screen", prefs: "Settings" };
 const LOOKBACK = ["calendar", "library", "usage"];
-/* Only these two have a list and a chat. Every other place is a whole page. */
-const talking = () => place === "agents" || place === "chats";
-const RAILED = { apps: "openapps", skills: "openskills", background: "openchrome", how: "help" };
+/* Only here is a chat. Every other place is a whole page beside the list. */
+const talking = () => place === "chats";
+const MENU = { apps: "openapps", skills: "openskills", background: "openchrome", how: "help" };
 let partNow = "general";
 function go(name) {
   place = name;
-  const here = name === "prefs" ? RAILED[partNow] || "opensettings" : null;
-  for (const button of document.querySelectorAll("#rail .icon")) {
+  const here = name === "prefs" ? MENU[partNow] || "opensettings" : null;
+  for (const button of document.querySelectorAll("#places button")) {
     if (button.id && button.id === here || button.dataset.place === name) { button.setAttribute("aria-current", "page"); } else { button.removeAttribute("aria-current"); }
   }
-  drawRail();
+  if (talking()) { $("more").removeAttribute("aria-current"); } else { $("more").setAttribute("aria-current", "page"); }
   $("app").classList.toggle("wide", !talking());
-  $("headface").hidden = !talking();
-  if (talking()) {
-    $("listtitle").textContent = TITLES[name];
-    for (const pane of document.querySelectorAll(".pane")) { pane.classList.toggle("shown", pane.id === "pane-" + name); }
-    headWords();
-  } else {
+  $("app").classList.remove("listed");
+  $("back").hidden = talking();
+  listPage.place();
+  if (talking()) { headWords(); } else {
     $("headname").textContent = TITLES[name];
     $("headlist").hidden = true;
   }
@@ -1530,7 +1310,6 @@ function go(name) {
   else if (name === "past" && shownTask >= 0) { view("taskview"); }
   else { view(name + "view"); }
   if (LOOKBACK.includes(name)) { lookPage.load(name); }
-  if (name === "agents") { loadAgents(); }
   if (name === "past") { loadTasks(); }
   if (name === "day") { plannerPage.open(); loadDay(); }
   if (name === "flows") { flowsPage.open(); }
@@ -1538,18 +1317,9 @@ function go(name) {
   if (name === "dash") { dashPage.open(); }
   if (name === "saved") { loadSaved(); }
 }
-for (const button of document.querySelectorAll("#rail [data-place]")) {
+for (const button of document.querySelectorAll("#places [data-place]")) {
   button.addEventListener("click", () => go(button.dataset.place));
 }
-for (const id of ["mikudachat", "mikudaagent"]) {
-  $(id).addEventListener("click", () => showChat("mikuda"));
-}
-$("fold").addEventListener("click", () => {
-  const open = $("fold").getAttribute("aria-expanded") !== "true";
-  $("fold").setAttribute("aria-expanded", open ? "true" : "false");
-  $("mikudaagent").hidden = !open;
-  $("agentlist").hidden = !open;
-});
 $("aboutsite").addEventListener("click", () => post("open-site", "website"));
 $("aboutgithub").addEventListener("click", () => post("open-site", "github"));
 async function loadAbout(again) {
@@ -1562,11 +1332,11 @@ async function loadAbout(again) {
     setTimeout(() => loadAbout(true), 2500);
   }
 }
-/* The team: Mikuda on top, the Head of Design beside it with a crown, and its experts under it. */
+/* The team: helpers, branches, and the Head of Design with its experts. */
 const CROWN = '<svg class="crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
 const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 10 5 5 5-5"/></svg>';
 const lastSaid = {};
-let team = { lead: "Head of Design", experts: [], helpers: [], branches: [] }, agentNow = null, teamOpen = true;
+let team = { lead: "Head of Design", experts: [], helpers: [], branches: [] }, agentNow = null;
 function faceOf(name) {
   const expert = team.experts.find((one) => one.name === name);
   const helper = team.helpers.find((one) => one.name === name);
@@ -1574,80 +1344,35 @@ function faceOf(name) {
   if (team.branches.some((one) => one.name === name)) { return "designer-idle"; }
   return expert ? "expert-" + expert.kind + "-idle" : "designer-idle";
 }
-function agentRow(face, name, tag, last, chat, extra) {
-  const row = el("button", "chat-item");
-  row.type = "button";
-  const icon = el("img");
-  icon.alt = "";
-  icon.src = base + "face/" + face;
-  const who = el("span", "who");
-  who.append(el("b", null, name));
-  if (tag) { who.append(el("span", "tag", tag)); }
-  if (extra) { extra(who); }
-  row.append(icon, who, el("span", "at"), el("span", "last", last));
-  row.setAttribute("aria-current", chatShown === chat ? "true" : "false");
-  row.addEventListener("click", () => showChat(chat));
-  return row;
-}
-function agentRows() {
-  const list = $("agentlist");
-  $("mikudaagent").setAttribute("aria-current", chatShown === "mikuda" ? "true" : "false");
-  if (!team.experts.length) {
-    list.replaceChildren();
-    $("moreagents").textContent = "Turn on a design skill, such as Photoshop Expert, and the Head of Design joins with its experts.";
-    return;
-  }
-  const works = !!agentNow;
-  const said = lastSaid.design;
-  const lead = agentRow("bare-designer-" + (works ? mood : "idle"), team.lead, "", works ? "Working with " + agentNow + "…" : said ? said.text : "Show me a design you like.", "design", (who) => {
-    who.insertAdjacentHTML("beforeend", CROWN);
-    const fold = el("span", "team");
-    fold.setAttribute("role", "button");
-    fold.setAttribute("aria-label", teamOpen ? "Hide the experts" : "Show the experts");
-    fold.setAttribute("aria-expanded", teamOpen ? "true" : "false");
-    fold.innerHTML = CHEVRON;
-    fold.addEventListener("click", (event) => { event.stopPropagation(); teamOpen = !teamOpen; agentRows(); });
-    who.append(fold);
-  });
-  const rows = [lead];
-  if (teamOpen) {
-    for (const expert of team.experts) {
-      const app = expert.app ? expert.app.charAt(0).toUpperCase() + expert.app.slice(1) : expert.skill;
-      const row = agentRow("bare-expert-" + expert.kind + "-" + (agentNow === expert.name ? mood : "idle"), expert.name, app, agentNow === expert.name ? "Working…" : "Works in " + app + ".", "design");
-      row.classList.add("expert");
-      row.setAttribute("aria-current", "false");
-      rows.push(row);
-    }
-  }
-  list.replaceChildren(...rows);
-  $("moreagents").textContent = "Mikuda gives design work to the Head of Design, who gives it to the right expert.";
-}
 /* Whose chat this is: a helper, a branch, a folder, or null for the usual two. */
 function whoseChat(which) {
-  if (which.startsWith("group:")) { return { name: which.slice(6), chat: which, group: true }; }
+  if (which.startsWith("group:")) { return { name: which.slice(6), chat: which, all: true }; }
   return team.helpers.concat(team.branches).find((one) => one.chat === which) || null;
 }
 function headFace() {
-  const who = whoseChat(chatShown);
-  if (who) { $("headface").src = base + "face/" + (who.group ? "idle" : faceOf(who.name)); return; }
-  const design = chatShown === "design";
-  $("headface").src = base + "face/" + (design ? "designer-" : "") + (design === !!agentNow ? mood : "idle");
+  const who = whoseChat(chatShown), design = chatShown === "design";
+  $("headdisc").className = "face " + listPage.tint(chatShown);
+  $("headface").src = base + "face/" + (who ? who.all ? "idle" : faceOf(who.name) : (design ? "designer-" : "") + (design === !!agentNow ? mood || "idle" : "idle"));
 }
 /* Whose chat it is, at the top. */
 function headWords() {
   const who = whoseChat(chatShown);
   $("headname").textContent = who ? who.name : chatShown === "design" ? team.lead : "Mikuda";
-  $("headlist").hidden = !who || !!who.group;
+  $("headlist").hidden = !who || !!who.all;
+  // A helper says what it does; that Mikuda is ready goes without saying there.
+  $("headjob").textContent = who && who.job || "";
+  $("state").hidden = !!(who && who.job) && state === "ready";
 }
 function showChat(which) {
   if (!talking()) { go("chats"); }
+  $("app").classList.remove("listed");
   chatShown = which;
   $("chat").dataset.show = which;
   for (const node of $("chat").children) { node.classList.toggle("other", node.dataset.chat !== which); }
   headWords();
   headFace();
-  teamRows();
-  agentRows();
+  listPage.read(which);
+  listPage.draw();
   closeTask();
   const any = [...$("chat").children].some((node) => node.dataset.chat === which);
   home(!any);
@@ -1656,26 +1381,7 @@ function showChat(which) {
 }
 async function loadAgents() {
   const got = await get("agents");
-  if (got && got.experts) { team = got; agentRows(); teamRows(); }
-}
-/* The user's own helpers, by folder, and the branches with their workers. */
-function teamRows() {
-  const list = $("teamlist");
-  list.replaceChildren();
-  const last = (chat, or) => lastSaid[chat] ? lastSaid[chat].text : or;
-  const box = (title) => { const made = el("div", "folder"); if (title) { made.append(el("div", "cap", title)); } list.append(made); return made; };
-  const helper = (one) => agentRow("bare-expert-" + one.face + "-idle", one.name, one.waits.length ? one.waits.length + " waiting" : "", last(one.chat, one.job), one.chat);
-  const free = team.helpers.filter((one) => !one.branch);
-  for (const group of [...new Set(free.map((one) => one.group))].sort()) {
-    const made = box(group || "Helpers");
-    if (group) { made.append(agentRow("bare-idle", "All in " + group, "", last("group:" + group, "They work side by side."), "group:" + group)); }
-    for (const one of free.filter((one) => one.group === group)) { made.append(helper(one)); }
-  }
-  for (const branch of team.branches) {
-    const made = box(branch.name);
-    made.append(agentRow("bare-designer-idle", branch.name, "Manager", last(branch.chat, branch.asks + " of " + branch.limit + " AI answers this week"), branch.chat, (who) => who.insertAdjacentHTML("beforeend", CROWN)));
-    for (const one of team.helpers.filter((one) => one.branch === branch.id)) { const row = helper(one); row.classList.add("expert"); made.append(row); }
-  }
+  if (got && got.experts) { team = got; listPage.draw(); headWords(); headFace(); }
 }
 function openTeam(who) {
   const body = $("teambody"), branch = "book" in who, form = el("form"), fields = {};
@@ -1800,7 +1506,7 @@ async function loadTasks() {
 }
 
 function showSaved() {
-  showSavedTop();
+  
   const list = $("savedlist");
   list.replaceChildren();
   for (const routine of saved) {
@@ -1863,7 +1569,7 @@ async function waitItems(got, again) {
     if (one.kind === "helper" || one.kind === "branch") {
       const open = el("button", "small", "Open");
       open.type = "button";
-      open.addEventListener("click", async () => { await loadAgents(); go("agents"); showChat(one.kind + ":" + one.id); });
+      open.addEventListener("click", async () => { await loadAgents(); go("chats"); showChat(one.kind + ":" + one.id); });
       buttons.push(open, dayButton("Seen", "team-seen", one.id));
     }
     if (one.kind === "duty-due") { buttons.push(dayButton("Start", "duty-go", one.id), dayButton("Not today", "duty-later", one.id)); }
@@ -2013,6 +1719,7 @@ function show(now) {
   // Notes from before the page opened do not hide the greeting.
   if (now.lines.some((line) => after > 0 || line.who !== "note")) { home(false); }
   scrolled((chat) => { for (const line of now.lines) { add(line, chat); after = Math.max(after, line.number); } });
+  loaded = true;
   // A look chosen by words. A click here already shows its own.
   for (const button of document.querySelectorAll("[data-style-pick]")) {
     button.setAttribute("aria-pressed", button.dataset.stylePick === now.style ? "true" : "false");
@@ -2023,7 +1730,6 @@ function show(now) {
   for (const button of document.querySelectorAll("[data-screen-pick]")) {
     button.setAttribute("aria-pressed", button.dataset.screenPick === now.notchScreen ? "true" : "false");
   }
-  if (now.rail.join() !== pinned.join()) { pinned = now.rail; drawRail(); }
   if (now.theme !== lastTheme) {
     if (lastTheme !== null && now.theme !== document.documentElement.dataset.theme) {
       document.documentElement.dataset.theme = now.theme;
@@ -2042,20 +1748,19 @@ function show(now) {
     mood = now.mood;
     agentNow = now.agent;
     const whose = agentNow ? "designer-" : "";
-    for (const id of ["face", "chatface", "helloface"]) { $(id).src = base + "face/" + whose + mood; }
+    $("helloface").src = base + "face/" + (agentNow ? "designer-" : "") + mood;
     headFace();
-    // In the Agents list only the heads, without the flower.
-    $("agentface").src = base + "face/bare-" + (agentNow ? "idle" : mood);
-    agentRows();
+    listPage.draw();
   }
   const name = STATES[now.state] || now.state;
   $("state").textContent = name;
-  $("me").title = "Mikuda: " + name;
+  $("lamp").title = "Mikuda: " + name;
   $("lamp").className = "lamp " + (now.problem ? "bad" : LAMPS[now.state] || "");
   $("doing").textContent = now.words || (now.acts ? "" : (setup && setup.controlTest != null ? "I only answer here. To let me use this computer, open First setup." : "I only answer here. I am not allowed to use this computer yet."));
   if (now.state !== state) {
     state = now.state;
     running = state === "running" ? Date.now() : null;
+    if (talking()) { headWords(); }
   }
   $("nowwords").textContent = now.words || (state === "running" ? "Working…" : "Nothing running.");
   $("timer").textContent = running ? seconds(Date.now() - running) : "";
@@ -2086,7 +1791,6 @@ function show(now) {
       }
     }
   }
-  $("agenttag").textContent = now.brainTitle || "Instant commands";
   $("brainabout").textContent = now.brainTitle ? "Now: " + now.brainTitle + "." : "No brain is chosen yet.";
   for (const [id, way] of [["doit", "do"], ["showonly", "show"], ["guide", "guide"], ["background", "background"], ["answeronly", "answer"]]) {
     $(id).setAttribute("aria-pressed", now.way === way ? "true" : "false");
@@ -2190,15 +1894,11 @@ function showVoiceId(id) {
 }
 
 function showJob(job) {
-  const bar = $("jobbar"), item = $("jobitem");
-  if (!job) { bar.hidden = true; item.hidden = true; return; }
+  const bar = $("jobbar");
+  if (!job) { bar.hidden = true; listPage.job(null); return; }
   const running = job.phase === "running" || job.phase === "stopping";
   const words = { running: "Working", stopping: "Stopping", done: "Done", stopped: "Stopped", failed: "Failed" };
-  item.hidden = false;
-  $("jobtag").textContent = words[job.phase] || job.phase;
-  $("jobtime").textContent = seconds(job.tookMs);
-  $("jobnow").textContent = running ? (job.now || "Working…") : job.answer;
-  item.title = job.doer + " in " + job.path;
+  listPage.job({ tag: words[job.phase] || job.phase, time: seconds(Math.floor(job.tookMs / 1000) * 1000).replace(".0", ""), now: running ? (job.now || "Working…") : job.answer });
   bar.hidden = jobHidden === job.id;
   bar.className = running ? "" : job.phase === "done" ? "done" : job.phase === "failed" ? "bad" : "cut";
   $("jobtitle").textContent = "Job in " + job.folder + ": " + job.task;
@@ -2245,7 +1945,7 @@ $("see").addEventListener("click", () => {
 /* Asking. */
 function grow() {
   const text = $("text");
-  text.style.height = "36px";
+  text.style.height = "38px";
   text.style.height = Math.min(text.scrollHeight, 160) + "px";
 }
 function send() {
@@ -2265,7 +1965,6 @@ $("stop").addEventListener("click", () => post("stop"));
 $("jobstop").addEventListener("click", () => post("job-stop"));
 $("jobrecycle").addEventListener("click", () => post("job-recycle"));
 $("jobhide").addEventListener("click", () => { jobHidden = jobSeen; $("jobbar").hidden = true; });
-$("jobitem").addEventListener("click", () => { jobHidden = ""; closeTask(); go("chats"); home(false); });
 $("resume").addEventListener("click", () => post("resume"));
 $("brain").addEventListener("change", (event) => { if (event.target.value) { post("brain", event.target.value); } event.target.blur(); });
 function waysOpen(open) {
@@ -2349,47 +2048,6 @@ function part(name) {
   if (name === "skills") { loadSkills(); loadPhotoshop(); }
   if (name === "cloud") { setTimeout(cloudPage.load, 0); }
 }
-/* The bar on the left keeps what the user pinned; the rest is in its menu. */
-const RAIL = ["agents", "chats", "work", "dash", "day", "flows", "calendar", "past", "saved", "library", "usage", "screen", "openapps", "openskills", "openchrome"];
-let pinned = ["agents", "chats", "work", "dash", "day", "flows", "openapps", "openskills"];
-const railButton = (which) => document.querySelector('#rail [data-place=' + which + ']') || $(which);
-function drawRail() {
-  for (const which of RAIL) {
-    const button = railButton(which);
-    // Where the user is now always shows.
-    button.hidden = !pinned.includes(which) && button.getAttribute("aria-current") !== "page";
-  }
-}
-function drawRailMenu() {
-  $("railmenu").replaceChildren(...RAIL.map((which) => {
-    const button = railButton(which), line = el("div", "line"), open = el("button", "open"), pin = el("button", "pin"), on = pinned.includes(which);
-    const words = button.getAttribute("aria-label");
-    open.type = pin.type = "button";
-    open.append(button.querySelector("svg").cloneNode(true), el("span", "grow", words));
-    open.addEventListener("click", () => { railMenu(false); button.click(); });
-    pin.append(icon("M12 16.5V21M8 4h8l-1 6 3 3.5v1H6v-1L9 10z"));
-    pin.title = on ? "Take it off the bar" : "Keep it on the bar";
-    pin.setAttribute("aria-label", pin.title);
-    pin.setAttribute("aria-pressed", on ? "true" : "false");
-    pin.addEventListener("click", async () => {
-      const wanted = RAIL.filter((one) => one === which ? !on : pinned.includes(one));
-      if (await post("rail", wanted.join(","))) { pinned = wanted; drawRail(); drawRailMenu(); }
-    });
-    line.append(open, pin);
-    return line;
-  }));
-}
-function railMenu(open) {
-  $("railmenu").hidden = !open;
-  $("railmore").setAttribute("aria-expanded", open ? "true" : "false");
-  if (open) {
-    drawRailMenu();
-    const at = $("railmore").getBoundingClientRect().top;
-    $("railmenu").classList.toggle("low", at > innerHeight / 2);
-  }
-}
-$("railmore").addEventListener("click", () => railMenu($("railmenu").hidden));
-document.addEventListener("click", (event) => { if (!$("railmenu").hidden && !event.composedPath().some((one) => one.id === "railmenu" || one.id === "railmore")) { railMenu(false); } });
 function openSettings(name) {
   if ($("prefsearch").value) { $("prefsearch").value = ""; $("prefsearch").dispatchEvent(new Event("input")); }
   if (place !== "prefs") { before = place; }
@@ -2399,7 +2057,7 @@ function openSettings(name) {
   document.querySelector("#prefs .content").scrollTop = 0;
 }
 // Mikuda's own pages, as they are asked for in words.
-const PAGES = { history: "past", day: "day", agents: "agents", flows: "flows", dash: "dash", work: "work" };
+const PAGES = { history: "past", day: "day", agents: "chats", flows: "flows", dash: "dash", work: "work" };
 async function openPlace(name) {
   tellWindow("open");
   // From the notch at the right edge: a chat, new work or a new helper.
@@ -2452,7 +2110,6 @@ $("prefsearch").addEventListener("keydown", (event) => {
   if (first) { part(first.dataset.part); }
 });
 $("help").addEventListener("click", () => openSettings("how"));
-$("me").addEventListener("click", () => { go("chats"); $("text").focus(); });
 $("closeprefs").addEventListener("click", closeSettings);
 
 /* The first setup, and the settings it shares with the Settings sheet. */
@@ -3440,6 +3097,7 @@ async function loadYou() {
 /*APPS-PAGE*/
 /*LOOK-PAGE*/
 /*CLOUD-PAGE*/
+/*LIST-PAGE*/
 /*PLANNER-PAGE*/
 /*FLOWS-PAGE*/
 /*DASH-PAGE*/
@@ -3808,7 +3466,7 @@ refresh();
 /* Mikuda's own words in Bangla: whole known sentences only, never what the
    user or a brain wrote. */
 let bangla = null;
-const OURS = "#chat, #teamlist b, #teamlist .last, #teambody label span, .what, .item .sub, input, textarea, script, style, #pastlist, #setyou input, .mine, .bit, .agendarow .grow, .filerow b, .filerow .sub";
+const OURS = "#chat, #teambody label span, .what, .item .sub, input, textarea, script, style, #pastlist, #setyou input, .mine, .bit, .agendarow .grow, .filerow b, .filerow .sub";
 function inBangla(node) {
   if (!bangla) { return; }
   if (node.nodeType === Node.TEXT_NODE) {
@@ -3870,7 +3528,6 @@ const COMMANDS = [
   ["Go to Dashboard", () => go("dash")],
   ["Go to Planner", () => go("day")],
   ["Go to Workflows", () => go("flows")],
-  ["Go to Agents", () => go("agents")],
   ["Go to Chat", () => go("chats")],
   ["Go to History", () => go("past")],
   ["Go to Saved steps", () => go("saved")],
@@ -3959,9 +3616,6 @@ function closePalette() {
   $("palette").classList.remove("shown");
   if (beforePalette && beforePalette.focus) { beforePalette.focus(); }
 }
-$("searchkey").textContent = /mac/i.test(navigator.platform) ? "⌘ K" : "Ctrl K";
-$("everything").addEventListener("click", openPalette);
-$("opensearch").addEventListener("click", openPalette);
 $("paletteinput").addEventListener("input", fill);
 $("paletteinput").addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown") { event.preventDefault(); point(chosen + 1); }
@@ -3984,10 +3638,8 @@ document.addEventListener("keydown", (event) => {
   }
 });
 setInterval(() => { if (running) { $("timer").textContent = seconds(Date.now() - running); } }, 500);
-drawRail();
 themed();
-agentRows();
-loadAgents();
+listPage.load();
 home(true);
 showTasks();
 showSaved();

@@ -29,7 +29,6 @@ I only answer to my user's voice.	আমি শুধু আমার মান�
 I'm not sure that was you. Say it again, or tap the talk key.	এটা তুমি কি না নিশ্চিত নই। আবার বলো, বা কথা বলার বোতাম চাপো।
 I cannot check whose voice that is. Tap the talk key, or type.	কার গলা বুঝতে পারছি না। কথা বলার বোতাম চাপো, বা লেখো।
 Another program is using the talk key.	অন্য একটি প্রোগ্রাম কথা বলার বোতামটি ব্যবহার করছে।
-Agents	সহকারীরা
 Chat	কথা
 Planner	প্ল্যানার
 History	ইতিহাস
@@ -41,7 +40,6 @@ Filter this list	এই তালিকায় খোঁজো
 Ask me anything.	যা খুশি জিজ্ঞেস করো।
 Ask me anything…	যা খুশি জিজ্ঞেস করো…
 This chat	এই আলাপ
-Nothing said yet.	এখনো কিছু বলা হয়নি।
 Job	কাজ
 Saved	জমা
 Add	যোগ করো
@@ -72,7 +70,6 @@ Clear	মুছে ফেলো
 Clear all	সব মুছে ফেলো
 Ready	তৈরি
 Private	গোপন
-Search everything…	সব জায়গায় খোঁজো…
 Stop	থামো
 Stop job	কাজ থামাও
 Hide	লুকাও
@@ -92,7 +89,6 @@ Answer only	শুধু উত্তর
 New task	নতুন কাজ
 Voice	কণ্ঠ
 Send	পাঠাও
-Mikuda can make mistakes, so please check its work. Esc twice stops it.	মিকুডার ভুল হতে পারে, তাই কাজ দেখে নিও। দুবার Esc চাপলে থামে।
 Your Privacy	তোমার গোপনীয়তা
 Open Mikuda	মিকুডা খোলো
 Settings	সেটিংস
@@ -731,7 +727,6 @@ You can change it at any time in Settings and in the Planner.	সেটিংস
 Write to me from anywhere, and see what I do. It goes through your own free cloud, and only you have the key.	যেকোনো জায়গা থেকে আমাকে লেখো, আর আমি কী করছি দেখো। এটা তোমার নিজের ফ্রি ক্লাউড দিয়ে যায়, চাবি শুধু তোমার কাছে।
 You need a free Cloudflare account and an Android phone. It takes a few minutes.	একটা ফ্রি Cloudflare অ্যাকাউন্ট আর একটা Android ফোন লাগবে। কয়েক মিনিট লাগে।
 Set it up now	এখনই সেট করো
-All places	সব জায়গা
 Keep it on the bar	বারে রাখো
 Take it off the bar	বার থেকে সরাও
 Search settings	সেটিংস খোঁজো
@@ -1194,3 +1189,28 @@ Move	সরাও
 Sent	পাঠানো হয়েছে
 Less	কম
 Find	খোঁজো
+Mikuda, helpers and devices	মিকুডা, সহকারী আর যন্ত্র
+Add a phone or a computer	ফোন বা কম্পিউটার যোগ করো
+Settings and more	সেটিংস ও আরও
+Mikuda can make mistakes. Esc twice stops it.	মিকুডার ভুল হতে পারে। দুবার Esc চাপলে থামে।
+Search everything	সব জায়গায় খোঁজো
+On · its files can be opened	চালু · ফাইল খোলা যাবে
+Last seen	শেষ দেখা
+waiting	অপেক্ষায়
+All in	সবাই একসাথে:
+Works in	কাজ করে:
+Working with	কাজ করছে, সঙ্গে
+AI answers this week	AI উত্তর এই সপ্তাহে
+They work side by side.	তারা পাশাপাশি কাজ করে।
+Show me a design you like.	পছন্দের একটা ডিজাইন দেখাও।
+Show the experts	বিশেষজ্ঞদের দেখাও
+Hide the experts	বিশেষজ্ঞদের লুকাও
+See it	দেখো
+Files	ফাইল
+Give it a job	কাজ দাও
+It is off.	এটা বন্ধ।
+It shares nothing yet. Switch it on there: Settings, Phone and cloud.	এটা এখনো কিছু শেয়ার করে না। ওখানে চালু করো: সেটিংস, ফোন ও ক্লাউড।
+Daily jobs here	এখানকার রোজকার কাজ
+Last files	শেষ ফাইল
+A device	একটা যন্ত্র
+New	নতুন

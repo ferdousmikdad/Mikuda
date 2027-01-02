@@ -38,6 +38,8 @@ pub struct Line {
     pub chat: String,
     /// The chat it leads to, when clicked.
     pub link: Option<String>,
+    /// A file that came or went, and the device at the other end.
+    pub file: Option<(String, String)>,
 }
 
 /// The chats: Mikuda's own, and that of the Head of Design and its experts.
@@ -139,6 +141,14 @@ impl Story {
         self.put(None, Who::Note, words, (None, None), chat, Some(to));
     }
 
+    /// A note about a file that came or went: the page shows it as a card.
+    pub fn file(&self, text: &str, name: &str, other: &str) {
+        self.put(None, Who::Note, text, (None, None), MIKUDA, None);
+        if let Some(line) = self.lock().0.back_mut().filter(|line| line.text == text) {
+            line.file = Some((name.into(), other.into()));
+        }
+    }
+
     fn put(
         &self,
         by: Option<&str>,
@@ -170,6 +180,7 @@ impl Story {
             by: by.map(String::from),
             chat: chat.into(),
             link: link.map(String::from),
+            file: None,
         });
         if story.0.len() > LINES {
             story.0.pop_front();

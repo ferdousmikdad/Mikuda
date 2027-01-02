@@ -17,7 +17,7 @@ use crate::system::System;
 const FILE: &str = "settings.toml";
 const BROKEN: &str = "settings.broken.toml";
 /// The names there may be, in the order they are written.
-pub const NAMES: [&str; 64] = [
+pub const NAMES: [&str; 63] = [
     // The small brain watches, and may do small jobs alone: `small::watch`.
     "small_brain",
     "small_brain_acts",
@@ -45,8 +45,6 @@ pub const NAMES: [&str; 64] = [
     "only_my_voice",
     "place",
     "theme",
-    // The places pinned on the bar on the left of the window, with commas.
-    "rail",
     // What the user said in the first setup, until its end: see `window::plan`.
     "setup_plan",
     // "notch" for the notch at the top of the screen; else floating.

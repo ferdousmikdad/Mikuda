@@ -172,7 +172,7 @@ fn mine(life: &Life, now: u64) -> BTreeMap<String, Value> {
     }
     for one in life.team.helpers() {
         let words = cut(&life.team.in_words(&one));
-        let data = json!({"id": one.id, "name": one.name, "job": one.job, "words": words});
+        let data = json!({"id": one.id, "name": one.name, "job": one.job, "words": words, "face": one.face});
         all.insert(format!("helper {}", one.id), data);
     }
     for one in life.projects.all() {

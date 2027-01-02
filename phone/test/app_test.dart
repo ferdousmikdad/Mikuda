@@ -94,6 +94,18 @@ void main() {
     }
   }
 
+  Future<void> go(WidgetTester tester, String row) async {
+    final there = find.byKey(ValueKey('row $row'));
+    await tester.ensureVisible(there);
+    await tester.tap(there);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.pageBack();
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+  }
+
   // The look comes back every some seconds: ended before a test ends.
   Future<void> end(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -103,14 +115,15 @@ void main() {
   testWidgets('with no cloud it keeps tasks and rings', (tester) async {
     await begin(tester, linked: false);
     expect(find.text('Not linked'), findsOneWidget);
+    await go(tester, '');
     await tester.enterText(find.byType(TextField), 'remind me to call Rafi at 5 pm');
     await tester.pump();
     await tester.tap(find.byIcon(Icons.arrow_upward));
     await settle(tester);
     expect(find.text('Today, 5:00 PM: call Rafi'), findsOneWidget);
     expect(phone.alarms.single.what, 'call Rafi');
-    await tester.tap(find.text('My day'));
-    await settle(tester);
+    await back(tester);
+    await go(tester, 'day');
     expect(find.text('call Rafi'), findsOneWidget);
     await tester.tap(find.byType(Checkbox));
     await settle(tester);
@@ -122,7 +135,15 @@ void main() {
   testWidgets('a question goes to the cloud and is answered, aloud when it was said', (tester) async {
     await begin(tester);
     phone.words = 'research goat milk prices';
+    await go(tester, '');
+    // The microphone only writes: nothing goes before the user sends it.
     await tester.tap(find.byIcon(Icons.mic_none));
+    await settle(tester);
+    expect(there.items.values.where((one) => one['kind'] == 'job'), isEmpty);
+    expect(find.text('research goat milk prices'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.graphic_eq));
     await settle(tester);
     final job = there.items.values.singleWhere((one) => one['kind'] == 'job');
     expect(job['data']['kind'], 'research');
@@ -142,8 +163,12 @@ void main() {
     there.put('wait', 'w2', {...wait, 'id': 'w2', 'here': true, 'to': 'Tuli', 'words': 'Hi'});
     await app.look();
     await tester.pump();
-    await tester.tap(find.text('My day'));
-    await settle(tester);
+    // In the chat and in the day, with every word.
+    await go(tester, '');
+    expect(find.text('Hello Rafi, 5 dollars.'), findsOneWidget);
+    expect(find.text('Yes, send it'), findsOneWidget);
+    await back(tester);
+    await go(tester, 'day');
     expect(find.text('Hello Rafi, 5 dollars.'), findsOneWidget);
     expect(find.text('Yes, send it'), findsOneWidget, reason: 'not for the one that needs the computer');
     phone.lock = false;
@@ -170,15 +195,25 @@ void main() {
     await app.look();
     await tester.pump();
     expect(find.text('Computer on'), findsOneWidget);
-    await tester.tap(find.text('Helpers'));
-    await settle(tester);
-    await tester.tap(find.text('Nova'));
-    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    await go(tester, 'h1');
     await tester.enterText(find.byType(TextField), 'any orders?');
     await tester.pump();
     await tester.tap(find.byIcon(Icons.arrow_upward));
     await settle(tester);
     expect(there.items.values.singleWhere((one) => one['kind'] == 'job')['data']['helper'], 'h1');
+    expect(app.store.chat(), isEmpty, reason: 'a helper has a chat of its own');
+    // An answer that was not looked at has a point, until the chat is opened.
+    final job = there.items.values.singleWhere((one) => one['kind'] == 'job');
+    await back(tester);
+    expect(app.store.isNew('h1'), false);
+    there.put('job', job['id'] as String, {...job['data'] as Map<String, dynamic>, 'state': 'done', 'result': 'Two orders.'});
+    await app.look();
+    await settle(tester);
+    expect(find.text('Two orders.'), findsOneWidget, reason: 'the last words in the list');
+    expect(app.store.isNew('h1'), true);
+    await go(tester, 'h1');
+    expect(app.store.isNew('h1'), false);
+    expect(app.most(['', 'day', 'b2', 'x', 'h1']).first, 'h1');
     there.unlinked = true;
     await app.look();
     await settle(tester);
@@ -249,14 +284,25 @@ void main() {
       await settle(tester);
     }
 
+    await go(tester, '');
     await ask('open my mail', 'Shop');
     expect(job('open my mail')['for'], 'b2');
     await ask('open the door on my mac');
     expect(job('open the door on my mac')['for'], 'owner');
     await ask('open a page');
     expect(job('open a page')['for'], null, reason: 'the choice was for one job');
-    await tester.tap(find.text('Settings'));
-    await settle(tester);
+    // The page of a computer: its own work, and no picture of one that is off.
+    await back(tester);
+    await go(tester, 'b2');
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('open my mail'), findsOneWidget);
+    expect(find.text('open a page'), findsNothing);
+    expect(find.text('See it'), findsNothing);
+    await ask('close it again');
+    expect(job('close it again')['for'], 'b2');
+    await back(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
     expect(find.text('Shop'), findsOneWidget);
     expect(find.text('Off'), findsOneWidget);
     await end(tester);
@@ -270,11 +316,21 @@ void main() {
     await app.set('bangla', true);
     await tester.pump();
     addTearDown(() => banglaOn = false);
-    for (final page in ['আমার দিন', 'সহকারী', 'সেটিংস', 'চ্যাট']) {
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(page)));
-      await settle(tester);
-      expect(tester.takeException(), null, reason: page);
+    there.put('helper', 'h1', {'id': 'h1', 'name': 'Nova', 'job': 'Looks at orders and says what needs me today', 'words': 'x', 'face': 1});
+    there.computers = [
+      {'id': 'owner', 'name': 'A computer with quite a long name', 'kind': 'mac', 'on': true, 'files': true}
+    ];
+    await app.look();
+    await settle(tester);
+    for (final row in ['', 'day', 'h1', 'owner']) {
+      await go(tester, row);
+      expect(tester.takeException(), null, reason: row);
+      await back(tester);
     }
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    expect(find.text('কাজ বা রিমাইন্ডার'), findsOneWidget);
+    expect(tester.takeException(), null);
     await app.ask('my password is blue42');
     await tester.pump();
     expect(app.store.chat(), isEmpty);

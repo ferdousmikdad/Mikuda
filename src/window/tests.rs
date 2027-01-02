@@ -202,6 +202,20 @@ fn the_state_tells_the_page_what_happened() {
     window.story.open("privacy");
     assert_eq!(state(2)["open"]["number"], 1);
     assert_eq!(state(2)["open"]["place"], "privacy");
+    // A file that came is a note with its name and the other device.
+    window.story.file(
+        "invoice.pdf is here, from Shop PC.",
+        "invoice.pdf",
+        "Shop PC",
+    );
+    let state = window.answer(&get(&format!("/{}/state?after=0", window.secret)));
+    let state: Value = serde_json::from_slice(&state.body).unwrap();
+    let last = state["lines"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(last["who"], "note");
+    assert_eq!(
+        last["file"],
+        json!({"name": "invoice.pdf", "with": "Shop PC"})
+    );
 }
 
 #[test]
@@ -789,7 +803,7 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
     assert_eq!(status("mic-test", "stop"), 200);
     // What the user says is only a note until a real press ends the setup.
     assert_eq!(status("setup-plan", r#"{"name":"Rina"}"#), 200);
-    assert_eq!(status("rail", "chats"), 403);
+    assert_eq!(status("theme", "light"), 403);
     assert!(crate::life::manner::name(&*desk).is_none());
     for (what, body) in [
         ("ai-get", "codex"),
@@ -813,17 +827,6 @@ fn before_a_press_can_be_seen_only_harmless_things_work_in_the_setup() {
     desk.now_happens(user(Hand::Key));
     assert_eq!(status("setup-done", ""), 200);
     assert_eq!(crate::life::manner::name(&*desk).as_deref(), Some("Rina"));
-    // The bar on the left keeps what the user pins, and only known places.
-    let rail = || {
-        let state = window.answer(&get(&at("state"))).body;
-        serde_json::from_slice::<Value>(&state).unwrap()["rail"].clone()
-    };
-    assert_eq!(rail().as_array().unwrap().len(), 8);
-    assert_eq!(status("rail", "chats,screen"), 200);
-    assert_eq!(rail(), json!(["chats", "screen"]));
-    assert_eq!(status("rail", "chats,elsewhere"), 404);
-    assert_eq!(status("rail", ""), 200);
-    assert_eq!(rail(), json!([]));
 }
 
 #[test]
@@ -849,7 +852,7 @@ fn the_guide_speaks_and_its_page_is_whole() {
     }
 }
 
-/// Each place in the bar on the left has its own list, and each settings
+/// Each place of "Settings and more" has its own page, and each settings
 /// section its own part, or a click would show nothing.
 #[test]
 fn every_place_and_settings_section_has_its_own_part() {
@@ -864,16 +867,12 @@ fn every_place_and_settings_section_has_its_own_part() {
     assert_eq!(
         places,
         [
-            "agents", "chats", "work", "dash", "day", "flows", "calendar", "past", "saved",
-            "library", "usage", "screen"
+            "work", "dash", "day", "flows", "calendar", "past", "saved", "library", "usage",
+            "screen"
         ]
     );
     for place in places {
-        let list = PAGE.contains(&format!("id=\"pane-{place}\""));
-        assert!(
-            list || PAGE.contains(&format!("id=\"{place}view\"")),
-            "{place}"
-        );
+        assert!(PAGE.contains(&format!("id=\"{place}view\"")), "{place}");
     }
     let parts = named("data-part=\"");
     assert_eq!(parts.len(), 13);
@@ -1785,6 +1784,21 @@ fn a_page_to_look_at() {
     let story = window.story.clone();
     story.add(Who::You, "Orla, are there new orders?", None);
     story.lead_to(&team_chat(&window, "Orla"), "Gave this to @Orla.");
+    let orla = team_chat(&window, "Orla");
+    for (who, text) in [
+        (Who::You, "are there new orders?"),
+        (
+            Who::Mikuda,
+            "2 new orders came in the night. One has no phone number.",
+        ),
+    ] {
+        story.say_in(&orla, (who == Who::Mikuda).then_some("Orla"), who, text);
+    }
+    story.add(Who::You, "Bring the invoice PDF from my Shop PC", None);
+    story.add(Who::Mikuda, "I bring it.", Some(ms(300)));
+    let here = "invoice May.pdf is here, from Shop PC. It is in Downloads, Mikuda.";
+    story.file(here, "invoice May.pdf", "Shop PC");
+    story.add(Who::Shown, "I showed you how. Shall I do it?", None);
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     window.port = port;

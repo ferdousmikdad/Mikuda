@@ -482,11 +482,11 @@ impl Worker {
                 Err(why) => return refuse(why),
             },
             None if folders.len() == 1 => folders[0].clone(),
-            None => return refuse("Which folder? It is one of mine, in Agents.".into()),
+            None => return refuse("Which folder? It is one of mine, in the list.".into()),
         };
         if !reach.folder_ok(&folder) {
             return refuse(format!(
-                "{} is not on the list of {}. Add it in Agents, or ask me without a helper.",
+                "{} is not on the list of {}. Add it in its chat, under List and notes, or ask me without a helper.",
                 folder.display(),
                 errand.who.name
             ));
@@ -993,7 +993,7 @@ pub(super) fn limit_said(branch: Option<&Branch>) -> String {
         || "Its branch is gone.".to_string(),
         |one| {
             format!(
-                "{} used its {} AI answers of this week. You can allow more in Agents.",
+                "{} used its {} AI answers of this week. You can allow more in its chat, under List and notes.",
                 one.name, one.limit
             )
         },

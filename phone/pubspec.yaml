@@ -1,7 +1,7 @@
 name: mikuda_phone
 description: "Mikuda on the phone: the user's own cloud and computer"
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.13.5
@@ -27,3 +27,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/

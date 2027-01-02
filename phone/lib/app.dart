@@ -44,6 +44,12 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The user's computers, the one that does jobs first at the top.
   List<Json> get computers => ((cloud?.now['computers'] as List?) ?? const []).cast<Json>();
+  /// The same for the list. A cloud with an older program knows only one.
+  List<Json> get devices => computers.isNotEmpty || !linked
+      ? computers
+      : [
+          {'id': 'pc', 'name': t('My computer'), 'kind': 'computer', 'on': pcOn}
+        ];
   bool get pcOn => cloud?.now['pc'] == true;
   List<String> get ais => ((cloud?.now['ais'] as List?) ?? const []).cast<String>();
   bool get speaks => store.settings['speak'] != false;
@@ -354,7 +360,20 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     files = null;
   }
 
-  Future<String?> bringFile(Files files, Json one) async => files.bring(one, await phone.room(), phone.save);
+  Future<String?> bringFile(Files files, Json one) async {
+    final name = await files.bring(one, await phone.room(), phone.save);
+    _passed(files, name, 'It is in Downloads, Mikuda.');
+    return name;
+  }
+
+  /// A file that came or went stands in the chat of that computer.
+  void _passed(Files files, String? name, String said) {
+    if (name != null) {
+      store.here.add({'who': 'mikuda', 'text': t(said), 'file': name, 'with': files.computer['id'], 'at': clock().millisecondsSinceEpoch});
+      unawaited(store.save());
+      notifyListeners();
+    }
+  }
 
   Future<String?> sendFile(Files files) async {
     _unlocks = true;
@@ -371,7 +390,9 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     }
     try {
-      return await files.send(one.file, one.name);
+      final name = await files.send(one.file, one.name);
+      _passed(files, name, 'It is there now, in Downloads, From my devices.');
+      return name;
     } finally {
       // The copy that was made for this.
       await one.file.delete().catchError((_) => one!.file);
@@ -460,9 +481,25 @@ class App extends ChangeNotifier with WidgetsBindingObserver {
     _aloud.clear();
     await phone.keep('key', null);
     await phone.keep('screen', null);
-    store.settings.remove('cloud');
+    for (final name in ['cloud', 'seen', 'used']) {
+      store.settings.remove(name);
+    }
     await store.forget();
     await _alarms();
+  }
+
+  /// How often each row of the list was opened: the four most used are big.
+  void used(String id) {
+    final all = (store.settings['used'] as Map?) ?? const {};
+    store.settings['used'] = {...all, id: (all[id] as int? ?? 0) + 1};
+    unawaited(store.save());
+  }
+
+  List<String> most(List<String> ids) {
+    final all = (store.settings['used'] as Map?) ?? const {};
+    int count(String id) => all[id] as int? ?? 0;
+    final order = [...ids.indexed]..sort((a, b) => count(b.$2) != count(a.$2) ? count(b.$2) - count(a.$2) : a.$1 - b.$1);
+    return [for (final one in order.take(4)) one.$2];
   }
 
   Future<void> set(String name, Object value) async {

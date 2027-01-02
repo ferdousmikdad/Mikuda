@@ -415,7 +415,7 @@ What Mikuda believes about the user: the Book of You, in Settings.
 
 ## 12p. Helpers **[new, 2026-12-23, approved by the user]**
 
-1. **Made by the user.** A helper has a name, one job, and a list of sites and folders. It is made with a real click on a question that shows all of it. Only the user changes the list, by hand, in Agents.
+1. **Made by the user.** A helper has a name, one job, and a list of sites and folders. It is made with a real click on a question that shows all of it. Only the user changes the list, by hand, in its chat, List and notes.
 2. **The list is checked in our code,** before a page is opened, and again before it is read, clicked or typed in. An address that could be read in two ways is on no list. A page that sends the browser elsewhere may load once, but it is not read and not used. A helper with an empty list only answers in words.
 3. **Never the mouse.** Helpers work on web pages in Mikuda's own Chrome window, and in folders as a job (12c, which asks first). Only Mikuda itself has the real mouse and keyboard.
 4. **Every rule holds for a helper.** Its name, its notes or another helper can open nothing.

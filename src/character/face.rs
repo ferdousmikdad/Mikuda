@@ -52,7 +52,7 @@ pub struct Face {
     pub sway: i8,
     /// Whose head it is.
     pub head: Head,
-    /// Only the head, without the cloud: the small icons in the Agents list.
+    /// Only the head, without the cloud: for small pictures.
     pub bare: bool,
 }
 

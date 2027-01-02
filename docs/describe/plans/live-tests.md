@@ -888,3 +888,18 @@ Both computers need this version. First 597 and 598.
 | 650 | On the phone: Settings, My computers, Files | It asks for face, finger or code first, and then shows what is shared. After leaving the app it asks again | ⬜ |
 | 651 | On the phone bring a photo and a PDF | Both are in the phone's Downloads, Mikuda, and open | ⬜ |
 | 652 | On the phone press the arrow up in Files and pick a photo | It lies on the computer in Downloads, From my devices | ⬜ |
+| 653 | Open Mikuda | One list: Mikuda on top, your helpers, this computer and your other devices | ⬜ |
+| 654 | Ask a helper something, open another chat, and wait for the answer | A blue point and the time in the helper's row. It goes away when you open the chat | ⬜ |
+| 655 | Write a part of a name in Search, press Enter | Only the fitting rows stay, and the first one opens | ⬜ |
+| 656 | Look at the chats of two helpers | Each has its own colour; your words are on the right | ⬜ |
+| 657 | Bring a file from the other computer | A bubble with the file as a card | ⬜ |
+| 658 | Click another computer in the list, then Files | It opens at the side; its files open in Settings. ✕ closes it | ⬜ |
+| 659 | Click "Give it a job", finish the sentence, and send | The job goes to that computer and waits there for the click | ⬜ |
+| 660 | Click this computer in the list | Its daily jobs and last files are there, and See it opens Screen | ⬜ |
+| 661 | Settings and more: open each page, then the arrow | Each opens beside the list, and the arrow goes back to the chat | ⬜ |
+| 662 | On the phone open the app | The list with four big ones on top; what you open often comes up there | ⬜ |
+| 663 | On the phone open a helper, ask, and go back | The chat is in its colour, and a point shows when the answer is there | ⬜ |
+| 664 | On the phone press the microphone and speak; then the talk button | The first writes the words and waits. The second sends at once and speaks the answer | ⬜ |
+| 665 | On the phone open a computer | Files and See it work, and a line written there is a job for it | ⬜ |
+| 666 | On the phone open Mikuda while a mail waits for your yes | The whole mail is in a bubble; Yes asks for face, finger or code | ⬜ |
+| 667 | Both in light and dark, English and Bangla; the computer's window also made narrow | Nothing is cut off or unreadable | ⬜ |

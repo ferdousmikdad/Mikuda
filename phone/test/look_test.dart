@@ -126,7 +126,11 @@ void main() {
     }
 
     Future<void> press() async {
-      await tester.tap(find.byIcon(Icons.desktop_windows_outlined));
+      if (find.text('See it').evaluate().isEmpty) {
+        await tester.tap(find.byKey(const ValueKey('row pc')));
+        await settle();
+      }
+      await tester.tap(find.text('See it'));
       await settle();
     }
 

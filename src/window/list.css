@@ -1,0 +1,136 @@
+/* The window: one list, the chat, and a device at its side. */
+#app { display: grid; grid-template-columns: 250px minmax(0, 1fr); height: 100%; background: var(--side); }
+#app.beside { grid-template-columns: 250px minmax(0, 1fr) 236px; }
+.round { width: 36px; height: 36px; padding: 0; flex: none; display: grid; place-items: center; border-radius: 50%; border-color: transparent; background: var(--pick); }
+.round.ink { background: var(--ink); color: var(--onink); }
+.round svg { width: 19px; height: 19px; }
+
+/* A colour for each helper. Blue is Mikuda's. */
+.t-blue { --tint: light-dark(#e0edff, #1d3350); }
+.t-amber { --tint: light-dark(#ffeed6, #4a3217); }
+.t-green { --tint: light-dark(#dcf5e6, #1b3f2c); }
+.t-violet { --tint: light-dark(#eee3fb, #3b2950); }
+.t-teal { --tint: light-dark(#d9f3f3, #173f42); }
+.t-rose { --tint: light-dark(#fde6ee, #452634); }
+
+#list { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.listhead { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 8px 18px; }
+.listhead h1 { font-size: 20px; line-height: 36px; font-weight: 700; }
+#list > .search { margin: 0 12px 8px; flex: none; }
+#listfind { border: 0; background: transparent; padding: 8px 0; width: 100%; color: var(--words); }
+#listfind:focus-visible { outline: none; }
+#rows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 8px; scrollbar-width: thin; }
+.chat-item { width: 100%; display: flex; gap: 11px; align-items: center; border: 0; border-radius: 12px; background: transparent; padding: 8px 10px; text-align: left; }
+.chat-item:hover:not(:disabled) { background: var(--hover); }
+.chat-item[aria-current="true"] { background: var(--pick); }
+.chat-item .words { flex: 1; min-width: 0; }
+.chat-item .who { display: flex; gap: 5px; align-items: center; min-width: 0; }
+.chat-item b, .chat-item .last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-item b { font-weight: 650; }
+.chat-item .last { display: block; font-size: 12.5px; color: var(--quiet); }
+.chat-item .at { align-self: flex-start; padding-top: 3px; font-size: 11.5px; color: var(--quiet); text-align: right; white-space: nowrap; }
+.chat-item .new { display: block; width: 9px; height: 9px; margin: 5px 0 0 auto; border-radius: 50%; background: var(--blue); }
+.chat-item.expert { margin-left: 18px; width: calc(100% - 18px); }
+.face { position: relative; flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--tint, var(--pick)); }
+.face img { width: 92%; height: 92%; object-fit: contain; }
+.face svg { width: 50%; height: 50%; }
+.face i { position: absolute; right: 1px; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--side); background: light-dark(rgb(150, 150, 150), rgb(120, 120, 120)); }
+.face i.on { background: var(--green); }
+.expert .face { width: 34px; height: 34px; }
+
+#more { display: flex; align-items: center; gap: 12px; margin: 4px 6px 10px; padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; text-align: left; }
+#more:hover, #more[aria-expanded="true"] { background: var(--hover); }
+#more[aria-current="page"] { background: var(--pick); }
+.lamp { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--green); }
+.lamp.busy { background: var(--blue); }
+.lamp.wait { background: var(--amber); }
+.lamp.bad { background: var(--red); }
+.menu { position: absolute; left: 8px; z-index: 8; width: 234px; max-height: calc(100% - 76px); overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .3); scrollbar-width: thin; }
+#addmenu { top: 56px; }
+#places { bottom: 60px; }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; text-align: left; }
+.menu button:hover { background: var(--hover); }
+.menu button[aria-current="page"] { background: var(--pick); }
+.menu button svg { width: 18px; height: 18px; color: var(--quiet); }
+.menu .many { font-size: 12px; color: var(--quiet); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+
+#main { container: main / inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#status { display: flex; align-items: center; gap: 11px; flex: none; height: 60px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+#headdisc { width: 38px; height: 38px; }
+#status .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+#status .name { font-size: 15px; font-weight: 650; }
+#status .under { display: flex; gap: 6px; min-width: 0; font-size: 12px; color: var(--quiet); white-space: nowrap; }
+#headjob, #doing { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#headjob:not(:empty) ~ #doing:not(:empty)::before, #state:not([hidden]) ~ #headjob:not(:empty)::before, #state:not([hidden]) ~ #doing:not(:empty)::before { content: "· "; }
+#status .pill { height: 34px; padding: 0 18px; border-radius: 17px; font-weight: 600; }
+#panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#app.wide #panel { background: var(--panel); }
+#app.wide .under, #app.wide #headdisc { display: none; }
+
+/* Bubbles: theirs in their own colour on the left, mine on the right. */
+.msg { display: flex; flex-direction: column; gap: 4px; max-width: min(82%, 680px); }
+.msg.you { align-self: flex-end; align-items: flex-end; }
+.msg.from { align-self: flex-start; align-items: flex-start; }
+.msg .by { font-size: 12px; font-weight: 600; padding-left: 4px; color: var(--quiet); }
+.bubble { padding: 9px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.you .bubble { background: var(--said); color: var(--onsaid); border-bottom-right-radius: 5px; }
+.msg.from .bubble { background: var(--tint); border-bottom-left-radius: 5px; }
+.msg.from .took { color: inherit; opacity: .7; }
+.bubble .answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.bubble .answers button { border-radius: 16px; border-color: transparent; background: var(--side); }
+.bubble .answers button.main { background: var(--ink); }
+.filecard { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 9px 12px; border-radius: 12px; background: var(--side); min-width: 210px; white-space: normal; }
+.filecard b, .filecard small { display: block; }
+.filecard small { color: var(--quiet); font-size: 12px; }
+
+/* The message line. */
+.box { display: flex; align-items: flex-end; gap: 8px; }
+#text::placeholder { color: var(--quiet); opacity: .85; }
+#text:focus-visible { outline: none; }
+.box #text { flex: 1; min-width: 0; resize: none; height: 38px; max-height: 160px; font-size: 14.5px; line-height: 20px; color: var(--words); scrollbar-width: none; padding: 8px 15px; border-radius: 19px; background: var(--well); border: 1px solid var(--edge); }
+.box #text:focus { border-color: var(--quiet); }
+.how { display: flex; align-items: center; gap: 12px; margin-top: -4px; font-size: 12.5px; color: var(--quiet); min-width: 0; }
+.how button, .how select { border: 0; padding: 2px 0; background: transparent; font-size: 12.5px; color: var(--quiet); }
+.how button:hover, .how select:hover:not(:disabled) { color: var(--words); }
+.how .pick { flex: 0 1 auto; min-width: 60px; }
+.how .pick select { height: auto; padding-right: 18px; box-shadow: none; font-weight: 400; font-size: 12.5px; }
+.how .pick svg { right: 2px; top: 6px; width: 12px; height: 12px; }
+.how .fine { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.how #waypick, .how #privacylink { flex: none; }
+.how #waypick span { font-size: 12.5px; gap: 6px; }
+.how #waypick svg { width: 14px; height: 14px; }
+
+/* A device. */
+#side { display: none; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--side); scrollbar-width: thin; }
+#app.beside #side { display: flex; }
+.sidehead { display: flex; align-items: center; gap: 10px; flex: none; height: 60px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); }
+.sidehead .face { width: 38px; height: 38px; }
+.sidehead .round { width: 28px; height: 28px; background: transparent; color: var(--quiet); }
+.sidehead b, .sidehead small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidehead small { font-size: 12px; color: var(--quiet); }
+.screenpic { flex: none; margin: 14px 14px 0; aspect-ratio: 16 / 10; border-radius: 10px; background: linear-gradient(150deg, #39536f, #1e2a3a); position: relative; overflow: hidden; }
+.screenpic::before { content: ""; position: absolute; left: 12%; top: 16%; width: 58%; height: 58%; border-radius: 5px; background: #f7f7f7; }
+.screenpic::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9%; background: #10151d; }
+.screenpic.off { background: light-dark(rgb(225, 225, 225), rgb(38, 38, 38)); }
+.screenpic.off::before, .screenpic.off::after { display: none; }
+.sidebox { padding: 14px 14px 0; }
+.sidebox:last-child { padding-bottom: 16px; }
+.sidebox h3 { margin-bottom: 6px; text-transform: none; letter-spacing: 0; }
+.sidebox .line { display: flex; gap: 8px; padding: 5px 0; }
+.sidebox .line > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sidebox .line small { color: var(--quiet); white-space: nowrap; }
+.sidebuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.sidebuttons button { border-radius: 16px; border-color: transparent; background: var(--pick); }
+.sidebuttons button.main { background: var(--ink); }
+
+@media (max-width: 1020px) {
+  #app.beside { grid-template-columns: 250px minmax(0, 1fr); }
+  #app.beside #side { position: fixed; right: 0; top: 0; bottom: 0; width: 250px; z-index: 6; box-shadow: -12px 0 40px rgba(0, 0, 0, .3); }
+}
+/* As on a phone: the list, or what was chosen in it. */
+@media (max-width: 680px) {
+  body:not(.quick) #app, body:not(.quick) #app.beside { grid-template-columns: minmax(0, 1fr); }
+  #app:not(.listed) #list, #app.listed #main { display: none; }
+  body:not(.quick) #back[hidden] { display: grid !important; }
+}

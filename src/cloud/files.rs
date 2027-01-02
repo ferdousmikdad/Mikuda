@@ -611,7 +611,7 @@ impl Cloud {
                         ),
                     };
                     cloud.files.note(&*cloud.system, how, name, &other.name);
-                    story.add(Who::Note, &cloud.in_words(&said), None);
+                    story.file(&cloud.in_words(&said), name, &other.name);
                     "done"
                 }
                 Err(why) if why == STOPPED => "stopped",

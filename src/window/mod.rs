@@ -102,26 +102,6 @@ const WATCH_SHOWN: usize = 200;
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 /// Black and grey, until the user chooses another look.
 pub const THEME: &str = "dark";
-/// The places of the bar on the left, as the page names them, and those that
-/// are on it until the user pins others.
-const RAIL: [&str; 15] = [
-    "agents",
-    "chats",
-    "work",
-    "dash",
-    "day",
-    "flows",
-    "calendar",
-    "past",
-    "saved",
-    "library",
-    "usage",
-    "screen",
-    "openapps",
-    "openskills",
-    "openchrome",
-];
-const RAIL_AT_FIRST: &str = "agents,chats,work,dash,day,flows,openapps,openskills";
 /// The longest a card of the Planner is carried.
 const CARRIED: Duration = Duration::from_secs(20);
 /// How Mikuda sits on the screen.
@@ -732,6 +712,8 @@ impl Window {
                 "/*CLOUD-PAGE*/",
                 concat!(include_str!("files.js"), include_str!("cloud.js")),
             )
+            .replace("/*LIST-PAGE*/", include_str!("list.js"))
+            .replace("/*LIST-LOOK*/", include_str!("list.css"))
             .replace("/*PLANNER-LOOK*/", include_str!("planner.css"))
             .replace("/*PLANNER-PAGE*/", include_str!("planner.js"))
             .replace("/*FLOWS-PAGE*/", include_str!("flows.js"))
@@ -790,6 +772,7 @@ impl Window {
                     "by": line.by,
                     "chat": line.chat,
                     "link": line.link,
+                    "file": line.file.as_ref().map(|(name, other)| json!({"name": name, "with": other})),
                     "took": line.took.map(|took| took.as_millis() as u64),
                     "used": line.used,
                 })
@@ -865,12 +848,6 @@ impl Window {
             "theme": settings::get(&**system, "theme")
                 .filter(|theme| THEMES.contains(&theme.as_str()))
                 .unwrap_or_else(|| THEME.into()),
-            "rail": settings::get(&**system, "rail")
-                .as_deref()
-                .unwrap_or(RAIL_AT_FIRST)
-                .split(',')
-                .filter(|place| RAIL.contains(place))
-                .collect::<Vec<_>>(),
             "style": settings::get(&**system, "style")
                 .filter(|style| STYLES.contains(&style.as_str()))
                 .unwrap_or_else(|| "floating".into()),
@@ -2349,17 +2326,6 @@ impl Window {
                 &**system,
                 &[("notch_screen", Some(screen.into()))],
             )),
-            ("rail", places)
-                if places.is_empty() || places.split(',').all(|place| RAIL.contains(&place)) =>
-            {
-                answered(settings::set(
-                    &**system, // An empty value would be no choice at all.
-                    &[(
-                        "rail",
-                        Some(if places.is_empty() { "none" } else { places }.into()),
-                    )],
-                ))
-            }
             ("theme", theme) if THEMES.contains(&theme) => {
                 match settings::set(&**system, &[("theme", Some(theme.into()))]) {
                     Ok(()) => Answer::text(200, ""),

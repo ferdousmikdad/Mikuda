@@ -131,7 +131,7 @@ impl Reach {
         (!fine).then(|| {
             format!(
                 "{} is not on the list of {}, so nothing of it was read and nothing is done \
-                 there. The person can add it in Agents.",
+                 there. The person can add it in the chat of this helper, under List and notes.",
                 host.as_deref().unwrap_or("That address"),
                 self.who
             )

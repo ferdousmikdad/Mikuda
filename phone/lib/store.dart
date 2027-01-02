@@ -134,6 +134,10 @@ class Store {
   List<Json> chat() {
     final lines = <Json>[];
     for (final job in all('job')) {
+      // A helper has a chat of its own.
+      if ((job['helper'] ?? '') != '') {
+        continue;
+      }
       final at = job['at'] as int;
       lines.add({'who': 'you', 'text': job['what'], 'at': at});
       lines.add({'who': 'mikuda', 'job': job, 'at': at + 1});
@@ -141,9 +145,49 @@ class Store {
     for (final one in all('chat')) {
       lines.add({'who': one['who'], 'text': one['text'], 'by': one['by'], 'at': (one['at'] as int) * 1000, 'pc': true});
     }
-    lines.addAll(here);
+    lines.addAll(here.where((one) => one['with'] == null));
+    return _short(lines);
+  }
+
+  /// The chat with a helper or a computer.
+  List<Json> chatWith(String id) {
+    final lines = <Json>[];
+    for (final job in all('job')) {
+      if (job['helper'] == id || job['for'] == id) {
+        final at = job['at'] as int;
+        lines.add({'who': 'you', 'text': job['what'], 'at': at});
+        lines.add({'who': 'mikuda', 'job': job, 'at': at + 1});
+      }
+    }
+    lines.addAll(here.where((one) => one['with'] == id));
+    return _short(lines);
+  }
+
+  List<Json> _short(List<Json> lines) {
     lines.sort((a, b) => (a['at'] as int).compareTo(b['at'] as int));
     return lines.length > 300 ? lines.sublist(lines.length - 300) : lines;
+  }
+
+  // ---- What is new ----
+
+  String _newest(String id) {
+    final last = (id.isEmpty ? chat() : chatWith(id)).lastOrNull;
+    final state = (last?['job'] as Json?)?['state'] ?? 'done';
+    return last == null || last['who'] == 'you' || !['done', 'failed'].contains(state) ? '' : '${last['at']}';
+  }
+
+  /// Something was said in this chat that the user did not open yet.
+  bool isNew(String id) {
+    final newest = _newest(id);
+    return newest.isNotEmpty && (settings['seen'] as Map?)?[id] != newest;
+  }
+
+  void seen(String id) {
+    final newest = _newest(id);
+    if (newest.isNotEmpty) {
+      settings['seen'] = {...?settings['seen'] as Map?, id: newest};
+      save();
+    }
   }
 
   /// All that should ring: tasks with a time, and the computer's reminders.
