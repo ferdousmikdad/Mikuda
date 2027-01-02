@@ -941,3 +941,12 @@ First "Update my cloud" on the computer, and the new app on the phone.
 | 696 | Make a daily job for 3 minutes from now, and close everything | It is done once, and the answer is in the chat | ⬜ |
 | 697 | On a computer: Settings, Phone and cloud | The phone says "Works for you now" | ⬜ |
 | 698 | Unlink the phone while it works | The notice goes, and the key is gone from its page | ⬜ |
+
+### Each helper's own face
+
+| No. | Try | Right when | Now |
+|---|---|---|---|
+| 699 | Look at your helpers in the list, the notch at the right edge, the Planner and the phone | Each looks different, and the same one looks the same everywhere | ⬜ |
+| 700 | Make a new helper | It gets a face nobody has | ⬜ |
+| 701 | Open a helper, "List and notes", "Its face". Choose another shape and colour, and save | It changes everywhere, on the phone a little later. Faces of others cannot be chosen | ⬜ |
+| 702 | Give a helper a job and watch its face | It looks aside with blue dots, then smiles for a moment | ⬜ |

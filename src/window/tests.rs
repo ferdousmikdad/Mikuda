@@ -255,20 +255,40 @@ fn the_brain_picker_stays_open_while_chosen_from() {
 #[test]
 fn every_face_is_drawn() {
     for mood in MOODS {
-        let png = face(mood, None, Head::Mikuda, false, 2.0).unwrap();
+        let png = face(mood, None, false, 2.0).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "{}", mood_name(mood));
     }
     for fun in crate::character::fun::ALL {
-        let png = face(Mood::Idle, Some(fun), Head::Mikuda, false, 2.0).unwrap();
+        let png = face(Mood::Idle, Some(fun), false, 2.0).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "{}", fun.name());
         // A fun face looks different from the plain one.
         assert_ne!(
             png,
-            face(Mood::Idle, None, Head::Mikuda, false, 2.0).unwrap(),
+            face(Mood::Idle, None, false, 2.0).unwrap(),
             "{}",
             fun.name()
         );
     }
+}
+
+#[test]
+fn the_page_has_the_colours_of_the_faces() {
+    use crate::character::own;
+    let look = include_str!("list.css");
+    let file = include_str!("../../phone/lib/shapes.dart");
+    let colours = file.lines().filter_map(|line| line.strip_prefix("colour "));
+    for (at, line) in colours.enumerate() {
+        let deep = line.split(' ').nth(1).unwrap();
+        assert!(
+            look.contains(&format!(".t-{at} {{ --own: {deep}; }}")),
+            "{at}"
+        );
+    }
+    let team: Vec<String> = (own::DESIGNER..own::DESIGNER + 6)
+        .map(|face| own::colour(face).to_string())
+        .collect();
+    let said = format!("const TEAM = [{}];", team.join(", "));
+    assert!(include_str!("list.js").contains(&said), "{said}");
 }
 
 #[test]
@@ -1272,9 +1292,11 @@ fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
         "idle",
         "bare-idle",
         "designer-idle",
-        "bare-designer-idle",
         "bare-expert-0-idle",
         "bare-expert-1-idle",
+        "own-0-idle",
+        "own-0-working",
+        "own-1-idle",
     ]
     .map(|name| {
         let picture = face(name);
@@ -1284,6 +1306,8 @@ fn the_designer_joins_when_a_design_skill_is_on_and_signs_its_answers() {
     let different: std::collections::BTreeSet<_> = all.iter().collect();
     assert_eq!(different.len(), all.len());
     assert_eq!(face("designer-").status, 404);
+    assert_eq!(face("own-x-idle").status, 404);
+    assert_eq!(face("own-3-idle").kind, "image/svg+xml");
 }
 
 #[test]

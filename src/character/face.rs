@@ -6,7 +6,7 @@ use tiny_skia::{Path, PathBuilder, Pixmap};
 use super::{
     art::{self, Head, Tint},
     fun::Fun,
-    props,
+    own, props,
     shapes::{fill, line, round},
 };
 
@@ -73,6 +73,16 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
     let grow = appear + f32::from(face.grow) / 1000.;
     // The cloud stays here. Only the head moves about on it.
     let centre = at;
+    if let Head::Own(own) = face.head {
+        let aside = (
+            f32::from(face.look.0) * s + f32::from(face.sway) * 0.5 * s,
+            f32::from(face.look.1) * s + f32::from(face.bob) * 0.5 * s,
+        );
+        let at = (centre.0 + aside.0 * 0.5, centre.1 + aside.1 * 0.5);
+        let look = (aside.0 * 60. / width, aside.1 * 60. / width);
+        own::paint(pixels, own, at, width * grow, mood, face.blink, look);
+        return;
+    }
     let tint = match mood {
         Mood::Paused | Mood::Asking => Tint::Amber,
         Mood::Error => Tint::Red,
@@ -80,7 +90,7 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
         Mood::Stopped => Tint::Grey,
         _ => Tint::Blue,
     };
-    let Some(layers) = art::layers(width, tint, face.head) else {
+    let Some(layers) = art::layers(width, tint) else {
         return;
     };
     // The head leans towards what it looks at, ahead of the cloud behind it.
@@ -107,9 +117,7 @@ pub fn character(pixels: &mut Pixmap, at: (f32, f32), width: f32, mood: Mood, fa
         Some(Fun::Sleepy) => Look::Sleepy,
         _ => Look::Mood(mood, face.blink),
     };
-    // A triangle is widest low down, so its eyes are lower.
-    let low = if face.head == Head::Mikuda { 0. } else { 88. };
-    eyes(pixels, (between.0, between.1 + low * k), shown, k);
+    eyes(pixels, between, shown, k);
     let middle = (between.0, between.1 - 20. * k);
     match fun {
         Some(Fun::Music | Fun::Happy | Fun::Dance) => props::cheeks(pixels, middle, k),

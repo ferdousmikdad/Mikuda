@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::{Store, new_id, when::Words};
 use crate::{
+    character::own,
     instant::bangla::{self, is_bangla},
     memory,
     reach::{Keys, Reach},
@@ -42,6 +43,7 @@ pub struct Helper {
     pub group: String,
     /// The branch it works in, or empty.
     pub branch: String,
+    /// See `character::own`. No two here have the same.
     pub face: u8,
     /// Risky steps it left for the user.
     pub waits: Vec<String>,
@@ -52,6 +54,7 @@ pub struct Branch {
     pub id: String,
     pub name: String,
     pub keys: Keys,
+    pub face: u8,
     /// AI answers in a week.
     pub limit: u32,
     /// The week the two counts are of.
@@ -84,6 +87,14 @@ fn keys_of(value: &Value) -> Keys {
     }
 }
 
+/// One that has none yet gets a free one (`Lists::each_its_own`).
+fn face_of(value: &Value) -> u8 {
+    let face = value["face"]
+        .as_u64()
+        .filter(|one| *one < own::FACES.into());
+    face.map_or(own::FACES, |one| one as u8)
+}
+
 impl Helper {
     fn from_json(value: &Value) -> Option<Self> {
         let text = |name: &str| value[name].as_str().unwrap_or_default().to_owned();
@@ -95,7 +106,7 @@ impl Helper {
             notes: texts(&value["notes"]),
             group: text("group"),
             branch: text("branch"),
-            face: value["face"].as_u64().unwrap_or(0) as u8,
+            face: face_of(value),
             waits: texts(&value["waits"]),
         })
     }
@@ -120,6 +131,7 @@ impl Branch {
             id: value["id"].as_str().filter(|id| plain_id(id))?.into(),
             name: name_ok(value["name"].as_str()?)?,
             keys: keys_of(value),
+            face: face_of(value),
             limit: number("limit") as u32,
             week: value["week"].as_i64().unwrap_or(0),
             asks: number("asks") as u32,
@@ -131,7 +143,7 @@ impl Branch {
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id, "name": self.name, "sites": self.keys.sites,
-            "folders": self.keys.folders, "limit": self.limit, "week": self.week,
+            "folders": self.keys.folders, "face": self.face, "limit": self.limit, "week": self.week,
             "asks": self.asks, "tokens": self.tokens, "waits": self.waits,
         })
     }
@@ -215,6 +227,27 @@ struct Lists {
     branches: Vec<Branch>,
 }
 
+impl Lists {
+    fn faces(&self) -> Vec<u8> {
+        let helpers = self.helpers.iter().map(|one| one.face);
+        helpers
+            .chain(self.branches.iter().map(|one| one.face))
+            .collect()
+    }
+
+    /// Those from before had five faces among them all.
+    fn each_its_own(&mut self) {
+        let mut taken = Vec::new();
+        let helpers = self.helpers.iter_mut().map(|one| &mut one.face);
+        for face in helpers.chain(self.branches.iter_mut().map(|one| &mut one.face)) {
+            if *face >= own::FACES || taken.contains(face) {
+                *face = own::free(&taken);
+            }
+            taken.push(*face);
+        }
+    }
+}
+
 pub struct Team {
     helpers: Store,
     branches: Store,
@@ -229,7 +262,7 @@ impl Team {
     pub fn new(system: &dyn System) -> Self {
         let helpers = Store::new(system, "helpers.json");
         let branches = Store::new(system, "branches.json");
-        let lists = Lists {
+        let mut lists = Lists {
             helpers: helpers
                 .read()
                 .iter()
@@ -241,6 +274,7 @@ impl Team {
                 .filter_map(Branch::from_json)
                 .collect(),
         };
+        lists.each_its_own();
         Self {
             helpers,
             branches,
@@ -321,7 +355,7 @@ impl Team {
             return Err("There are too many helpers. Delete one first.".into());
         }
         helper.id = new_id();
-        helper.face = (lists.helpers.len() % 5) as u8;
+        helper.face = own::free(&lists.faces());
         helper.job = cut(&helper.job, JOB_AT_MOST);
         lists.helpers.push(helper.clone());
         self.save(&lists)?;
@@ -340,7 +374,7 @@ impl Team {
         if self.branches().len() >= BRANCHES_AT_MOST {
             return Err("There are too many branches. Delete one first.".into());
         }
-        let branch = Branch {
+        let mut branch = Branch {
             id: new_id(),
             name,
             keys: keys.clone(),
@@ -350,6 +384,7 @@ impl Team {
         self.set_book(&branch.id, book)?;
         {
             let mut lists = self.lock();
+            branch.face = own::free(&lists.faces());
             lists.branches.push(branch.clone());
             self.save(&lists)?;
         }
@@ -391,7 +426,7 @@ impl Team {
     }
 
     /// The page's form for one of them: `{"id", "job", "sites", "folders",
-    /// "notes", "group", "limit", "book"}`. All of it is checked first.
+    /// "notes", "group", "limit", "book", "face"}`. All of it is checked first.
     pub fn set(&self, system: &dyn System, form: &Value) -> Result<(), String> {
         let id = form["id"].as_str().unwrap_or_default();
         let lines = |name: &str| -> Vec<String> {
@@ -417,12 +452,23 @@ impl Team {
                 keys.folders.push(folder);
             }
         }
+        let face = form["face"].as_u64().filter(|one| *one < own::FACES.into());
+        let face = face.map(|one| one as u8);
+        if let Some(face) = face {
+            let lists = self.lock();
+            let helpers = lists.helpers.iter().map(|one| (&one.id, one.face));
+            let mut all = helpers.chain(lists.branches.iter().map(|one| (&one.id, one.face)));
+            if all.any(|(other, has)| other != id && has == face) {
+                return Err("Another one has that face already.".into());
+            }
+        }
         if self.branch(id).is_some() {
             self.set_book(id, form["book"].as_str().unwrap_or_default())?;
             let limit = form["limit"].as_u64().unwrap_or(0).min(100_000) as u32;
             return self.change_branch(id, |one| {
                 one.keys = keys;
                 one.limit = limit;
+                one.face = face.unwrap_or(one.face);
             });
         }
         let group = form["group"].as_str().unwrap_or_default().trim();
@@ -455,6 +501,7 @@ impl Team {
             one.keys = keys;
             one.notes = notes;
             one.job = job;
+            one.face = face.unwrap_or(one.face);
             one.group = if one.branch.is_empty() {
                 group
             } else {
@@ -1111,6 +1158,50 @@ mod tests {
             sites: sites.iter().map(|one| (*one).to_owned()).collect(),
             folders: Vec::new(),
         }
+    }
+
+    #[test]
+    fn each_has_a_face_of_its_own() {
+        let (dir, desk, team) = team();
+        let add = |team: &Team, name: &str| {
+            let helper = Helper {
+                name: name.into(),
+                job: "Looks".into(),
+                ..Helper::default()
+            };
+            team.add_helper(helper).unwrap()
+        };
+        let (one, two) = (add(&team, "Orla"), add(&team, "Finn"));
+        let (shop, workers) = team
+            .add_branch("Shop", Keys::default(), "", &[("Writer", "Writes")])
+            .unwrap();
+        let all = [one.face, two.face, shop.face, workers[0].face];
+        assert_eq!(all, [0, 1, 2, 3]);
+        // One that is free again goes to the next.
+        team.drop_helper(&one.id).unwrap();
+        assert_eq!(add(&team, "Dot").face, 0);
+
+        // The user chooses one, but not one that another has.
+        let set = |face: u64| team.set(&desk, &json!({"id": two.id, "job": "Looks", "face": face}));
+        assert!(set(0).unwrap_err().contains("already"));
+        set(40).unwrap();
+        assert_eq!(team.helper(&two.id).unwrap().face, 40);
+        set(9000).unwrap();
+        assert_eq!(team.helper(&two.id).unwrap().face, 40, "no such face");
+
+        // From before: the same few faces, and branches with none.
+        for (file, text) in [
+            (
+                "helpers.json",
+                json!([{"id": "a", "name": "Orla", "face": 1}, {"id": "b", "name": "Finn", "face": 1}, {"id": "c", "name": "Dot"}]),
+            ),
+            ("branches.json", json!([{"id": "d", "name": "Shop"}])),
+        ] {
+            std::fs::write(dir.path().join(file), text.to_string()).unwrap();
+        }
+        let again = Team::new(&desk);
+        let faces: Vec<u8> = again.helpers().iter().map(|one| one.face).collect();
+        assert_eq!((faces, again.branches()[0].face), (vec![1, 0, 2], 3));
     }
 
     #[test]

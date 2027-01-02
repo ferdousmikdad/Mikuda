@@ -59,7 +59,7 @@ const workPage = (() => {
       const row = el("div", "workrow"), words = el("div", "grow"), helper = team.helpers.find((other) => other.id === one.id);
       words.append(el("b", "mine", one.name));
       if (one.step) { words.append(el("span", "sub", one.step)); }
-      row.append(faceImage({ name: one.name, face: helper ? "bare-expert-" + helper.face + "-idle" : "bare-idle" }), words, el("span", "pchip now", "Working"), smallButton("Stop", () => press("crew-stop", String(one.number)), "small"));
+      row.append(faceImage({ name: one.name, face: helper ? "own-" + helper.face + "-working" : "bare-idle" }), words, el("span", "pchip now", "Working"), smallButton("Stop", () => press("crew-stop", String(one.number)), "small"));
       now.append(row);
     }
     if (!got.main && !got.crew.length) { none(now, "Nobody works now."); }

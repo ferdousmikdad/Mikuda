@@ -578,14 +578,9 @@ pub fn side(
     }
 }
 
-/// A helper's own head, with no cloud.
-fn helper_face(pixels: &mut Pixmap, kind: u8, mood: Mood, middle: (f32, f32), size: f32) {
-    let own = Face {
-        head: crate::character::art::Head::Expert(kind),
-        bare: true,
-        ..Face::default()
-    };
-    character(pixels, middle, size, mood, own, size / layout::CLOUD);
+/// A helper's own face.
+fn helper_face(pixels: &mut Pixmap, own: u8, mood: Mood, middle: (f32, f32), size: f32) {
+    crate::character::own::paint(pixels, own, middle, size, mood, false, (0.0, 0.0));
 }
 
 fn side_mark(
@@ -624,7 +619,7 @@ fn side_mark(
             } else {
                 Mood::Idle
             };
-            helper_face(pixels, kind, mood, middle, 41.0 * s * big);
+            helper_face(pixels, kind, mood, middle, 29.0 * s * big);
         }
         side::Mark::Waits(many) => count(pixels, many.min(99).to_string(), AMBER, DARK),
         side::Mark::More(many) => count(pixels, format!("+{}", many.min(99)), NOTCH_BUTTON, MAIN),

@@ -495,11 +495,15 @@ fn the_designer_is_shown_while_it_works_and_then_mikuda_is_back() {
     rig.panel.title("make one like this");
     rig.panel.agent("Photoshop Expert");
     rig.pass(ms(1));
-    assert_eq!(rig.ui.head, Head::Designer);
+    assert_eq!(rig.ui.head, Head::Own(crate::character::own::DESIGNER));
     rig.panel.say("The design is ready.");
     rig.guard.finish(ticket);
     rig.pass(ms(1));
-    assert_eq!(rig.ui.head, Head::Designer, "while its words are there");
+    assert_eq!(
+        rig.ui.head,
+        Head::Own(crate::character::own::DESIGNER),
+        "while its words are there"
+    );
     rig.pass(Duration::from_secs(60));
     rig.pass(ms(1));
     assert_eq!(rig.ui.head, Head::Mikuda);

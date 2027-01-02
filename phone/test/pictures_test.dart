@@ -50,9 +50,9 @@ void main() {
       final at = now.millisecondsSinceEpoch;
       Map<String, dynamic> job(String id, String what, String result, int ago, {String helper = '', String to = '', String state = 'done'}) => {'id': id, 'kind': 'ask', 'what': what, 'helper': helper, 'for': to, 'state': state, 'result': result, 'why': '', 'at': at - ago * 60000, 'mine': true};
       app.store.items.addAll({
-        'helper h0': {'id': 'h0', 'name': 'Orla', 'job': 'Checks new orders', 'face': 3},
-        'helper h1': {'id': 'h1', 'name': 'Finn', 'job': 'Writes short posts for the shop', 'face': 4},
-        'helper h2': {'id': 'h2', 'name': 'Dot', 'job': 'Looks up prices', 'face': 1},
+        'helper h0': {'id': 'h0', 'name': 'Orla', 'job': 'Checks new orders', 'face': 0},
+        'helper h1': {'id': 'h1', 'name': 'Finn', 'job': 'Writes short posts for the shop', 'face': 2},
+        'helper h2': {'id': 'h2', 'name': 'Dot', 'job': 'Looks up prices', 'face': 9},
         'job 1': job('1', 'What is a fair price for goat milk?', 'About 3 dollars a litre at a farm, and 5 in a shop.', 90),
         'job 2': job('2', 'Are there new orders?', '2 new orders came in the night. One has no phone number.', 20, helper: 'h0'),
         'job 3': job('3', 'Open my sales sheet', '', 5, state: 'going'),
@@ -62,7 +62,7 @@ void main() {
       await tester.pumpWidget(RepaintBoundary(child: Mikuda(app)));
       Future<void> shot(String what) async {
         await tester.runAsync(() async {
-          for (final one in ['mikuda', 'face-0', 'face-1', 'face-2', 'face-3', 'face-4']) {
+          for (final one in ['mikuda']) {
             await precacheImage(AssetImage('assets/$one.png'), tester.element(find.byType(Navigator).first));
           }
         });

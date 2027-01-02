@@ -24,11 +24,11 @@ impl Window {
         let mut all = vec![json!({"id": MIKUDA, "name": "Mikuda", "face": "bare-idle"})];
         for one in team.helpers() {
             all.push(json!({"id": one.id, "name": one.name, "chat": one.chat(),
-                            "face": format!("bare-expert-{}-idle", one.face)}));
+                            "face": format!("own-{}-idle", one.face)}));
         }
         for one in team.branches() {
             all.push(json!({"id": one.id, "name": one.name, "chat": one.chat(),
-                            "face": "bare-designer-idle"}));
+                            "face": format!("own-{}-idle", one.face)}));
         }
         all
     }

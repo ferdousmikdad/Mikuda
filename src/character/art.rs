@@ -54,26 +54,14 @@ impl Tint {
     }
 }
 
-/// Whose head is on the cloud.
+/// Whose face it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Head {
     #[default]
     Mikuda,
-    /// The designer's: a soft triangle, as an artist's set square.
-    Designer,
-    /// An expert under the Head of Design: the same shape, in the colour of
-    /// its app (see `skills::EXPERTS`).
-    Expert(u8),
+    /// A helper's own face, with no cloud (see `own`).
+    Own(u8),
 }
-
-/// Each expert's colours: light at the top, deeper below, and the edge.
-const EXPERT_COLOURS: [[Rgb; 3]; 5] = [
-    [[72., 178., 255.], [24., 104., 230.], [12., 60., 170.]],
-    [[190., 120., 255.], [130., 64., 235.], [86., 30., 180.]],
-    [[255., 186., 64.], [246., 120., 20.], [196., 76., 10.]],
-    [[64., 222., 214.], [10., 160., 190.], [6., 104., 140.]],
-    [[150., 220., 120.], [56., 170., 100.], [24., 116., 70.]],
-];
 
 pub struct Layers {
     pub cloud: Pixmap,
@@ -169,40 +157,6 @@ fn ear_depth(x: f32, y: f32) -> f32 {
         .fold(f32::MIN, f32::max)
 }
 
-/// The corners of the designer's head before they are rounded off.
-const CORNERS: [(f32, f32); 3] = [(700., 478.), (922., 852.), (478., 852.)];
-const CORNER: f32 = 168.;
-
-/// How far inside the designer's soft triangle.
-fn triangle_depth(x: f32, y: f32) -> f32 {
-    let mut near = f32::MAX;
-    let mut inside = f32::MAX;
-    for at in 0..3 {
-        let (from, to) = (CORNERS[at], CORNERS[(at + 1) % 3]);
-        let (ex, ey) = (to.0 - from.0, to.1 - from.1);
-        let (px, py) = (x - from.0, y - from.1);
-        let along = ((px * ex + py * ey) / (ex * ex + ey * ey)).clamp(0., 1.);
-        near = near.min((px - ex * along).hypot(py - ey * along));
-        inside = inside.min(ex * py - ey * px);
-    }
-    CORNER + if inside > 0. { near } else { -near }
-}
-
-/// Warm coral for the designer, or an expert's colours, lit from the top
-/// left as the cream head is.
-fn coral(x: f32, y: f32, d: f32, whose: Head) -> Rgb {
-    let [top, low, edge] = match whose {
-        Head::Expert(kind) => EXPERT_COLOURS[usize::from(kind) % EXPERT_COLOURS.len()],
-        _ => [[255., 138., 92.], [240., 74., 98.], [206., 48., 92.]],
-    };
-    let (u, v) = ((x - 700.) / 390., (y - 715.) / 400.);
-    let mut color = mix(top, low, smooth(-0.7, 0.9, v));
-    let light = mix(top, [255.; 3], 0.45);
-    color = mix(color, light, spot(u, v, -0.2, -0.55, 0.42) * 0.8);
-    let side = 1. - smooth(0., 95., d);
-    mix(color, edge, side * smooth(-0.5, 1., v) * 0.6)
-}
-
 /// Cream with light from the top left and blue light coming back from below.
 fn cream(x: f32, y: f32, d: f32, centre: (f32, f32), half: (f32, f32)) -> Rgb {
     let (u, v) = ((x - centre.0) / half.0, (y - centre.1) / half.1);
@@ -247,7 +201,7 @@ fn over(over: (Rgb, f32), under: (Rgb, f32)) -> (Rgb, f32) {
 }
 
 /// Make both layers for a cloud `width` pixels wide.
-fn make(width: f32, tint: Tint, whose: Head) -> Option<Layers> {
+fn make(width: f32, tint: Tint) -> Option<Layers> {
     let lobes = LOBES.map(circle);
     let k = width / BOX;
     let size = ((BOX + 2. * MARGIN) * k).ceil() as u32;
@@ -262,18 +216,6 @@ fn make(width: f32, tint: Tint, whose: Head) -> Option<Layers> {
         let shadow = 0.34 * smooth(-MARGIN, 30., depth(&lobes, x, y - 38.));
         over(body, ([6., 24., 60.], shadow))
     })?;
-    if whose != Head::Mikuda {
-        let head = shaded(size, k, |x, y| {
-            let d = triangle_depth(x, y);
-            let cast = smooth(-105., 40., triangle_depth(x, y - 48.));
-            let solid = (d / soft + 0.5).clamp(0., 1.);
-            over(
-                (coral(x, y, d, whose), solid),
-                ([0., 52., 140.], 0.46 * cast),
-            )
-        })?;
-        return Some(Layers { cloud, head });
-    }
     let head = shaded(size, k, |x, y| {
         let (face, ears) = (head_depth(x, y), ear_depth(x, y));
         let cast = |dy: f32, reach: f32| {
@@ -294,22 +236,19 @@ fn make(width: f32, tint: Tint, whose: Head) -> Option<Layers> {
 }
 
 /// The layers, made once for each size and colour.
-pub fn layers(width: f32, tint: Tint, whose: Head) -> Option<Rc<Layers>> {
-    type Made = Vec<(u32, Tint, Head, Rc<Layers>)>;
+pub fn layers(width: f32, tint: Tint) -> Option<Rc<Layers>> {
+    type Made = Vec<(u32, Tint, Rc<Layers>)>;
     thread_local!(static MADE: RefCell<Made> = const { RefCell::new(Vec::new()) });
     MADE.with_borrow_mut(|made| {
         let key = width.to_bits();
-        if let Some((.., found)) = made
-            .iter()
-            .find(|(w, t, h, _)| (*w, *t, *h) == (key, tint, whose))
-        {
+        if let Some((.., found)) = made.iter().find(|(w, t, _)| (*w, *t) == (key, tint)) {
             return Some(found.clone());
         }
-        let new = Rc::new(make(width, tint, whose)?);
+        let new = Rc::new(make(width, tint)?);
         if made.len() >= 8 {
             made.remove(0);
         }
-        made.push((key, tint, whose, new.clone()));
+        made.push((key, tint, new.clone()));
         Some(new)
     })
 }

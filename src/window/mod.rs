@@ -41,9 +41,9 @@ use crate::{
         link, local_files,
     },
     character::{
-        art::Head,
         face::{Face, Mood, character},
         fun::{self, Fun},
+        own,
     },
     control_check,
     guard::{Display, Guard, State},
@@ -266,7 +266,7 @@ const MOODS: [Mood; 10] = [
 
 /// The character alone, as a picture with a clear background.
 /// With `bare` only the head, as big as its cloud would be.
-fn face(mood: Mood, fun: Option<Fun>, head: Head, bare: bool, s: f32) -> Option<Vec<u8>> {
+fn face(mood: Mood, fun: Option<Fun>, bare: bool, s: f32) -> Option<Vec<u8>> {
     let size = (120.0 * s) as u32;
     let mut pixels = Pixmap::new(size, size)?;
     pixels.fill(Color::TRANSPARENT);
@@ -274,15 +274,10 @@ fn face(mood: Mood, fun: Option<Fun>, head: Head, bare: bool, s: f32) -> Option<
     let face = Face {
         beat: 130,
         fun,
-        head,
         bare,
         ..Face::default()
     };
-    let width = match (bare, head) {
-        (false, _) => 90.0,
-        (true, Head::Mikuda) => 160.0,
-        (true, _) => 182.0,
-    };
+    let width = if bare { 160.0 } else { 90.0 };
     character(&mut pixels, (middle, middle), width * s, mood, face, s);
     pixels.encode_png().ok()
 }
@@ -830,6 +825,7 @@ impl Window {
                 (mood, _) => mood_name(mood),
             },
             "agent": panel.working_agent(),
+            "atWork": self.parts.life.crew.all().into_iter().map(|one| one.id).collect::<Vec<_>>(),
             "words": words,
             "question": question,
             "problem": problem,
@@ -1359,8 +1355,8 @@ impl Window {
         }
     }
 
-    /// "idle", or "designer-idle" for the designer; "bare-" first gives only
-    /// the head.
+    /// "idle", "own-3-idle" for a helper's own face, "expert-0-idle" or
+    /// "designer-idle" for the design team; "bare-" first gives only the head.
     fn face(&self, name: &str) -> Answer {
         let (scale, name) = match name.strip_prefix("big-") {
             Some(rest) => (5.0, rest),
@@ -1370,15 +1366,26 @@ impl Window {
             Some(rest) => (true, rest),
             None => (false, name),
         };
-        let expert = name
-            .strip_prefix("expert-")
-            .and_then(|rest| rest.split_once('-'))
-            .and_then(|(kind, rest)| Some((Head::Expert(kind.parse().ok()?), rest)));
-        let (head, name) = match (expert, name.strip_prefix("designer-")) {
-            (Some(expert), _) => expert,
-            (None, Some(rest)) => (Head::Designer, rest),
-            (None, None) => (Head::Mikuda, name),
+        let numbered = |before: &str| {
+            let (number, mood) = name.strip_prefix(before)?.split_once('-')?;
+            Some((number.parse::<u8>().ok()?, mood))
         };
+        let helper = numbered("own-")
+            .or_else(|| numbered("expert-").map(|(kind, mood)| (own::expert(kind.into()), mood)))
+            .or_else(|| Some((own::DESIGNER, name.strip_prefix("designer-")?)));
+        if let Some((number, mood)) = helper {
+            let fun = fun::ALL.into_iter().any(|fun| fun.name() == mood);
+            let mood = MOODS.into_iter().find(|one| mood_name(*one) == mood);
+            return match mood.or(fun.then_some(Mood::Idle)) {
+                Some(mood) => Answer {
+                    status: 200,
+                    kind: "image/svg+xml",
+                    body: own::svg(number, mood).into_bytes(),
+                    nonce: None,
+                },
+                None => Answer::text(404, "Not here."),
+            };
+        }
         let fun = fun::ALL.into_iter().find(|fun| fun.name() == name);
         let Some(mood) = MOODS
             .into_iter()
@@ -1387,7 +1394,7 @@ impl Window {
         else {
             return Answer::text(404, "Not here.");
         };
-        match face(mood, fun, head, bare, scale) {
+        match face(mood, fun, bare, scale) {
             Some(body) => Answer {
                 status: 200,
                 kind: "image/png",

@@ -5,17 +5,62 @@ const listPage = (() => {
   const LAPTOP = '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2 19h20"/></svg>';
   const PHONE = '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
   const JOB = '<svg viewBox="0 0 24 24"><path d="M4 8h16v10.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 8V6.5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2V8"/></svg>';
-  const TINTS = ["rose", "violet", "amber", "teal", "green"];
+  /* The colours of the design team's faces: its head first, then its experts. */
+  const TEAM = [7, 1, 0, 4, 8, 3];
+  const colourOf = (face) => "own t-" + (face % 12 + 5 * Math.floor(face / 12)) % 12;
+  /* Which helpers work now, and who ended a moment ago. */
+  let busy = [];
+  const done = new Set();
   const unread = new Set();
   let first = true, all = [], shares = [], others = {}, work = null, experts = false, side = null, past = [], today = null, poll = null, drawn = "";
 
   /* The colour of who speaks. */
   function tint(name) {
     if (!name || name === "Mikuda" || name === "mikuda") { return "t-blue"; }
-    const helper = team.helpers.find((one) => one.name === name || one.chat === name);
-    if (helper) { return "t-" + TINTS[helper.face % TINTS.length]; }
+    const helper = team.helpers.concat(team.branches).find((one) => one.name === name || one.chat === name);
+    if (helper) { return colourOf(helper.face); }
     const expert = team.experts.find((one) => one.name === name);
-    return expert ? "t-" + TINTS[expert.kind % TINTS.length] : name.startsWith("group:") ? "t-blue" : "t-violet";
+    return name.startsWith("group:") ? "t-blue" : "own t-" + TEAM[expert ? 1 + Math.min(expert.kind, 4) : 0];
+  }
+  /* A helper's own face, and in it what it does. */
+  function ownFace(one) { return "own-" + one.face + "-" + (busy.includes(one.id) ? "working" : (one.waits || []).length ? "asking" : done.has(one.id) ? "done" : "idle"); }
+  function works(ids) {
+    if (String(ids) === String(busy)) { return; }
+    for (const id of busy.filter((one) => !ids.includes(one))) {
+      done.add(id);
+      setTimeout(() => { done.delete(id); draw(); headFace(); }, 5000);
+    }
+    if (ids.length < busy.length) { loadAgents(); }
+    busy = ids;
+    draw();
+    headFace();
+  }
+  /* The user chooses a face nobody else has: a shape and a colour. */
+  function chooser(who, changed) {
+    const box = el("div"), shapes = el("div", "faces12"), colours = el("div", "faces12");
+    const taken = team.helpers.concat(team.branches).filter((one) => one.id !== who.id).map((one) => one.face);
+    let now = who.face;
+    const made = (shape, colour) => shape + 12 * ((5 * (colour - shape + 12)) % 12), colour = () => (now % 12 + 5 * Math.floor(now / 12)) % 12;
+    const button = (face, label, inside) => {
+      const one = el("button");
+      one.type = "button";
+      one.title = label;
+      one.setAttribute("aria-label", label);
+      one.setAttribute("aria-pressed", face === now ? "true" : "false");
+      one.disabled = taken.includes(face);
+      one.append(inside);
+      one.addEventListener("click", () => { now = face; changed(now); fill(); });
+      return one;
+    };
+    const SHAPES = ["Cat", "Drop", "Star", "Sprout", "Fox", "Acorn", "Ghost", "Robot", "Cube", "Owl", "Frog", "Egg"];
+    const COLOURS = ["Violet", "Blue", "Yellow", "Green", "Orange", "Brown", "Pink", "Red", "Teal", "Indigo", "Lime", "Silver"];
+    function fill() {
+      shapes.replaceChildren(...SHAPES.map((name, at) => { const img = el("img"), face = made(at, colour()); img.alt = ""; img.src = base + "face/own-" + face + "-idle"; return button(face, name, img); }));
+      colours.replaceChildren(...COLOURS.map((name, at) => button(made(now % 12, at), name, el("i", "t-" + at))));
+    }
+    fill();
+    box.append(shapes, colours);
+    return box;
   }
   /* Mikuda's own words, and [what the user wrote or a number], which stay as they are. */
   function into(node, parts) {
@@ -86,10 +131,10 @@ const listPage = (() => {
     }
     for (const one of team.helpers) {
       const branch = team.branches.find((other) => other.id === one.branch);
-      rest.push(chat(one.chat, one.name, "expert-" + one.face + "-idle", [[one.job]], { own: true, tag: one.waits.length ? [[one.waits.length], "waiting"] : branch ? [[branch.name]] : "", later: one.waits.length ? 0 : 1 }));
+      rest.push(chat(one.chat, one.name, ownFace(one), [[one.job]], { own: true, tag: one.waits.length ? [[one.waits.length], "waiting"] : branch ? [[branch.name]] : "", later: one.waits.length ? 0 : 1 }));
       if (one.waits.length) { rest[rest.length - 1].fresh = true; }
     }
-    for (const one of team.branches) { rest.push(chat(one.chat, one.name, "designer-idle", [[one.asks + " / " + one.limit], "AI answers this week"], { own: true, crown: true, tag: "Manager" })); }
+    for (const one of team.branches) { rest.push(chat(one.chat, one.name, ownFace(one), [[one.asks + " / " + one.limit], "AI answers this week"], { own: true, crown: true, tag: "Manager" })); }
     rest.push(...all.map(device));
     // What was said last is on top; then who waits for the user, and what is on.
     rest.sort((a, b) => b.time - a.time || (a.later ?? 2) - (b.later ?? 2));
@@ -202,7 +247,7 @@ const listPage = (() => {
     poll = setTimeout(load, 30000);
   }
 
-  return {
+  return { ownFace, works, chooser,
     draw, load, tint, place, device: show,
     /* Something new in a chat that is not looked at. */
     came: (which) => { if (!talking() || chatShown !== which) { unread.add(which); } },

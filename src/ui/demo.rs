@@ -889,11 +889,26 @@ pub fn pictures(system: &dyn System, folder: &str) -> Result<(), String> {
             .map_err(|_| failed())?;
         println!("Wrote {}", file.display());
     }
-    // The designer on Mikuda's flower, and both heads alone.
+    // The designer, and Mikuda's head alone.
     for (name, mood, head, bare) in [
-        ("designer", Mood::Idle, Head::Designer, false),
-        ("designer-working", Mood::Working, Head::Designer, false),
-        ("designer-alone", Mood::Idle, Head::Designer, true),
+        (
+            "designer",
+            Mood::Idle,
+            Head::Own(crate::character::own::DESIGNER),
+            false,
+        ),
+        (
+            "designer-working",
+            Mood::Working,
+            Head::Own(crate::character::own::DESIGNER),
+            false,
+        ),
+        (
+            "designer-alone",
+            Mood::Idle,
+            Head::Own(crate::character::own::DESIGNER),
+            true,
+        ),
         ("alone", Mood::Idle, Head::Mikuda, true),
     ] {
         let face = Face {

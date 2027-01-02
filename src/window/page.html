@@ -1347,9 +1347,8 @@ const lastSaid = {};
 let team = { lead: "Head of Design", experts: [], helpers: [], branches: [] }, agentNow = null;
 function faceOf(name) {
   const expert = team.experts.find((one) => one.name === name);
-  const helper = team.helpers.find((one) => one.name === name);
-  if (helper) { return "expert-" + helper.face + "-idle"; }
-  if (team.branches.some((one) => one.name === name)) { return "designer-idle"; }
+  const helper = team.helpers.concat(team.branches).find((one) => one.name === name);
+  if (helper) { return listPage.ownFace(helper); }
   return expert ? "expert-" + expert.kind + "-idle" : "designer-idle";
 }
 /* Whose chat this is: a helper, a branch, a folder, or null for the usual two. */
@@ -1361,6 +1360,7 @@ function headFace() {
   const who = whoseChat(chatShown), design = chatShown === "design";
   $("headdisc").className = "face " + listPage.tint(chatShown);
   $("headface").src = base + "face/" + (who ? who.all ? "idle" : faceOf(who.name) : (design ? "designer-" : "") + (design === !!agentNow ? mood || "idle" : "idle"));
+  $("helloface").src = base + "face/" + (who && !who.all ? faceOf(who.name) : (agentNow ? "designer-" : "") + (mood || "idle"));
 }
 /* Whose chat it is, at the top. */
 function headWords() {
@@ -1403,6 +1403,9 @@ function openTeam(who) {
     form.append(label);
     fields[name] = input;
   };
+  let chosen = who.face;
+  const looks = el("label", null, "Its face");
+  form.append(looks, listPage.chooser(who, (face) => { chosen = face; }));
   if (branch) {
     form.append(el("p", "small quiet", "Used this week: " + who.asks + " AI answers, " + who.tokens.toLocaleString() + " tokens."));
     field("book", "The book", "What this is, how it sounds, and what it never does. Only this branch reads it.", who.book, 16);
@@ -1431,7 +1434,7 @@ function openTeam(who) {
   form.append(row);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const now = { id: who.id };
+    const now = { id: who.id, face: chosen };
     for (const name in fields) { now[name] = name === "limit" ? Number(fields[name].value) || 0 : fields[name].value; }
     if (await post("team-save", JSON.stringify(now))) { await loadAgents(); showChat(who.chat); }
   });
@@ -1755,11 +1758,10 @@ function show(now) {
   if (now.mood !== mood || now.agent !== agentNow) {
     mood = now.mood;
     agentNow = now.agent;
-    const whose = agentNow ? "designer-" : "";
-    $("helloface").src = base + "face/" + (agentNow ? "designer-" : "") + mood;
     headFace();
     listPage.draw();
   }
+  listPage.works(now.atWork || []);
   const name = STATES[now.state] || now.state;
   $("state").textContent = name;
   $("lamp").title = "Mikuda: " + name;

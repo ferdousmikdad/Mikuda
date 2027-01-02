@@ -33,6 +33,7 @@ use crate::{
         face::{Face, Mood, character},
         fun::{Fun, Moments},
         motion::{fun_motion, motion, turned},
+        own,
     },
     guard::{Asked, Display, Drawing, Guard, Press, READ_FIRST, Shape, Snapshot, State, Whose},
     instant::timers::Timers,
@@ -1319,7 +1320,7 @@ impl Ui {
                 shared.agent = None;
             }
             self.head = if shared.agent.is_some() {
-                Head::Designer
+                Head::Own(own::DESIGNER)
             } else {
                 Head::Mikuda
             };

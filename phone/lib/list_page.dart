@@ -46,7 +46,7 @@ class _HomeState extends State<Home> {
         () {
           final id = one['id'] as String;
           final last = app.store.chatWith(id).lastOrNull;
-          return _Row(id, one['name'] as String, (size) => Face(faceOf(one), size: size), last == null ? one['job'] as String : text(last), () => HelperChat(app, id), at: last?['at'] as int?, fresh: app.store.isNew(id));
+          return _Row(id, one['name'] as String, (size) => Face(faceOf(one), size: size, works: ['open', 'going'].contains((last?['job'] as Map?)?['state'])), last == null ? one['job'] as String : text(last), () => HelperChat(app, id), at: last?['at'] as int?, fresh: app.store.isNew(id));
         }(),
       for (final one in app.devices)
         () {

@@ -295,7 +295,7 @@ This replaces the home and the settings sheet of section 6.
 This replaces the thin bar, the two lists and the chat's look of sections 6, 11, 12 and 13, and the phone's four tabs.
 
 - **One list:** Mikuda on top, then helpers, branches, the Head of Design and the user's devices, the one who spoke last first. A row has a round picture, a name, the last words, the time, and a blue point for something new. A device has a green or grey point: on or off.
-- **Colours:** black, white and grey. Each helper has one colour, for its picture and its bubbles: rose, violet, amber, teal or green. Blue is Mikuda's. The user's own words are grey in dark and black in light.
+- **Colours:** black, white and grey. Each helper has the colour of its own face, also for its bubbles (section 16). The user's own words are grey in dark and black in light.
 - **A chat:** who it is and what it does on top; the user's bubbles on the right, theirs on the left; a file as a card in the bubble; buttons in the bubble. The name above a bubble shows only where several speak.
 - **On the computer** three parts: the list (250), the chat, and a device at the side (236). "Settings and more" at the bottom of the list holds all other pages; an arrow goes back to the chat. Plus: new helper, new branch, a phone or a computer. In the search field Enter opens the first; "Search everything" is below, and on Ctrl+K.
 - **The device at the side** shows a drawn screen, Files, "Give it a job", the daily jobs (only of this computer), and the last files. The other computer is there from the start where there is room. Its real screen comes with phase 71.
@@ -304,3 +304,12 @@ This replaces the thin bar, the two lists and the chat's look of sections 6, 11,
 - **On the phone** the list, with the four most used big on top, and "My day" as a row. Settings and plus are at the top. The microphone writes the words so they can be read first; the round button talks and sends at once. A computer has its own page with Files, See it and its jobs.
 - Nothing is pinned any more: the setting `rail` is gone.
 - Code: `src/window/list.js`, `list.css`; `phone/lib/list_page.dart`, `tones.dart`, `screens.dart`. Pictures of the phone's pages: `PICTURES=<folder> FLUTTER_ROOT=<flutter> flutter test test/pictures_test.dart`.
+
+## 16. Each helper has its own face (asked for, drawn first and approved by the user on 2027-01-02)
+
+- **A shape, a colour and two simple eyes,** and nothing else: no mouth, no cheeks. Twelve shapes: cat, drop, star, sprout, fox, acorn, ghost, robot, cube, owl, frog, egg. Mikuda keeps the blue flower; the Head of Design and its experts have six shapes of their own.
+- **No two are alike.** A new helper or branch gets the first face nobody has. After twelve a shape comes again in another colour: 144 in all. Those from before keep theirs, unless two had the same.
+- **The user chooses** in "List and notes", "Its face": a shape and a colour. What another one has cannot be taken.
+- **The eyes say what it does:** they blink, look aside with three blue dots while it works, look with an amber mark when something waits for the user, and smile for five seconds when it is done. With less movement set in the system nothing moves. On the phone they only look aside.
+- **The same everywhere:** list, chat, Planner, Work, the notches and the phone. Their bubbles have the same colour.
+- Code: the shapes are once in `phone/lib/shapes.dart`; `src/character/own.rs` and `phone/lib/faces.dart` draw from it.
